@@ -8,9 +8,9 @@
     "tools/*"
   ],
   "scripts": {
-    "dev": "npm run dev -w @momo/game",
-    "build": "npm run build -w @momo/game",
-    "preview": "npm run preview -w @momo/game",
+    "dev": "npm run dev -w @momo/game --",
+    "build": "npm run build -w @momo/game --",
+    "preview": "npm run preview -w @momo/game --",
     "typecheck": "npm run typecheck --workspaces --if-present"
   },
   "devDependencies": {
