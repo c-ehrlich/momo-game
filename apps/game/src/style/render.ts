@@ -98,6 +98,8 @@ export class StyleRenderer {
     u.uTexel.value.set(1 / w, 1 / h);
     u.uPx.value = pr;
     u.uProjInv.value.copy(camera.projectionMatrixInverse);
+    // Angle covered by one pixel of this view, so outlines are measured in screen terms.
+    u.uPxAngle.value = (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2)) / h;
     u.uTime.value = (performance.now() - this.t0) / 1000;
     this.quad.material = v.post;
 
@@ -116,7 +118,8 @@ export class StyleRenderer {
       const rt = new THREE.WebGLRenderTarget(w, h, {
         type: THREE.HalfFloatType,
         samples: this.samples,
-        depthTexture: new THREE.DepthTexture(w, h),
+        // Float depth: more precision for the outline pass than 24-bit integer depth.
+        depthTexture: new THREE.DepthTexture(w, h, THREE.FloatType),
       });
       v = { rt, post: v?.post ?? createPostMaterial() };
       this.views.set(view, v);

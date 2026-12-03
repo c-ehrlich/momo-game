@@ -67,7 +67,7 @@ export interface Style {
       tint: number;
       /** Relative depth jump that counts as an edge. */
       depthThreshold: number;
-      /** Normal change (1 - cos angle) that counts as an edge. */
+      /** How sharp a corner must be to get a line (0..1, 0.35 ≈ 50°). */
       normalThreshold: number;
       /** Hand-drawn wobble, in pixels. */
       wobble: number;

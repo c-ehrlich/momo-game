@@ -107,7 +107,7 @@ export function buildPane(container: HTMLElement, look: Look, palette: PaletteEn
   po.addBinding(o, "tint", { min: 0, max: 1, label: "tint by surface" });
   po.addBinding(o, "wobble", { min: 0, max: 3 });
   po.addBinding(o, "depthThreshold", { min: 0.005, max: 0.3, label: "depth edges" });
-  po.addBinding(o, "normalThreshold", { min: 0.05, max: 1, label: "crease edges" });
+  po.addBinding(o, "normalThreshold", { min: 0.05, max: 1, label: "crease angle" });
   po.addBinding(o, "fadeStart", { min: 0, max: 150, label: "fade start m" });
   po.addBinding(o, "fadeEnd", { min: 5, max: 250, label: "fade end m" });
   po.addBinding(o, "foliage", { label: "outline plants" });
