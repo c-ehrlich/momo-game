@@ -3,12 +3,14 @@ import * as THREE from "three";
 import RAPIER from "@dimforge/rapier3d-compat";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { createRenderer } from "../engine/renderer";
+import { Input } from "../engine/input";
+import { FollowCamera } from "../engine/camera";
 import { Sfx } from "../engine/audio";
 import { Physics } from "../engine/physics";
 import { Particles, heartGeometry } from "../engine/particles";
 import { Instancer, bakeStatic } from "../engine/kit";
 import type { Hud } from "../ui/hud";
-import type { GameCtx } from "../game/context";
+import type { GameCtx, Interactable } from "../game/context";
 import { buildWorld, BOUNDS_R } from "../game/world";
 import { Player } from "../game/player";
 import { DEFAULT_AVATAR } from "../game/avatar";
@@ -43,7 +45,7 @@ const SPOTS: Spot[] = [
 
 const LAYOUTS: Record<number, [number, number]> = { 1: [1, 1], 2: [2, 1], 4: [2, 2], 6: [3, 2] };
 
-type Ui = { layout: number; views: string[]; spot: string; focus: number };
+type Ui = { layout: number; views: string[]; spot: string; focus: number; mode: "walk" | "orbit" };
 
 function loadJson<T>(key: string, fallback: T): T {
   try {
@@ -143,7 +145,13 @@ async function main() {
   };
 
   // --- UI state ---
-  const defaults: Ui = { layout: 4, views: ["classic", "ink-toon", "storybook", "golden-hour", "soft-pastel", "clay"], spot: "Lane", focus: 1 };
+  const defaults: Ui = {
+    layout: 4,
+    views: ["classic", "ink-toon", "storybook", "golden-hour", "soft-pastel", "clay"],
+    spot: "Lane",
+    focus: 1,
+    mode: "walk",
+  };
   const ui: Ui = { ...defaults, ...loadJson<Partial<Ui>>(UI_KEY, {}) };
   while (ui.views.length < 6) ui.views.push(CLASSIC.id);
   ui.views = ui.views.map((id) => (library.has(id) ? id : CLASSIC.id));
@@ -152,6 +160,43 @@ async function main() {
   const controls = new OrbitControls(camera, canvas);
   controls.enableDamping = true;
   controls.maxPolarAngle = Math.PI * 0.495;
+
+  // Walk mode: the game's own controls and follow camera, shared by every view.
+  const joyRoot = document.createElement("div");
+  joyRoot.id = "joy";
+  document.body.append(joyRoot);
+  const input = new Input(canvas, joyRoot);
+  const follow = new FollowCamera(camera);
+  const castCam = (o: THREE.Vector3, d: THREE.Vector3, max: number) => physics.castStatic(o, d, max);
+  const jumpBtn = document.createElement("button");
+  jumpBtn.id = "jump";
+  jumpBtn.textContent = "⤴";
+  jumpBtn.addEventListener("pointerdown", (e) => (e.preventDefault(), input.pressJump(true)));
+  for (const ev of ["pointerup", "pointercancel", "pointerleave"]) jumpBtn.addEventListener(ev, () => input.pressJump(false));
+  viewsEl.append(jumpBtn);
+  // Sounds need a user gesture on iOS; the first tap or key press turns them on.
+  const unlock = () => sfx.unlock();
+  window.addEventListener("pointerdown", unlock, { once: true });
+  window.addEventListener("keydown", unlock, { once: true });
+
+  const setMode = (mode: Ui["mode"]) => {
+    ui.mode = mode;
+    const walk = mode === "walk";
+    input.enabled = walk;
+    controls.enabled = !walk;
+    joyRoot.style.display = jumpBtn.style.display = walk ? "" : "none";
+    if (walk) {
+      // Keep the current viewing direction when switching from orbit.
+      follow.yaw = Math.atan2(camera.position.x - controls.target.x, camera.position.z - controls.target.z);
+      follow.snap(player.visualPos);
+    } else {
+      controls.target.copy(player.visualPos).setY(player.visualPos.y + 0.8);
+      controls.update();
+    }
+    saveUi();
+    renderBar();
+  };
+
   const goSpot = (name: string) => {
     const s = SPOTS.find((x) => x.name === name) ?? SPOTS[0];
     ui.spot = s.name;
@@ -164,7 +209,26 @@ async function main() {
     }
     controls.update();
     saveUi();
-    renderBar();
+    if (!s.player && ui.mode === "walk") setMode("orbit");
+    else if (ui.mode === "walk") setMode("walk");
+    else renderBar();
+  };
+
+  const nearest = (): Interactable | null => {
+    let best: Interactable | null = null;
+    let bestD = Infinity;
+    const p = player.pos;
+    for (const it of ctx.interactables) {
+      if (!it.enabled()) continue;
+      const q = it.pos();
+      if (Math.abs(q.y - p.y) > 1.2) continue;
+      const d = Math.hypot(q.x - p.x, q.z - p.z);
+      if (d < it.radius && d < bestD) {
+        best = it;
+        bestD = d;
+      }
+    }
+    return best;
   };
 
   // --- Top bar ---
@@ -183,6 +247,9 @@ async function main() {
     t.className = "title";
     t.textContent = "Style lab";
     add(t);
+    btn("Walk", ui.mode === "walk", () => setMode("walk"));
+    btn("Orbit", ui.mode === "orbit", () => setMode("orbit"));
+    add(Object.assign(document.createElement("span"), { className: "sep" }));
     for (const n of [1, 2, 4, 6]) btn(`${n}`, ui.layout === n, () => ((ui.layout = n), (ui.focus = Math.min(ui.focus, n - 1)), saveUi(), layout()));
     add(Object.assign(document.createElement("span"), { className: "sep" }));
     for (const s of SPOTS) btn(s.name, ui.spot === s.name, () => goSpot(s.name));
@@ -333,6 +400,7 @@ async function main() {
   renderBar();
   layout();
   goSpot(ui.spot);
+  setMode(ui.mode);
   renderPane();
 
   // --- Loop ---
@@ -344,8 +412,11 @@ async function main() {
     timer.update(now);
     const dt = THREE.MathUtils.clamp(timer.getDelta(), 0, 1 / 30);
     const t = timer.getElapsed();
+    const walk = ui.mode === "walk";
+    const presses = input.consume();
     if (dt > 0) {
-      player.update(dt, zero, false, false, 0, BOUNDS_R);
+      if (walk) player.update(dt, input.move, presses.jump, input.jumpHeld, follow.yaw, BOUNDS_R);
+      else player.update(dt, zero, false, false, 0, BOUNDS_R);
       physics.step(dt);
       player.animate(dt, t);
       ctx.playerPos.copy(player.pos);
@@ -365,14 +436,19 @@ async function main() {
       fx.sparkle.update(dt);
       fx.hearts.update(dt);
     }
-    controls.update();
+    if (walk) {
+      if (presses.action) nearest()?.act();
+      follow.update(dt, t, player.visualPos, player.vel, input.look, castCam);
+    } else controls.update();
+    input.endFrame();
+    const focusPt = walk ? player.visualPos : controls.target;
 
     renderer.setClearColor(0x000000);
     renderer.clear();
     cells.forEach((c, i) => {
       renderer.info.reset();
       const t0 = performance.now();
-      styler.render(lookFor(ui.views[i]), camera, controls.target, c.rect, i);
+      styler.render(lookFor(ui.views[i]), camera, focusPt, c.rect, i);
       const ms = performance.now() - t0;
       const info = renderer.info.render;
       if (frames % 15 === 0) c.stats.textContent = `${info.calls} calls · ${Math.round(info.triangles / 1000)}k tris · ${ms.toFixed(1)} ms cpu`;
@@ -389,7 +465,7 @@ async function main() {
   };
   requestAnimationFrame(tick);
 
-  Object.assign(window, { __lab: { renderer, camera, controls, looks, library, ui, player, goSpot } });
+  Object.assign(window, { __lab: { renderer, camera, controls, follow, input, looks, library, ui, player, goSpot, setMode } });
 }
 
 void main();

@@ -7,6 +7,12 @@ const DEAD_ZONE = 0.12;
  * Touch: floating joystick on the left part of the screen, drag anywhere else to turn the camera.
  * Desktop: WASD / arrows to move (Shift to walk), Space to jump, E / Enter to act, drag to look.
  */
+/** Don't steal keys while someone types into a text field (the style lab has some). */
+function isTyping(t: EventTarget | null) {
+  const el = t as HTMLElement | null;
+  return !!el && (el.isContentEditable || el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT");
+}
+
 export class Input {
   /** x = right, y = forward. Length 0..1. */
   readonly move = new THREE.Vector2();
@@ -45,7 +51,7 @@ export class Input {
     surface.addEventListener("pointerup", this.onUp);
     surface.addEventListener("pointercancel", this.onUp);
     window.addEventListener("keydown", (e) => {
-      if (e.repeat) return;
+      if (e.repeat || isTyping(e.target)) return;
       this.keys.add(e.code);
       if (e.code === "Space") this.pressJump(true);
       if (e.code === "KeyE" || e.code === "Enter") this.pressAction();
