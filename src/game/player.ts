@@ -4,7 +4,7 @@ import { damp } from "../engine/kit";
 import { wrapAngle } from "../engine/camera";
 import { buildAvatar, AVATAR_HIP_Y, type Avatar, type AvatarConfig } from "./avatar";
 import type { Fx } from "./context";
-import type { Sfx } from "../engine/audio";
+import type { Sfx, Surface } from "../engine/audio";
 
 // Movement tuning. These numbers are most of the "feel".
 const RUN_SPEED = 4.3;
@@ -19,10 +19,26 @@ const COYOTE = 0.12;
 const JUMP_BUFFER = 0.14;
 const TURN_RATE = 14;
 const STRIDE = 3.6; // leg-swing radians per meter traveled
+const WADE = 0.55; // speed multiplier in rice paddies
+const MANTLE_MAX = 0.8; // ledges up to this far above the feet get a boost while jumping
 
-const R = 0.22;
-const HALF = 0.3;
-const CENTER_Y = HALF + R;
+// Floating capsule: the collision shape hovers STEP above the feet, and rays find the ground below.
+// Anything lower than STEP (curbs, stairs, ridges, hills) is simply walked over, and the capsule
+// never scrapes the ground, so it can't snag on seams between colliders.
+const STEP = 0.4;
+const SNAP_DOWN = 0.45; // how far down she follows the ground before she counts as falling
+const R = 0.2;
+const HALF = 0.22;
+const CENTER_Y = STEP + HALF + R;
+const PROBES = [
+  [0, 0],
+  [0.13, 0],
+  [-0.13, 0],
+  [0, 0.13],
+  [0, -0.13],
+];
+
+export type SurfaceFn = (x: number, z: number, y: number) => Surface;
 
 export class Player {
   readonly avatar: Avatar;
@@ -30,6 +46,7 @@ export class Player {
   readonly vel = new THREE.Vector3();
   grounded = false;
   yaw = 0;
+  surface: Surface = "grass";
 
   private body: RAPIER.RigidBody;
   private collider: RAPIER.Collider;
@@ -44,16 +61,25 @@ export class Player {
   private lean = 0;
   private blinkT = 2;
   private idleT = 0;
+  private mantleCd = 0;
+  private kickCd = new Map<number, number>();
+  private seat: { pos: THREE.Vector3; yaw: number } | null = null;
+  private seatBlend = 0;
   private spawn: THREE.Vector3;
   private wish = new THREE.Vector3();
+  private time = 0;
+  /** Feet height used for drawing: eased so steps and curbs don't pop. */
+  private visualY = 0;
+  readonly visualPos = new THREE.Vector3();
 
   constructor(
-    physics: Physics,
+    private physics: Physics,
     scene: THREE.Scene,
     config: AvatarConfig,
     spawn: THREE.Vector3,
     private fx: Fx,
     private sfx: Sfx,
+    private surfaceAt: SurfaceFn,
   ) {
     this.spawn = spawn.clone();
     this.avatar = buildAvatar(config);
@@ -64,21 +90,63 @@ export class Player {
     this.collider = w.createCollider(RAPIER.ColliderDesc.capsule(HALF, R), this.body);
     this.kcc = w.createCharacterController(0.03);
     this.kcc.setUp({ x: 0, y: 1, z: 0 });
-    this.kcc.enableAutostep(0.36, 0.15, false);
-    this.kcc.enableSnapToGround(0.35);
-    this.kcc.setMaxSlopeClimbAngle((50 * Math.PI) / 180);
-    this.kcc.setMinSlopeSlideAngle((55 * Math.PI) / 180);
+    this.kcc.setSlideEnabled(true);
     this.kcc.setApplyImpulsesToDynamicBodies(true);
     this.kcc.setCharacterMass(30);
     this.pos.copy(spawn);
+    this.visualY = spawn.y;
+    this.visualPos.copy(spawn);
   }
 
-  get colliderHandle() {
-    return this.collider;
+  /** Highest static surface under the feet within [fromY - dist, fromY], checked at a few points so edges hold. */
+  private probe(x: number, z: number, fromY: number, dist: number): number | null {
+    let best: number | null = null;
+    for (const [ox, oz] of PROBES) {
+      const y = this.physics.castDown(x + ox, fromY, z + oz, dist);
+      if (y !== null && (best === null || y > best)) best = y;
+    }
+    return best;
+  }
+
+  get seated() {
+    return this.seat !== null;
+  }
+
+  teleport(x: number, y: number, z: number) {
+    const p = { x, y: y + CENTER_Y, z };
+    this.body.setTranslation(p, true);
+    this.body.setNextKinematicTranslation(p);
+    this.vel.set(0, 0, 0);
+    this.pos.set(x, y, z);
+    this.visualY = y;
+  }
+
+  sit(seat: THREE.Vector3, yaw: number) {
+    this.seat = { pos: seat.clone(), yaw };
+    this.vel.set(0, 0, 0);
+    this.yaw = yaw;
+    this.sfx.sit();
   }
 
   /** Simulate one frame. Call before physics.step(). */
   update(dt: number, move: THREE.Vector2, jumpPressed: boolean, jumpHeld: boolean, camYaw: number, boundsRadius: number) {
+    if (!(dt > 0)) return;
+    this.time += dt;
+    this.mantleCd -= dt;
+    const t = this.body.translation();
+    this.surface = this.surfaceAt(t.x, t.z, t.y - CENTER_Y);
+
+    if (this.seat) {
+      // Any push on the stick (or jump) stands her back up.
+      if (move.lengthSq() > 0.06 || jumpPressed) {
+        this.seat = null;
+        this.squashV += 4;
+      } else {
+        this.body.setNextKinematicTranslation(t);
+        return;
+      }
+    }
+
     // Camera-relative input.
     const fx = -Math.sin(camYaw);
     const fz = -Math.cos(camYaw);
@@ -86,7 +154,8 @@ export class Player {
     const rz = -Math.sin(camYaw);
     this.wish.set(rx * move.x + fx * move.y, 0, rz * move.x + fz * move.y);
     const mag = Math.min(1, this.wish.length());
-    if (mag > 0) this.wish.multiplyScalar((RUN_SPEED * mag) / this.wish.length());
+    const top = RUN_SPEED * (this.surface === "paddy" && this.grounded ? WADE : 1);
+    if (mag > 0) this.wish.multiplyScalar((top * mag) / this.wish.length());
 
     // Move horizontal velocity toward the wish velocity.
     const dx = this.wish.x - this.vel.x;
@@ -105,7 +174,6 @@ export class Player {
     // Jumping with coyote time and an input buffer, so near-misses still work.
     this.coyote = this.grounded ? COYOTE : this.coyote - dt;
     this.jumpBuffer = jumpPressed ? JUMP_BUFFER : this.jumpBuffer - dt;
-    if (this.grounded && this.vel.y < 0) this.vel.y = -2;
     if (this.jumpBuffer > 0 && this.coyote > 0) {
       this.vel.y = JUMP_VEL;
       this.jumpBuffer = 0;
@@ -113,49 +181,118 @@ export class Player {
       this.grounded = false;
       this.squashV -= 6;
       this.sfx.jump();
-      this.puff(4, 0.6);
+      if (this.surface === "paddy") this.splash(8, 1);
+      else this.puff(4, 0.6);
     }
+
+    // Ledge assist: if she's in the air pushing toward a ledge that's just a bit too high, lift her onto it.
+    if (!this.grounded && this.mantleCd <= 0 && mag > 0.3 && this.vel.y < 4) {
+      const len = Math.hypot(this.wish.x, this.wish.z);
+      const feet = t.y - CENTER_Y;
+      const px = t.x + (this.wish.x / len) * (R + 0.28);
+      const pz = t.z + (this.wish.z / len) * (R + 0.28);
+      const ledge = this.physics.castDown(px, feet + MANTLE_MAX + 0.1, pz, MANTLE_MAX + 0.1);
+      if (ledge !== null && ledge > feet + 0.08 && ledge < feet + MANTLE_MAX) {
+        const need = ledge - feet + 0.18;
+        this.vel.y = Math.max(this.vel.y, Math.sqrt(2 * GRAVITY * need));
+        this.mantleCd = 0.4;
+      }
+    }
+
     let g = GRAVITY;
     if (this.vel.y < 0) g *= FALL_MULT;
-    else if (!jumpHeld) g *= 2.2; // short hop when the button is tapped
-    // Average old and new velocity: exact for constant gravity, so jump height doesn't depend on frame rate.
-    const vy0 = this.vel.y;
-    this.vel.y = Math.max(-22, this.vel.y - g * dt);
+    else if (!jumpHeld && this.mantleCd <= 0) g *= 2.2; // short hop when the button is tapped
+    let dy = 0;
+    if (!this.grounded) {
+      // Average old and new velocity: exact for constant gravity, so jump height doesn't depend on frame rate.
+      const vy0 = this.vel.y;
+      this.vel.y = Math.max(-22, this.vel.y - g * dt);
+      dy = ((vy0 + this.vel.y) / 2) * dt;
+    }
 
-    const desired = { x: this.vel.x * dt, y: ((vy0 + this.vel.y) / 2) * dt, z: this.vel.z * dt };
+    const desired = { x: this.vel.x * dt, y: dy, z: this.vel.z * dt };
     this.kcc.computeColliderMovement(this.collider, desired);
     const mv = this.kcc.computedMovement();
-    const t = this.body.translation();
-    const next = { x: t.x + mv.x, y: t.y + mv.y, z: t.z + mv.z };
+    this.kickThings();
+    const feet0 = t.y - CENTER_Y;
+    let feet = feet0 + mv.y;
+    let nx = t.x + mv.x;
+    let nz = t.z + mv.z;
+    if (this.vel.y > 0 && mv.y < dy * 0.5) this.vel.y = 0; // bonked head
 
-    // Soft island boundary.
-    const r = Math.hypot(next.x, next.z);
-    if (r > boundsRadius) {
-      next.x *= boundsRadius / r;
-      next.z *= boundsRadius / r;
-    }
-    if (next.y < -8) {
-      next.x = this.spawn.x;
-      next.y = this.spawn.y + CENTER_Y + 2;
-      next.z = this.spawn.z;
-      this.vel.set(0, 0, 0);
-    }
-    this.body.setNextKinematicTranslation(next);
-
-    const wasGrounded = this.grounded;
-    const fallSpeed = -this.vel.y;
-    this.grounded = this.kcc.computedGrounded();
-    if (this.vel.y > 0 && mv.y < desired.y * 0.5) this.vel.y = 0; // bonked head
-    if (dt > 0) {
-      // Use the real movement so we slide along walls instead of pushing into them.
+    // Only replace velocity when something actually blocked us (slide along walls); otherwise keep it,
+    // so tiny solver corrections don't make the speed wobble.
+    const want = Math.hypot(desired.x, desired.z);
+    const got = Math.hypot(mv.x, mv.z);
+    if (want > 1e-5 && got < want * 0.9) {
       this.vel.x = mv.x / dt;
       this.vel.z = mv.z / dt;
     }
+
+    // Soft island boundary.
+    const r = Math.hypot(nx, nz);
+    if (r > boundsRadius) {
+      nx *= boundsRadius / r;
+      nz *= boundsRadius / r;
+    }
+
+    // Ground.
+    const wasGrounded = this.grounded;
+    const fallSpeed = -this.vel.y;
+    if (this.grounded) {
+      const ground = this.probe(nx, nz, feet + STEP, STEP + SNAP_DOWN);
+      if (ground !== null) feet = ground;
+      else {
+        this.grounded = false; // walked off an edge
+        this.vel.y = 0;
+      }
+    } else if (this.vel.y <= 0) {
+      // Search the whole distance fallen this frame, plus STEP above it: landing just below a ledge pops her up onto it.
+      const from = Math.max(feet0, feet) + STEP;
+      const ground = this.probe(nx, nz, from, from - feet + 0.02);
+      if (ground !== null && ground >= feet - 0.02) {
+        feet = ground;
+        this.grounded = true;
+        this.vel.y = 0;
+      }
+    }
+
+    if (feet < -8) {
+      nx = this.spawn.x;
+      feet = this.spawn.y + 2;
+      nz = this.spawn.z;
+      this.vel.set(0, 0, 0);
+      this.grounded = false;
+    }
+    this.body.setNextKinematicTranslation({ x: nx, y: feet + CENTER_Y, z: nz });
+
     if (this.grounded && !wasGrounded && fallSpeed > 3) {
       const s = Math.min(1, fallSpeed / 14);
       this.squashV -= 4 + 8 * s;
-      this.sfx.land(s);
-      this.puff(5 + Math.round(6 * s), 0.8 + s);
+      if (this.surface === "paddy") {
+        this.sfx.splash(0.6 + s);
+        this.splash(8 + Math.round(10 * s), 1 + s);
+      } else {
+        this.sfx.land(s);
+        this.puff(5 + Math.round(6 * s), 0.8 + s);
+      }
+    }
+  }
+
+  /** Running into a ball gives it a proper kick, not just a nudge. */
+  private kickThings() {
+    const sp = Math.hypot(this.vel.x, this.vel.z);
+    for (let i = 0; i < this.kcc.numComputedCollisions(); i++) {
+      const c = this.kcc.computedCollision(i);
+      const body = c?.collider?.parent();
+      if (!body || !body.isDynamic() || sp < 1) continue;
+      const until = this.kickCd.get(body.handle) ?? 0;
+      if (this.time < until) continue;
+      this.kickCd.set(body.handle, this.time + 0.35);
+      const m = body.mass();
+      const k = 0.55 + sp * 0.2;
+      body.applyImpulse({ x: (this.vel.x / sp) * sp * k * m, y: (1.5 + sp * 0.35) * m, z: (this.vel.z / sp) * sp * k * m }, true);
+      this.sfx.boing();
     }
   }
 
@@ -163,8 +300,17 @@ export class Player {
   animate(dt: number, time: number) {
     const t = this.body.translation();
     this.pos.set(t.x, t.y - CENTER_Y, t.z);
+    // Ease up/down steps while walking; follow exactly in the air.
+    this.visualY = this.grounded ? damp(this.visualY, this.pos.y, 20, dt) : this.pos.y;
+    if (Math.abs(this.visualY - this.pos.y) > 0.6) this.visualY = this.pos.y;
+    this.visualPos.set(this.pos.x, this.visualY, this.pos.z);
     const a = this.avatar;
-    a.root.position.copy(this.pos);
+    this.seatBlend = damp(this.seatBlend, this.seat ? 1 : 0, 12, dt);
+    if (this.seat) {
+      a.root.position.lerpVectors(this.visualPos, this.seat.pos.clone().setY(this.seat.pos.y - AVATAR_HIP_Y), this.seatBlend);
+    } else {
+      a.root.position.copy(this.visualPos);
+    }
 
     const speed = Math.hypot(this.vel.x, this.vel.z);
     const run = Math.min(1, speed / RUN_SPEED);
@@ -176,32 +322,35 @@ export class Player {
 
     // Walk cycle driven by distance, so feet don't skate.
     const moving = this.grounded && speed > 0.15;
-    if (moving) this.phase += speed * dt * STRIDE;
+    const wading = this.surface === "paddy" && moving;
+    if (moving) this.phase += speed * dt * STRIDE * (wading ? 1.5 : 1);
     else this.phase = damp(this.phase, Math.round(this.phase / Math.PI) * Math.PI, 10, dt);
-    const amp = (0.35 + 0.55 * run) * Math.min(1, speed / 0.8);
+    const amp = (0.35 + 0.55 * run) * Math.min(1, speed / 0.8) * (wading ? 1.4 : 1);
     const swing = Math.sin(this.phase) * amp;
 
-    this.air = damp(this.air, this.grounded ? 0 : 1, this.grounded ? 18 : 10, dt);
+    this.air = damp(this.air, this.grounded || this.seat ? 0 : 1, this.grounded ? 18 : 10, dt);
     const air = this.air;
     const rising = this.vel.y > 0 ? 1 : 0;
+    const sit = this.seatBlend;
+    const kick = Math.sin(time * 2.5) * 0.18;
 
-    a.legL.rotation.x = THREE.MathUtils.lerp(swing, -0.5 * rising - 0.1, air);
-    a.legR.rotation.x = THREE.MathUtils.lerp(-swing, 0.35, air);
-    a.armL.rotation.x = THREE.MathUtils.lerp(-swing * 0.9, -0.4, air);
-    a.armR.rotation.x = THREE.MathUtils.lerp(swing * 0.9, -0.4, air);
-    a.armL.rotation.z = 0.18 + run * 0.12 + air * 1.6;
-    a.armR.rotation.z = -0.18 - run * 0.12 - air * 1.6;
+    a.legL.rotation.x = THREE.MathUtils.lerp(THREE.MathUtils.lerp(swing, -0.5 * rising - 0.1, air), -1.35 + kick, sit);
+    a.legR.rotation.x = THREE.MathUtils.lerp(THREE.MathUtils.lerp(-swing, 0.35, air), -1.35 - kick, sit);
+    a.armL.rotation.x = THREE.MathUtils.lerp(THREE.MathUtils.lerp(-swing * 0.9, -0.4, air), -0.35, sit);
+    a.armR.rotation.x = THREE.MathUtils.lerp(THREE.MathUtils.lerp(swing * 0.9, -0.4, air), -0.35, sit);
+    a.armL.rotation.z = THREE.MathUtils.lerp(0.18 + run * 0.12 + air * 1.6 + (wading ? 0.5 : 0), 0.1, sit);
+    a.armR.rotation.z = THREE.MathUtils.lerp(-0.18 - run * 0.12 - air * 1.6 - (wading ? 0.5 : 0), -0.1, sit);
 
     const bob = moving ? Math.abs(Math.cos(this.phase)) * (0.02 + 0.035 * run) : 0;
     this.idleT = moving || !this.grounded ? 0 : this.idleT + dt;
     const breathe = Math.sin(time * 2.2) * 0.008 * (moving ? 0 : 1);
     a.body.position.y = AVATAR_HIP_Y + bob + breathe;
     this.lean = damp(this.lean, run * 0.2, 8, dt);
-    a.body.rotation.x = this.lean;
+    a.body.rotation.x = this.lean * (1 - sit);
     a.body.rotation.z = moving ? Math.sin(this.phase) * 0.05 * run : 0;
     a.body.rotation.y = moving ? Math.sin(this.phase) * 0.12 * run : 0;
 
-    // Head looks around a little when standing still.
+    // Head looks around a little when standing (or sitting) still.
     const look = this.idleT > 2 ? Math.sin(time * 0.6) * 0.5 * Math.min(1, (this.idleT - 2) * 0.5) : 0;
     a.head.rotation.y = damp(a.head.rotation.y, look, 4, dt);
     a.head.rotation.x = -this.lean * 0.6 + Math.sin(time * 1.3) * 0.02;
@@ -222,11 +371,12 @@ export class Player {
     if (this.blinkT < 0) this.blinkT = 2 + Math.random() * 3;
     for (const e of a.eyes) e.scale.y = 1.35 * blink;
 
-    // Footsteps: a sound and a puff of dust every half cycle.
+    // Footsteps: a sound (depending on the ground) and dust or water every half cycle.
     const stepIdx = Math.floor(this.phase / Math.PI);
     if (moving && stepIdx !== this.lastStepPhase) {
-      this.sfx.step(stepIdx % 2 === 0);
-      if (run > 0.6 && Math.random() < 0.8) this.puff(1, 0.3);
+      this.sfx.step(stepIdx % 2 === 0, this.surface);
+      if (wading) this.splash(3, 0.6);
+      else if (run > 0.6 && this.surface !== "stone" && Math.random() < 0.8) this.puff(1, 0.3);
     }
     this.lastStepPhase = stepIdx;
   }
@@ -239,6 +389,18 @@ export class Player {
         new THREE.Vector3(this.pos.x + Math.cos(ang) * 0.15, this.pos.y + 0.05, this.pos.z + Math.sin(ang) * 0.15),
         new THREE.Vector3(Math.cos(ang) * sp, 0.4 + Math.random() * 0.5, Math.sin(ang) * sp),
         { life: 0.35 + Math.random() * 0.25, size: 0.035 + Math.random() * 0.035, drag: 4, color: "#f3eadb" },
+      );
+    }
+  }
+
+  private splash(n: number, strength: number) {
+    for (let i = 0; i < n; i++) {
+      const ang = Math.random() * Math.PI * 2;
+      const sp = (0.5 + Math.random()) * strength;
+      this.fx.dust.spawn(
+        new THREE.Vector3(this.pos.x + Math.cos(ang) * 0.12, this.pos.y + 0.05, this.pos.z + Math.sin(ang) * 0.12),
+        new THREE.Vector3(Math.cos(ang) * sp * 0.8, 1.6 + Math.random() * 1.6 * strength, Math.sin(ang) * sp * 0.8),
+        { life: 0.5, size: 0.03 + Math.random() * 0.03, grav: 12, color: "#d6f0f7" },
       );
     }
   }

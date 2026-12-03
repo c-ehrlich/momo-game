@@ -8,6 +8,7 @@ export const OMIYAGE = [
   { name: "おちゃ", box: "#8fd3a0", ribbon: "#ffffff" },
   { name: "クッキー", box: "#7aa6ff", ribbon: "#ffd166" },
   { name: "マンゴー", box: "#ffb347", ribbon: "#3fa37a" },
+  { name: "だんご", box: "#f6c6d8", ribbon: "#8fd3a0" },
 ];
 
 /** A floating gift box that is collected by walking into it. */

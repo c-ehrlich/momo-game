@@ -1,108 +1,227 @@
 import * as THREE from "three";
-import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { geo, mat, part, seeded } from "../engine/kit";
-import type { GameCtx } from "./context";
-import { house, shop, crate, bench, lamp, postBox, utilityPoles, vendingMachine, ball, tree, rock, shrine, station } from "./props";
+import { geo, mat, part, seeded, textTexture } from "../engine/kit";
+import type { Surface } from "../engine/audio";
+import type { GameCtx, Rect } from "./context";
+import { shop, crate, bench, postBox, utilityPoles, vendingMachine, ball, tree, rock, shrine } from "./props";
+import { minka, blockWall, gatePost, lantern, niwaki, gutterX, gutterZ, paddies, scarecrow } from "./japan";
+import { railway } from "./railway";
+import {
+  ISLAND_R,
+  isBlocked,
+  buildGround,
+  buildWater,
+  buildClouds,
+  buildMountains,
+  plantGrass,
+  plantRice,
+  startSway,
+  type FlowerSpot,
+} from "./scenery";
 
-/** Grass edge of the island. The beach runs a few meters past this. */
-export const ISLAND_R = 40;
-export const BOUNDS_R = 43;
+export { ISLAND_R, BOUNDS_R } from "./scenery";
+
+// Layout (meters). +x = east, −z = north.
+const LANE_HALF = 2.3; // narrow village lane along x, like the street in Konan
+const CROSS_X = 4; // wider road along z
+const CROSS_HALF = 3;
+const WALL_Z = 3.05; // block walls line the lane on both sides
+const RAIL_Z = -31.5;
+
+const inside = (x: number, z: number, margin = 1.5) => Math.hypot(x, z) < ISLAND_R - margin;
 
 /**
- * A generic sandbox neighborhood for tuning the feel: a street, houses, a shop with a climbable
- * roof, a park with a hill, a shrine on a raised platform, and a station. Real places come later.
+ * A rural neighborhood in the style of Konan, Shiga: a narrow lane lined with block walls and
+ * old tiled-roof houses, a crossing road out to the rice fields, a little railway, a shrine and
+ * a park. Generic for now; real places come later.
  */
-export function buildWorld(ctx: GameCtx, onStamp: () => boolean) {
-  const rnd = seeded(7);
-  const { scene, physics, inst } = ctx;
+export function buildWorld(ctx: GameCtx, progress: { stamped: boolean }, onStamp: () => boolean) {
+  const rnd = seeded(11);
+  const { scene, inst } = ctx;
 
   inst.define("trunk", geo.cyl(0.13, 0.2, 1.5, 8), mat("#a87a55"));
   inst.define("canopy", new THREE.IcosahedronGeometry(1, 2), mat("#ffffff", { rough: 0.9 }));
   inst.define("rock", new THREE.IcosahedronGeometry(1, 1), mat("#ffffff", { rough: 0.95 }));
+  inst.define("pineTrunk", geo.cyl(0.07, 0.1, 1, 7), mat("#6b4f3c"));
+  inst.define("pineCloud", new THREE.IcosahedronGeometry(1, 2), mat("#ffffff", { rough: 0.9 }));
+  inst.define("gutterSlab", geo.box(0.94, 0.06, 0.44), mat("#bdb8ae"), false);
 
   buildGround(ctx);
   buildWater(ctx);
   buildClouds(ctx, rnd);
+  buildMountains(ctx, rnd);
+  startSway(ctx);
 
-  // --- Street ---
-  part(scene, geo.rbox(70, 0.04, 6, 0.02), mat("#7c8592", { rough: 0.95 }), 0, 0.02, 0, { shadow: false });
-  for (let x = -32; x <= 32; x += 3) {
-    if (Math.abs(x) < 3) continue;
-    part(scene, geo.rbox(1.4, 0.02, 0.14, 0.01), mat("#f5f1e8"), x, 0.045, 0, { shadow: false });
-  }
-  for (let i = -2; i <= 2; i++) part(scene, geo.rbox(0.5, 0.02, 5, 0.01), mat("#f5f1e8"), i * 1.0, 0.045, 0, { shadow: false });
+  // --- Roads ---
+  const asphalt = mat("#6e737c", { rough: 0.95 });
+  const white = mat("#f2efe6");
+  const laneX0 = -41;
+  const laneX1 = 41;
+  part(scene, geo.rbox(laneX1 - laneX0, 0.03, LANE_HALF * 2, 0.01), asphalt, 0, 0.015, 0, { shadow: false });
   for (const s of [1, -1]) {
-    part(scene, geo.rbox(70, 0.14, 1.5, 0.04), mat("#e7dfd0"), 0, 0.07, s * 3.75, { shadow: false });
-    physics.box(0, 0.07, s * 3.75, 35, 0.07, 0.75);
+    for (const [x0, x1] of [
+      [laneX0, CROSS_X - CROSS_HALF],
+      [CROSS_X + CROSS_HALF, laneX1],
+    ]) {
+      part(scene, geo.rbox(x1 - x0, 0.01, 0.12, 0.005), white, (x0 + x1) / 2, 0.035, s * (LANE_HALF - 0.2), { shadow: false });
+    }
   }
-  ctx.blocked.push({ x0: -36, x1: 36, z0: -4.8, z1: 4.8 });
+  // Green safety strip for kids walking to school, on one side.
+  part(scene, geo.rbox(CROSS_X - CROSS_HALF - laneX0, 0.01, 0.55, 0.005), mat("#7fbf8e"), (laneX0 + CROSS_X - CROSS_HALF) / 2, 0.034, LANE_HALF - 0.6, {
+    shadow: false,
+  });
+  part(scene, geo.rbox(CROSS_HALF * 2, 0.03, 80, 0.01), asphalt, CROSS_X, 0.017, 0, { shadow: false });
+  for (const s of [1, -1]) part(scene, geo.rbox(0.12, 0.01, 76, 0.005), white, CROSS_X + s * (CROSS_HALF - 0.25), 0.037, 0, { shadow: false });
+  // "とまれ" painted on the lane where it meets the bigger road.
+  const tomare = new THREE.Mesh(
+    new THREE.PlaneGeometry(1.8, 2.2),
+    new THREE.MeshStandardMaterial({ map: textTexture("とまれ", { bg: "#6e737c", fg: "#f2efe6", w: 384, h: 128 }), roughness: 0.95 }),
+  );
+  tomare.rotation.set(-Math.PI / 2, 0, -Math.PI / 2);
+  tomare.position.set(CROSS_X - CROSS_HALF - 1.6, 0.036, -1.1);
+  scene.add(tomare);
+  part(scene, geo.rbox(0.3, 0.01, LANE_HALF, 0.005), white, CROSS_X - CROSS_HALF - 0.4, 0.035, -LANE_HALF / 2, { shadow: false });
 
-  // --- North side (fronts face the street, +z) ---
-  house(ctx, -26, -8, { w: 6, d: 5, h: 3.4, rot: 0, wall: "#f4ead8", roof: "#5b6f99" });
-  house(ctx, -17, -8, { w: 5.5, d: 5, h: 5.4, rot: 0, wall: "#fbe3d0", roof: "#8c4a3c" });
-  shop(ctx, -6, -8.7, { w: 7, d: 6, h: 3.0, wall: "#fffaf2", stripe: ["#3fa37a", "#ffffff"], sign: "おみせ" });
-  // Crates up to the shop roof: 0.7 → 1.4 → 2.1 → roof at 3.0.
-  const sx = -6 - 3.5;
-  crate(ctx, sx - 2.0, 0, -6.2);
-  crate(ctx, sx - 1.25, 0, -7.0);
-  crate(ctx, sx - 1.25, 0.7, -7.0);
-  crate(ctx, sx - 0.4, 0, -7.8);
-  crate(ctx, sx - 0.4, 0.7, -7.8);
-  crate(ctx, sx - 0.4, 1.4, -7.8);
-  vendingMachine(ctx, -1.7, -5.25, 0, "#e94b4b");
-  vendingMachine(ctx, -0.6, -5.25, 0, "#3f7fd6");
-  house(ctx, 7, -8, { w: 6, d: 5, h: 5.4, rot: 0, wall: "#e3eef2", roof: "#4a5a73" });
-  house(ctx, 16, -8, { w: 5, d: 5, h: 3.4, rot: 0, wall: "#fff3c4", roof: "#c0563f" });
-  station(ctx, 28, -7.6, onStamp);
-  postBox(ctx, 22.5, -5.0);
-  utilityPoles(ctx, [-30, -20, -10, 0, 10, 20, 30], -4.25);
-
-  // --- South side (fronts face the street, −z) ---
-  house(ctx, -2, 8, { w: 5.5, d: 5, h: 5.4, rot: Math.PI, wall: "#f2dccb", roof: "#6b5b95" });
-  house(ctx, 4.8, 8, { w: 5, d: 5, h: 3.4, rot: Math.PI, wall: "#e9f2df", roof: "#3f6f5a" });
-  house(ctx, 27, 8, { w: 6, d: 5, h: 3.4, rot: Math.PI, wall: "#fde2e4", roof: "#5b6f99" });
-  shrine(ctx, 16, 16, rnd);
-  vendingMachine(ctx, -8.6, 5.3, Math.PI, "#ffffff");
-  for (const x of [-26, -14, 10, 22]) lamp(ctx, x, 4.1);
-
-  // --- Park ---
-  const hill = { x: -21, z: 15, r: 6, top: 1.4 };
-  buildHill(ctx, hill.x, hill.z, hill.r, hill.top);
-  bench(ctx, -12.5, 7.2, Math.PI);
-  bench(ctx, -27, 23, 0.6);
-  bench(ctx, -10, 18, -Math.PI / 2);
-  flowerBed(ctx, -13.5, 13.5, 1.7, rnd);
-  ball(ctx, -11.5, 10.5, 0.35, ["#ff6b6b", "#ffd166", "#4ecdc4", "#7aa6ff"]);
-  ball(ctx, -17, 8.5, 0.22, ["#ff9fd2", "#ffffff"]);
-  const parkTrees: [number, number, number, "green" | "sakura"][] = [
-    [-29, 8, 1.1, "sakura"],
-    [-30, 14, 1.2, "green"],
-    [-28.5, 20, 1.0, "sakura"],
-    [-22, 23.5, 1.3, "green"],
-    [-15.5, 23, 1.0, "sakura"],
-    [-9.5, 22.5, 1.2, "green"],
-    [-8.5, 10, 0.9, "sakura"],
-    [-16, 18, 0.9, "green"],
+  const roads: Rect[] = [
+    { x0: laneX0, x1: laneX1, z0: -LANE_HALF - 0.5, z1: LANE_HALF + 0.5 },
+    { x0: CROSS_X - CROSS_HALF - 0.5, x1: CROSS_X + CROSS_HALF + 0.5, z0: -40, z1: 40 },
   ];
-  for (const [x, z, s, k] of parkTrees) tree(ctx, x, z, s, k, rnd);
+  ctx.blocked.push(...roads);
 
-  // Shrine grove.
+  // Gutters along every road edge.
+  for (const s of [1, -1]) {
+    gutterX(ctx, -39, CROSS_X - CROSS_HALF - 0.5, s * (LANE_HALF + 0.25), rnd);
+    gutterX(ctx, CROSS_X + CROSS_HALF + 0.5, 39, s * (LANE_HALF + 0.25), rnd);
+    gutterZ(ctx, -29.5, -LANE_HALF - 0.5, CROSS_X + s * (CROSS_HALF + 0.25), rnd);
+    gutterZ(ctx, LANE_HALF + 0.5, 36, CROSS_X + s * (CROSS_HALF + 0.25), rnd);
+  }
+
+  // --- House lots west of the crossing road: walls, gates, gardens, old houses ---
+  const lots = [
+    [-36, -25],
+    [-25, -13],
+    [-13, 0.4],
+  ];
+  const sideWalls = new Set<string>();
+  for (const side of [1, -1] as const) {
+    for (const [i, [x0, x1]] of lots.entries()) {
+      const w = Math.min(8.2, x1 - x0 - 3.2);
+      const d = 6.2;
+      const hx = (x0 + x1) / 2 + (side > 0 ? 0.6 : -0.4);
+      const hz = side * (WALL_Z + 2.4 + d / 2);
+      const two = (i + (side > 0 ? 0 : 1)) % 2 === 0;
+      minka(ctx, hx, hz, { w, d, rot: side > 0 ? Math.PI : 0, twoStory: two });
+      // Gate lined up with the entrance (the entrance sits at local −x, which flips for south houses).
+      const gateX = hx + (side > 0 ? 1 : -1) * w * 0.22;
+      const wz = side * WALL_Z;
+      blockWall(ctx, x0, wz, gateX - 1.3, wz);
+      blockWall(ctx, gateX + 1.3, wz, x1, wz);
+      gatePost(ctx, gateX - 1.1, wz, i % 2 === 0);
+      gatePost(ctx, gateX + 1.1, wz, i % 2 === 0);
+      for (const bx of [x0, x1]) {
+        const key = `${bx}|${side}`;
+        if (sideWalls.has(key)) continue;
+        sideWalls.add(key);
+        blockWall(ctx, bx, wz, bx, side * (WALL_Z + 4.6));
+      }
+      // Front garden: a cloud-pruned pine, a lantern, a few stones.
+      const gz = side * (WALL_Z + 1.2);
+      const pineX = gateX < hx ? x1 - 1.4 : x0 + 1.4;
+      niwaki(ctx, pineX, gz, 1.1 + rnd() * 0.25, rnd);
+      if (i !== 1) lantern(ctx, (pineX + gateX) / 2, 0, gz + side * 0.3, 0.8);
+      for (let k = 0; k < 3; k++) rock(ctx, pineX + (rnd() - 0.5) * 2.4, gz + side * (rnd() - 0.2) * 0.8, 0.25 + rnd() * 0.2, rnd, false);
+    }
+  }
+
+  // --- North-east corner: little shop with a climbable roof, vending machines ---
+  const shopX = 13.5;
+  const shopZ = -7.6;
+  shop(ctx, shopX, shopZ, { w: 6, d: 6, h: 3.0, wall: "#fffaf2", stripe: ["#3fa37a", "#ffffff"], sign: "おみせ" });
+  const sx = shopX - 3;
+  crate(ctx, sx - 2.0, 0, shopZ + 1.4);
+  crate(ctx, sx - 1.25, 0, shopZ + 0.6);
+  crate(ctx, sx - 1.25, 0.7, shopZ + 0.6);
+  crate(ctx, sx - 0.4, 0, shopZ - 0.2);
+  crate(ctx, sx - 0.4, 0.7, shopZ - 0.2);
+  crate(ctx, sx - 0.4, 1.4, shopZ - 0.2);
+  vendingMachine(ctx, 17.6, -4.0, 0, "#e94b4b");
+  vendingMachine(ctx, 18.65, -4.0, 0, "#3f7fd6");
+  postBox(ctx, 20.2, -3.9);
+  minka(ctx, 28.5, -9.4, { w: 7, d: 6, rot: 0, twoStory: true });
+  blockWall(ctx, 22.5, -WALL_Z, 25.8, -WALL_Z);
+  blockWall(ctx, 29.4, -WALL_Z, 35, -WALL_Z);
+  gatePost(ctx, 26.0, -WALL_Z, true);
+  gatePost(ctx, 29.2, -WALL_Z, true);
+  niwaki(ctx, 33.5, -4.6, 1.2, rnd);
+
+  // --- South-east: park with a hill, and the village shrine ---
+  const hill = { x: 15.5, z: 12, r: 6, top: 1.4 };
+  buildHill(ctx, hill.x, hill.z, hill.r, hill.top);
+  bench(ctx, 11.0, 5.2, 0);
+  bench(ctx, 20.5, 18.5, Math.PI);
+  bench(ctx, 9.6, 15, Math.PI / 2);
+  const flowers = flowerBed(ctx, 21.6, 7.2, 1.5, rnd);
+  ball(ctx, 11.5, 9.5, 0.35, ["#ff6b6b", "#ffd166", "#4ecdc4", "#7aa6ff"]);
+  ball(ctx, 20, 10.5, 0.3, ["#ff9fd2", "#ffffff"]);
   for (const [x, z, s, k] of [
-    [10.5, 21, 1.4, "green"],
-    [21.5, 21.5, 1.3, "sakura"],
-    [22, 12, 1.1, "green"],
-    [10, 12.5, 1.0, "sakura"],
+    [10, 19, 1.1, "sakura"],
+    [22.5, 3.9 + 1.4, 0.8, "sakura"],
+    [21, 20.5, 1.2, "green"],
+    [13.5, 20, 1.0, "sakura"],
+    [9.6, 9.5, 0.9, "green"],
   ] as const)
     tree(ctx, x, z, s, k, rnd);
+  shrine(ctx, 29.5, 11.5, rnd);
+  for (const [x, z, s] of [
+    [25.2, 17.5, 1.5],
+    [34, 16.5, 1.4],
+    [34.5, 8.5, 1.3],
+  ] as const)
+    tree(ctx, x, z, s, "green", rnd);
 
-  // Backyard and coastline trees, scattered around the edge.
-  for (let i = 0; i < 46; i++) {
+  // --- Rice paddies behind the houses ---
+  const north = paddies(ctx, { x0: -36.4, x1: CROSS_X - CROSS_HALF - 0.7, z0: -27.2, z1: -15.6 }, { w: 4.45, d: 5.8 }, inside, rnd);
+  const northE = paddies(ctx, { x0: CROSS_X + CROSS_HALF + 0.7, x1: 36, z0: -27.2, z1: -15.6 }, { w: 4.8, d: 5.8 }, inside, rnd);
+  const south = paddies(ctx, { x0: -34, x1: CROSS_X - CROSS_HALF - 0.7, z0: 16.2, z1: 31 }, { w: 4.75, d: 4.9 }, inside, rnd);
+  const plots = [...north.plots, ...northE.plots, ...south.plots];
+  scarecrow(ctx, -18.6, -21.3, 0.4);
+  scarecrow(ctx, -14, 23.6, -0.3);
+
+  // --- Railway with a level crossing and a small station ---
+  railway(ctx, {
+    z: RAIL_Z,
+    crossX: CROSS_X,
+    landHalf: Math.sqrt(ISLAND_R * ISLAND_R - RAIL_Z * RAIL_Z) - 0.5,
+    platform: { x0: 10.5, x1: 22.5 },
+    onStamp,
+    stamped: progress.stamped,
+  });
+
+  // --- Utility poles and wires everywhere, as in every Japanese town ---
+  utilityPoles(ctx, [
+    [-35, -2.85],
+    [-24, -2.85],
+    [-13, -2.85],
+    [-2, -2.85],
+    [CROSS_X + CROSS_HALF + 0.6, -2.85],
+    [17, -2.85],
+    [27, -2.85],
+    [36, -2.85],
+  ]);
+  utilityPoles(ctx, [
+    [CROSS_X + CROSS_HALF + 0.6, -2.85],
+    [CROSS_X + CROSS_HALF + 0.6, -12],
+    [CROSS_X + CROSS_HALF + 0.6, -21],
+    [CROSS_X + CROSS_HALF + 0.6, -28.6],
+  ]);
+
+  // --- Trees and rocks around the coast ---
+  for (let i = 0; i < 60; i++) {
     const a = rnd() * Math.PI * 2;
-    const r = 18 + rnd() * (ISLAND_R - 20);
+    const r = 24 + rnd() * (ISLAND_R - 25);
     const x = Math.cos(a) * r;
     const z = Math.sin(a) * r;
-    if (isBlocked(ctx, x, z, 1.2)) continue;
-    tree(ctx, x, z, 0.8 + rnd() * 0.6, rnd() < 0.25 ? "sakura" : "green", rnd);
+    if (isBlocked(ctx, x, z, 1.4)) continue;
+    tree(ctx, x, z, 0.8 + rnd() * 0.6, rnd() < 0.2 ? "sakura" : "green", rnd);
   }
   for (let i = 0; i < 30; i++) {
     const a = rnd() * Math.PI * 2;
@@ -110,122 +229,45 @@ export function buildWorld(ctx: GameCtx, onStamp: () => boolean) {
     rock(ctx, Math.cos(a) * r, Math.sin(a) * r, 0.3 + rnd() * 0.9, rnd);
   }
 
-  ctx.inst.flush(scene);
-  plantGrass(ctx, rnd);
+  inst.flush(scene);
+  plantRice(ctx, [...north.rice, ...northE.rice, ...south.rice], rnd);
+  plantGrass(ctx, rnd, flowers, 1100);
+
+  const crates = { x0: sx - 2.5, x1: sx, z0: shopZ - 0.7, z1: shopZ + 1.9 };
+  const surfaceAt = (x: number, z: number, y: number): Surface => {
+    if (y > 0.3) {
+      if (Math.hypot(x - hill.x, z - hill.z) < hill.r) return "grass";
+      if (x > crates.x0 && x < crates.x1 && z > crates.z0 && z < crates.z1) return "wood";
+      return "stone";
+    }
+    if (y < 0.1) for (const p of plots) if (x > p.x0 && x < p.x1 && z > p.z0 && z < p.z1) return "paddy";
+    for (const r of roads) if (x > r.x0 && x < r.x1 && z > r.z0 && z < r.z1) return "asphalt";
+    return "grass";
+  };
 
   return {
-    spawn: new THREE.Vector3(-21, 0.2, 1.5),
+    spawn: new THREE.Vector3(-30, 0, 0.6),
     spawnYaw: -Math.PI / 2,
+    surfaceAt,
     omiyageSpots: [
-      new THREE.Vector3(-6, 3.0, -9.2), // shop roof
+      new THREE.Vector3(shopX, 3.0, shopZ - 0.6), // shop roof
       new THREE.Vector3(hill.x, hill.top, hill.z), // top of the hill
-      new THREE.Vector3(17.8, 1.6, 19.2), // behind the shrine
-      new THREE.Vector3(34, 0, 15), // east beach
-      new THREE.Vector3(-37, 0, -6), // west beach
+      new THREE.Vector3(31.3, 1.6, 15.2), // behind the shrine
+      new THREE.Vector3(-17.2, 0, -21.3), // next to the scarecrow, in the paddy
+      new THREE.Vector3(-25, 1.06, WALL_Z + 3.2), // on top of a garden wall
+      new THREE.Vector3(21.6, 0.9, RAIL_Z + 2.65), // end of the station platform
     ],
     cats: [
-      { x: -15, z: 13, r: 5 },
-      { x: -5, z: 1, r: 3.5 },
-      { x: 14, z: 15, r: 2, y: 1.6 },
+      { x: -18, z: 0, r: 3 },
+      { x: 15, z: 6.5, r: 3 },
+      { x: 28, z: 10, r: 1.5, y: 1.6 },
+      { x: -25, z: WALL_Z + 1.4, r: 0, y: 1.07, perch: true },
+      { x: -13, z: -WALL_Z - 2.2, r: 0, y: 1.07, perch: true },
     ],
-    pigeons: { x: -12, z: 11, r: 5 },
-    butterflies: [new THREE.Vector3(-13.5, 0, 13.5), new THREE.Vector3(-24, 0, 8), new THREE.Vector3(14, 0, 22)],
+    pigeons: { x: 15, z: 7.5, r: 4 },
+    egrets: { x: -20, z: -21, r: 9 },
+    butterflies: [new THREE.Vector3(21.6, 0, 7.2), new THREE.Vector3(-30, 0, 5), new THREE.Vector3(-8, 0, -22), new THREE.Vector3(14, 0, 18)],
   };
-}
-
-export function isBlocked(ctx: GameCtx, x: number, z: number, pad = 0) {
-  for (const b of ctx.blocked) if (x > b.x0 - pad && x < b.x1 + pad && z > b.z0 - pad && z < b.z1 + pad) return true;
-  return false;
-}
-
-function buildGround(ctx: GameCtx) {
-  // Island profile: flat grass, a gentle beach, then a drop under the water.
-  const pts: THREE.Vector2[] = [];
-  for (let r = 0; r <= ISLAND_R; r += 2) pts.push(new THREE.Vector2(r, 0));
-  pts.push(new THREE.Vector2(ISLAND_R + 1.5, -0.04));
-  pts.push(new THREE.Vector2(ISLAND_R + 3, -0.1));
-  pts.push(new THREE.Vector2(ISLAND_R + 4.5, -0.3));
-  pts.push(new THREE.Vector2(ISLAND_R + 6, -0.8));
-  pts.push(new THREE.Vector2(ISLAND_R + 8, -2.5));
-  // LatheGeometry wants the profile from bottom to top for outward-facing normals.
-  pts.reverse();
-  const g = new THREE.LatheGeometry(pts, 96);
-  const p = g.attributes.position;
-  const colors = new Float32Array(p.count * 3);
-  const grassA = new THREE.Color("#a6d97a");
-  const grassB = new THREE.Color("#8fcc68");
-  const sand = new THREE.Color("#f4e3b5");
-  const wet = new THREE.Color("#d9c08f");
-  const c = new THREE.Color();
-  for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i);
-    const z = p.getZ(i);
-    const r = Math.hypot(x, z);
-    const n = Math.sin(x * 0.21 + Math.sin(z * 0.13) * 2) * Math.cos(z * 0.17 + Math.sin(x * 0.09) * 2);
-    c.copy(grassA).lerp(grassB, 0.5 + 0.5 * n);
-    if (r > ISLAND_R - 0.5) c.copy(sand);
-    if (r > ISLAND_R + 4) c.copy(wet);
-    colors.set([c.r, c.g, c.b], i * 3);
-  }
-  g.setAttribute("color", new THREE.BufferAttribute(colors, 3));
-  const ground = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }));
-  ground.receiveShadow = true;
-  ctx.scene.add(ground);
-  ctx.physics.cylinder(0, -1, 0, 1, BOUNDS_R + 1);
-}
-
-function buildWater(ctx: GameCtx) {
-  const water = new THREE.Mesh(
-    new THREE.CircleGeometry(600, 64),
-    new THREE.MeshStandardMaterial({ color: "#5cc6dc", roughness: 0.2, metalness: 0, transparent: true, opacity: 0.88 }),
-  );
-  water.rotation.x = -Math.PI / 2;
-  water.position.y = -0.35;
-  ctx.scene.add(water);
-
-  // Foam line that breathes in and out along the shore.
-  const foam = new THREE.Mesh(
-    new THREE.RingGeometry(ISLAND_R + 4.2, ISLAND_R + 5.0, 96),
-    new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0.7 }),
-  );
-  foam.rotation.x = -Math.PI / 2;
-  foam.position.y = -0.3;
-  ctx.scene.add(foam);
-  ctx.updaters.push((_dt, t) => {
-    const s = 1 + Math.sin(t * 0.9) * 0.012;
-    foam.scale.set(s, s, 1);
-    (foam.material as THREE.MeshBasicMaterial).opacity = 0.45 + Math.sin(t * 0.9 + 1) * 0.25;
-  });
-}
-
-function buildClouds(ctx: GameCtx, rnd: () => number) {
-  const m = new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 1, emissive: "#ffffff", emissiveIntensity: 0.35, fog: false });
-  const parts: THREE.BufferGeometry[] = [];
-  for (let i = 0; i < 5; i++) {
-    const s = new THREE.IcosahedronGeometry(1, 2);
-    s.scale(1.6 - Math.abs(i - 2) * 0.3, 1.0 - Math.abs(i - 2) * 0.15, 1.1);
-    s.translate((i - 2) * 1.4, Math.abs(i - 2) * -0.2, (rnd() - 0.5) * 0.6);
-    parts.push(s);
-  }
-  const cloudGeo = mergeGeometries(parts)!;
-  const clouds: THREE.Mesh[] = [];
-  for (let i = 0; i < 14; i++) {
-    const c = new THREE.Mesh(cloudGeo, m);
-    const a = rnd() * Math.PI * 2;
-    const r = 110 + rnd() * 120;
-    c.position.set(Math.cos(a) * r, 35 + rnd() * 35, Math.sin(a) * r);
-    c.scale.setScalar(4 + rnd() * 5);
-    c.rotation.y = rnd() * Math.PI;
-    c.userData.dynamic = true;
-    ctx.scene.add(c);
-    clouds.push(c);
-  }
-  ctx.updaters.push((dt) => {
-    for (const c of clouds) {
-      c.position.x += dt * 1.2;
-      if (c.position.x > 260) c.position.x = -260;
-    }
-  });
 }
 
 function buildHill(ctx: GameCtx, x: number, z: number, r: number, top: number) {
@@ -249,108 +291,17 @@ function buildHill(ctx: GameCtx, x: number, z: number, r: number, top: number) {
   ctx.physics.ball(x, cy, z, r);
 }
 
-function flowerBed(ctx: GameCtx, x: number, z: number, r: number, rnd: () => number) {
+function flowerBed(ctx: GameCtx, x: number, z: number, r: number, rnd: () => number): FlowerSpot[] {
   part(ctx.scene, geo.torus(r, 0.12), mat("#cfc7bb"), x, 0.05, z, { rx: Math.PI / 2 });
   part(ctx.scene, new THREE.CircleGeometry(r, 32), mat("#9a7458", { rough: 1 }), x, 0.03, z, { rx: -Math.PI / 2, shadow: false });
   ctx.physics.cylinder(x, 0.08, z, 0.08, r + 0.1);
   ctx.blocked.push({ x0: x - r - 0.2, x1: x + r + 0.2, z0: z - r - 0.2, z1: z + r + 0.2 });
   const cols = ["#ff6b8b", "#ffd166", "#ffffff", "#c79bff", "#ff9f5a"];
-  for (let i = 0; i < 90; i++) {
+  const out: FlowerSpot[] = [];
+  for (let i = 0; i < 80; i++) {
     const a = rnd() * Math.PI * 2;
     const rr = Math.sqrt(rnd()) * (r - 0.15);
-    flowers.push({ x: x + Math.cos(a) * rr, z: z + Math.sin(a) * rr, y: 0.12, color: cols[Math.floor(rnd() * cols.length)], s: 1.2 });
+    out.push({ x: x + Math.cos(a) * rr, z: z + Math.sin(a) * rr, y: 0.12, color: cols[Math.floor(rnd() * cols.length)], s: 1.2 });
   }
-}
-
-const flowers: { x: number; z: number; y: number; color: string; s: number }[] = [];
-
-/** Grass tufts and flowers that sway in the wind (done in the vertex shader, so it's free). */
-function plantGrass(ctx: GameCtx, rnd: () => number) {
-  const uTime = { value: 0 };
-  ctx.updaters.push((_dt, t) => (uTime.value = t));
-  const sway = (m: THREE.Material) => {
-    m.onBeforeCompile = (shader) => {
-      shader.uniforms.uTime = uTime;
-      shader.vertexShader = shader.vertexShader
-        .replace("#include <common>", "#include <common>\nuniform float uTime;")
-        .replace(
-          "#include <begin_vertex>",
-          `#include <begin_vertex>
-          vec2 wp = instanceMatrix[3].xz;
-          float w = sin(uTime * 1.8 + wp.x * 0.35 + wp.y * 0.25) * 0.5 + sin(uTime * 3.1 + wp.x) * 0.15;
-          transformed.x += w * position.y * 0.6;
-          transformed.z += w * position.y * 0.3;`,
-        );
-    };
-    return m;
-  };
-
-  const blades: THREE.BufferGeometry[] = [];
-  for (let i = 0; i < 3; i++) {
-    const b = new THREE.ConeGeometry(0.035, 0.32, 4, 1);
-    b.translate(0, 0.16, 0);
-    b.rotateZ((i - 1) * 0.35);
-    b.rotateY(i * 2.1);
-    blades.push(b);
-  }
-  const tuftGeo = mergeGeometries(blades)!;
-  const spots: { x: number; z: number; y: number }[] = [];
-  let tries = 0;
-  while (spots.length < 1600 && tries < 8000) {
-    tries++;
-    const a = rnd() * Math.PI * 2;
-    const r = Math.sqrt(rnd()) * (ISLAND_R - 1);
-    const x = Math.cos(a) * r;
-    const z = Math.sin(a) * r;
-    if (isBlocked(ctx, x, z)) continue;
-    spots.push({ x, z, y: ctx.physics.groundY(x, z, 3) });
-  }
-  const tufts = new THREE.InstancedMesh(tuftGeo, sway(new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 1 })), spots.length);
-  const greens = ["#86c75f", "#9bd46f", "#78bb55", "#a9dc7c"].map((c) => new THREE.Color(c));
-  const d = new THREE.Object3D();
-  spots.forEach((s, i) => {
-    d.position.set(s.x, s.y, s.z);
-    d.rotation.set(0, rnd() * 6, 0);
-    d.scale.setScalar(0.7 + rnd() * 0.8);
-    d.updateMatrix();
-    tufts.setMatrixAt(i, d.matrix);
-    tufts.setColorAt(i, greens[Math.floor(rnd() * greens.length)]);
-  });
-  tufts.receiveShadow = true;
-  ctx.scene.add(tufts);
-
-  // Wild flowers scattered on the grass, plus the flower bed.
-  const wild = ["#ffffff", "#ffd166", "#ff9fc0", "#c9b6ff"];
-  for (let i = 0; i < 260; i++) {
-    const a = rnd() * Math.PI * 2;
-    const r = Math.sqrt(rnd()) * (ISLAND_R - 1);
-    const x = Math.cos(a) * r;
-    const z = Math.sin(a) * r;
-    if (isBlocked(ctx, x, z)) continue;
-    flowers.push({ x, z, y: ctx.physics.groundY(x, z, 3), color: wild[Math.floor(rnd() * wild.length)], s: 0.8 + rnd() * 0.5 });
-  }
-  const stemGeo = new THREE.CylinderGeometry(0.012, 0.012, 0.26, 4).translate(0, 0.13, 0);
-  const headGeo = new THREE.CylinderGeometry(0.065, 0.04, 0.025, 7).translate(0, 0.27, 0);
-  const stems = new THREE.InstancedMesh(stemGeo, sway(new THREE.MeshStandardMaterial({ color: "#6fb24f", roughness: 1 })), flowers.length);
-  const heads = new THREE.InstancedMesh(headGeo, sway(new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 0.8 })), flowers.length);
-  const centers = new THREE.InstancedMesh(
-    new THREE.IcosahedronGeometry(0.026, 0).translate(0, 0.29, 0),
-    sway(new THREE.MeshStandardMaterial({ color: "#ffc93c", roughness: 0.8 })),
-    flowers.length,
-  );
-  const col = new THREE.Color();
-  flowers.forEach((f, i) => {
-    d.position.set(f.x, f.y, f.z);
-    d.rotation.set(0, rnd() * 6, 0);
-    d.scale.setScalar(f.s);
-    d.updateMatrix();
-    stems.setMatrixAt(i, d.matrix);
-    heads.setMatrixAt(i, d.matrix);
-    centers.setMatrixAt(i, d.matrix);
-    heads.setColorAt(i, col.set(f.color));
-  });
-  for (const m of [stems, heads, centers]) {
-    m.receiveShadow = true;
-    ctx.scene.add(m);
-  }
+  return out;
 }

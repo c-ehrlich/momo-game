@@ -33,7 +33,7 @@ Islands are cozy miniatures of personal places, not accurate maps. Each island i
 
 - No reading required. Icons and pictures carry meaning. Short hiragana/katakana labels only (place names, item names, ありがとう！). No dialogue.
 - Big touch targets. Left thumb: floating joystick. Right side: jump button, plus a context action button that appears with an icon when something is usable.
-- No fail states, no timers, nothing scary, autosave (todo).
+- No fail states, no timers, nothing scary, autosave.
 
 ## Privacy
 
@@ -41,12 +41,12 @@ The repo is private. If a public web build is ever shared, leave her real house 
 
 ## Current state
 
-The prototype is a generic sandbox neighborhood for tuning the feel: street, houses, a shop with a climbable roof, a park with a hill, a shrine, and a station with a stamp. It has 5 omiyage boxes, cats, pigeons, butterflies, balls and vending machines. No real places yet.
+The prototype is a rural Shiga-style neighborhood for tuning the feel (generic, not her real street): a narrow lane lined with concrete block walls, old tiled-roof houses with pruned pines, utility poles and gutters, a wider road crossing it, rice paddies behind the houses with egrets and scarecrows, mountains on the horizon, and a little railway with a level crossing, a two-car train and a station with a stamp. There is also a shop with a climbable roof, a park with a hill, a shrine, cats, pigeons, butterflies, balls, benches to sit on and vending machines. 6 omiyage boxes. Progress is saved in the browser.
 
 ## Next steps (rough order)
 
 1. Tune the feel on a real iPad.
-2. Save progress (localStorage) and the avatar maker.
+2. The avatar maker.
 3. Konan island with the grandparents' house and omiyage delivery.
 4. Kansai Airport and flying between islands.
 5. Bangkok.

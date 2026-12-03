@@ -4,14 +4,14 @@ Cozy 3D exploration game for iPad and web. Read `DESIGN.md` first: it covers the
 
 ## Stack
 
-- Vite + TypeScript, Three.js for rendering, Rapier (`@dimforge/rapier3d-compat`) for physics and the character controller.
+- Vite + TypeScript, Three.js for rendering, Rapier (`@dimforge/rapier3d-compat`) for physics.
 - No engine or editor: everything, including models, is built in code from primitives (`src/engine/kit.ts`). Keep it that way unless real assets (.glb) are clearly better for something.
 - All sounds are synthesized in `src/engine/audio.ts`. There are no audio files yet.
 
 ## Layout
 
 - `src/engine/`: reusable pieces (renderer, input, follow camera, physics wrapper, particles, model kit, static batching).
-- `src/game/`: the game (player controller, avatar, props, world layout, critters, pickups). `context.ts` holds the shared `GameCtx`.
+- `src/game/`: the game. `world.ts` lays out the island and calls builders in `scenery.ts` (ground, water, mountains, grass), `japan.ts` (houses, block walls, pines, gutters, paddies), `railway.ts` (track, crossing, train, station) and `props.ts`. Also `player.ts`, `avatar.ts`, `critters.ts`, `pickups.ts`, `save.ts`. `context.ts` holds the shared `GameCtx`.
 - `src/ui/hud.ts`: DOM overlay (buttons, counters, toasts, stamp, title screen).
 
 ## Conventions
@@ -20,14 +20,18 @@ Cozy 3D exploration game for iPad and web. Read `DESIGN.md` first: it covers the
 - Static world geometry is merged per material by `bakeStatic()` after `buildWorld()`. Anything that moves must set `userData.dynamic = true` or be added after baking.
 - Repeated props (trees, rocks, grass, flowers) use `Instancer` or `InstancedMesh`.
 - UI text is short hiragana/katakana only. No sentences.
-- Keep iPad performance in mind: check draw calls and triangle counts with `?debug`.
+- Keep iPad performance in mind: check draw calls and triangle counts with `?debug`. Use `geo.box` instead of `geo.rbox` for thin trim and anything repeated hundreds of times (a rounded box is ~300 triangles).
+
+## Player controller
+
+`player.ts` uses a floating capsule, not Rapier's autostep. The capsule hovers `STEP` (0.4 m) above her feet, and downward rays at 5 points find the ground, so curbs, stairs, slopes and paddy ridges are walked over without jumping. The KCC only slides the capsule along walls. Velocity is replaced by the actual movement only when something blocked her, so she never speeds up or slows down on seams. Her visual height is eased so steps don't jerk. `update()` ignores frames with `dt <= 0`; `main.ts` clamps dt to [0, 1/30] because `THREE.Timer` can report a negative first delta, and one NaN frame used to hide her whole upper body for good.
 
 ## Commands
 
 - `npm run dev`: dev server on the LAN (open `http://<mac-ip>:5173` on the iPad, same Wi-Fi).
 - `npm run typecheck`, `npm run build`.
-- `?debug` in the URL shows fps, draw calls and triangles. `window.__game` exposes the player, camera and so on for console poking and automated checks.
+- `?debug` in the URL shows fps, draw calls and triangles. `?reset` clears saved progress (localStorage key `momo.save.v1`). `window.__game` exposes the player, camera and so on for console poking and automated checks.
 
 ## Verifying changes
 
-Run the game in a headless browser (Playwright) and look at screenshots. Headless Chromium renders at only about 8–30 fps, which makes time-based input scripts unreliable. Teleport with `__game.player.body.setTranslation(...)` instead of walking long distances. WebKit with the iPad device preset is the closest match to the real target.
+Run the game in a headless browser (Playwright) and look at screenshots. Headless Chromium renders at only about 8–30 fps, which makes time-based input scripts unreliable. Chromium with `--use-angle=metal --enable-gpu --ignore-gpu-blocklist` uses the real GPU and runs at full frame rate. Teleport with `__game.player.teleport(x, y, z)` instead of walking long distances. WebKit with the iPad device preset is the closest match to the real target.

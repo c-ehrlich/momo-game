@@ -40,4 +40,8 @@ export interface GameCtx {
   /** Feet position of the player, updated every frame. */
   playerPos: THREE.Vector3;
   playerVel: THREE.Vector3;
+  /** Set once the player exists. */
+  movePlayer?: (x: number, y: number, z: number) => void;
+  sitPlayer?: (seat: THREE.Vector3, yaw: number) => void;
+  isSeated?: () => boolean;
 }

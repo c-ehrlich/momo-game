@@ -33,6 +33,8 @@ function cached<T extends THREE.BufferGeometry>(key: string, make: () => T): T {
 export const geo = {
   rbox: (w: number, h: number, d: number, r = 0.08) =>
     cached(`rbox${w},${h},${d},${r}`, () => new RoundedBoxGeometry(w, h, d, 2, Math.min(r, w / 2, h / 2, d / 2) * 0.999)),
+  /** Plain box (12 triangles) for thin trim and repeated small parts where rounding isn't visible. */
+  box: (w: number, h: number, d: number) => cached(`box${w},${h},${d}`, () => new THREE.BoxGeometry(w, h, d)),
   sphere: (r: number, w = 20, h = 14) => cached(`sph${r},${w},${h}`, () => new THREE.SphereGeometry(r, w, h)),
   cyl: (rt: number, rb: number, h: number, seg = 16) => cached(`cyl${rt},${rb},${h},${seg}`, () => new THREE.CylinderGeometry(rt, rb, h, seg)),
   capsule: (r: number, len: number) => cached(`cap${r},${len}`, () => new THREE.CapsuleGeometry(r, len, 4, 12)),
@@ -154,8 +156,10 @@ export function seeded(seed: number) {
   };
 }
 
+/** Frame-rate independent ease toward `target`. Never returns NaN: a bad value snaps to the target. */
 export function damp(current: number, target: number, rate: number, dt: number) {
-  return current + (target - current) * (1 - Math.exp(-rate * dt));
+  const v = current + (target - current) * (1 - Math.exp(-rate * Math.max(dt, 0)));
+  return Number.isFinite(v) ? v : Number.isFinite(target) ? target : 0;
 }
 
 /**

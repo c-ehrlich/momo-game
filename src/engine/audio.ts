@@ -1,3 +1,5 @@
+export type Surface = "grass" | "asphalt" | "stone" | "wood" | "paddy";
+
 type ToneOpts = {
   type?: OscillatorType;
   vol?: number;
@@ -76,8 +78,48 @@ export class Sfx {
     src.stop(t + dur + 0.05);
   }
 
-  step(alt: boolean) {
-    this.noise(0.06, { vol: 0.09, freq: alt ? 1900 : 1500, q: 1.4 });
+  step(alt: boolean, surface: Surface = "grass") {
+    switch (surface) {
+      case "asphalt":
+        this.noise(0.05, { vol: 0.1, freq: alt ? 2600 : 2200, q: 2 });
+        break;
+      case "stone":
+        this.noise(0.04, { vol: 0.09, freq: alt ? 3200 : 2800, q: 3 });
+        this.tone(alt ? 900 : 820, 0.04, { vol: 0.02 });
+        break;
+      case "wood":
+        this.tone(alt ? 260 : 230, 0.07, { vol: 0.08, type: "triangle" });
+        break;
+      case "paddy":
+        this.splash(0.5);
+        break;
+      default:
+        this.noise(0.08, { vol: 0.08, freq: alt ? 1100 : 900, q: 0.8, filter: "lowpass" });
+    }
+  }
+  splash(strength = 1) {
+    this.noise(0.18, { vol: 0.12 * strength, freq: 1400, q: 0.7, slideTo: 600 });
+    this.tone(500 + Math.random() * 300, 0.08, { vol: 0.03 * strength, slideTo: 1200 });
+  }
+  /** Level crossing bell: カンカン. */
+  crossingBell(alt: boolean, vol: number) {
+    const f = alt ? 760 : 680;
+    this.tone(f, 0.3, { type: "square", vol: 0.05 * vol, attack: 0.002 });
+    this.tone(f * 2.01, 0.2, { vol: 0.03 * vol, attack: 0.002 });
+  }
+  /** Wheels over rail joints: ガタンゴトン. */
+  trainThump(vol: number) {
+    for (const [i, d] of [0, 0.13, 0.62, 0.75].entries()) {
+      this.noise(0.09, { vol: 0.16 * vol, freq: i < 2 ? 260 : 200, filter: "lowpass", delay: d });
+    }
+  }
+  /** Station arrival chime. */
+  chime() {
+    this.tone(1046, 0.5, { vol: 0.1, type: "triangle" });
+    this.tone(784, 0.8, { vol: 0.1, type: "triangle", delay: 0.4 });
+  }
+  sit() {
+    this.tone(330, 0.08, { vol: 0.08, slideTo: 260, type: "triangle" });
   }
   jump() {
     this.tone(380, 0.14, { type: "triangle", vol: 0.12, slideTo: 760 });

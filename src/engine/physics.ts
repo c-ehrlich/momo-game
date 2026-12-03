@@ -50,6 +50,16 @@ export class Physics {
     return hit ? hit.timeOfImpact : null;
   }
 
+  /** Y of the first static surface straight below (x, fromY, z) within maxDist, or null. */
+  castDown(x: number, fromY: number, z: number, maxDist: number): number | null {
+    this.ray.origin = { x, y: fromY, z };
+    this.ray.dir = { x: 0, y: -1, z: 0 };
+    const hit = this.world.castRay(this.ray, maxDist, true, undefined, undefined, undefined, undefined, (c) =>
+      Boolean(c.parent()?.isFixed()),
+    );
+    return hit ? fromY - hit.timeOfImpact : null;
+  }
+
   /** Height of the walkable static surface below (x, z), searching down from `fromY`. */
   groundY(x: number, z: number, fromY = 12): number {
     this.ray.origin = { x, y: fromY, z };

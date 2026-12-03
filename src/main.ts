@@ -13,8 +13,9 @@ import type { GameCtx, Interactable } from "./game/context";
 import { buildWorld, BOUNDS_R } from "./game/world";
 import { Player } from "./game/player";
 import { DEFAULT_AVATAR } from "./game/avatar";
-import { Cat, PigeonFlock, Butterflies } from "./game/critters";
+import { Cat, PigeonFlock, Butterflies, EGRET } from "./game/critters";
 import { Pickup, OMIYAGE } from "./game/pickups";
+import { loadSave, writeSave, maybeReset } from "./game/save";
 
 async function main() {
   await RAPIER.init();
@@ -51,35 +52,50 @@ async function main() {
     playerVel: new THREE.Vector3(),
   };
 
-  // --- Progress (in memory for now) ---
-  let gifts = 0;
-  let stamps = 0;
+  // --- Progress, saved in the browser ---
+  maybeReset();
+  const save = loadSave();
+  const STAMP_ID = "konan-station";
   const STAMP_TOTAL = 1;
+  const counts = () => [save.gifts.length, giftTotal, save.stamps.length, STAMP_TOTAL] as const;
+  let giftTotal = 0;
   const onStamp = () => {
-    stamps++;
-    hud.stamp("スタート", "えき");
-    setTimeout(() => hud.setCounts(gifts, OMIYAGE.length, stamps, STAMP_TOTAL, "stamp"), 800);
+    if (save.stamps.includes(STAMP_ID)) return false;
+    save.stamps.push(STAMP_ID);
+    writeSave(save);
+    hud.stamp("こなん", "えき");
+    setTimeout(() => hud.setCounts(...counts(), "stamp"), 800);
     return true;
   };
 
-  const world = buildWorld(ctx, onStamp);
+  const world = buildWorld(ctx, { stamped: save.stamps.includes(STAMP_ID) }, onStamp);
   const baked = bakeStatic(scene);
   console.info(`static batching: ${baked.before} meshes -> ${baked.after}`);
-  hud.setCounts(0, OMIYAGE.length, 0, STAMP_TOTAL);
+  giftTotal = world.omiyageSpots.length;
 
-  const pickups = world.omiyageSpots.map(
-    (pos, i) =>
+  const pickups: Pickup[] = [];
+  world.omiyageSpots.forEach((pos, i) => {
+    const id = `gift-${i}`;
+    if (save.gifts.includes(id)) return;
+    pickups.push(
       new Pickup(ctx, pos, OMIYAGE[i % OMIYAGE.length], (p) => {
-        gifts++;
-        hud.setCounts(gifts, OMIYAGE.length, stamps, STAMP_TOTAL, "gift");
+        if (!save.gifts.includes(id)) save.gifts.push(id);
+        writeSave(save);
+        hud.setCounts(...counts(), "gift");
         hud.toast("おみやげ ゲット！", p.info.name);
       }),
-  );
+    );
+  });
+  hud.setCounts(...counts());
   const cats = world.cats.map((home, i) => new Cat(ctx, home, i));
   const pigeons = new PigeonFlock(ctx, world.pigeons, 9);
+  const egrets = new PigeonFlock(ctx, world.egrets, 7, EGRET);
   const butterflies = new Butterflies(ctx, world.butterflies);
 
-  const player = new Player(physics, scene, DEFAULT_AVATAR, world.spawn, fx, sfx);
+  const player = new Player(physics, scene, DEFAULT_AVATAR, world.spawn, fx, sfx, world.surfaceAt);
+  ctx.movePlayer = (x, y, z) => player.teleport(x, y, z);
+  ctx.sitPlayer = (seat, yaw) => player.sit(seat, yaw);
+  ctx.isSeated = () => player.seated;
   const cam = new FollowCamera(camera);
   cam.yaw = world.spawnYaw;
   player.yaw = Math.PI / 2;
@@ -118,7 +134,13 @@ async function main() {
   let frames = 0;
   const tick = (now: number) => {
     timer.update(now);
-    const dt = Math.min(timer.getDelta(), 1 / 30);
+    // Clamp: the first delta can be negative (Timer starts after the rAF timestamp), and a long
+    // pause (tab in background) shouldn't launch her across the map.
+    const dt = THREE.MathUtils.clamp(timer.getDelta(), 0, 1 / 30);
+    if (dt === 0) {
+      requestAnimationFrame(tick);
+      return;
+    }
     const t = timer.getElapsed();
     const presses = input.consume();
 
@@ -137,6 +159,7 @@ async function main() {
     }
     for (const c of cats) c.update(dt, t);
     pigeons.update(dt, t);
+    egrets.update(dt, t);
     butterflies.update(t);
     for (const p of pickups) p.update(dt, t);
     for (const u of ctx.updaters) u(dt, t);
@@ -146,9 +169,9 @@ async function main() {
     if (presses.action && it) it.act();
 
     if (!started) cam.yaw += dt * 0.08; // gentle idle orbit behind the title screen
-    cam.update(dt, t, player.pos, player.vel, input.look, castCam);
+    cam.update(dt, t, player.visualPos, player.vel, input.look, castCam);
     input.endFrame();
-    follow(player.pos);
+    follow(player.visualPos);
     fx.dust.update(dt);
     fx.sparkle.update(dt);
     fx.hearts.update(dt);
@@ -167,7 +190,7 @@ async function main() {
   requestAnimationFrame(tick);
 
   // Handy for debugging from the console and for automated checks.
-  Object.assign(window, { __game: { player, cam, input, hud, ctx, renderer, cats, pickups, progress: () => ({ gifts, stamps }) } });
+  Object.assign(window, { __game: { player, cam, input, hud, ctx, renderer, cats, pickups, progress: () => ({ gifts: save.gifts.length, stamps: save.stamps.length }) } });
 }
 
 void main();

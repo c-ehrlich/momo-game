@@ -2,6 +2,8 @@ import * as THREE from "three";
 import { RAPIER } from "../engine/physics";
 import { geo, mat, part, group, m4, textTexture } from "../engine/kit";
 import type { GameCtx } from "./context";
+import { hazardStripes } from "../engine/textures";
+import { lantern } from "./japan";
 
 /** Register a footprint (local w×d, rotated by multiples of 90°) so grass isn't planted there. */
 function block(ctx: GameCtx, x: number, z: number, w: number, d: number, rot: number, pad = 0.4) {
@@ -25,49 +27,6 @@ function gableRoof(w: number, d: number, h: number) {
     g.translate(0, 0, -d / 2);
     roofCache.set(key, g);
   }
-  return g;
-}
-
-function windowAt(parent: THREE.Object3D, x: number, y: number, z: number, ry = 0, w = 0.8, h = 0.8) {
-  const g = group(parent, x, y, z, ry);
-  part(g, geo.rbox(w + 0.18, h + 0.18, 0.1, 0.05), mat("#ffffff"), 0, 0, 0);
-  part(g, geo.rbox(w, h, 0.12, 0.04), mat("#a9d8ec", { rough: 0.25, emissive: "#bfe6ff", emissiveIntensity: 0.25 }), 0, 0, 0.01);
-  part(g, geo.rbox(0.05, h, 0.14, 0.02), mat("#ffffff"), 0, 0, 0.01);
-  part(g, geo.rbox(w + 0.3, 0.08, 0.22, 0.03), mat("#ffffff"), 0, -h / 2 - 0.12, 0.06);
-}
-
-export function house(
-  ctx: GameCtx,
-  x: number,
-  z: number,
-  o: { w: number; d: number; h: number; rot: number; wall: string; roof: string; door?: string },
-) {
-  const { w, d, h, rot } = o;
-  const g = group(ctx.scene, x, 0, z, rot);
-  part(g, geo.rbox(w, h, d, 0.14), mat(o.wall), 0, h / 2, 0);
-  part(g, geo.rbox(w + 0.12, 0.35, d + 0.12, 0.06), mat("#c2b2a2"), 0, 0.17, 0);
-  const roofH = Math.min(w, d) * 0.3 + 0.5;
-  part(g, gableRoof(w + 0.7, d + 0.6, roofH), mat(o.roof, { rough: 0.6 }), 0, h - 0.05, 0);
-
-  const fz = d / 2 + 0.02;
-  const twoStory = h > 4.5;
-  // Door with a little canopy and doorstep.
-  part(g, geo.rbox(0.95, 1.85, 0.12, 0.05), mat(o.door ?? "#b98552"), w * 0.22, 1.1, fz);
-  part(g, geo.sphere(0.05, 8, 6), mat("#f6d26b", { rough: 0.3 }), w * 0.22 + 0.3, 1.05, fz + 0.08);
-  part(g, geo.rbox(1.4, 0.08, 0.6, 0.03), mat(o.roof), w * 0.22, 2.2, fz + 0.28);
-  part(g, geo.rbox(1.3, 0.12, 0.55, 0.04), mat("#d8cfc2"), w * 0.22, 0.06, fz + 0.3);
-  windowAt(g, -w * 0.24, 1.45, fz);
-  if (twoStory) {
-    windowAt(g, -w * 0.24, h - 1.2, fz);
-    windowAt(g, w * 0.22, h - 1.2, fz);
-    // Balcony.
-    part(g, geo.rbox(w * 0.7, 0.1, 0.7, 0.04), mat("#ffffff"), 0, h - 2.0, fz + 0.35);
-    part(g, geo.rbox(w * 0.7, 0.5, 0.06, 0.03), mat("#ffffff"), 0, h - 1.75, fz + 0.68);
-  }
-  for (const side of [1, -1]) windowAt(g, side * (w / 2 + 0.02), twoStory ? h - 1.2 : 1.5, 0, (side * Math.PI) / 2);
-
-  ctx.physics.box(x, h / 2, z, w / 2, h / 2, d / 2, rot);
-  block(ctx, x, z, w, d, rot);
   return g;
 }
 
@@ -121,13 +80,24 @@ export function crate(ctx: GameCtx, x: number, y: number, z: number, s = 0.7, ro
   ctx.physics.box(x, y + s / 2, z, s / 2, s / 2, s / 2, rot);
 }
 
-export function bench(ctx: GameCtx, x: number, z: number, rot: number) {
-  const g = group(ctx.scene, x, 0, z, rot);
+export function bench(ctx: GameCtx, x: number, z: number, rot: number, y = 0) {
+  const g = group(ctx.scene, x, y, z, rot);
   const wood = mat("#c98a55");
   part(g, geo.rbox(1.7, 0.08, 0.5, 0.03), wood, 0, 0.45, 0);
   part(g, geo.rbox(1.7, 0.3, 0.06, 0.03), wood, 0, 0.75, -0.22, { rx: -0.15 });
   for (const s of [-0.7, 0.7]) part(g, geo.rbox(0.08, 0.45, 0.45, 0.02), mat("#5d6470"), s, 0.22, 0);
-  ctx.physics.box(x, 0.25, z, 0.85, 0.25, 0.25, rot);
+  ctx.physics.box(x, y + 0.25, z, 0.85, 0.25, 0.25, rot);
+  const fwd = new THREE.Vector3(Math.sin(rot), 0, Math.cos(rot));
+  const at = new THREE.Vector3(x, y, z).addScaledVector(fwd, 0.6);
+  const seat = new THREE.Vector3(x, y + 0.47, z).addScaledVector(fwd, 0.04);
+  ctx.interactables.push({
+    pos: () => at,
+    radius: 1.1,
+    icon: "🪑",
+    label: "すわる",
+    enabled: () => !ctx.isSeated?.(),
+    act: () => ctx.sitPlayer?.(seat, rot),
+  });
 }
 
 export function lamp(ctx: GameCtx, x: number, z: number) {
@@ -147,32 +117,48 @@ export function postBox(ctx: GameCtx, x: number, z: number) {
   ctx.physics.cylinder(x, 0.65, z, 0.65, 0.3);
 }
 
-export function utilityPoles(ctx: GameCtx, xs: number[], z: number) {
+export function utilityPoles(ctx: GameCtx, points: [number, number][]) {
   const concrete = mat("#c4bdb3");
+  const guardGeo = new THREE.CylinderGeometry(0.19, 0.19, 1.6, 14, 1, true);
+  const uv = guardGeo.attributes.uv;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 3, uv.getY(i) * 3);
+  const guardMat = new THREE.MeshStandardMaterial({ map: hazardStripes(), roughness: 0.6 });
   const tops: THREE.Vector3[][] = [];
-  for (const x of xs) {
-    const g = group(ctx.scene, x, 0, z);
+  points.forEach(([x, z], i) => {
+    const [nx, nz] = points[Math.min(i + 1, points.length - 1)];
+    const [px, pz] = points[Math.max(i - 1, 0)];
+    const ang = Math.atan2(nz - pz, nx - px); // direction the wires run
+    const g = group(ctx.scene, x, 0, z, -ang);
     part(g, geo.cyl(0.12, 0.16, 7.5, 10), concrete, 0, 3.75, 0);
-    part(g, geo.rbox(1.5, 0.1, 0.12, 0.03), concrete, 0, 6.8, 0);
-    if (Math.abs(x) % 20 < 1) part(g, geo.cyl(0.22, 0.22, 0.6, 12), mat("#9aa3ad"), 0.35, 6.2, 0);
-    ctx.physics.cylinder(x, 3.75, z, 3.75, 0.16);
-    tops.push([new THREE.Vector3(x - 0.65, 6.86, z), new THREE.Vector3(x, 7.5, z), new THREE.Vector3(x + 0.65, 6.86, z)]);
-  }
+    part(g, geo.rbox(0.12, 0.1, 1.5, 0.03), concrete, 0, 6.8, 0);
+    part(g, geo.rbox(0.12, 0.1, 1.1, 0.03), concrete, 0, 6.2, 0);
+    if (i % 2 === 0) part(g, geo.cyl(0.22, 0.22, 0.6, 12), mat("#9aa3ad"), 0.3, 5.6, 0);
+    part(g, guardGeo, guardMat, 0, 0.8, 0);
+    ctx.physics.cylinder(x, 3.75, z, 3.75, 0.19);
+    const side = new THREE.Vector3(-Math.sin(ang), 0, Math.cos(ang));
+    tops.push(
+      [
+        [-0.65, 6.86],
+        [0, 7.5],
+        [0.65, 6.86],
+        [-0.45, 6.26],
+        [0.45, 6.26],
+      ].map(([o, y]) => new THREE.Vector3(x, y, z).addScaledVector(side, o)),
+    );
+  });
   // Sagging wires between poles: very "Japanese street".
   const tubes: THREE.BufferGeometry[] = [];
   for (let i = 0; i < tops.length - 1; i++) {
-    for (let k = 0; k < 3; k++) {
+    for (let k = 0; k < tops[i].length; k++) {
       const a = tops[i][k];
       const b = tops[i + 1][k];
       const mid = a.clone().lerp(b, 0.5);
-      mid.y -= 0.7;
-      const curve = new THREE.QuadraticBezierCurve3(a, mid, b);
-      tubes.push(new THREE.TubeGeometry(curve, 16, 0.018, 4, false));
+      mid.y -= 0.35 + a.distanceTo(b) * 0.04;
+      tubes.push(new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(a, mid, b), 16, 0.018, 4, false));
     }
   }
   if (tubes.length) {
-    const merged = mergeTubes(tubes);
-    const wires = new THREE.Mesh(merged, mat("#3d3d45"));
+    const wires = new THREE.Mesh(mergeTubes(tubes), mat("#3d3d45"));
     wires.castShadow = true;
     ctx.scene.add(wires);
   }
@@ -345,15 +331,7 @@ export function shrine(ctx: GameCtx, cx: number, cz: number, rnd: () => number) 
   part(g, geo.rbox(2.7, 0.14, 0.18, 0.04), red, 0, H + 2.15, tz);
 
   // Stone lanterns.
-  for (const s of [-2.6, 2.6]) {
-    const l = group(g, s, H, -S / 2 + 1.4);
-    const grey = mat("#c9c2b7");
-    part(l, geo.cyl(0.25, 0.3, 0.2, 8), grey, 0, 0.1, 0);
-    part(l, geo.cyl(0.1, 0.12, 0.7, 8), grey, 0, 0.55, 0);
-    part(l, geo.rbox(0.42, 0.34, 0.42, 0.04), mat("#efe8da", { emissive: "#ffe6a8", emissiveIntensity: 0.3 }), 0, 1.07, 0);
-    part(l, geo.cone(0.42, 0.3, 4), grey, 0, 1.39, 0, { ry: Math.PI / 4 });
-    ctx.physics.cylinder(cx + s, H + 0.7, cz - S / 2 + 1.4, 0.7, 0.28);
-  }
+  for (const s of [-2.6, 2.6]) lantern(ctx, cx + s, H, cz - S / 2 + 1.4);
 
   // Small shrine house with a bell.
   const hz = S / 2 - 1.6;
@@ -399,19 +377,9 @@ export function shrine(ctx: GameCtx, cx: number, cz: number, rnd: () => number) 
   });
 }
 
-/** Station building with a passport stamp podium in front. */
-export function station(ctx: GameCtx, x: number, z: number, onStamp: () => boolean) {
-  house(ctx, x, z, { w: 6, d: 4, h: 3.4, rot: 0, wall: "#ffffff", roof: "#3f8f8a", door: "#7a8a96" });
-  const g = group(ctx.scene, x, 0, z);
-  part(g, geo.rbox(3.2, 0.62, 0.12, 0.06), mat("#3f8f8a"), 0, 2.85, 2.08);
-  const signMat = new THREE.MeshStandardMaterial({ map: textTexture("えき", { bg: "#3f8f8a", fg: "#ffffff" }), roughness: 0.6 });
-  const plane = new THREE.Mesh(new THREE.PlaneGeometry(3.0, 0.55), signMat);
-  plane.position.set(0, 2.85, 2.15);
-  g.add(plane);
-
-  const px = x - 2.2;
-  const pz = z + 3.1;
-  const pod = group(ctx.scene, px, 0, pz);
+/** Podium with a big rubber stamp: stamps her passport once. */
+export function stampPodium(ctx: GameCtx, px: number, py: number, pz: number, rot: number, onStamp: () => boolean, alreadyDone: boolean, icon: string) {
+  const pod = group(ctx.scene, px, py, pz, rot);
   part(pod, geo.rbox(0.7, 0.85, 0.55, 0.06), mat("#c98a55"), 0, 0.42, 0);
   part(pod, geo.rbox(0.8, 0.06, 0.62, 0.03), mat("#fff3e0"), 0, 0.87, 0);
   const stamp = group(pod, 0, 0.9, 0);
@@ -419,18 +387,18 @@ export function station(ctx: GameCtx, x: number, z: number, onStamp: () => boole
   part(stamp, geo.cyl(0.13, 0.13, 0.1, 16), mat("#e0526b"), 0, 0.05, 0);
   part(stamp, geo.cyl(0.04, 0.05, 0.22, 10), mat("#8a5a3a"), 0, 0.2, 0);
   part(stamp, geo.sphere(0.07, 10, 8), mat("#8a5a3a"), 0, 0.33, 0);
-  ctx.physics.box(px, 0.45, pz, 0.35, 0.45, 0.28);
-  let done = false;
+  ctx.physics.box(px, py + 0.45, pz, 0.35, 0.45, 0.35);
+  let done = alreadyDone;
   let bounce = 0;
   ctx.updaters.push((dt, t) => {
     bounce = Math.max(0, bounce - dt * 3);
     stamp.position.y = 0.9 + (done ? 0 : Math.abs(Math.sin(t * 3)) * 0.06) - Math.sin(bounce * Math.PI) * 0.1;
   });
-  const at = new THREE.Vector3(px, 0, pz + 0.7);
+  const at = new THREE.Vector3(px, py, pz).add(new THREE.Vector3(Math.sin(rot), 0, Math.cos(rot)).multiplyScalar(0.75));
   ctx.interactables.push({
     pos: () => at,
-    radius: 1.2,
-    icon: "📕",
+    radius: 1.1,
+    icon,
     label: "スタンプ",
     enabled: () => !done,
     act: () => {

@@ -30,7 +30,7 @@ export class Cat {
 
   constructor(
     private ctx: GameCtx,
-    private home: { x: number; z: number; r: number; y?: number },
+    private home: { x: number; z: number; r: number; y?: number; perch?: boolean },
     coatIdx: number,
   ) {
     const coat = CAT_COATS[coatIdx % CAT_COATS.length];
@@ -102,6 +102,10 @@ export class Cat {
         );
       }
       if (this.timer <= 0) this.toSit();
+    } else if (this.home.perch) {
+      // Wall cats just sit and watch the world go by.
+      this.state = "sit";
+      this.yaw = damp(this.yaw, Math.atan2(player.x - this.pos.x, player.z - this.pos.z) * (toPlayer < 4 ? 1 : 0), 1, dt);
     } else if (this.state === "sit" || this.state === "walk") {
       if (toPlayer < 4 && toPlayer > 1.2 && Math.random() < dt * 0.25) this.state = "curious";
       if (this.timer <= 0) {
@@ -132,7 +136,7 @@ export class Cat {
         this.pos.z += Math.cos(this.yaw) * speed * dt;
       }
     }
-    this.pos.y = damp(this.pos.y, this.ctx.physics.groundY(this.pos.x, this.pos.z, this.pos.y + 0.8), 12, dt);
+    if (!this.home.perch) this.pos.y = damp(this.pos.y, this.ctx.physics.groundY(this.pos.x, this.pos.z, this.pos.y + 0.8), 12, dt);
 
     if (toPlayer < 3 && this.state !== "petted") {
       this.meowT -= dt;
@@ -171,6 +175,20 @@ export class Cat {
 
 type BirdState = "ground" | "fly" | "land";
 
+export interface BirdStyle {
+  body: string;
+  head: string;
+  neck: string;
+  beak: string;
+  legs: string;
+  scale: number;
+  /** Egrets have long necks and legs. */
+  tall: boolean;
+}
+
+export const PIGEON: BirdStyle = { body: "#8d96a8", head: "#5f6679", neck: "#6fa38c", beak: "#e8c39e", legs: "#e98b8b", scale: 1, tall: false };
+export const EGRET: BirdStyle = { body: "#fbfbf8", head: "#ffffff", neck: "#ffffff", beak: "#f2c230", legs: "#3a3632", scale: 1.6, tall: true };
+
 class Pigeon {
   readonly root = new THREE.Group();
   readonly pos = new THREE.Vector3();
@@ -184,24 +202,28 @@ class Pigeon {
   private wings: THREE.Group[] = [];
   private flapPhase = rand(0, 6);
 
-  constructor(scene: THREE.Scene, x: number, z: number) {
+  constructor(scene: THREE.Scene, x: number, z: number, st: BirdStyle) {
     this.pos.set(x, 0, z);
     scene.add(this.root);
-    const grey = mat("#8d96a8", { rough: 0.9 });
-    const dark = mat("#5f6679", { rough: 0.9 });
-    const bodyG = group(this.root, 0, 0.12, 0);
+    const grey = mat(st.body, { rough: 0.9 });
+    const dark = mat(st.head, { rough: 0.9 });
+    const leg = st.tall ? 0.16 : 0;
+    const scaled = group(this.root);
+    scaled.scale.setScalar(st.scale);
+    const bodyG = group(scaled, 0, 0.12 + leg, 0);
     part(bodyG, geo.sphere(0.09, 12, 8), grey, 0, 0, 0, { sx: 0.9, sz: 1.35 });
     part(bodyG, geo.rbox(0.1, 0.03, 0.12, 0.01), dark, 0, 0.01, -0.15, { rx: -0.3 });
-    this.head = group(bodyG, 0, 0.07, 0.09);
+    if (st.tall) part(bodyG, geo.capsule(0.025, 0.12), grey, 0, 0.1, 0.1, { rx: 0.5 });
+    this.head = group(bodyG, 0, st.tall ? 0.19 : 0.07, st.tall ? 0.15 : 0.09);
     part(this.head, geo.sphere(0.05, 10, 8), dark, 0, 0.02, 0.02);
-    part(this.head, geo.sphere(0.045, 10, 8), mat("#6fa38c", { rough: 0.5 }), 0, -0.03, 0.0, { sy: 0.6 });
-    part(this.head, geo.cone(0.012, 0.04, 6), mat("#e8c39e"), 0, 0.015, 0.075, { rx: Math.PI / 2 });
+    part(this.head, geo.sphere(0.045, 10, 8), mat(st.neck, { rough: 0.5 }), 0, -0.03, 0.0, { sy: 0.6 });
+    part(this.head, geo.cone(0.012, st.tall ? 0.09 : 0.04, 6), mat(st.beak), 0, 0.015, st.tall ? 0.1 : 0.075, { rx: Math.PI / 2 });
     for (const s of [1, -1]) {
       part(this.head, geo.sphere(0.009, 6, 4), mat("#ff8a3c"), s * 0.03, 0.035, 0.05, { shadow: false });
       const w = group(bodyG, s * 0.07, 0.03, 0.01);
       part(w, geo.sphere(0.07, 10, 6), grey, s * 0.06, 0, -0.02, { sx: 1.2, sy: 0.25, sz: 1.1 });
       this.wings.push(w);
-      part(this.root, geo.cyl(0.008, 0.008, 0.06, 4), mat("#e98b8b"), s * 0.03, 0.03, 0);
+      part(scaled, geo.cyl(0.008, 0.008, 0.06 + leg, 4), mat(st.legs), s * 0.03, 0.03 + leg / 2, 0);
     }
   }
 
@@ -231,11 +253,12 @@ export class PigeonFlock {
     private ctx: GameCtx,
     private area: { x: number; z: number; r: number },
     count: number,
+    private style: BirdStyle = PIGEON,
   ) {
     for (let i = 0; i < count; i++) {
       const a = rand(0, Math.PI * 2);
       const r = Math.sqrt(Math.random()) * area.r;
-      this.birds.push(new Pigeon(ctx.scene, area.x + Math.cos(a) * r, area.z + Math.sin(a) * r));
+      this.birds.push(new Pigeon(ctx.scene, area.x + Math.cos(a) * r, area.z + Math.sin(a) * r, style));
     }
   }
 
@@ -314,7 +337,7 @@ export class PigeonFlock {
     }
     if (Math.random() < dt * 0.15) {
       const near = this.birds.some((b) => b.state === "ground" && b.pos.distanceTo(p) < 6);
-      if (near) this.ctx.sfx.coo();
+      if (near && !this.style.tall) this.ctx.sfx.coo();
     }
   }
 }
