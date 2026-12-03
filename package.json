@@ -1,21 +1,19 @@
 {
-  "name": "momo-game",
+  "name": "momo",
   "private": true,
-  "version": "0.0.1",
   "type": "module",
+  "workspaces": [
+    "apps/*",
+    "packages/*",
+    "tools/*"
+  ],
   "scripts": {
-    "dev": "vite --host",
-    "build": "tsc --noEmit && vite build",
-    "preview": "vite preview --host",
-    "typecheck": "tsc --noEmit"
-  },
-  "dependencies": {
-    "@dimforge/rapier3d-compat": "^0.21.0",
-    "three": "^0.187.0"
+    "dev": "npm run dev -w @momo/game",
+    "build": "npm run build -w @momo/game",
+    "preview": "npm run preview -w @momo/game",
+    "typecheck": "npm run typecheck --workspaces --if-present"
   },
   "devDependencies": {
-    "@types/three": "^0.187.0",
-    "typescript": "^7.0.2",
-    "vite": "^8.4.1"
+    "typescript": "^7.0.2"
   }
 }

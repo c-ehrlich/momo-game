@@ -5,10 +5,14 @@ Cozy 3D exploration game for iPad and web. Read `DESIGN.md` first: it covers the
 ## Stack
 
 - Vite + TypeScript, Three.js for rendering, Rapier (`@dimforge/rapier3d-compat`) for physics.
-- No engine or editor: everything, including models, is built in code from primitives (`src/engine/kit.ts`). Keep it that way unless real assets (.glb) are clearly better for something.
-- All sounds are synthesized in `src/engine/audio.ts`. There are no audio files yet.
+- No engine or editor: everything, including models, is built in code from primitives (`apps/game/src/engine/kit.ts`). Keep it that way unless real assets (.glb) are clearly better for something.
+- All sounds are synthesized in `apps/game/src/engine/audio.ts`. There are no audio files yet.
 
 ## Layout
+
+This is an npm workspaces monorepo. Workspaces are `apps/*` (things that ship), `tools/*` (offline tools such as map data pipelines) and `packages/*` (shared code, when there is some). Shared compiler settings live in `tsconfig.base.json`, which each workspace's `tsconfig.json` extends. Install from the root (`npm install`); add a dependency to one workspace with `npm install <pkg> -w <workspace>`.
+
+The game is `apps/game` (`@momo/game`). Paths below are relative to `apps/game/`.
 
 - `src/engine/`: reusable pieces (renderer, input, follow camera, physics wrapper, particles, model kit, static batching).
 - `src/game/`: the game. `world.ts` lays out the island and calls builders in `scenery.ts` (ground, water, mountains, grass), `japan.ts` (houses, block walls, pines, gutters, paddies), `railway.ts` (track, crossing, train, station) and `props.ts`. Also `player.ts`, `avatar.ts`, `critters.ts`, `pickups.ts`, `save.ts`. `context.ts` holds the shared `GameCtx`.
@@ -28,8 +32,10 @@ Cozy 3D exploration game for iPad and web. Read `DESIGN.md` first: it covers the
 
 ## Commands
 
+Run from the repo root; they delegate to the game workspace.
+
 - `npm run dev`: dev server on the LAN (open `http://<mac-ip>:5173` on the iPad, same Wi-Fi).
-- `npm run typecheck`, `npm run build`.
+- `npm run typecheck` (every workspace), `npm run build` (output in `apps/game/dist`).
 - `?debug` in the URL shows fps, draw calls and triangles. `?reset` clears saved progress (localStorage key `momo.save.v1`). `window.__game` exposes the player, camera and so on for console poking and automated checks.
 
 ## Verifying changes

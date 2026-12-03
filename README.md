@@ -4,6 +4,8 @@ A cozy 3D exploration game for iPad (and web). Travel between islands based on r
 
 Built with Vite, TypeScript, Three.js and Rapier. See `DESIGN.md` for the game design and `CLAUDE.md` for how the code is organized.
 
+Monorepo (npm workspaces): the game is in `apps/game`. Offline tools (for example map data pipelines) go in `tools/`, shared code in `packages/`.
+
 ## Run
 
 ```sh
