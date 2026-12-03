@@ -26,7 +26,7 @@ Builders keep creating plain `MeshStandardMaterial`s (through `mat()`). A `Look`
 
 `StyleRenderer` sets lights, sky and fog from the style. When the style needs post-processing (outlines or grading), it renders to an MSAA half-float target and runs one full-screen pass: outlines from depth and depth-derived normals, with wobble and distance fade, then grading, tone mapping and vignette or grain.
 
-`/lab.html` shows the sandbox town in 1–6 views with different presets and one shared camera: Walk mode uses the game controls and follow camera (touch joystick and jump button on iPad), Orbit mode is a free orbit camera. Clicking a view edits its preset in the side panel (Tweakpane). Edits persist in localStorage. "Copy JSON" exports a preset to paste into `presets.ts`. "Play with this style" makes the game on the same device use it. `?style=<id>` in the game URL picks a preset directly.
+`/lab.html` shows the sandbox town in 1–6 views with different presets and one shared camera: Walk mode uses the game controls and follow camera (touch joystick and jump button on iPad), Orbit mode is a free orbit camera. Clicking a view edits its preset in the side panel (Tweakpane). Double-clicking a view fills the stage with it; the Grid button, Esc or another double-click goes back. Edits persist in localStorage. "Copy JSON" exports a preset to paste into `presets.ts`. "Play with this style" makes the game on the same device use it. `?style=<id>` in the game URL picks a preset directly.
 
 ## Conventions
 

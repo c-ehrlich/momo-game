@@ -156,6 +156,8 @@ async function main() {
   while (ui.views.length < 6) ui.views.push(CLASSIC.id);
   ui.views = ui.views.map((id, i) => (library.has(id) ? id : (defaults.views[i] ?? CLASSIC.id)));
   const saveUi = () => saveJson(UI_KEY, ui);
+  /** The view shown alone after a double-click, or null for the grid. */
+  let solo: number | null = null;
 
   const controls = new OrbitControls(camera, canvas);
   controls.enableDamping = true;
@@ -250,7 +252,7 @@ async function main() {
     btn("Walk", ui.mode === "walk", () => setMode("walk"));
     btn("Orbit", ui.mode === "orbit", () => setMode("orbit"));
     add(Object.assign(document.createElement("span"), { className: "sep" }));
-    for (const n of [1, 2, 4, 6]) btn(`${n}`, ui.layout === n, () => ((ui.layout = n), (ui.focus = Math.min(ui.focus, n - 1)), saveUi(), layout()));
+    for (const n of [1, 2, 4, 6]) btn(`${n}`, solo === null && ui.layout === n, () => ((solo = null), (ui.layout = n), (ui.focus = Math.min(ui.focus, n - 1)), saveUi(), layout()));
     add(Object.assign(document.createElement("span"), { className: "sep" }));
     for (const s of SPOTS) btn(s.name, ui.spot === s.name, () => goSpot(s.name));
     add(Object.assign(document.createElement("span"), { className: "sep" }));
@@ -269,23 +271,25 @@ async function main() {
   };
 
   // --- Views ---
-  let cells: { rect: Rect; el: HTMLElement; stats: HTMLElement }[] = [];
+  // `view` is the index into ui.views; with a solo (double-clicked) view there's one full-size cell.
+  let cells: { rect: Rect; el: HTMLElement; stats: HTMLElement; view: number }[] = [];
   const layout = () => {
     const w = viewsEl.clientWidth;
     const h = viewsEl.clientHeight;
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.setSize(w, h, false);
-    const [cols, rows] = LAYOUTS[ui.layout];
+    const [cols, rows] = solo === null ? LAYOUTS[ui.layout] : [1, 1];
     const cw = Math.floor(w / cols);
     const ch = Math.floor(h / rows);
     camera.aspect = cw / ch;
     camera.updateProjectionMatrix();
     overlays.replaceChildren();
     cells = [];
-    for (let i = 0; i < ui.layout; i++) {
-      const rect = { x: (i % cols) * cw, y: Math.floor(i / cols) * ch, w: cw, h: ch };
+    const shown = solo === null ? [...Array(ui.layout).keys()] : [solo];
+    shown.forEach((i, slot) => {
+      const rect = { x: (slot % cols) * cw, y: Math.floor(slot / cols) * ch, w: cw, h: ch };
       const el = document.createElement("div");
-      el.className = "cell" + (i === ui.focus ? " focus" : "");
+      el.className = "cell" + (i === ui.focus && solo === null ? " focus" : "");
       Object.assign(el.style, { left: `${rect.x}px`, top: `${rect.y}px`, width: `${rect.w}px`, height: `${rect.h}px` });
       const head = document.createElement("div");
       head.className = "head";
@@ -303,23 +307,52 @@ async function main() {
       stats.className = "stats";
       head.append(sel, stats);
       el.append(head);
+      if (solo !== null) {
+        const back = document.createElement("button");
+        back.className = "back";
+        back.textContent = "▦ Grid";
+        back.title = "Back to the grid (Esc)";
+        back.onclick = () => setSolo(null);
+        el.append(back);
+      }
       overlays.append(el);
-      cells.push({ rect, el, stats });
+      cells.push({ rect, el, stats, view: i });
+    });
+    renderBar();
+  };
+  const setSolo = (i: number | null) => {
+    solo = i;
+    if (i !== null && i !== ui.focus) {
+      ui.focus = i;
+      saveUi();
+      renderPane();
     }
+    layout();
   };
   const focus = (i: number) => {
     if (i === ui.focus) return;
     ui.focus = i;
     saveUi();
-    cells.forEach((c, j) => c.el.classList.toggle("focus", j === i));
+    cells.forEach((c) => c.el.classList.toggle("focus", c.view === i));
     renderPane();
   };
-  canvas.addEventListener("pointerdown", (e) => {
+  const cellAt = (e: MouseEvent) => {
     const r = canvas.getBoundingClientRect();
     const x = e.clientX - r.left;
     const y = e.clientY - r.top;
-    const i = cells.findIndex((c) => x >= c.rect.x && x < c.rect.x + c.rect.w && y >= c.rect.y && y < c.rect.y + c.rect.h);
-    if (i >= 0) focus(i);
+    return cells.find((c) => x >= c.rect.x && x < c.rect.x + c.rect.w && y >= c.rect.y && y < c.rect.y + c.rect.h);
+  };
+  canvas.addEventListener("pointerdown", (e) => {
+    const c = cellAt(e);
+    if (c && solo === null) focus(c.view);
+  });
+  // Double-click a view to fill the stage with it; double-click again (or Esc, or the button) for the grid.
+  canvas.addEventListener("dblclick", (e) => {
+    const c = cellAt(e);
+    if (c) setSolo(solo === null ? c.view : null);
+  });
+  window.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && solo !== null) setSolo(null);
   });
   new ResizeObserver(layout).observe(viewsEl);
 
@@ -445,10 +478,10 @@ async function main() {
 
     renderer.setClearColor(0x000000);
     renderer.clear();
-    cells.forEach((c, i) => {
+    cells.forEach((c) => {
       renderer.info.reset();
       const t0 = performance.now();
-      styler.render(lookFor(ui.views[i]), camera, focusPt, c.rect, i);
+      styler.render(lookFor(ui.views[c.view]), camera, focusPt, c.rect, c.view);
       const ms = performance.now() - t0;
       const info = renderer.info.render;
       if (frames % 15 === 0) c.stats.textContent = `${info.calls} calls · ${Math.round(info.triangles / 1000)}k tris · ${ms.toFixed(1)} ms cpu`;
