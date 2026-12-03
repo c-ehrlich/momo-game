@@ -1,0 +1,62 @@
+import RAPIER from "@dimforge/rapier3d-compat";
+import * as THREE from "three";
+
+export { RAPIER };
+
+const tmpQ = new THREE.Quaternion();
+const Y = new THREE.Vector3(0, 1, 0);
+
+export class Physics {
+  readonly world: RAPIER.World;
+  private ray = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: -1, z: 0 });
+
+  constructor() {
+    this.world = new RAPIER.World({ x: 0, y: -18, z: 0 });
+  }
+
+  /** Static box. Position is the box center. */
+  box(x: number, y: number, z: number, hx: number, hy: number, hz: number, rotY = 0) {
+    tmpQ.setFromAxisAngle(Y, rotY);
+    const body = this.world.createRigidBody(
+      RAPIER.RigidBodyDesc.fixed().setTranslation(x, y, z).setRotation({ x: tmpQ.x, y: tmpQ.y, z: tmpQ.z, w: tmpQ.w }),
+    );
+    return this.world.createCollider(RAPIER.ColliderDesc.cuboid(hx, hy, hz), body);
+  }
+
+  /** Static upright cylinder. Position is the cylinder center. */
+  cylinder(x: number, y: number, z: number, halfHeight: number, radius: number) {
+    const body = this.world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(x, y, z));
+    return this.world.createCollider(RAPIER.ColliderDesc.cylinder(halfHeight, radius), body);
+  }
+
+  /** Static sphere. */
+  ball(x: number, y: number, z: number, radius: number) {
+    const body = this.world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(x, y, z));
+    return this.world.createCollider(RAPIER.ColliderDesc.ball(radius), body);
+  }
+
+  step(dt: number) {
+    this.world.timestep = dt;
+    this.world.step();
+  }
+
+  /** Distance along `dir` to the first static collider, or null. */
+  castStatic(origin: THREE.Vector3, dir: THREE.Vector3, maxDist: number): number | null {
+    this.ray.origin = { x: origin.x, y: origin.y, z: origin.z };
+    this.ray.dir = { x: dir.x, y: dir.y, z: dir.z };
+    const hit = this.world.castRay(this.ray, maxDist, true, undefined, undefined, undefined, undefined, (c) =>
+      Boolean(c.parent()?.isFixed()),
+    );
+    return hit ? hit.timeOfImpact : null;
+  }
+
+  /** Height of the walkable static surface below (x, z), searching down from `fromY`. */
+  groundY(x: number, z: number, fromY = 12): number {
+    this.ray.origin = { x, y: fromY, z };
+    this.ray.dir = { x: 0, y: -1, z: 0 };
+    const hit = this.world.castRay(this.ray, fromY + 5, true, undefined, undefined, undefined, undefined, (c) =>
+      Boolean(c.parent()?.isFixed()),
+    );
+    return hit ? fromY - hit.timeOfImpact : 0;
+  }
+}

@@ -1,0 +1,207 @@
+import * as THREE from "three";
+import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+
+/** Small helpers for building chunky, soft-looking models out of primitives. */
+
+const matCache = new Map<string, THREE.MeshStandardMaterial>();
+
+export function mat(color: THREE.ColorRepresentation, o: { rough?: number; emissive?: THREE.ColorRepresentation; emissiveIntensity?: number } = {}) {
+  const key = `${new THREE.Color(color).getHexString()}|${o.rough ?? 0.85}|${o.emissive ?? ""}|${o.emissiveIntensity ?? 0}`;
+  let m = matCache.get(key);
+  if (!m) {
+    m = new THREE.MeshStandardMaterial({ color, roughness: o.rough ?? 0.85, metalness: 0 });
+    if (o.emissive !== undefined) {
+      m.emissive.set(o.emissive);
+      m.emissiveIntensity = o.emissiveIntensity ?? 1;
+    }
+    matCache.set(key, m);
+  }
+  return m;
+}
+
+const geoCache = new Map<string, THREE.BufferGeometry>();
+function cached<T extends THREE.BufferGeometry>(key: string, make: () => T): T {
+  let g = geoCache.get(key);
+  if (!g) {
+    g = make();
+    geoCache.set(key, g);
+  }
+  return g as T;
+}
+
+export const geo = {
+  rbox: (w: number, h: number, d: number, r = 0.08) =>
+    cached(`rbox${w},${h},${d},${r}`, () => new RoundedBoxGeometry(w, h, d, 2, Math.min(r, w / 2, h / 2, d / 2) * 0.999)),
+  sphere: (r: number, w = 20, h = 14) => cached(`sph${r},${w},${h}`, () => new THREE.SphereGeometry(r, w, h)),
+  cyl: (rt: number, rb: number, h: number, seg = 16) => cached(`cyl${rt},${rb},${h},${seg}`, () => new THREE.CylinderGeometry(rt, rb, h, seg)),
+  capsule: (r: number, len: number) => cached(`cap${r},${len}`, () => new THREE.CapsuleGeometry(r, len, 4, 12)),
+  cone: (r: number, h: number, seg = 12) => cached(`cone${r},${h},${seg}`, () => new THREE.ConeGeometry(r, h, seg)),
+  torus: (r: number, tube: number, arc = Math.PI * 2) => cached(`tor${r},${tube},${arc}`, () => new THREE.TorusGeometry(r, tube, 8, 20, arc)),
+};
+
+/** Create a shadow-casting mesh, position it, add it to a parent. */
+export function part(
+  parent: THREE.Object3D,
+  g: THREE.BufferGeometry,
+  m: THREE.Material,
+  x = 0,
+  y = 0,
+  z = 0,
+  o: { rx?: number; ry?: number; rz?: number; sx?: number; sy?: number; sz?: number; shadow?: boolean } = {},
+) {
+  const mesh = new THREE.Mesh(g, m);
+  mesh.position.set(x, y, z);
+  mesh.rotation.set(o.rx ?? 0, o.ry ?? 0, o.rz ?? 0);
+  mesh.scale.set(o.sx ?? 1, o.sy ?? 1, o.sz ?? 1);
+  mesh.castShadow = o.shadow ?? true;
+  mesh.receiveShadow = true;
+  parent.add(mesh);
+  return mesh;
+}
+
+export function group(parent: THREE.Object3D, x = 0, y = 0, z = 0, ry = 0) {
+  const g = new THREE.Group();
+  g.position.set(x, y, z);
+  g.rotation.y = ry;
+  parent.add(g);
+  return g;
+}
+
+const tmpM = new THREE.Matrix4();
+const tmpQ = new THREE.Quaternion();
+const tmpE = new THREE.Euler();
+const tmpP = new THREE.Vector3();
+const tmpS = new THREE.Vector3();
+
+export function m4(x: number, y: number, z: number, ry = 0, sx = 1, sy = sx, sz = sx, rx = 0, rz = 0) {
+  tmpQ.setFromEuler(tmpE.set(rx, ry, rz));
+  return tmpM.clone().compose(tmpP.set(x, y, z), tmpQ, tmpS.set(sx, sy, sz));
+}
+
+type Batch = {
+  geom: THREE.BufferGeometry;
+  mat: THREE.Material;
+  matrices: THREE.Matrix4[];
+  colors: (THREE.Color | null)[];
+  cast: boolean;
+};
+
+/** Collects many copies of the same mesh and turns each kind into one InstancedMesh (one draw call). */
+export class Instancer {
+  private batches = new Map<string, Batch>();
+
+  define(key: string, geom: THREE.BufferGeometry, material: THREE.Material, cast = true) {
+    this.batches.set(key, { geom, mat: material, matrices: [], colors: [], cast });
+  }
+
+  add(key: string, matrix: THREE.Matrix4, color?: THREE.ColorRepresentation) {
+    const b = this.batches.get(key);
+    if (!b) throw new Error(`Instancer: unknown key ${key}`);
+    b.matrices.push(matrix);
+    b.colors.push(color === undefined ? null : new THREE.Color(color));
+  }
+
+  flush(scene: THREE.Object3D) {
+    for (const b of this.batches.values()) {
+      if (b.matrices.length === 0) continue;
+      const mesh = new THREE.InstancedMesh(b.geom, b.mat, b.matrices.length);
+      mesh.castShadow = b.cast;
+      mesh.receiveShadow = true;
+      const anyColor = b.colors.some((c) => c);
+      b.matrices.forEach((mtx, i) => {
+        mesh.setMatrixAt(i, mtx);
+        if (anyColor) mesh.setColorAt(i, b.colors[i] ?? new THREE.Color("#ffffff"));
+      });
+      mesh.computeBoundingSphere();
+      scene.add(mesh);
+    }
+    this.batches.clear();
+  }
+}
+
+/** Draw text onto a canvas texture (used for shop signs). */
+export function textTexture(text: string, o: { bg: string; fg: string; w?: number; h?: number; font?: string }) {
+  const c = document.createElement("canvas");
+  c.width = o.w ?? 512;
+  c.height = o.h ?? 128;
+  const g = c.getContext("2d")!;
+  g.fillStyle = o.bg;
+  g.fillRect(0, 0, c.width, c.height);
+  g.fillStyle = o.fg;
+  g.font = o.font ?? `900 ${Math.floor(c.height * 0.62)}px "Zen Maru Gothic", "Hiragino Maru Gothic ProN", sans-serif`;
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  g.fillText(text, c.width / 2, c.height / 2 + c.height * 0.04);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  return t;
+}
+
+export const rand = (a: number, b: number) => a + Math.random() * (b - a);
+export const pick = <T>(arr: readonly T[]) => arr[Math.floor(Math.random() * arr.length)];
+
+/** Deterministic PRNG so the world looks the same on every load. */
+export function seeded(seed: number) {
+  let s = seed >>> 0;
+  return () => {
+    s = (s + 0x6d2b79f5) >>> 0;
+    let t = s;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+export function damp(current: number, target: number, rate: number, dt: number) {
+  return current + (target - current) * (1 - Math.exp(-rate * dt));
+}
+
+/**
+ * Merge every static mesh under `root` that shares a material into a single mesh.
+ * Turns hundreds of draw calls into a few dozen, which matters a lot on iPad.
+ * Anything with `userData.dynamic = true` (or under such a parent) is left alone.
+ */
+export function bakeStatic(root: THREE.Object3D) {
+  root.updateMatrixWorld(true);
+  const groups = new Map<string, { mat: THREE.Material; cast: boolean; geoms: THREE.BufferGeometry[]; meshes: THREE.Mesh[] }>();
+  const visit = (o: THREE.Object3D) => {
+    if (o.userData.dynamic) return;
+    if ((o as THREE.Mesh).isMesh && !(o as THREE.InstancedMesh).isInstancedMesh) {
+      const mesh = o as THREE.Mesh;
+      const m = mesh.material;
+      if (!Array.isArray(m) && (m as THREE.MeshStandardMaterial).isMeshStandardMaterial && !m.transparent) {
+        const key = `${m.uuid}|${mesh.castShadow}`;
+        let g = groups.get(key);
+        if (!g) groups.set(key, (g = { mat: m, cast: mesh.castShadow, geoms: [], meshes: [] }));
+        const keep = new Set(["position", "normal", ...((m as THREE.MeshStandardMaterial).map ? ["uv"] : []), ...(m.vertexColors ? ["color"] : [])]);
+        const geom = mesh.geometry.clone();
+        for (const name of Object.keys(geom.attributes)) if (!keep.has(name)) geom.deleteAttribute(name);
+        geom.morphAttributes = {};
+        geom.applyMatrix4(mesh.matrixWorld);
+        g.geoms.push(geom.index ? geom.toNonIndexed() : geom);
+        g.meshes.push(mesh);
+      }
+    }
+    for (const c of [...o.children]) visit(c);
+  };
+  visit(root);
+
+  let before = 0;
+  let after = 0;
+  for (const g of groups.values()) {
+    before += g.meshes.length;
+    if (g.meshes.length < 2) continue;
+    const merged = mergeGeometries(g.geoms);
+    if (!merged) continue;
+    for (const m of g.meshes) m.removeFromParent();
+    const mesh = new THREE.Mesh(merged, g.mat);
+    mesh.castShadow = g.cast;
+    mesh.receiveShadow = true;
+    root.add(mesh);
+    after++;
+  }
+  for (const g of groups.values()) if (g.meshes.length < 2) after += g.meshes.length;
+  return { before, after };
+}

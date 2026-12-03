@@ -1,0 +1,9 @@
+{
+  "name": "Momo",
+  "short_name": "Momo",
+  "start_url": "/",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#bfe3f2",
+  "theme_color": "#bfe3f2"
+}

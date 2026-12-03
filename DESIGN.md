@@ -1,0 +1,54 @@
+# Momo: design
+
+## What it is
+
+A cozy 3D exploration game for a 7-year-old girl, played mainly on iPad. She plays as herself and travels between islands based on real places from her family's life. There is no way to fail. The light goals are:
+
+- **Passport stamps:** every airport and station stamps her passport.
+- **Omiyage:** she finds souvenirs on each island and brings them home to じいじ and ばあば (her grandparents in Konan, Shiga). Each gift stays on their shelf for good.
+
+The game also works well as a goal-free toy. Most of the "doing stuff" is the world reacting when she touches it: petting cats, scaring pigeons, ringing bells, buying drinks, kicking balls.
+
+## Islands (planned)
+
+| Island | Notes |
+|---|---|
+| Konan, Shiga | Home base. Grandparents' house with the omiyage shelf, her house, her street. |
+| Kansai Airport | An airport on an actual island. The hub for flying everywhere else. |
+| Bangkok | Where Papa lives. Tuk-tuks, street food, Skytrain, soi cats, Papa's apartment. A "Papa" NPC lives here (later: real multiplayer). |
+| Bangkok Airport | Big curved roof, a souvenir shop. |
+| Vienna | Where the family lived. Tiled cathedral roof, Riesenrad, red-white trams, Würstelstand. |
+| Vienna Airport | Tower, train to the city. |
+
+Islands are cozy miniatures of personal places, not accurate maps. Each island is its own scene, loaded when she lands, to keep iPad memory in check.
+
+## Look and feel
+
+- Inspired by the *feel* of cozy small-character exploration games: chunky rounded shapes, warm pastel colors, soft light, lots of small life everywhere. All art is original; don't copy any existing game's characters or assets.
+- A small main character makes small spaces feel big. One street block should feel like a world.
+- Every interaction gets feedback: a sound, particles, squash and stretch.
+- Movement should feel bouncy and forgiving: coyote time, jump buffering, auto-step up curbs, a camera that follows on its own.
+
+## Rules for a 7-year-old
+
+- No reading required. Icons and pictures carry meaning. Short hiragana/katakana labels only (place names, item names, ありがとう！). No dialogue.
+- Big touch targets. Left thumb: floating joystick. Right side: jump button, plus a context action button that appears with an icon when something is usable.
+- No fail states, no timers, nothing scary, autosave (todo).
+
+## Privacy
+
+The repo is private. If a public web build is ever shared, leave her real house and other identifying details out of it, or put it behind a password.
+
+## Current state
+
+The prototype is a generic sandbox neighborhood for tuning the feel: street, houses, a shop with a climbable roof, a park with a hill, a shrine, and a station with a stamp. It has 5 omiyage boxes, cats, pigeons, butterflies, balls and vending machines. No real places yet.
+
+## Next steps (rough order)
+
+1. Tune the feel on a real iPad.
+2. Save progress (localStorage) and the avatar maker.
+3. Konan island with the grandparents' house and omiyage delivery.
+4. Kansai Airport and flying between islands.
+5. Bangkok.
+6. Install as an app (Capacitor) if the home-screen web app isn't enough.
+7. Multiplayer with Papa.
