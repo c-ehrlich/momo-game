@@ -147,14 +147,14 @@ async function main() {
   // --- UI state ---
   const defaults: Ui = {
     layout: 4,
-    views: ["classic", "ink-toon", "storybook", "golden-hour", "soft-pastel", "clay"],
+    views: ["classic", "ink-toon", "storybook", "summer-day", "picture-book", "evening-walk"],
     spot: "Lane",
     focus: 1,
     mode: "walk",
   };
   const ui: Ui = { ...defaults, ...loadJson<Partial<Ui>>(UI_KEY, {}) };
   while (ui.views.length < 6) ui.views.push(CLASSIC.id);
-  ui.views = ui.views.map((id) => (library.has(id) ? id : CLASSIC.id));
+  ui.views = ui.views.map((id, i) => (library.has(id) ? id : (defaults.views[i] ?? CLASSIC.id)));
   const saveUi = () => saveJson(UI_KEY, ui);
 
   const controls = new OrbitControls(camera, canvas);

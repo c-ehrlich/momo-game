@@ -13,6 +13,8 @@ export interface Style {
     bands: number;
     /** Toon only: brightness of the darkest band (0..1). */
     shadowFloor: number;
+    /** Toon only: 0 = hard band edges, 1 = soft gradient between bands. */
+    bandSoftness: number;
     /** Standard only: multiplies every material's roughness. */
     roughness: number;
     /** Fresnel rim light strength and color. */

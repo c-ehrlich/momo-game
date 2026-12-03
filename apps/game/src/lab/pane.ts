@@ -57,6 +57,7 @@ export function buildPane(container: HTMLElement, look: Look, palette: PaletteEn
   sh.addBinding(s.shading, "model", { options: { standard: "standard", toon: "toon" } });
   sh.addBinding(s.shading, "bands", { min: 2, max: 6, step: 1, label: "toon bands" });
   sh.addBinding(s.shading, "shadowFloor", { min: 0, max: 1, label: "toon floor" });
+  sh.addBinding(s.shading, "bandSoftness", { min: 0, max: 1, label: "band softness" });
   sh.addBinding(s.shading, "roughness", { min: 0.2, max: 1.5, label: "roughness ×" });
   sh.addBinding(s.shading, "rim", { min: 0, max: 1 });
   sh.addBinding(s.shading, "rimColor", { label: "rim color" });

@@ -96,6 +96,28 @@ const TOON_DIRECT = /* glsl */ `
 type Std = THREE.MeshStandardMaterial;
 
 /**
+ * Toon light ramp: `n` flat bands from `floor` to full light. With softness > 0 the step into each
+ * brighter band becomes a smooth blend over that fraction of the band.
+ */
+function toonRamp(n: number, floor: number, softness: number) {
+  const W = 128;
+  const level = (i: number) => floor + ((1 - floor) * i) / (n - 1);
+  const data = new Uint8Array(W);
+  for (let x = 0; x < W; x++) {
+    const u = ((x + 0.5) / W) * n;
+    const i = Math.min(n - 1, Math.floor(u));
+    const f = u - i;
+    // Blend up from the band below over the start of each band, so the soft part sits on the lit
+    // side of the step (the terminator itself starts at the bottom band, matching the shadow).
+    const blend = softness > 0 && i > 0 ? THREE.MathUtils.smoothstep(f, 0, softness) : 1;
+    data[x] = Math.round(255 * (i > 0 ? level(i - 1) + (level(i) - level(i - 1)) * blend : level(0)));
+  }
+  const t = new THREE.DataTexture(data, W, 1, THREE.RedFormat);
+  t.minFilter = t.magFilter = THREE.LinearFilter;
+  return t;
+}
+
+/**
  * A live instance of a Style: the uniforms, toon ramp and per-material variants it needs.
  * `apply(root)` swaps every MeshStandardMaterial under root for this look's version of it.
  * Editing `style` and calling `refresh()` updates uniforms in place; only changing the shading
@@ -142,15 +164,12 @@ export class Look {
     u.uRim.value = s.shading.rim;
     u.uRimColor.value.set(s.shading.rimColor);
 
-    const key = `${s.shading.bands}|${s.shading.shadowFloor}`;
+    const soft = THREE.MathUtils.clamp(s.shading.bandSoftness ?? 0, 0, 1);
+    const key = `${s.shading.bands}|${s.shading.shadowFloor}|${soft}`;
     if (key !== this.rampKey) {
       this.rampKey = key;
       this.ramp?.dispose();
-      const n = Math.max(2, Math.round(s.shading.bands));
-      const data = new Uint8Array(n);
-      for (let i = 0; i < n; i++) data[i] = Math.round(255 * (s.shading.shadowFloor + ((1 - s.shading.shadowFloor) * i) / (n - 1)));
-      const t = new THREE.DataTexture(data, n, 1, THREE.RedFormat);
-      t.minFilter = t.magFilter = THREE.NearestFilter;
+      const t = toonRamp(Math.max(2, Math.round(s.shading.bands)), s.shading.shadowFloor, soft);
       t.generateMipmaps = false;
       t.needsUpdate = true;
       this.ramp = t;
