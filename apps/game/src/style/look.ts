@@ -1,0 +1,243 @@
+import * as THREE from "three";
+import type { Style } from "./types";
+
+/** Every material any Look has made, so we can tell our variants from the game's own materials. */
+const allVariants = new WeakSet<THREE.Material>();
+
+const DEG = Math.PI / 180;
+
+const NOISE_GLSL = /* glsl */ `
+  float styleHash(vec3 p) {
+    p = fract(p * 0.3183099 + 0.1);
+    p *= 17.0;
+    return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+  }
+  float styleNoise(vec3 x) {
+    vec3 i = floor(x);
+    vec3 f = fract(x);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(mix(styleHash(i + vec3(0, 0, 0)), styleHash(i + vec3(1, 0, 0)), f.x),
+                   mix(styleHash(i + vec3(0, 1, 0)), styleHash(i + vec3(1, 1, 0)), f.x), f.y),
+               mix(mix(styleHash(i + vec3(0, 0, 1)), styleHash(i + vec3(1, 0, 1)), f.x),
+                   mix(styleHash(i + vec3(0, 1, 1)), styleHash(i + vec3(1, 1, 1)), f.x), f.y), f.z);
+  }
+`;
+
+const FRAG_HEAD = /* glsl */ `
+  varying vec3 vStyleWP;
+  uniform float uStyleSat;
+  uniform float uStyleLight;
+  uniform float uStyleHue;
+  uniform float uGrain;
+  uniform float uGrainScale;
+  uniform float uSplotch;
+  uniform float uSplotchScale;
+  uniform float uRim;
+  uniform vec3 uRimColor;
+  ${NOISE_GLSL}
+  vec3 styleAlbedo(vec3 c, vec3 wp) {
+    // Procedural detail: fine grain plus big soft splotches, faded out where it would alias.
+    vec3 gp = wp * uGrainScale;
+    float gAA = clamp(1.5 - length(fwidth(gp)) * 1.5, 0.0, 1.0);
+    float g = (styleNoise(gp) - 0.5) * 2.0 * gAA;
+    vec3 sp = wp * uSplotchScale;
+    float s = (styleNoise(sp) * 0.65 + styleNoise(sp * 2.7 + 11.0) * 0.35 - 0.5) * 2.0;
+    c *= max(0.0, 1.0 + uGrain * g + uSplotch * s);
+    // Hue rotation around the gray axis.
+    if (uStyleHue != 0.0) {
+      const vec3 k = vec3(0.57735);
+      float ca = cos(uStyleHue);
+      c = c * ca + cross(k, c) * sin(uStyleHue) + k * dot(k, c) * (1.0 - ca);
+    }
+    float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+    c = max(vec3(0.0), mix(vec3(l), c, uStyleSat));
+    c = uStyleLight >= 0.0 ? mix(c, vec3(1.0), uStyleLight) : c * (1.0 + uStyleLight);
+    return c;
+  }
+`;
+
+type Std = THREE.MeshStandardMaterial;
+
+/**
+ * A live instance of a Style: the uniforms, toon ramp and per-material variants it needs.
+ * `apply(root)` swaps every MeshStandardMaterial under root for this look's version of it.
+ * Editing `style` and calling `refresh()` updates uniforms in place; only changing the shading
+ * model rebuilds materials.
+ */
+export class Look {
+  readonly uniforms = {
+    uStyleSat: { value: 1 },
+    uStyleLight: { value: 0 },
+    uStyleHue: { value: 0 },
+    uGrain: { value: 0 },
+    uGrainScale: { value: 6 },
+    uSplotch: { value: 0 },
+    uSplotchScale: { value: 0.5 },
+    uRim: { value: 0 },
+    uRimColor: { value: new THREE.Color() },
+  };
+  private variants = new Map<THREE.Material, THREE.Material>();
+  private model: Style["shading"]["model"];
+  private ramp: THREE.DataTexture | null = null;
+  private rampKey = "";
+  private overrides = new Map<string, THREE.Color>();
+
+  constructor(public style: Style) {
+    this.model = style.shading.model;
+    this.refresh();
+  }
+
+  refresh() {
+    const s = this.style;
+    if (s.shading.model !== this.model) {
+      for (const v of this.variants.values()) v.dispose();
+      this.variants.clear();
+      this.model = s.shading.model;
+    }
+    const u = this.uniforms;
+    u.uStyleSat.value = s.palette.saturation;
+    u.uStyleLight.value = s.palette.lightness;
+    u.uStyleHue.value = s.palette.hue * DEG;
+    u.uGrain.value = s.detail.grain;
+    u.uGrainScale.value = s.detail.grainScale;
+    u.uSplotch.value = s.detail.splotch;
+    u.uSplotchScale.value = s.detail.splotchScale;
+    u.uRim.value = s.shading.rim;
+    u.uRimColor.value.set(s.shading.rimColor);
+
+    const key = `${s.shading.bands}|${s.shading.shadowFloor}`;
+    if (key !== this.rampKey) {
+      this.rampKey = key;
+      this.ramp?.dispose();
+      const n = Math.max(2, Math.round(s.shading.bands));
+      const data = new Uint8Array(n);
+      for (let i = 0; i < n; i++) data[i] = Math.round(255 * (s.shading.shadowFloor + ((1 - s.shading.shadowFloor) * i) / (n - 1)));
+      const t = new THREE.DataTexture(data, n, 1, THREE.RedFormat);
+      t.minFilter = t.magFilter = THREE.NearestFilter;
+      t.generateMipmaps = false;
+      t.needsUpdate = true;
+      this.ramp = t;
+      for (const v of this.variants.values()) if ((v as THREE.MeshToonMaterial).isMeshToonMaterial) (v as THREE.MeshToonMaterial).gradientMap = t;
+    }
+
+    this.overrides.clear();
+    for (const [from, to] of Object.entries(s.palette.overrides)) {
+      this.overrides.set(from.replace("#", "").toLowerCase(), new THREE.Color(to));
+    }
+  }
+
+  /** Swap every mesh under `root` to this look. Cheap enough to call every frame. */
+  apply(root: THREE.Object3D) {
+    root.traverse((o) => {
+      const mesh = o as THREE.Mesh;
+      if (!mesh.isMesh || Array.isArray(mesh.material)) return;
+      const cur = mesh.material;
+      if (!allVariants.has(cur)) {
+        if (!(cur as Std).isMeshStandardMaterial) return;
+        mesh.userData.baseMat = cur;
+      }
+      const base = mesh.userData.baseMat as Std | undefined;
+      if (!base) return;
+      const v = this.variant(base);
+      this.sync(base, v);
+      mesh.material = v;
+    });
+  }
+
+  dispose() {
+    for (const v of this.variants.values()) v.dispose();
+    this.variants.clear();
+    this.ramp?.dispose();
+  }
+
+  private variant(base: Std) {
+    let v = this.variants.get(base);
+    if (!v) {
+      v = this.make(base);
+      this.variants.set(base, v);
+      allVariants.add(v);
+    }
+    return v;
+  }
+
+  /** Copy properties the game may animate on its own materials (blinking lights, fades). */
+  private sync(base: Std, v: THREE.Material) {
+    const m = v as Std;
+    const over = this.overrides.size ? this.overrides.get(base.color.getHexString()) : undefined;
+    m.color.copy(over ?? base.color);
+    m.emissive.copy(base.emissive);
+    m.emissiveIntensity = base.emissiveIntensity;
+    m.opacity = base.opacity;
+    m.visible = base.visible;
+    if (m.isMeshStandardMaterial) m.roughness = THREE.MathUtils.clamp(base.roughness * this.style.shading.roughness, 0.05, 1);
+  }
+
+  private make(base: Std): THREE.Material {
+    let v: Std | THREE.MeshToonMaterial;
+    if (this.model === "toon") {
+      v = new THREE.MeshToonMaterial({
+        color: base.color,
+        map: base.map,
+        vertexColors: base.vertexColors,
+        transparent: base.transparent,
+        opacity: base.opacity,
+        side: base.side,
+        depthWrite: base.depthWrite,
+        depthTest: base.depthTest,
+        fog: base.fog,
+        emissive: base.emissive,
+        emissiveIntensity: base.emissiveIntensity,
+        emissiveMap: base.emissiveMap,
+        alphaTest: base.alphaTest,
+        gradientMap: this.ramp,
+      });
+      v.name = base.name;
+    } else {
+      v = base.clone();
+    }
+    const baseCompile = base.onBeforeCompile.bind(base);
+    const baseKey = base.customProgramCacheKey();
+    v.onBeforeCompile = (shader, renderer) => {
+      baseCompile(shader, renderer);
+      Object.assign(shader.uniforms, this.uniforms);
+      shader.vertexShader = shader.vertexShader
+        .replace("#include <common>", "#include <common>\nvarying vec3 vStyleWP;")
+        .replace(
+          "#include <project_vertex>",
+          `#include <project_vertex>
+          {
+            vec4 swp = vec4(transformed, 1.0);
+            #ifdef USE_INSTANCING
+              swp = instanceMatrix * swp;
+            #endif
+            vStyleWP = (modelMatrix * swp).xyz;
+          }`,
+        );
+      shader.fragmentShader = shader.fragmentShader
+        .replace("#include <common>", `#include <common>\n${FRAG_HEAD}`)
+        .replace("#include <color_fragment>", "#include <color_fragment>\ndiffuseColor.rgb = styleAlbedo(diffuseColor.rgb, vStyleWP);")
+        .replace(
+          "#include <opaque_fragment>",
+          "outgoingLight += uRimColor * uRim * pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 3.0);\n#include <opaque_fragment>",
+        );
+    };
+    const foliage = base.userData.foliage === true;
+    if (foliage) {
+      // Alpha marks foliage for the post pass (opaque materials write alpha straight through).
+      const prev = v.onBeforeCompile;
+      v.onBeforeCompile = (shader, renderer) => {
+        prev(shader, renderer);
+        shader.fragmentShader = shader.fragmentShader.replace("#include <dithering_fragment>", "#include <dithering_fragment>\ngl_FragColor.a = 0.0;");
+      };
+    }
+    v.customProgramCacheKey = () => `look2|${foliage ? "f" : ""}|${baseKey}`;
+    return v;
+  }
+}
+
+/** Sun direction (pointing toward the sun) from a style's elevation and azimuth. */
+export function sunDirection(s: Style, out = new THREE.Vector3()) {
+  const el = s.light.sunElevation * DEG;
+  const az = s.light.sunAzimuth * DEG;
+  return out.set(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)).normalize();
+}

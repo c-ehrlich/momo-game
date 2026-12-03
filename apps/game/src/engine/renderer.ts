@@ -1,8 +1,19 @@
 import * as THREE from "three";
 
-export const SUN_DIR = new THREE.Vector3(0.55, 1, 0.4).normalize();
+/** Lights, sky and fog that a style can change. */
+export interface Env {
+  scene: THREE.Scene;
+  hemi: THREE.HemisphereLight;
+  sun: THREE.DirectionalLight;
+  sky: THREE.Mesh;
+  fog: THREE.Fog;
+  /** Points toward the sun. Styles set it. */
+  sunDir: THREE.Vector3;
+  /** Keep the shadow frustum and sky centered on the focus point. */
+  follow: (focus: THREE.Vector3, camera?: THREE.Camera) => void;
+}
 
-export function createRenderer(canvas: HTMLCanvasElement) {
+export function createRenderer(canvas: HTMLCanvasElement, opts: { resize?: boolean } = {}) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -15,7 +26,8 @@ export function createRenderer(canvas: HTMLCanvasElement) {
   const scene = new THREE.Scene();
   const horizon = new THREE.Color("#fde9d2");
   scene.background = horizon;
-  scene.fog = new THREE.Fog(horizon, 50, 170);
+  const fog = new THREE.Fog(horizon, 50, 170);
+  scene.fog = fog;
 
   const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 700);
 
@@ -46,17 +58,20 @@ export function createRenderer(canvas: HTMLCanvasElement) {
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
   };
-  window.addEventListener("resize", resize);
-  resize();
+  if (opts.resize !== false) {
+    window.addEventListener("resize", resize);
+    resize();
+  }
 
-  /** Keep the shadow frustum and sky centered on the player. */
-  const follow = (focus: THREE.Vector3) => {
+  const sunDir = new THREE.Vector3(0.55, 1, 0.4).normalize();
+  const follow = (focus: THREE.Vector3, cam: THREE.Camera = camera) => {
     sun.target.position.copy(focus);
-    sun.position.copy(focus).addScaledVector(SUN_DIR, 60);
-    sky.position.copy(camera.position);
+    sun.position.copy(focus).addScaledVector(sunDir, 60);
+    sky.position.copy(cam.position);
   };
+  const env: Env = { scene, hemi, sun, sky, fog, sunDir, follow };
 
-  return { renderer, scene, camera, sun, follow };
+  return { renderer, scene, camera, sun, follow, env };
 }
 
 function createSky(horizon: THREE.Color) {

@@ -16,6 +16,9 @@ import { DEFAULT_AVATAR } from "./game/avatar";
 import { Cat, PigeonFlock, Butterflies, EGRET } from "./game/critters";
 import { Pickup, OMIYAGE } from "./game/pickups";
 import { loadSave, writeSave, maybeReset } from "./game/save";
+import { Look } from "./style/look";
+import { StyleRenderer } from "./style/render";
+import { loadActiveStyle } from "./style/active";
 
 async function main() {
   await RAPIER.init();
@@ -24,7 +27,10 @@ async function main() {
 
   const canvas = document.getElementById("game") as HTMLCanvasElement;
   const hudRoot = document.getElementById("hud")!;
-  const { renderer, scene, camera, follow } = createRenderer(canvas);
+  const { renderer, scene, camera, env } = createRenderer(canvas);
+  const look = new Look(loadActiveStyle());
+  const styler = new StyleRenderer(renderer, env);
+  renderer.info.autoReset = false;
   const physics = new Physics();
   const sfx = new Sfx();
   const input = new Input(canvas, hudRoot);
@@ -171,12 +177,12 @@ async function main() {
     if (!started) cam.yaw += dt * 0.08; // gentle idle orbit behind the title screen
     cam.update(dt, t, player.visualPos, player.vel, input.look, castCam);
     input.endFrame();
-    follow(player.visualPos);
     fx.dust.update(dt);
     fx.sparkle.update(dt);
     fx.hearts.update(dt);
 
-    renderer.render(scene, camera);
+    renderer.info.reset();
+    styler.render(look, camera, player.visualPos);
 
     frames++;
     fpsT += dt;
@@ -190,7 +196,7 @@ async function main() {
   requestAnimationFrame(tick);
 
   // Handy for debugging from the console and for automated checks.
-  Object.assign(window, { __game: { player, cam, input, hud, ctx, renderer, cats, pickups, progress: () => ({ gifts: save.gifts.length, stamps: save.stamps.length }) } });
+  Object.assign(window, { __game: { player, cam, input, hud, ctx, renderer, look, cats, pickups, progress: () => ({ gifts: save.gifts.length, stamps: save.stamps.length }) } });
 }
 
 void main();

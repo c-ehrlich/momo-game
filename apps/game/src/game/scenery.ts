@@ -163,6 +163,9 @@ export function swayMaterial(color: THREE.ColorRepresentation, rough = 1, streng
       transformed.z += w * position.y * ${(strength * 0.5).toFixed(2)};`,
     );
   };
+  // The shader text depends on strength, so programs must not be shared across strengths.
+  m.customProgramCacheKey = () => `sway${strength.toFixed(2)}`;
+  m.userData.foliage = true; // styles can keep ink outlines off thin plants
   return m;
 }
 

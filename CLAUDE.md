@@ -17,6 +17,16 @@ The game is `apps/game` (`@momo/game`). Paths below are relative to `apps/game/`
 - `src/engine/`: reusable pieces (renderer, input, follow camera, physics wrapper, particles, model kit, static batching).
 - `src/game/`: the game. `world.ts` lays out the island and calls builders in `scenery.ts` (ground, water, mountains, grass), `japan.ts` (houses, block walls, pines, gutters, paddies), `railway.ts` (track, crossing, train, station) and `props.ts`. Also `player.ts`, `avatar.ts`, `critters.ts`, `pickups.ts`, `save.ts`. `context.ts` holds the shared `GameCtx`.
 - `src/ui/hud.ts`: DOM overlay (buttons, counters, toasts, stamp, title screen).
+- `src/style/`: the look. `types.ts` (the `Style` preset shape), `presets.ts`, `look.ts` (turns a style into material variants), `post.ts` (ink outlines and grading), `render.ts` (`StyleRenderer`), `active.ts` (which style the game uses).
+- `src/lab/` + `lab.html`: the style lab.
+
+## Styles and the style lab
+
+Builders keep creating plain `MeshStandardMaterial`s (through `mat()`). A `Look` swaps each mesh's material for its own variant at render time: toon or PBR shading, palette changes (saturation, lightness, hue, per-color overrides), procedural grain and splotches in world space (no UVs or textures), and rim light. Variants copy animated properties (emissive, opacity, color) from the original every frame, so game code can keep animating its own materials. Materials with custom `onBeforeCompile` must set `customProgramCacheKey`. Mark thin plants with `userData.foliage = true` so outlines can skip them.
+
+`StyleRenderer` sets lights, sky and fog from the style. When the style needs post-processing (outlines or grading), it renders to an MSAA half-float target and runs one full-screen pass: outlines from depth and depth-derived normals, with wobble and distance fade, then grading, tone mapping and vignette or grain.
+
+`/lab.html` shows the sandbox town in 1–6 views with different presets and one shared orbit camera. Clicking a view edits its preset in the side panel (Tweakpane). Edits persist in localStorage. "Copy JSON" exports a preset to paste into `presets.ts`. "Play with this style" makes the game on the same device use it. `?style=<id>` in the game URL picks a preset directly.
 
 ## Conventions
 
