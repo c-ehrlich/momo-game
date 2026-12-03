@@ -56,6 +56,43 @@ const FRAG_HEAD = /* glsl */ `
   }
 `;
 
+/**
+ * Toon direct light with the shadow folded in before the band lookup. Three's version multiplies
+ * the shadow in afterwards, so surfaces turned away from the sun (which still get a lit-looking
+ * band) show the shadow map's self-shadowing noise as stripes ("shadow acne"). Here anything facing
+ * away from the sun, or in shadow, simply drops to the darkest band.
+ */
+const TOON_DIRECT = /* glsl */ `
+  varying vec3 vViewPosition;
+  struct ToonMaterial { vec3 diffuseColor; };
+  void RE_Direct_Toon(const in IncidentLight directLight, const in vec3 geometryPosition, const in vec3 geometryNormal,
+      const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in ToonMaterial material,
+      inout ReflectedLight reflectedLight) {
+    float dotNL = dot(geometryNormal, directLight.direction);
+    vec3 base = directLight.color;
+    float shadow = 1.0;
+    #if NUM_DIR_LIGHTS > 0
+      base = directionalLights[0].color;
+      shadow = clamp(dot(directLight.color, vec3(1.0)) / max(dot(base, vec3(1.0)), 1e-5), 0.0, 1.0);
+    #endif
+    float lit = dotNL > 0.04 ? shadow : 0.0;
+    vec2 coord = vec2((dotNL * 0.5 + 0.5) * lit, 0.0);
+    #ifdef USE_GRADIENTMAP
+      vec3 band = vec3(texture2D(gradientMap, coord).r);
+    #else
+      vec3 band = vec3(coord.x > 0.7 ? 1.0 : 0.7);
+    #endif
+    reflectedLight.directDiffuse += band * base * BRDF_Lambert(material.diffuseColor);
+  }
+  void RE_IndirectDiffuse_Toon(const in vec3 irradiance, const in vec3 geometryPosition, const in vec3 geometryNormal,
+      const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in ToonMaterial material,
+      inout ReflectedLight reflectedLight) {
+    reflectedLight.indirectDiffuse += irradiance * BRDF_Lambert(material.diffuseColor);
+  }
+  #define RE_Direct RE_Direct_Toon
+  #define RE_IndirectDiffuse RE_IndirectDiffuse_Toon
+`;
+
 type Std = THREE.MeshStandardMaterial;
 
 /**
@@ -214,6 +251,7 @@ export class Look {
           }`,
         );
       shader.fragmentShader = shader.fragmentShader
+        .replace("#include <lights_toon_pars_fragment>", TOON_DIRECT)
         .replace("#include <common>", `#include <common>\n${FRAG_HEAD}`)
         .replace("#include <color_fragment>", "#include <color_fragment>\ndiffuseColor.rgb = styleAlbedo(diffuseColor.rgb, vStyleWP);")
         .replace(
@@ -230,7 +268,7 @@ export class Look {
         shader.fragmentShader = shader.fragmentShader.replace("#include <dithering_fragment>", "#include <dithering_fragment>\ngl_FragColor.a = 0.0;");
       };
     }
-    v.customProgramCacheKey = () => `look2|${foliage ? "f" : ""}|${baseKey}`;
+    v.customProgramCacheKey = () => `look3|${foliage ? "f" : ""}|${baseKey}`;
     return v;
   }
 }
