@@ -285,6 +285,7 @@ async function main() {
       saveUi();
       renderBar();
     });
+    clockEl.classList.add("clock");
     clockEl.title = "Click to switch between a time of day and each preset as authored";
     hourEl = document.createElement("input");
     hourEl.type = "range";
