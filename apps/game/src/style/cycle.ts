@@ -518,8 +518,44 @@ const ALGOS: Record<CycleAlgorithm, (s: Style, base: Style, hour: number) => voi
 /** The style at `hour` (0..24). Returns a new object; `base` is not modified. */
 export function styleAt(base: Style, hour: number): Style {
   const s = structuredClone(base);
-  (ALGOS[base.cycle.algorithm] ?? sine)(s, base, wrapHour(hour));
+  const algo = base.cycle.algorithm;
+  // Pages already hold each part of the day; everything else runs on stretched sun time.
+  const k = algo === "pages" ? 0 : (base.cycle.stretch ?? 0);
+  const b = k > 0 ? { ...base, cycle: { ...base.cycle, hour: sunTime(base.cycle.hour, k) } } : base;
+  (ALGOS[algo] ?? sine)(s, b, sunTime(hour, k));
   return s;
+}
+
+/** Half the length of the day (hours from noon) at which the sun stands at `el` degrees. */
+function halfArc(el: number) {
+  const cosH = (Math.sin(el * DEG) - Math.sin(LAT) * Math.sin(DECL)) / (Math.cos(LAT) * Math.cos(DECL));
+  return Math.acos(Math.min(1, Math.max(-1, cosH))) / DEG / 15;
+}
+/** Centered just after sunrise and just before sunset, so dawn, sunrise and golden hour all slow down. */
+const SLOW_RISE = 12 - halfArc(3);
+const SLOW_SET = 12 + halfArc(3);
+
+/**
+ * Clock time to sun time. Sunrise and sunset keep their clock times, midnight and noon too, but
+ * the sun moves at (1 - k) speed at sunrise and sunset and (1 + k) at noon and midnight, easing
+ * linearly in between. So with k = 0.6 the sun lingers 2.5× longer around the horizon.
+ */
+export function sunTime(hour: number, k: number) {
+  const h = wrapHour(hour);
+  if (k <= 0) return h;
+  // Segments run from an anchor (midnight, noon) to an event (sunrise, sunset) or back.
+  const toEvent = (a: number, e: number) => {
+    const t = (h - a) / (e - a);
+    return a + (e - a) * (t + k * t * (1 - t));
+  };
+  const fromEvent = (e: number, b: number) => {
+    const t = (h - e) / (b - e);
+    return e + (b - e) * (t - k * t * (1 - t));
+  };
+  if (h < SLOW_RISE) return toEvent(0, SLOW_RISE);
+  if (h < 12) return fromEvent(SLOW_RISE, 12);
+  if (h < SLOW_SET) return toEvent(12, SLOW_SET);
+  return fromEvent(SLOW_SET, 24);
 }
 
 /** "17:30" */

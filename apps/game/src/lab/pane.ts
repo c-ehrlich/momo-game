@@ -109,6 +109,7 @@ export function buildPane(container: HTMLElement, look: Look, palette: PaletteEn
   const algos = Object.fromEntries(Object.entries(CYCLE_ALGORITHMS).map(([id, name]) => [name, id]));
   cy.addBinding(s.cycle, "algorithm", { options: algos });
   cy.addBinding(s.cycle, "hour", { min: 0, max: 24, step: 0.25, label: "preset's hour" });
+  cy.addBinding(s.cycle, "stretch", { min: 0, max: 0.85, label: "long sunsets" });
 
   const po = pane.addFolder({ title: "Outline" });
   const o = s.post.outline;

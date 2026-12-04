@@ -21,7 +21,7 @@ export const CLASSIC: Style = {
     lamps: 0,
   },
   sky: { top: "#6cbfef", mid: "#a9dcf5", horizon: "#fde9d2", fogNear: 50, fogFar: 170, sunGlow: 0, stars: 0, moon: 0, cloudLight: 1 },
-  cycle: { algorithm: "sine", hour: 11 },
+  cycle: { algorithm: "sine", hour: 11, stretch: 0.55 },
   post: {
     toneMapping: "neutral",
     exposure: 1,

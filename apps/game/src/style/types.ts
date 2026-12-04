@@ -72,6 +72,11 @@ export interface Style {
     algorithm: CycleAlgorithm;
     /** The hour (0..24) this preset, as authored, depicts. */
     hour: number;
+    /**
+     * How much longer sunrise and sunset last (0 = real time, 0.85 = very drawn out). The clock
+     * runs evenly; the sun runs slower around sunrise and sunset and faster at midday and midnight.
+     */
+    stretch: number;
   };
   post: {
     toneMapping: "neutral" | "aces" | "agx" | "none";
