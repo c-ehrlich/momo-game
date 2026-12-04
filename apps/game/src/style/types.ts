@@ -49,6 +49,8 @@ export interface Style {
     skyColor: string;
     groundColor: string;
     hemiIntensity: number;
+    /** Extra glow for lamps, lanterns and lit windows (0 = daytime, 1 = full night). */
+    lamps: number;
   };
   sky: {
     top: string;
@@ -56,6 +58,20 @@ export interface Style {
     horizon: string;
     fogNear: number;
     fogFar: number;
+    /** Halo around the sun in the sky (0..1). */
+    sunGlow: number;
+    /** Stars (0..1). */
+    stars: number;
+    /** Moon disc where the light comes from (0..1). Only meaningful when the light is moonlight. */
+    moon: number;
+    /** Clouds' own brightness (1 = day, lower at night). */
+    cloudLight: number;
+  };
+  /** How this look changes over a day. See `cycle.ts`. */
+  cycle: {
+    algorithm: CycleAlgorithm;
+    /** The hour (0..24) this preset, as authored, depicts. */
+    hour: number;
   };
   post: {
     toneMapping: "neutral" | "aces" | "agx" | "none";
@@ -90,6 +106,8 @@ export interface Style {
     };
   };
 }
+
+export type CycleAlgorithm = "sine" | "relight" | "keyframes" | "colorScript" | "pages" | "dayForNight";
 
 export function needsPost(s: Style) {
   const g = s.post.grade;

@@ -13,6 +13,8 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
 #bar .sep { width: 1px; height: 22px; background: var(--line); margin: 0 6px; flex: none; }
 #bar button, #bar a { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 5px 9px; font: inherit; cursor: pointer; text-decoration: none; flex: none; }
 #bar button.on { border-color: var(--accent); color: var(--accent); }
+#bar input.hour { width: 170px; flex: none; accent-color: var(--accent); }
+#bar input.hour.off { opacity: 0.45; }
 #bar .fps { margin-left: auto; color: var(--muted); font-variant-numeric: tabular-nums; flex: none; padding-left: 8px; }
 #stage { position: absolute; inset: 44px 0 0 0; display: flex; }
 #views { position: relative; flex: 1; min-width: 0; }

@@ -72,6 +72,7 @@ export function buildWater(ctx: GameCtx) {
 
 export function buildClouds(ctx: GameCtx, rnd: () => number) {
   const m = new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 1, emissive: "#ffffff", emissiveIntensity: 0.35, fog: false });
+  m.userData.cloud = true;
   const parts: THREE.BufferGeometry[] = [];
   for (let i = 0; i < 5; i++) {
     const s = new THREE.IcosahedronGeometry(1, 2);

@@ -18,8 +18,10 @@ export const CLASSIC: Style = {
     skyColor: "#d6ecff",
     groundColor: "#c4a27e",
     hemiIntensity: 1.5,
+    lamps: 0,
   },
-  sky: { top: "#6cbfef", mid: "#a9dcf5", horizon: "#fde9d2", fogNear: 50, fogFar: 170 },
+  sky: { top: "#6cbfef", mid: "#a9dcf5", horizon: "#fde9d2", fogNear: 50, fogFar: 170, sunGlow: 0, stars: 0, moon: 0, cloudLight: 1 },
+  cycle: { algorithm: "sine", hour: 11 },
   post: {
     toneMapping: "neutral",
     exposure: 1,
@@ -59,6 +61,7 @@ export const PRESETS: Style[] = [
   def({
     id: "ink-toon",
     name: "Ink toon",
+    cycle: { algorithm: "dayForNight", hour: 15 },
     shading: { model: "toon", bands: 3, shadowFloor: 0.5, rim: 0.15 },
     palette: { saturation: 1.1 },
     detail: { grain: 0.06, splotch: 0.08 },
@@ -71,6 +74,7 @@ export const PRESETS: Style[] = [
   def({
     id: "storybook",
     name: "Storybook",
+    cycle: { algorithm: "colorScript", hour: 9.5 },
     shading: { model: "toon", bands: 2, shadowFloor: 0.62, rim: 0.1, rimColor: "#fff3d6" },
     palette: { saturation: 0.92, lightness: 0.03 },
     detail: { grain: 0.1, grainScale: 9, splotch: 0.16, splotchScale: 0.35 },
@@ -78,13 +82,14 @@ export const PRESETS: Style[] = [
     sky: { top: "#86c7e8", mid: "#c3e4f0", horizon: "#fbe6cf" },
     post: {
       exposure: 1.12,
-      outline: { enabled: true, width: 1.6, color: "#5a3b35", tint: 0.5, wobble: 1.2, fadeStart: 20, fadeEnd: 70 },
+      outline: { enabled: true, width: 1.3, color: "#6a4a42", tint: 0.65, wobble: 0.45, fadeStart: 20, fadeEnd: 70 },
       grade: { warmth: 0.05, vignette: 0.25, grain: 0.035 },
     },
   }),
   def({
     id: "summer-day",
     name: "Summer day",
+    cycle: { algorithm: "relight", hour: 13 },
     // Crisp anime summer: high sun, saturated color, cool blue shadows, thin navy lines.
     shading: { model: "toon", bands: 3, shadowFloor: 0.45, rim: 0.12, rimColor: "#e8f6ff" },
     palette: { saturation: 1.25, lightness: 0.02 },
@@ -109,6 +114,7 @@ export const PRESETS: Style[] = [
   def({
     id: "picture-book",
     name: "Picture book",
+    cycle: { algorithm: "pages", hour: 12 },
     // Gouache: soft light, heavy paint texture, wobbly lines in a darker shade of each surface.
     shading: { model: "toon", bands: 2, shadowFloor: 0.68, bandSoftness: 0.6, rim: 0.08, rimColor: "#fff6e6" },
     palette: { saturation: 1.0, lightness: 0 },
@@ -124,13 +130,14 @@ export const PRESETS: Style[] = [
     sky: { top: "#8cc0e0", mid: "#c9e4ee", horizon: "#f5e6d0", fogNear: 60, fogFar: 190 },
     post: {
       exposure: 1.0,
-      outline: { enabled: true, width: 2.2, color: "#4a3a3a", tint: 0.85, wobble: 1.6, fadeStart: 18, fadeEnd: 60 },
+      outline: { enabled: true, width: 1.5, color: "#4a3a3a", tint: 0.85, wobble: 0.5, fadeStart: 18, fadeEnd: 60 },
       grade: { saturation: 1.05, contrast: 1.0, warmth: 0.05, vignette: 0.25, grain: 0.04 },
     },
   }),
   def({
     id: "evening-walk",
     name: "Evening walk",
+    cycle: { algorithm: "keyframes", hour: 17.5 },
     // Walking home at dusk: low orange sun, long shadows, violet shade, glowing rims.
     shading: { model: "toon", bands: 3, shadowFloor: 0.4, bandSoftness: 0.25, rim: 0.4, rimColor: "#ffb98a" },
     palette: { saturation: 1.1 },
@@ -145,7 +152,7 @@ export const PRESETS: Style[] = [
       groundColor: "#7d6f9a",
       hemiIntensity: 1.4,
     },
-    sky: { top: "#5574c4", mid: "#d9a6b4", horizon: "#ffd2a6", fogNear: 70, fogFar: 200 },
+    sky: { top: "#5574c4", mid: "#d9a6b4", horizon: "#ffd2a6", fogNear: 70, fogFar: 200, sunGlow: 0.6 },
     post: {
       exposure: 1.15,
       outline: { enabled: true, width: 1.6, color: "#3a2340", tint: 0.55, wobble: 0.6 },

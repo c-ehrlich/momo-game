@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { Pane } from "tweakpane";
 import type { Look } from "../style/look";
+import { CYCLE_ALGORITHMS } from "../style/cycle";
 
 export type PaletteEntry = { hex: string; share: number };
 
@@ -92,6 +93,7 @@ export function buildPane(container: HTMLElement, look: Look, palette: PaletteEn
   li.addBinding(s.light, "skyColor", { label: "sky light" });
   li.addBinding(s.light, "groundColor", { label: "bounce light" });
   li.addBinding(s.light, "hemiIntensity", { min: 0, max: 4, label: "ambient" });
+  li.addBinding(s.light, "lamps", { min: 0, max: 1, label: "lamps glow" });
 
   const sk = pane.addFolder({ title: "Sky & fog", expanded: false });
   sk.addBinding(s.sky, "top");
@@ -99,6 +101,14 @@ export function buildPane(container: HTMLElement, look: Look, palette: PaletteEn
   sk.addBinding(s.sky, "horizon");
   sk.addBinding(s.sky, "fogNear", { min: 0, max: 200, label: "fog near" });
   sk.addBinding(s.sky, "fogFar", { min: 20, max: 400, label: "fog far" });
+  sk.addBinding(s.sky, "sunGlow", { min: 0, max: 1, label: "sun glow" });
+  sk.addBinding(s.sky, "stars", { min: 0, max: 1 });
+  sk.addBinding(s.sky, "cloudLight", { min: 0, max: 1, label: "cloud light" });
+
+  const cy = pane.addFolder({ title: "Day & night" });
+  const algos = Object.fromEntries(Object.entries(CYCLE_ALGORITHMS).map(([id, name]) => [name, id]));
+  cy.addBinding(s.cycle, "algorithm", { options: algos });
+  cy.addBinding(s.cycle, "hour", { min: 0, max: 24, step: 0.25, label: "preset's hour" });
 
   const po = pane.addFolder({ title: "Outline" });
   const o = s.post.outline;

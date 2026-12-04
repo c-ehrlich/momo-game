@@ -29,6 +29,9 @@ async function main() {
   const hudRoot = document.getElementById("hud")!;
   const { renderer, scene, camera, env } = createRenderer(canvas);
   const look = new Look(loadActiveStyle());
+  // ?hour=19.5 shows the style at that time of day.
+  const hourParam = new URLSearchParams(location.search).get("hour");
+  if (hourParam !== null && Number.isFinite(Number(hourParam))) look.setHour(Number(hourParam));
   const styler = new StyleRenderer(renderer, env);
   renderer.info.autoReset = false;
   const physics = new Physics();

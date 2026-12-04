@@ -83,6 +83,11 @@ function createSky(horizon: THREE.Color) {
       top: { value: new THREE.Color("#6cbfef") },
       mid: { value: new THREE.Color("#a9dcf5") },
       horizon: { value: horizon },
+      lightDir: { value: new THREE.Vector3(0, 1, 0) },
+      glowColor: { value: new THREE.Color("#ffffff") },
+      glow: { value: 0 },
+      stars: { value: 0 },
+      moon: { value: 0 },
     },
     vertexShader: /* glsl */ `
       varying vec3 vDir;
@@ -92,11 +97,41 @@ function createSky(horizon: THREE.Color) {
       }`,
     fragmentShader: /* glsl */ `
       uniform vec3 top; uniform vec3 mid; uniform vec3 horizon;
+      uniform vec3 lightDir; uniform vec3 glowColor;
+      uniform float glow, stars, moon;
       varying vec3 vDir;
+      float skyHash(vec3 p) {
+        p = fract(p * 0.3183099 + 0.1);
+        p *= 17.0;
+        return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+      }
       void main() {
-        float h = vDir.y;
+        vec3 d = normalize(vDir);
+        float h = d.y;
         vec3 c = mix(horizon, mid, smoothstep(-0.02, 0.18, h));
         c = mix(c, top, smoothstep(0.18, 0.7, h));
+        float mu = dot(d, lightDir);
+        // Halo around the sun (evening glow).
+        if (glow > 0.0) {
+          float m = max(mu, 0.0);
+          c += glowColor * glow * (pow(m, 6.0) * 0.35 + pow(m, 80.0) * 0.8) * smoothstep(-0.15, 0.05, h);
+        }
+        // Stars: one maybe-star per cell on a sphere, fading toward the horizon.
+        if (stars > 0.0) {
+          vec3 p = d * 150.0;
+          vec3 cell = floor(p);
+          float r = skyHash(cell);
+          vec3 off = vec3(skyHash(cell + 1.7), skyHash(cell + 3.1), skyHash(cell + 5.3)) - 0.5;
+          float dist = length(fract(p) - 0.5 - off * 0.5);
+          float st = step(0.975, r) * smoothstep(0.16, 0.04, dist) * (0.5 + 0.5 * skyHash(cell + 9.0));
+          c += vec3(0.95, 0.97, 1.0) * st * stars * smoothstep(0.04, 0.3, h);
+        }
+        // Moon disc and a faint halo.
+        if (moon > 0.0) {
+          float ang = acos(clamp(mu, -1.0, 1.0));
+          c += vec3(0.55, 0.65, 1.0) * moon * 0.12 * pow(max(mu, 0.0), 24.0);
+          c = mix(c, vec3(1.0, 0.97, 0.86), moon * smoothstep(0.04, 0.034, ang));
+        }
         gl_FragColor = vec4(c, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
