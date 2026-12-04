@@ -4,6 +4,7 @@ import type { Instancer } from "../engine/kit";
 import type { Particles } from "../engine/particles";
 import type { Sfx } from "../engine/audio";
 import type { Hud } from "../ui/hud";
+import type { HeldItem, Target, UseHandlers } from "./items";
 
 /** Something the player can walk up to and use with the action button. */
 export interface Interactable {
@@ -12,7 +13,10 @@ export interface Interactable {
   icon: string;
   label: string;
   enabled(): boolean;
+  /** Pressing the action button with empty hands (and when `onUse` has nothing for what she holds). */
   act(): void;
+  /** What it does when she holds an item. Every item kind must be listed (`null` = just `act()`). */
+  onUse?: UseHandlers;
 }
 
 export interface Fx {
@@ -63,6 +67,12 @@ export interface GameCtx {
   playerPos: THREE.Vector3;
   playerVel: THREE.Vector3;
   progress: Progress;
+  /** What she has in her hand. */
+  held: () => HeldItem;
+  /** Put something in her hand (replacing what she held), or empty it with `{ kind: "none" }`. */
+  hold: (item: HeldItem) => void;
+  /** Things water and snowballs can hit. */
+  targets: Target[];
   /** Open the travel picker (travel points call this). */
   travel: () => void;
   /** Set once the player exists. */

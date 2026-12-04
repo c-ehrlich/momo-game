@@ -3,6 +3,7 @@ import { RAPIER, type Physics } from "../engine/physics";
 import { damp } from "../engine/kit";
 import { wrapAngle } from "../engine/camera";
 import { buildAvatar, AVATAR_HIP_Y, type Avatar, type AvatarConfig } from "./avatar";
+import { HandSlot } from "./items";
 import type { Fx } from "./context";
 import type { Sfx, Surface } from "../engine/audio";
 
@@ -42,6 +43,8 @@ export type SurfaceFn = (x: number, z: number, y: number) => Surface;
 
 export class Player {
   readonly avatar: Avatar;
+  /** What she carries in her right hand. */
+  readonly hand: HandSlot;
   readonly pos = new THREE.Vector3();
   readonly vel = new THREE.Vector3();
   grounded = false;
@@ -68,6 +71,7 @@ export class Player {
   private spawn: THREE.Vector3;
   private wish = new THREE.Vector3();
   private belt = new THREE.Vector3();
+  private carry = 0;
   private time = 0;
   /** Feet height used for drawing: eased so steps and curbs don't pop. */
   private visualY = 0;
@@ -85,6 +89,7 @@ export class Player {
   ) {
     this.spawn = spawn.clone();
     this.avatar = buildAvatar(config);
+    this.hand = new HandSlot(this.avatar.armR);
     scene.add(this.avatar.root);
 
     const w = physics.world;
@@ -350,6 +355,13 @@ export class Player {
     a.armR.rotation.x = THREE.MathUtils.lerp(THREE.MathUtils.lerp(swing * 0.9, -0.4, air), -0.35, sit);
     a.armL.rotation.z = THREE.MathUtils.lerp(0.18 + run * 0.12 + air * 1.6 + (wading ? 0.5 : 0), 0.1, sit);
     a.armR.rotation.z = THREE.MathUtils.lerp(-0.18 - run * 0.12 - air * 1.6 - (wading ? 0.5 : 0), -0.1, sit);
+    // Carrying something: hold it out in front, and keep it level while the arm bobs.
+    this.carry = damp(this.carry, this.hand.current.kind === "none" ? 0 : 1, 10, dt);
+    if (this.carry > 0.001) {
+      a.armR.rotation.x = THREE.MathUtils.lerp(a.armR.rotation.x, -1.05 + swing * 0.12, this.carry);
+      a.armR.rotation.z = THREE.MathUtils.lerp(a.armR.rotation.z, -0.12, this.carry);
+    }
+    this.hand.root.rotation.set(-a.armR.rotation.x, 0, -a.armR.rotation.z);
 
     const bob = moving ? Math.abs(Math.cos(this.phase)) * (0.02 + 0.035 * run) : 0;
     this.idleT = moving || !this.grounded ? 0 : this.idleT + dt;

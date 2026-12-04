@@ -9,6 +9,10 @@ import type { AvatarConfig } from "./avatar";
 import { Cat, PigeonFlock, Butterflies } from "./critters";
 import { Pickup } from "./pickups";
 import type { BuiltWorld, WorldDef, WorldModule } from "./worlds/types";
+import { ITEMS, NONE, type CarriedKind, type HeldItem, type ItemUse, type UseHandlers } from "./items";
+
+/** Something the action button can show. */
+export type Action = { icon: string; label: string };
 
 export interface SessionDeps {
   scene: THREE.Scene;
@@ -38,6 +42,10 @@ export class WorldSession {
   private flocks: PigeonFlock[];
   private butterflies: Butterflies | null;
   private disposed = false;
+  private heldItem: HeldItem = NONE;
+  /** One stable button per item, so the HUD doesn't pop every frame. */
+  private itemActions = new Map<CarriedKind, Action>();
+  private handPos = new THREE.Vector3();
 
   constructor(
     readonly def: WorldDef,
@@ -68,6 +76,9 @@ export class WorldSession {
       playerVel: new THREE.Vector3(),
       progress,
       travel: deps.travel,
+      held: () => this.heldItem,
+      hold: (item) => this.hold(item),
+      targets: [],
     };
     this.ctx = ctx;
 
@@ -84,6 +95,9 @@ export class WorldSession {
     this.cats = (world.cats ?? []).map((home, i) => new Cat(ctx, home, i));
     this.flocks = (world.birds ?? []).map((b) => new PigeonFlock(ctx, b.area, b.count, b.style));
     this.butterflies = world.butterflies?.length ? new Butterflies(ctx, world.butterflies) : null;
+    // Shared critters can be squirted and hit with snowballs.
+    for (const c of this.cats) ctx.targets.push({ pos: () => c.pos, radius: 0.4, onHit: { squirtGun: () => c.drench(), snowball: () => c.drench() } });
+    for (const f of this.flocks) ctx.targets.push(f.target);
 
     const start = arriving && world.arrival ? world.arrival : { pos: world.spawn, yaw: world.spawnYaw };
     this.player = new Player(this.physics, this.root, deps.avatar, start.pos, deps.fx, deps.sfx, world.surfaceAt, world.conveyor);
@@ -116,6 +130,43 @@ export class WorldSession {
     const at = new THREE.Vector3(p.x + (sp > 0.3 ? (v.x / sp) * 0.2 : 0), p.y, p.z + (sp > 0.3 ? (v.z / sp) * 0.2 : 0));
     this.pickups.push(new Pickup(this.ctx, at, gift, () => this.deps.progress.addGift(gift), { appear: true }));
     return true;
+  }
+
+  get held() {
+    return this.heldItem;
+  }
+
+  private hold(item: HeldItem) {
+    this.heldItem = item;
+    this.player.hand.set(item);
+  }
+
+  /** What the action button should show: the nearest interactable, else her item's own use. */
+  action(it: Interactable | null): Action | null {
+    if (it) return it;
+    const h = this.heldItem;
+    if (h.kind === "none") return null;
+    let a = this.itemActions.get(h.kind);
+    if (!a) {
+      a = { icon: ITEMS[h.kind].icon, label: ITEMS[h.kind].label };
+      this.itemActions.set(h.kind, a);
+    }
+    return a;
+  }
+
+  /** The action button: use the interactable (with her item if it cares), or use the item. */
+  press(it: Interactable | null) {
+    const h = this.heldItem;
+    if (it) {
+      if (h.kind === "none" || !it.onUse || !useWith(it.onUse, h)) it.act();
+      return;
+    }
+    if (h.kind === "none") return;
+    const p = this.player;
+    p.avatar.armR.updateWorldMatrix(true, false);
+    p.hand.root.getWorldPosition(this.handPos);
+    const facing = new THREE.Vector3(Math.sin(p.yaw), 0, Math.cos(p.yaw));
+    useItem(h, { ctx: this.ctx, hand: this.handPos.clone(), facing, hold: (i) => this.hold(i) });
   }
 
   /** Everything in the world except the player and camera, after physics has stepped. */
@@ -167,4 +218,18 @@ export class WorldSession {
     this.physics.dispose();
     console.info(`${this.def.id}: disposed`, freed);
   }
+}
+
+type Carried = Exclude<HeldItem, { kind: "none" }>;
+
+/** Run the handler for what she holds. Returns false if the interactable has none for it. */
+function useWith(handlers: UseHandlers, item: Carried) {
+  const fn = handlers[item.kind] as ((i: Carried) => void) | null;
+  if (!fn) return false;
+  fn(item);
+  return true;
+}
+
+function useItem(item: Carried, u: ItemUse) {
+  (ITEMS[item.kind].use as (i: Carried, u: ItemUse) => void)(item, u);
 }

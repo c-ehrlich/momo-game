@@ -1,6 +1,5 @@
 import type { Input } from "../engine/input";
 import type { Sfx } from "../engine/audio";
-import type { Interactable } from "../game/context";
 
 /** DOM overlay: counters, buttons, toasts, the passport stamp and the start screen. */
 export class Hud {
@@ -13,7 +12,7 @@ export class Hud {
   private actionLabel: HTMLElement;
   private stampPage: HTMLElement;
   private stampInk: HTMLElement;
-  private current: Interactable | null = null;
+  private current: { icon: string; label: string } | null = null;
   private debugEl: HTMLElement | null = null;
 
   constructor(
@@ -69,7 +68,7 @@ export class Hud {
     this.toastTimer = window.setTimeout(() => this.toastEl.classList.remove("show"), seconds * 1000);
   }
 
-  setAction(it: Interactable | null) {
+  setAction(it: { icon: string; label: string } | null) {
     if (it === this.current) return;
     this.current = it;
     if (it) {

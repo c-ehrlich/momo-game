@@ -8,6 +8,7 @@ import { railway } from "../../railway";
 import { OMIYAGE } from "../../pickups";
 import { EGRET } from "../../critters";
 import { travelBoard } from "../../travel";
+import { bakery } from "../../bakery";
 import type { BuiltWorld } from "../types";
 import {
   ISLAND_R,
@@ -139,7 +140,8 @@ export function build(ctx: GameCtx): BuiltWorld {
   // --- North-east corner: little shop with a climbable roof, vending machines ---
   const shopX = 13.5;
   const shopZ = -7.6;
-  shop(ctx, shopX, shopZ, { w: 6, d: 6, h: 3.0, wall: "#fffaf2", stripe: ["#3fa37a", "#ffffff"], sign: "おみせ" });
+  shop(ctx, shopX, shopZ, { w: 6, d: 6, h: 3.0, wall: "#fffaf2", stripe: ["#d9822b", "#fff6e6"], sign: "パンや" });
+  bakery(ctx, shopX - 0.6, shopZ + 3);
   const sx = shopX - 3;
   crate(ctx, sx - 2.0, 0, shopZ + 1.4);
   crate(ctx, sx - 1.25, 0, shopZ + 0.6);

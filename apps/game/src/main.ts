@@ -144,8 +144,9 @@ async function main() {
     session.update(dt, t);
 
     const it = started && !busy ? session.nearest() : null;
-    hud.setAction(it);
-    if (presses.action && it) it.act();
+    const action = started && !busy ? session.action(it) : null;
+    hud.setAction(action);
+    if (presses.action && action) session.press(it);
 
     if (!started) cam.yaw += dt * 0.08; // gentle idle orbit behind the title screen
     cam.update(dt, t, player.visualPos, player.vel, input.look, castCam);
