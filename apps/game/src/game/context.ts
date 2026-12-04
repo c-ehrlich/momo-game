@@ -24,8 +24,30 @@ export interface Fx {
 /** Axis-aligned area to keep clear of grass and flowers. */
 export type Rect = { x0: number; z0: number; x1: number; z1: number };
 
+/** A gift (omiyage) she can collect. `id` is what the save remembers. */
+export interface GiftInfo {
+  id: string;
+  name: string;
+  box: string;
+  ribbon: string;
+}
+
+/** Progress shared by every world: gifts and passport stamps. */
+export interface Progress {
+  hasGift(id: string): boolean;
+  /**
+   * A place or character hands her a gift (bread from the bakery, mango from the cart): it pops up
+   * next to her and she gets it. Returns false (and does nothing) if she already has it.
+   */
+  giveGift(gift: GiftInfo): boolean;
+  hasStamp(id: string): boolean;
+  /** Stamp her passport. Returns false if she already has this stamp. */
+  stamp(id: string, title: string, sub: string): boolean;
+}
+
 export interface GameCtx {
-  scene: THREE.Scene;
+  /** Root of the current world. Everything a world builds goes under it, so it can be torn down in one go. */
+  scene: THREE.Object3D;
   physics: Physics;
   inst: Instancer;
   fx: Fx;
@@ -40,6 +62,9 @@ export interface GameCtx {
   /** Feet position of the player, updated every frame. */
   playerPos: THREE.Vector3;
   playerVel: THREE.Vector3;
+  progress: Progress;
+  /** Open the travel picker (travel points call this). */
+  travel: () => void;
   /** Set once the player exists. */
   movePlayer?: (x: number, y: number, z: number) => void;
   sitPlayer?: (seat: THREE.Vector3, yaw: number) => void;

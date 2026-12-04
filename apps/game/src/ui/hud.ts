@@ -93,6 +93,71 @@ export class Hud {
     setTimeout(() => this.stampPage.classList.remove("show"), 2600);
   }
 
+  /**
+   * The travel picker: one big card per destination (icon + short name). Resolves with the chosen
+   * id, or null if she closes it. The current world's card is marked and can't be picked.
+   */
+  pickWorld(items: { id: string; name: string; icon: string; color: string; here: boolean }[]): Promise<string | null> {
+    this.sfx.pop();
+    const wrap = el("div", "picker");
+    const cards = el("div", "picker-cards");
+    const close = el("div", "picker-close");
+    close.textContent = "✕";
+    wrap.append(cards, close);
+    this.root.append(wrap);
+    requestAnimationFrame(() => wrap.classList.add("show"));
+    return new Promise((resolve) => {
+      const done = (id: string | null) => {
+        wrap.classList.remove("show");
+        window.removeEventListener("keydown", onKey);
+        setTimeout(() => wrap.remove(), 300);
+        resolve(id);
+      };
+      const onKey = (e: KeyboardEvent) => {
+        if (e.code === "Escape") done(null);
+        const n = Number(e.key);
+        if (n >= 1 && n <= items.length && !items[n - 1].here) done(items[n - 1].id);
+      };
+      window.addEventListener("keydown", onKey);
+      for (const it of items) {
+        const card = el("div", it.here ? "picker-card here" : "picker-card");
+        card.style.setProperty("--card", it.color);
+        card.dataset.world = it.id;
+        card.innerHTML = `<div class="picker-icon">${it.icon}</div><div class="picker-name">${it.name}</div>${it.here ? `<div class="picker-here">いま</div>` : ""}`;
+        if (!it.here) {
+          card.addEventListener("pointerdown", (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            card.classList.add("down");
+            done(it.id);
+          });
+        }
+        cards.append(card);
+      }
+      close.addEventListener("pointerdown", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        done(null);
+      });
+      wrap.addEventListener("pointerdown", (e) => {
+        if (e.target === wrap) done(null);
+      });
+    });
+  }
+
+  /** Full-screen curtain while a world loads: shows the destination's icon and name. */
+  curtain(show: boolean, icon = "", name = ""): Promise<void> {
+    let c = this.root.querySelector<HTMLElement>(".curtain");
+    if (!c) {
+      c = el("div", "curtain");
+      this.root.append(c);
+      void c.offsetWidth;
+    }
+    if (show) c.innerHTML = `<div class="curtain-icon">${icon}</div><div class="curtain-name">${name}</div>`;
+    c.classList.toggle("show", show);
+    return new Promise((r) => setTimeout(r, show ? 420 : 50));
+  }
+
   debug(text: string) {
     if (this.debugEl) this.debugEl.textContent = text;
   }

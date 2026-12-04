@@ -5,17 +5,13 @@ import { createRenderer } from "./engine/renderer";
 import { Input } from "./engine/input";
 import { FollowCamera } from "./engine/camera";
 import { Sfx } from "./engine/audio";
-import { Physics } from "./engine/physics";
 import { Particles, heartGeometry } from "./engine/particles";
-import { Instancer, bakeStatic } from "./engine/kit";
 import { Hud } from "./ui/hud";
-import type { GameCtx, Interactable } from "./game/context";
-import { buildWorld, BOUNDS_R } from "./game/world";
-import { Player } from "./game/player";
+import type { GiftInfo } from "./game/context";
 import { DEFAULT_AVATAR } from "./game/avatar";
-import { Cat, PigeonFlock, Butterflies, EGRET } from "./game/critters";
-import { Pickup, OMIYAGE } from "./game/pickups";
 import { loadSave, writeSave, maybeReset } from "./game/save";
+import { WorldSession } from "./game/session";
+import { WORLDS, worldById, DEFAULT_WORLD, type WorldDef } from "./game/worlds";
 import { Look } from "./style/look";
 import { StyleRenderer } from "./style/render";
 import { loadActiveStyle } from "./style/active";
@@ -25,19 +21,18 @@ async function main() {
   // Signs are drawn to canvas, so wait (briefly) for the Japanese font.
   await Promise.race([document.fonts.load('900 64px "Zen Maru Gothic"'), new Promise((r) => setTimeout(r, 1500))]);
 
+  const params = new URLSearchParams(location.search);
   const canvas = document.getElementById("game") as HTMLCanvasElement;
   const hudRoot = document.getElementById("hud")!;
   const { renderer, scene, camera, env } = createRenderer(canvas);
-  const look = new Look(loadActiveStyle());
-  // ?hour=19.5 shows the style at that time of day.
-  const hourParam = new URLSearchParams(location.search).get("hour");
-  if (hourParam !== null && Number.isFinite(Number(hourParam))) look.setHour(Number(hourParam));
   const styler = new StyleRenderer(renderer, env);
   renderer.info.autoReset = false;
-  const physics = new Physics();
   const sfx = new Sfx();
   const input = new Input(canvas, hudRoot);
   const hud = new Hud(hudRoot, input, sfx);
+  // ?hour=19.5 shows every world's style at that time of day.
+  const hourParam = params.get("hour");
+  const hour = hourParam !== null && Number.isFinite(Number(hourParam)) ? Number(hourParam) : null;
 
   const fx = {
     dust: new Particles(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 1 }), 120),
@@ -46,96 +41,84 @@ async function main() {
   };
   for (const p of Object.values(fx)) scene.add(p.mesh);
 
-  const ctx: GameCtx = {
-    scene,
-    physics,
-    inst: new Instancer(),
-    fx,
-    sfx,
-    hud,
-    interactables: [],
-    updaters: [],
-    dynamics: [],
-    blocked: [],
-    playerPos: new THREE.Vector3(),
-    playerVel: new THREE.Vector3(),
-  };
-
   // --- Progress, saved in the browser ---
   maybeReset();
   const save = loadSave();
-  const STAMP_ID = "konan-station";
-  const STAMP_TOTAL = 1;
-  const counts = () => [save.gifts.length, giftTotal, save.stamps.length, STAMP_TOTAL] as const;
-  let giftTotal = 0;
-  const onStamp = () => {
-    if (save.stamps.includes(STAMP_ID)) return false;
-    save.stamps.push(STAMP_ID);
-    writeSave(save);
-    hud.stamp("こなん", "えき");
-    setTimeout(() => hud.setCounts(...counts(), "stamp"), 800);
-    return true;
+  const stampTotal = WORLDS.length;
+  const counts = () => {
+    const [got, total] = session.giftCount();
+    return [got, total, save.stamps.length, stampTotal] as const;
+  };
+  const progress = {
+    hasGift: (id: string) => save.gifts.includes(id),
+    addGift: (g: GiftInfo) => {
+      if (!save.gifts.includes(g.id)) save.gifts.push(g.id);
+      writeSave(save);
+      hud.setCounts(...counts(), "gift");
+      hud.toast("おみやげ ゲット！", g.name);
+    },
+    hasStamp: (id: string) => save.stamps.includes(id),
+    stamp: (id: string, title: string, sub: string) => {
+      if (save.stamps.includes(id)) return false;
+      save.stamps.push(id);
+      writeSave(save);
+      hud.stamp(title, sub);
+      setTimeout(() => hud.setCounts(...counts(), "stamp"), 800);
+      return true;
+    },
   };
 
-  const world = buildWorld(ctx, { stamped: save.stamps.includes(STAMP_ID) }, onStamp);
-  const baked = bakeStatic(scene);
-  console.info(`static batching: ${baked.before} meshes -> ${baked.after}`);
-  giftTotal = world.omiyageSpots.length;
-
-  const pickups: Pickup[] = [];
-  world.omiyageSpots.forEach((pos, i) => {
-    const id = `gift-${i}`;
-    if (save.gifts.includes(id)) return;
-    pickups.push(
-      new Pickup(ctx, pos, OMIYAGE[i % OMIYAGE.length], (p) => {
-        if (!save.gifts.includes(id)) save.gifts.push(id);
-        writeSave(save);
-        hud.setCounts(...counts(), "gift");
-        hud.toast("おみやげ ゲット！", p.info.name);
-      }),
-    );
-  });
-  hud.setCounts(...counts());
-  const cats = world.cats.map((home, i) => new Cat(ctx, home, i));
-  const pigeons = new PigeonFlock(ctx, world.pigeons, 9);
-  const egrets = new PigeonFlock(ctx, world.egrets, 7, EGRET);
-  const butterflies = new Butterflies(ctx, world.butterflies);
-
-  const player = new Player(physics, scene, DEFAULT_AVATAR, world.spawn, fx, sfx, world.surfaceAt);
-  ctx.movePlayer = (x, y, z) => player.teleport(x, y, z);
-  ctx.sitPlayer = (seat, yaw) => player.sit(seat, yaw);
-  ctx.isSeated = () => player.seated;
   const cam = new FollowCamera(camera);
-  cam.yaw = world.spawnYaw;
-  player.yaw = Math.PI / 2;
-  cam.snap(world.spawn);
+  let look: Look;
+  let session: WorldSession;
+  let busy = false;
 
-  // Let physics settle (balls, etc.) before the first frame.
-  physics.step(1 / 60);
-
-  const nearest = (): Interactable | null => {
-    let best: Interactable | null = null;
-    let bestD = Infinity;
-    const p = player.pos;
-    for (const it of ctx.interactables) {
-      if (!it.enabled()) continue;
-      const q = it.pos();
-      if (Math.abs(q.y - p.y) > 1.2) continue;
-      const d = Math.hypot(q.x - p.x, q.z - p.z);
-      if (d < it.radius && d < bestD) {
-        best = it;
-        bestD = d;
-      }
-    }
-    return best;
+  /** Build a world, put her in it and point the camera. Disposes the previous world first. */
+  const enter = async (def: WorldDef, arriving: boolean) => {
+    const mod = await def.load();
+    session?.dispose();
+    look?.dispose();
+    look = new Look(loadActiveStyle(def.style, def.id === "japan"));
+    if (hour !== null) look.setHour(hour);
+    session = new WorldSession(def, mod, { scene, fx, sfx, hud, avatar: DEFAULT_AVATAR, progress, travel: openTravel }, arriving);
+    cam.yaw = session.startYaw(arriving);
+    cam.snap(session.player.visualPos);
+    save.world = def.id;
+    writeSave(save);
+    hud.setCounts(...counts());
   };
 
-  const castCam = (o: THREE.Vector3, d: THREE.Vector3, max: number) => physics.castStatic(o, d, max);
+  const openTravel = async () => {
+    if (busy) return;
+    busy = true;
+    input.enabled = false;
+    const id = await hud.pickWorld(WORLDS.map((w) => ({ id: w.id, name: w.name, icon: w.icon, color: w.color, here: w.id === session.def.id })));
+    const def = worldById(id);
+    if (def) {
+      sfx.whoosh();
+      await hud.curtain(true, def.icon, def.name);
+      await enter(def, true);
+      // Render a couple of frames behind the curtain so shaders compile before she sees the world.
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+      await hud.curtain(false);
+      sfx.chime();
+      hud.toast(def.icon, def.name);
+    }
+    input.enabled = started;
+    busy = false;
+  };
+
+  // ?world=vienna opens that world; otherwise she continues where she left off.
+  const first = worldById(params.get("world")) ?? worldById(save.world) ?? worldById(DEFAULT_WORLD)!;
+  await enter(first, false);
+  Object.assign(window, { __game: debugHandles() });
+
+  const castCam = (o: THREE.Vector3, d: THREE.Vector3, max: number) => session.physics.castStatic(o, d, max);
 
   let started = false;
   void hud.waitForStart().then(() => {
     started = true;
-    input.enabled = true;
+    if (!busy) input.enabled = true;
   });
 
   const timer = new THREE.Timer();
@@ -152,28 +135,15 @@ async function main() {
     }
     const t = timer.getElapsed();
     const presses = input.consume();
+    const player = session.player;
 
     // input.move is zeroed until the title screen is dismissed, so she just stands there.
-    player.update(dt, input.move, presses.jump, input.jumpHeld, cam.yaw, BOUNDS_R);
-    physics.step(dt);
+    player.update(dt, input.move, presses.jump, input.jumpHeld, cam.yaw, session.world.bounds);
+    session.physics.step(dt);
     player.animate(dt, t);
-    ctx.playerPos.copy(player.pos);
-    ctx.playerVel.copy(player.vel);
+    session.update(dt, t);
 
-    for (const d of ctx.dynamics) {
-      const tr = d.body.translation();
-      const r = d.body.rotation();
-      d.mesh.position.set(tr.x, tr.y, tr.z);
-      d.mesh.quaternion.set(r.x, r.y, r.z, r.w);
-    }
-    for (const c of cats) c.update(dt, t);
-    pigeons.update(dt, t);
-    egrets.update(dt, t);
-    butterflies.update(t);
-    for (const p of pickups) p.update(dt, t);
-    for (const u of ctx.updaters) u(dt, t);
-
-    const it = started ? nearest() : null;
+    const it = started && !busy ? session.nearest() : null;
     hud.setAction(it);
     if (presses.action && it) it.act();
 
@@ -199,7 +169,41 @@ async function main() {
   requestAnimationFrame(tick);
 
   // Handy for debugging from the console and for automated checks.
-  Object.assign(window, { __game: { player, cam, input, hud, ctx, renderer, look, cats, pickups, progress: () => ({ gifts: save.gifts.length, stamps: save.stamps.length }) } });
+  function debugHandles() {
+    return {
+      get player() {
+        return session.player;
+      },
+      get session() {
+        return session;
+      },
+      get ctx() {
+        return session.ctx;
+      },
+      get world() {
+        return session.def.id;
+      },
+      get look() {
+        return look;
+      },
+      get cats() {
+        return session.cats;
+      },
+      get pickups() {
+        return session.pickups;
+      },
+      cam,
+      input,
+      hud,
+      renderer,
+      travel: (id: string) => {
+        const def = worldById(id);
+        return def ? enter(def, true) : Promise.reject(new Error(`no world ${id}`));
+      },
+      openTravel,
+      progress: () => ({ gifts: save.gifts.length, stamps: save.stamps.length, world: session.def.id }),
+    };
+  }
 }
 
 void main();

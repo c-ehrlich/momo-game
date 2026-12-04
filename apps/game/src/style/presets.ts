@@ -159,6 +159,82 @@ export const PRESETS: Style[] = [
       grade: { contrast: 1.05, warmth: 0.02, vignette: 0.3 },
     },
   }),
+  // --- One preset per island (the default look of each world; see worlds/index.ts) ---
+  def({
+    id: "bangkok",
+    name: "Bangkok mango",
+    // Warm golden-mango saturation, slightly softer ink than Ink toon, lush deep shadows.
+    cycle: { algorithm: "keyframes", hour: 16, stretch: 0.6 },
+    shading: { model: "toon", bands: 3, shadowFloor: 0.42, bandSoftness: 0.15, rim: 0.22, rimColor: "#ffd59a" },
+    palette: { saturation: 1.22, lightness: 0.01, hue: -3 },
+    detail: { grain: 0.06, splotch: 0.1 },
+    light: {
+      sunColor: "#ffd9a0",
+      sunIntensity: 2.5,
+      sunElevation: 42,
+      sunAzimuth: 235,
+      shadowIntensity: 0.9,
+      skyColor: "#ffd8a8",
+      groundColor: "#a86a5a",
+      hemiIntensity: 1.25,
+    },
+    sky: { top: "#5aa6d8", mid: "#a8d4e6", horizon: "#ffe2b0", fogNear: 55, fogFar: 180, sunGlow: 0.35 },
+    post: {
+      exposure: 1.08,
+      outline: { enabled: true, width: 1.4, color: "#4a2a26", tint: 0.55, wobble: 0.6 },
+      grade: { saturation: 1.04, contrast: 1.05, warmth: 0.07, vignette: 0.18 },
+    },
+  }),
+  def({
+    id: "vienna",
+    name: "Vienna storybook",
+    // Storybook with crisper ink, pastel ochre and mint facades under a cobalt winter sky.
+    cycle: { algorithm: "colorScript", hour: 11, stretch: 0.6 },
+    shading: { model: "toon", bands: 2, shadowFloor: 0.6, rim: 0.12, rimColor: "#eaf2ff" },
+    palette: { saturation: 0.98, lightness: 0.03 },
+    detail: { grain: 0.08, grainScale: 9, splotch: 0.12, splotchScale: 0.35 },
+    light: {
+      sunColor: "#fff1dc",
+      sunIntensity: 2.3,
+      sunElevation: 30,
+      sunAzimuth: 30,
+      shadowIntensity: 0.7,
+      skyColor: "#bcd2ff",
+      groundColor: "#a89aa8",
+      hemiIntensity: 1.7,
+    },
+    sky: { top: "#1f56c2", mid: "#5f97e0", horizon: "#dfe9f7", fogNear: 55, fogFar: 190 },
+    post: {
+      exposure: 1.1,
+      outline: { enabled: true, width: 1.5, color: "#3a2f45", tint: 0.4, wobble: 0.25, fadeStart: 22, fadeEnd: 80 },
+      grade: { saturation: 1.02, contrast: 1.04, warmth: 0.0, vignette: 0.2, grain: 0.03 },
+    },
+  }),
+  def({
+    id: "kix",
+    name: "Airport sky",
+    // Airy and bright: sky-blue glass, silver roof, soft cool shadows, thin navy lines.
+    cycle: { algorithm: "relight", hour: 12, stretch: 0.55 },
+    shading: { model: "toon", bands: 3, shadowFloor: 0.55, bandSoftness: 0.2, rim: 0.18, rimColor: "#eaf6ff" },
+    palette: { saturation: 1.08, lightness: 0.04 },
+    detail: { grain: 0.03, splotch: 0.04 },
+    light: {
+      sunColor: "#fff8ec",
+      sunIntensity: 2.4,
+      sunElevation: 58,
+      sunAzimuth: 30,
+      shadowIntensity: 0.7,
+      skyColor: "#b8dcff",
+      groundColor: "#9ab0c8",
+      hemiIntensity: 1.6,
+    },
+    sky: { top: "#3a9ae8", mid: "#8fcaf4", horizon: "#eef8ff", fogNear: 70, fogFar: 240 },
+    post: {
+      exposure: 1.08,
+      outline: { enabled: true, width: 1.4, color: "#23365a", tint: 0.35, wobble: 0.3 },
+      grade: { saturation: 1.02, contrast: 1.03, warmth: -0.02, vignette: 0.12 },
+    },
+  }),
 ];
 
 export function presetById(id: string | null | undefined): Style {

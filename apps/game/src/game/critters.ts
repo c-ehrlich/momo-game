@@ -11,6 +11,13 @@ const CAT_COATS = [
 
 type CatState = "sit" | "walk" | "curious" | "petted";
 
+/**
+ * Where a cat lives. `r` = how far it wanders. `perch` = sits still at height `y` (on a wall).
+ * `nap` = curls up asleep at height `y` (on a motorbike seat) and only wakes up to be petted.
+ * `yaw` = which way a perched or napping cat faces.
+ */
+export type CatHome = { x: number; z: number; r: number; y?: number; perch?: boolean; nap?: boolean; yaw?: number };
+
 /** Wandering cats that come over to say hi and can be petted. */
 export class Cat {
   readonly root = new THREE.Group();
@@ -30,9 +37,11 @@ export class Cat {
 
   constructor(
     private ctx: GameCtx,
-    private home: { x: number; z: number; r: number; y?: number; perch?: boolean },
+    private home: CatHome,
     coatIdx: number,
   ) {
+    if (home.nap) home.perch = true;
+    if (home.yaw !== undefined) this.yaw = home.yaw;
     const coat = CAT_COATS[coatIdx % CAT_COATS.length];
     const fur = mat(coat.body, { rough: 0.95 });
     const accent = mat(coat.accent, { rough: 0.95 });
@@ -102,6 +111,16 @@ export class Cat {
         );
       }
       if (this.timer <= 0) this.toSit();
+    } else if (this.home.nap) {
+      this.state = "sit";
+      if (Math.random() < dt * 0.4) {
+        // Zzz: little bubbles rising.
+        this.ctx.fx.sparkle.spawn(
+          new THREE.Vector3(this.pos.x + Math.sin(this.yaw) * 0.2, this.pos.y + 0.3, this.pos.z + Math.cos(this.yaw) * 0.2),
+          new THREE.Vector3(0.1, 0.35, 0),
+          { life: 1.4, size: 0.04, color: "#ffffff" },
+        );
+      }
     } else if (this.home.perch) {
       // Wall cats just sit and watch the world go by.
       this.state = "sit";
@@ -138,7 +157,7 @@ export class Cat {
     }
     if (!this.home.perch) this.pos.y = damp(this.pos.y, this.ctx.physics.groundY(this.pos.x, this.pos.z, this.pos.y + 0.8), 12, dt);
 
-    if (toPlayer < 3 && this.state !== "petted") {
+    if (toPlayer < 3 && this.state !== "petted" && !this.home.nap) {
       this.meowT -= dt;
       if (this.meowT < 0) {
         this.ctx.sfx.meow();
@@ -160,6 +179,21 @@ export class Cat {
     const petted = this.state === "petted";
     this.head.rotation.x = 0.45 * this.sit + (petted ? Math.sin(t * 6) * 0.08 - 0.2 : 0);
     this.head.rotation.z = petted ? Math.sin(t * 3) * 0.2 : Math.sin(t * 0.7) * 0.08;
+    if (this.home.nap && !petted) {
+      // Curled up asleep: belly down, legs tucked, chin on the paws, slow breathing.
+      this.body.rotation.x = 0;
+      this.body.position.y = 0.11 + Math.sin(t * 1.6) * 0.006;
+      this.body.scale.set(1 + Math.sin(t * 1.6) * 0.02, 1, 1);
+      for (const leg of this.legs) leg.rotation.x = Math.PI / 2;
+      this.head.rotation.x = 0.35;
+      this.head.rotation.z = 0.25;
+      this.tail.forEach((seg, i) => {
+        seg.rotation.y = 0.55 + Math.sin(t * 0.8 - i) * 0.05;
+        seg.rotation.x = 0.1;
+      });
+      return;
+    }
+    this.body.scale.set(1, 1, 1);
     const wag = petted ? 3 : 1;
     this.tail.forEach((seg, i) => {
       seg.rotation.y = Math.sin(t * 2.2 * wag - i * 0.6) * 0.25 * wag;
@@ -188,6 +222,7 @@ export interface BirdStyle {
 
 export const PIGEON: BirdStyle = { body: "#8d96a8", head: "#5f6679", neck: "#6fa38c", beak: "#e8c39e", legs: "#e98b8b", scale: 1, tall: false };
 export const EGRET: BirdStyle = { body: "#fbfbf8", head: "#ffffff", neck: "#ffffff", beak: "#f2c230", legs: "#3a3632", scale: 1.6, tall: true };
+export const GULL: BirdStyle = { body: "#f4f6f8", head: "#ffffff", neck: "#ffffff", beak: "#f2b630", legs: "#f0a050", scale: 1.3, tall: false };
 
 class Pigeon {
   readonly root = new THREE.Group();
@@ -202,7 +237,7 @@ class Pigeon {
   private wings: THREE.Group[] = [];
   private flapPhase = rand(0, 6);
 
-  constructor(scene: THREE.Scene, x: number, z: number, st: BirdStyle) {
+  constructor(scene: THREE.Object3D, x: number, z: number, st: BirdStyle) {
     this.pos.set(x, 0, z);
     scene.add(this.root);
     const grey = mat(st.body, { rough: 0.9 });

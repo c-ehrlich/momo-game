@@ -6,6 +6,90 @@ import type { GameCtx } from "./context";
 export const ISLAND_R = 40;
 export const BOUNDS_R = 43;
 
+/** Keep her within `r` of the center. */
+export function circleBounds(r: number) {
+  return (p: THREE.Vector3) => {
+    const d = Math.hypot(p.x, p.z);
+    if (d > r) {
+      p.x *= r / d;
+      p.z *= r / d;
+    }
+  };
+}
+
+/** Keep her inside a rectangle. */
+export function rectBounds(x0: number, x1: number, z0: number, z1: number) {
+  return (p: THREE.Vector3) => {
+    p.x = Math.min(x1, Math.max(x0, p.x));
+    p.z = Math.min(z1, Math.max(z0, p.z));
+  };
+}
+
+/**
+ * Ground from a height function, for islands that aren't a flat disc (canals, ponds, square
+ * airport islands). Builds a vertex-colored grid mesh and a matching triangle-mesh collider.
+ * The grid has a line every `step` meters plus at each of `extraX` / `extraZ`: put two lines a few
+ * centimeters apart where the height jumps (a canal wall) to get a sharp edge.
+ */
+export function buildTerrain(
+  ctx: GameCtx,
+  o: {
+    half: number;
+    step: number;
+    extraX?: number[];
+    extraZ?: number[];
+    height: (x: number, z: number) => number;
+    color: (x: number, z: number, y: number, out: THREE.Color) => void;
+  },
+) {
+  const axis = (extra: number[] = []) => {
+    const v = new Set<number>();
+    for (let a = -o.half; a <= o.half + 1e-6; a += o.step) v.add(Math.round(a * 1000) / 1000);
+    for (const e of extra) if (Math.abs(e) <= o.half) v.add(e);
+    return [...v].sort((a, b) => a - b);
+  };
+  const xs = axis(o.extraX);
+  const zs = axis(o.extraZ);
+  const nx = xs.length;
+  const nz = zs.length;
+  const pos = new Float32Array(nx * nz * 3);
+  const col = new Float32Array(nx * nz * 3);
+  const c = new THREE.Color();
+  for (let j = 0; j < nz; j++) {
+    for (let i = 0; i < nx; i++) {
+      const k = j * nx + i;
+      const x = xs[i];
+      const z = zs[j];
+      const y = o.height(x, z);
+      pos.set([x, y, z], k * 3);
+      o.color(x, z, y, c);
+      col.set([c.r, c.g, c.b], k * 3);
+    }
+  }
+  const idx = new Uint32Array((nx - 1) * (nz - 1) * 6);
+  let n = 0;
+  for (let j = 0; j < nz - 1; j++) {
+    for (let i = 0; i < nx - 1; i++) {
+      const a = j * nx + i;
+      const b = a + 1;
+      const d = a + nx;
+      const e = d + 1;
+      idx.set([a, d, b, b, d, e], n);
+      n += 6;
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+  g.setAttribute("color", new THREE.BufferAttribute(col, 3));
+  g.setIndex(new THREE.BufferAttribute(idx, 1));
+  g.computeVertexNormals();
+  const ground = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }));
+  ground.receiveShadow = true;
+  ctx.scene.add(ground);
+  ctx.physics.trimesh(pos, idx);
+  return ground;
+}
+
 export function isBlocked(ctx: GameCtx, x: number, z: number, pad = 0) {
   for (const b of ctx.blocked) if (x > b.x0 - pad && x < b.x1 + pad && z > b.z0 - pad && z < b.z1 + pad) return true;
   return false;
@@ -46,17 +130,20 @@ export function buildGround(ctx: GameCtx) {
   ctx.physics.cylinder(0, -1, 0, 1, BOUNDS_R + 1);
 }
 
-export function buildWater(ctx: GameCtx) {
+/** The sea, with a ring of foam around a round island (`foamR` = null for no ring). */
+export function buildWater(ctx: GameCtx, o: { y?: number; color?: string; foamR?: number | null } = {}) {
   const water = new THREE.Mesh(
     new THREE.CircleGeometry(700, 64),
-    new THREE.MeshStandardMaterial({ color: "#5cc6dc", roughness: 0.2, metalness: 0, transparent: true, opacity: 0.9 }),
+    new THREE.MeshStandardMaterial({ color: o.color ?? "#5cc6dc", roughness: 0.2, metalness: 0, transparent: true, opacity: 0.9 }),
   );
   water.rotation.x = -Math.PI / 2;
-  water.position.y = -0.35;
+  water.position.y = o.y ?? -0.35;
   ctx.scene.add(water);
+  const foamR = o.foamR === undefined ? ISLAND_R + 4.2 : o.foamR;
+  if (foamR === null) return water;
 
   const foam = new THREE.Mesh(
-    new THREE.RingGeometry(ISLAND_R + 4.2, ISLAND_R + 5.0, 96),
+    new THREE.RingGeometry(foamR, foamR + 0.8, 96),
     new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0.7 }),
   );
   foam.rotation.x = -Math.PI / 2;
@@ -68,6 +155,7 @@ export function buildWater(ctx: GameCtx) {
     foam.scale.set(s, s, 1);
     (foam.material as THREE.MeshBasicMaterial).opacity = 0.45 + Math.sin(t * 0.9 + 1) * 0.25;
   });
+  return water;
 }
 
 export function buildClouds(ctx: GameCtx, rnd: () => number) {
@@ -176,7 +264,19 @@ export function startSway(ctx: GameCtx) {
 
 export type FlowerSpot = { x: number; z: number; y: number; color: string; s: number };
 
-export function plantGrass(ctx: GameCtx, rnd: () => number, extraFlowers: FlowerSpot[], count = 1300) {
+/**
+ * Grass tufts and wildflowers scattered over the island, avoiding `ctx.blocked`. `r` is the radius
+ * to scatter in; `inside` can restrict it further (only in the park, say).
+ */
+export function plantGrass(
+  ctx: GameCtx,
+  rnd: () => number,
+  extraFlowers: FlowerSpot[],
+  count = 1300,
+  o: { r?: number; inside?: (x: number, z: number) => boolean; flowers?: number; greens?: string[] } = {},
+) {
+  const R = o.r ?? ISLAND_R - 1;
+  const ok = (x: number, z: number) => !isBlocked(ctx, x, z) && (!o.inside || o.inside(x, z));
   const blades: THREE.BufferGeometry[] = [];
   for (let i = 0; i < 3; i++) {
     const b = new THREE.ConeGeometry(0.035, 0.32, 4, 1);
@@ -191,14 +291,14 @@ export function plantGrass(ctx: GameCtx, rnd: () => number, extraFlowers: Flower
   while (spots.length < count && tries < count * 6) {
     tries++;
     const a = rnd() * Math.PI * 2;
-    const r = Math.sqrt(rnd()) * (ISLAND_R - 1);
+    const r = Math.sqrt(rnd()) * R;
     const x = Math.cos(a) * r;
     const z = Math.sin(a) * r;
-    if (isBlocked(ctx, x, z)) continue;
+    if (!ok(x, z)) continue;
     spots.push({ x, z, y: ctx.physics.groundY(x, z, 3) });
   }
   const tufts = new THREE.InstancedMesh(tuftGeo, swayMaterial("#ffffff"), spots.length);
-  const greens = ["#86c75f", "#9bd46f", "#78bb55", "#a9dc7c"].map((c) => new THREE.Color(c));
+  const greens = (o.greens ?? ["#86c75f", "#9bd46f", "#78bb55", "#a9dc7c"]).map((c) => new THREE.Color(c));
   const d = new THREE.Object3D();
   spots.forEach((s, i) => {
     d.position.set(s.x, s.y, s.z);
@@ -213,12 +313,12 @@ export function plantGrass(ctx: GameCtx, rnd: () => number, extraFlowers: Flower
 
   const flowers = [...extraFlowers];
   const wild = ["#ffffff", "#ffd166", "#ff9fc0", "#c9b6ff"];
-  for (let i = 0; i < 220; i++) {
+  for (let i = 0; i < (o.flowers ?? 220); i++) {
     const a = rnd() * Math.PI * 2;
-    const r = Math.sqrt(rnd()) * (ISLAND_R - 1);
+    const r = Math.sqrt(rnd()) * R;
     const x = Math.cos(a) * r;
     const z = Math.sin(a) * r;
-    if (isBlocked(ctx, x, z)) continue;
+    if (!ok(x, z)) continue;
     flowers.push({ x, z, y: ctx.physics.groundY(x, z, 3), color: wild[Math.floor(rnd() * wild.length)], s: 0.8 + rnd() * 0.5 });
   }
   const stemGeo = new THREE.CylinderGeometry(0.012, 0.012, 0.26, 4).translate(0, 0.13, 0);

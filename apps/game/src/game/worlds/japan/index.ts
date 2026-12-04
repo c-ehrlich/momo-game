@@ -1,10 +1,14 @@
 import * as THREE from "three";
-import { geo, mat, part, seeded, textTexture } from "../engine/kit";
-import type { Surface } from "../engine/audio";
-import type { GameCtx, Rect } from "./context";
-import { shop, crate, bench, postBox, utilityPoles, vendingMachine, ball, tree, rock, shrine } from "./props";
-import { minka, blockWall, gatePost, lantern, niwaki, gutterX, gutterZ, paddies, scarecrow } from "./japan";
-import { railway } from "./railway";
+import { geo, mat, part, seeded, textTexture } from "../../../engine/kit";
+import type { Surface } from "../../../engine/audio";
+import type { GameCtx, Rect } from "../../context";
+import { shop, crate, bench, postBox, utilityPoles, vendingMachine, ball, tree, rock, shrine } from "../../props";
+import { minka, blockWall, gatePost, lantern, niwaki, gutterX, gutterZ, paddies, scarecrow } from "../../japan";
+import { railway } from "../../railway";
+import { OMIYAGE } from "../../pickups";
+import { EGRET } from "../../critters";
+import { travelBoard } from "../../travel";
+import type { BuiltWorld } from "../types";
 import {
   ISLAND_R,
   isBlocked,
@@ -15,10 +19,10 @@ import {
   plantGrass,
   plantRice,
   startSway,
+  circleBounds,
+  BOUNDS_R,
   type FlowerSpot,
-} from "./scenery";
-
-export { ISLAND_R, BOUNDS_R } from "./scenery";
+} from "../../scenery";
 
 // Layout (meters). +x = east, −z = north.
 const LANE_HALF = 2.3; // narrow village lane along x, like the street in Konan
@@ -34,7 +38,7 @@ const inside = (x: number, z: number, margin = 1.5) => Math.hypot(x, z) < ISLAND
  * old tiled-roof houses, a crossing road out to the rice fields, a little railway, a shrine and
  * a park. Generic for now; real places come later.
  */
-export function buildWorld(ctx: GameCtx, progress: { stamped: boolean }, onStamp: () => boolean) {
+export function build(ctx: GameCtx): BuiltWorld {
   const rnd = seeded(11);
   const { scene, inst } = ctx;
 
@@ -192,9 +196,12 @@ export function buildWorld(ctx: GameCtx, progress: { stamped: boolean }, onStamp
     crossX: CROSS_X,
     landHalf: Math.sqrt(ISLAND_R * ISLAND_R - RAIL_Z * RAIL_Z) - 0.5,
     platform: { x0: 10.5, x1: 22.5 },
-    onStamp,
-    stamped: progress.stamped,
+    onStamp: () => ctx.progress.stamp("konan-station", "こなん", "えき"),
+    stamped: ctx.progress.hasStamp("konan-station"),
   });
+  // Timetable on the platform: the travel point to the other islands.
+  const PLATFORM_Z = RAIL_Z + 2.65;
+  travelBoard(ctx, 14.7, 0.9, PLATFORM_Z + 0.95, Math.PI);
 
   // --- Utility poles and wires everywhere, as in every Japanese town ---
   utilityPoles(ctx, [
@@ -245,18 +252,21 @@ export function buildWorld(ctx: GameCtx, progress: { stamped: boolean }, onStamp
     return "grass";
   };
 
+  const omiyageSpots = [
+    new THREE.Vector3(shopX, 3.0, shopZ - 0.6), // shop roof
+    new THREE.Vector3(hill.x, hill.top, hill.z), // top of the hill
+    new THREE.Vector3(31.3, 1.6, 15.2), // behind the shrine
+    new THREE.Vector3(-17.2, 0, -21.3), // next to the scarecrow, in the paddy
+    new THREE.Vector3(-25, 1.06, WALL_Z + 3.2), // on top of a garden wall
+    new THREE.Vector3(21.6, 0.9, RAIL_Z + 2.65), // end of the station platform
+  ];
   return {
     spawn: new THREE.Vector3(-30, 0, 0.6),
     spawnYaw: -Math.PI / 2,
+    arrival: { pos: new THREE.Vector3(12.2, 0.9, PLATFORM_Z - 0.2), yaw: -Math.PI / 2 },
+    bounds: circleBounds(BOUNDS_R),
     surfaceAt,
-    omiyageSpots: [
-      new THREE.Vector3(shopX, 3.0, shopZ - 0.6), // shop roof
-      new THREE.Vector3(hill.x, hill.top, hill.z), // top of the hill
-      new THREE.Vector3(31.3, 1.6, 15.2), // behind the shrine
-      new THREE.Vector3(-17.2, 0, -21.3), // next to the scarecrow, in the paddy
-      new THREE.Vector3(-25, 1.06, WALL_Z + 3.2), // on top of a garden wall
-      new THREE.Vector3(21.6, 0.9, RAIL_Z + 2.65), // end of the station platform
-    ],
+    gifts: omiyageSpots.map((pos, i) => ({ id: `gift-${i}`, ...OMIYAGE[i % OMIYAGE.length], pos })),
     cats: [
       { x: -18, z: 0, r: 3 },
       { x: 15, z: 6.5, r: 3 },
@@ -264,8 +274,10 @@ export function buildWorld(ctx: GameCtx, progress: { stamped: boolean }, onStamp
       { x: -25, z: WALL_Z + 1.4, r: 0, y: 1.07, perch: true },
       { x: -13, z: -WALL_Z - 2.2, r: 0, y: 1.07, perch: true },
     ],
-    pigeons: { x: 15, z: 7.5, r: 4 },
-    egrets: { x: -20, z: -21, r: 9 },
+    birds: [
+      { area: { x: 15, z: 7.5, r: 4 }, count: 9 },
+      { area: { x: -20, z: -21, r: 9 }, count: 7, style: EGRET },
+    ],
     butterflies: [new THREE.Vector3(21.6, 0, 7.2), new THREE.Vector3(-30, 0, 5), new THREE.Vector3(-8, 0, -22), new THREE.Vector3(14, 0, 18)],
   };
 }

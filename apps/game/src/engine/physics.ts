@@ -35,6 +35,17 @@ export class Physics {
     return this.world.createCollider(RAPIER.ColliderDesc.ball(radius), body);
   }
 
+  /** Static triangle mesh (terrain). */
+  trimesh(vertices: Float32Array, indices: Uint32Array) {
+    const body = this.world.createRigidBody(RAPIER.RigidBodyDesc.fixed());
+    return this.world.createCollider(RAPIER.ColliderDesc.trimesh(vertices, indices), body);
+  }
+
+  /** Release the WASM memory of the whole physics world. The object is unusable afterwards. */
+  dispose() {
+    this.world.free();
+  }
+
   step(dt: number) {
     this.world.timestep = dt;
     this.world.step();

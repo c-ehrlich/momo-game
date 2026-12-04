@@ -6,16 +6,12 @@ import { createRenderer } from "../engine/renderer";
 import { Input } from "../engine/input";
 import { FollowCamera } from "../engine/camera";
 import { Sfx } from "../engine/audio";
-import { Physics } from "../engine/physics";
 import { Particles, heartGeometry } from "../engine/particles";
-import { Instancer, bakeStatic } from "../engine/kit";
 import type { Hud } from "../ui/hud";
-import type { GameCtx, Interactable } from "../game/context";
-import { buildWorld, BOUNDS_R } from "../game/world";
-import { Player } from "../game/player";
 import { DEFAULT_AVATAR } from "../game/avatar";
-import { Cat, PigeonFlock, Butterflies, EGRET } from "../game/critters";
-import { Pickup, OMIYAGE } from "../game/pickups";
+import { WorldSession } from "../game/session";
+import { worldById } from "../game/worlds";
+import * as japan from "../game/worlds/japan";
 import { Look } from "../style/look";
 import { StyleRenderer, type Rect } from "../style/render";
 import { PRESETS, CLASSIC, mergeStyle } from "../style/presets";
@@ -97,7 +93,6 @@ async function main() {
   const { renderer, scene, camera, env } = createRenderer(canvas, { resize: false });
   renderer.info.autoReset = false;
   const styler = new StyleRenderer(renderer, env);
-  const physics = new Physics();
   const sfx = new Sfx(); // never unlocked, so the lab is silent
   const fx = {
     dust: new Particles(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 1 }), 120),
@@ -107,32 +102,21 @@ async function main() {
   for (const p of Object.values(fx)) scene.add(p.mesh);
   // The world only talks to the HUD when the player interacts, which never happens here.
   const hud = new Proxy({}, { get: () => () => {} }) as unknown as Hud;
-  const ctx: GameCtx = {
-    scene,
-    physics,
-    inst: new Instancer(),
-    fx,
-    sfx,
-    hud,
-    interactables: [],
-    updaters: [],
-    dynamics: [],
-    blocked: [],
-    playerPos: new THREE.Vector3(),
-    playerVel: new THREE.Vector3(),
-  };
-  const world = buildWorld(ctx, { stamped: false }, () => false);
-  bakeStatic(scene);
-  world.omiyageSpots.forEach((pos, i) => new Pickup(ctx, pos, OMIYAGE[i % OMIYAGE.length], () => {}));
-  const cats = world.cats.map((home, i) => new Cat(ctx, home, i));
-  const pigeons = new PigeonFlock(ctx, world.pigeons, 9);
-  const egrets = new PigeonFlock(ctx, world.egrets, 7, EGRET);
-  const butterflies = new Butterflies(ctx, world.butterflies);
-  const player = new Player(physics, scene, DEFAULT_AVATAR, world.spawn, fx, sfx, world.surfaceAt);
-  ctx.movePlayer = (x, y, z) => player.teleport(x, y, z);
-  ctx.sitPlayer = (seat, yaw) => player.sit(seat, yaw);
-  ctx.isSeated = () => player.seated;
-  physics.step(1 / 60);
+  const session = new WorldSession(
+    worldById("japan")!,
+    japan,
+    {
+      scene,
+      fx,
+      sfx,
+      hud,
+      avatar: DEFAULT_AVATAR,
+      progress: { hasGift: () => false, addGift: () => {}, hasStamp: () => false, stamp: () => false },
+      travel: () => {},
+    },
+    false,
+  );
+  const { physics, player } = session;
   const palette: PaletteEntry[] = paletteFromScene(scene);
 
   // --- Style library: presets from code, with lab edits and custom presets on top ---
@@ -232,22 +216,7 @@ async function main() {
     else renderBar();
   };
 
-  const nearest = (): Interactable | null => {
-    let best: Interactable | null = null;
-    let bestD = Infinity;
-    const p = player.pos;
-    for (const it of ctx.interactables) {
-      if (!it.enabled()) continue;
-      const q = it.pos();
-      if (Math.abs(q.y - p.y) > 1.2) continue;
-      const d = Math.hypot(q.x - p.x, q.z - p.z);
-      if (d < it.radius && d < bestD) {
-        best = it;
-        bestD = d;
-      }
-    }
-    return best;
-  };
+  const nearest = () => session.nearest();
 
   // --- Top bar ---
   let fpsEl: HTMLElement;
@@ -506,23 +475,11 @@ async function main() {
       showClock();
     }
     if (dt > 0) {
-      if (walk) player.update(dt, input.move, presses.jump, input.jumpHeld, follow.yaw, BOUNDS_R);
-      else player.update(dt, zero, false, false, 0, BOUNDS_R);
+      if (walk) player.update(dt, input.move, presses.jump, input.jumpHeld, follow.yaw, session.world.bounds);
+      else player.update(dt, zero, false, false, 0, session.world.bounds);
       physics.step(dt);
       player.animate(dt, t);
-      ctx.playerPos.copy(player.pos);
-      ctx.playerVel.copy(player.vel);
-      for (const d of ctx.dynamics) {
-        const tr = d.body.translation();
-        const r = d.body.rotation();
-        d.mesh.position.set(tr.x, tr.y, tr.z);
-        d.mesh.quaternion.set(r.x, r.y, r.z, r.w);
-      }
-      for (const c of cats) c.update(dt, t);
-      pigeons.update(dt, t);
-      egrets.update(dt, t);
-      butterflies.update(t);
-      for (const u of ctx.updaters) u(dt, t);
+      session.update(dt, t);
       fx.dust.update(dt);
       fx.sparkle.update(dt);
       fx.hearts.update(dt);

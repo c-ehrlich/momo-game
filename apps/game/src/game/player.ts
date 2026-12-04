@@ -67,6 +67,7 @@ export class Player {
   private seatBlend = 0;
   private spawn: THREE.Vector3;
   private wish = new THREE.Vector3();
+  private belt = new THREE.Vector3();
   private time = 0;
   /** Feet height used for drawing: eased so steps and curbs don't pop. */
   private visualY = 0;
@@ -74,12 +75,13 @@ export class Player {
 
   constructor(
     private physics: Physics,
-    scene: THREE.Scene,
+    scene: THREE.Object3D,
     config: AvatarConfig,
     spawn: THREE.Vector3,
     private fx: Fx,
     private sfx: Sfx,
     private surfaceAt: SurfaceFn,
+    private conveyor?: (x: number, y: number, z: number, out: THREE.Vector3) => boolean,
   ) {
     this.spawn = spawn.clone();
     this.avatar = buildAvatar(config);
@@ -129,7 +131,7 @@ export class Player {
   }
 
   /** Simulate one frame. Call before physics.step(). */
-  update(dt: number, move: THREE.Vector2, jumpPressed: boolean, jumpHeld: boolean, camYaw: number, boundsRadius: number) {
+  update(dt: number, move: THREE.Vector2, jumpPressed: boolean, jumpHeld: boolean, camYaw: number, bounds: (p: THREE.Vector3) => void) {
     if (!(dt > 0)) return;
     this.time += dt;
     this.mantleCd -= dt;
@@ -211,6 +213,16 @@ export class Player {
     }
 
     const desired = { x: this.vel.x * dt, y: dy, z: this.vel.z * dt };
+    // Moving walkways and carousels carry her along while she stands on them.
+    let cx = 0;
+    let cz = 0;
+    if (this.grounded && this.conveyor?.(t.x, t.y - CENTER_Y, t.z, this.belt)) {
+      cx = this.belt.x * dt;
+      cz = this.belt.z * dt;
+    }
+    const want = Math.hypot(desired.x, desired.z);
+    desired.x += cx;
+    desired.z += cz;
     this.kcc.computeColliderMovement(this.collider, desired);
     const mv = this.kcc.computedMovement();
     this.kickThings();
@@ -222,19 +234,17 @@ export class Player {
 
     // Only replace velocity when something actually blocked us (slide along walls); otherwise keep it,
     // so tiny solver corrections don't make the speed wobble.
-    const want = Math.hypot(desired.x, desired.z);
-    const got = Math.hypot(mv.x, mv.z);
+    const got = Math.hypot(mv.x - cx, mv.z - cz);
     if (want > 1e-5 && got < want * 0.9) {
-      this.vel.x = mv.x / dt;
-      this.vel.z = mv.z / dt;
+      this.vel.x = (mv.x - cx) / dt;
+      this.vel.z = (mv.z - cz) / dt;
     }
 
     // Soft island boundary.
-    const r = Math.hypot(nx, nz);
-    if (r > boundsRadius) {
-      nx *= boundsRadius / r;
-      nz *= boundsRadius / r;
-    }
+    this.belt.set(nx, 0, nz);
+    bounds(this.belt);
+    nx = this.belt.x;
+    nz = this.belt.z;
 
     // Ground.
     const wasGrounded = this.grounded;

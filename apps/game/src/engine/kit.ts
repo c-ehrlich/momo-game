@@ -16,6 +16,7 @@ export function mat(color: THREE.ColorRepresentation, o: { rough?: number; emiss
       m.emissiveIntensity = o.emissiveIntensity ?? 1;
     }
     matCache.set(key, m);
+    sharedMats.add(m);
   }
   return m;
 }
@@ -32,6 +33,7 @@ function cached<T extends THREE.BufferGeometry>(key: string, make: () => T): T {
   if (!g) {
     g = make();
     geoCache.set(key, g);
+    sharedGeoms.add(g);
   }
   return g as T;
 }
@@ -160,6 +162,43 @@ export function seeded(seed: number) {
     t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
+}
+
+/** True for geometries and materials from the shared caches above: they outlive any one world. */
+export function isShared(o: THREE.BufferGeometry | THREE.Material) {
+  return (o as THREE.Material).isMaterial ? sharedMats.has(o as THREE.Material) : sharedGeoms.has(o as THREE.BufferGeometry);
+}
+const sharedMats = new WeakSet<THREE.Material>();
+const sharedGeoms = new WeakSet<THREE.BufferGeometry>();
+
+/**
+ * Free the GPU memory of everything under `root` (geometries, materials, textures, instance
+ * buffers), except the shared cached geometries and materials, which later worlds reuse.
+ * Disposing is safe even for something still referenced elsewhere: three re-uploads it on next use.
+ */
+export function disposeTree(root: THREE.Object3D) {
+  const geoms = new Set<THREE.BufferGeometry>();
+  const mats = new Set<THREE.Material>();
+  const texs = new Set<THREE.Texture>();
+  root.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (!m.geometry) return;
+    if (!isShared(m.geometry)) geoms.add(m.geometry);
+    for (const mt of Array.isArray(m.material) ? m.material : [m.material]) {
+      if (!mt) continue;
+      // Looks swap materials at render time; the game's own material is kept here.
+      const base = (o.userData.baseMat as THREE.Material | undefined) ?? mt;
+      for (const x of [mt, base]) {
+        for (const v of Object.values(x)) if ((v as THREE.Texture)?.isTexture) texs.add(v as THREE.Texture);
+        if (!isShared(x)) mats.add(x);
+      }
+    }
+    if ((o as THREE.InstancedMesh).isInstancedMesh) (o as THREE.InstancedMesh).dispose();
+  });
+  for (const g of geoms) g.dispose();
+  for (const m of mats) m.dispose();
+  for (const t of texs) t.dispose();
+  return { geometries: geoms.size, materials: mats.size, textures: texs.size };
 }
 
 /** Frame-rate independent ease toward `target`. Never returns NaN: a bad value snaps to the target. */

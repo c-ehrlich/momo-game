@@ -5,6 +5,8 @@ const KEY = "momo.save.v1";
 export interface SaveData {
   gifts: string[];
   stamps: string[];
+  /** The world she was in last. */
+  world?: string;
 }
 
 export function loadSave(): SaveData {
@@ -12,7 +14,11 @@ export function loadSave(): SaveData {
     const raw = localStorage.getItem(KEY);
     if (raw) {
       const d = JSON.parse(raw) as Partial<SaveData>;
-      return { gifts: Array.isArray(d.gifts) ? d.gifts : [], stamps: Array.isArray(d.stamps) ? d.stamps : [] };
+      return {
+        gifts: Array.isArray(d.gifts) ? d.gifts : [],
+        stamps: Array.isArray(d.stamps) ? d.stamps : [],
+        world: typeof d.world === "string" ? d.world : undefined,
+      };
     }
   } catch {
     // Ignore: start fresh.
