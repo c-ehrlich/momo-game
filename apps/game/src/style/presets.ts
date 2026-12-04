@@ -178,7 +178,7 @@ export const PRESETS: Style[] = [
       groundColor: "#a86a5a",
       hemiIntensity: 1.25,
     },
-    sky: { top: "#5aa6d8", mid: "#a8d4e6", horizon: "#ffe2b0", fogNear: 55, fogFar: 180, sunGlow: 0.35 },
+    sky: { top: "#5aa6d8", mid: "#a8d4e6", horizon: "#ffe2b0", fogNear: 45, fogFar: 160, sunGlow: 0.35 },
     post: {
       exposure: 1.08,
       outline: { enabled: true, width: 1.4, color: "#4a2a26", tint: 0.55, wobble: 0.6 },
