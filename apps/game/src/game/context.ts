@@ -79,4 +79,6 @@ export interface GameCtx {
   movePlayer?: (x: number, y: number, z: number) => void;
   sitPlayer?: (seat: THREE.Vector3, yaw: number) => void;
   isSeated?: () => boolean;
+  /** Bounce her up with this vertical speed (m/s; 10 ≈ a normal jump). */
+  launchPlayer?: (vy: number) => void;
 }

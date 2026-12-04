@@ -105,6 +105,7 @@ export class WorldSession {
     ctx.movePlayer = (x, y, z) => this.player.teleport(x, y, z);
     ctx.sitPlayer = (seat, yaw) => this.player.sit(seat, yaw);
     ctx.isSeated = () => this.player.seated;
+    ctx.launchPlayer = (vy) => this.player.launch(vy);
     ctx.playerPos.copy(start.pos);
     // Let physics settle (balls, etc.) before the first frame.
     this.physics.step(1 / 60);

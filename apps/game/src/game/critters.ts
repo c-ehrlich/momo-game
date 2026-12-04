@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { geo, mat, part, group, damp, rand } from "../engine/kit";
+import { geo, mat, part, group, damp, rand, mergeChildren } from "../engine/kit";
 import { wrapAngle } from "../engine/camera";
 import type { GameCtx } from "./context";
 import type { Target } from "./items";
@@ -78,6 +78,9 @@ export class Cat {
       this.tail.push(seg);
       parent = seg;
     }
+
+    mergeChildren(this.head);
+    mergeChildren(this.body);
 
     ctx.interactables.push({
       pos: () => this.interactPos.copy(this.pos),
@@ -291,6 +294,7 @@ class Pigeon {
       this.wings.push(w);
       part(scaled, geo.cyl(0.008, 0.008, 0.06 + leg, 4), mat(st.legs), s * 0.03, 0.03 + leg / 2, 0);
     }
+    for (const g of [this.head, bodyG, scaled]) mergeChildren(g);
   }
 
   animate(dt: number, t: number) {

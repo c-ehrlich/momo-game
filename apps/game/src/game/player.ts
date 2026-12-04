@@ -128,6 +128,17 @@ export class Player {
     this.visualY = y;
   }
 
+  /** Bounce her straight up (a fountain jet, a trampoline). */
+  launch(vy: number) {
+    this.seat = null;
+    this.vel.y = Math.max(this.vel.y, vy);
+    this.grounded = false;
+    this.coyote = 0;
+    this.mantleCd = 0.3; // full-height arc even without the jump button held
+    this.squashV -= 6;
+    this.sfx.boing();
+  }
+
   sit(seat: THREE.Vector3, yaw: number) {
     this.seat = { pos: seat.clone(), yaw };
     this.vel.set(0, 0, 0);

@@ -442,11 +442,30 @@ export function fountain(ctx: GameCtx, x: number, z: number, rnd: () => number) 
   jets.userData.dynamic = true;
   jets.frustumCulled = false;
   ctx.scene.add(jets);
-  ctx.updaters.push((_dt, t) => {
+  let bounceCd = 0;
+  ctx.updaters.push((dt, t) => {
+    bounceCd -= dt;
     for (let i = 0; i < JETS; i++) {
       const a = (i / JETS) * Math.PI * 2;
       const h = 0.25 + 1.5 * Math.max(0, Math.sin(t * 1.6 - i * 1.05)) ** 2;
-      jets.setMatrixAt(i, m4(x + Math.cos(a) * 1.7, 0.45, z + Math.sin(a) * 1.7, 0, 1, h, 1));
+      const jx = x + Math.cos(a) * 1.7;
+      const jz = z + Math.sin(a) * 1.7;
+      jets.setMatrixAt(i, m4(jx, 0.45, jz, 0, 1, h, 1));
+      // A rising jet under her feet bounces her up, splashing.
+      const p = ctx.playerPos;
+      if (h > 1.0 && bounceCd <= 0 && p.y < 0.6 && Math.hypot(p.x - jx, p.z - jz) < 0.45) {
+        bounceCd = 0.9;
+        ctx.launchPlayer?.(10.5);
+        ctx.sfx.splash(1.2);
+        for (let k = 0; k < 16; k++) {
+          ctx.fx.sparkle.spawn(new THREE.Vector3(jx, 0.7, jz), new THREE.Vector3((Math.random() - 0.5) * 2.5, 2 + Math.random() * 3, (Math.random() - 0.5) * 2.5), {
+            life: 0.7,
+            size: 0.05,
+            grav: 9,
+            color: "#bfe8ff",
+          });
+        }
+      }
     }
     jets.instanceMatrix.needsUpdate = true;
   });

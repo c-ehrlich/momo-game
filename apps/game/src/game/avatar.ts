@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { geo, mat, part, group } from "../engine/kit";
+import { geo, mat, part, group, mergeChildren } from "../engine/kit";
 
 export type HairStyle = "pigtails" | "bob" | "ponytail";
 
@@ -130,6 +130,12 @@ export function buildAvatar(c: AvatarConfig): Avatar {
     part(head, geo.sphere(H + 0.04, 24, 12), mat("#ffd23f"), hc.x, hc.y + 0.06, hc.z, { sy: 0.75 });
     part(head, geo.cyl(H + 0.1, H + 0.1, 0.02, 24), mat("#ffd23f"), hc.x, hc.y + 0.02, hc.z + 0.02, { rx: 0.15 });
   }
+
+  // Fewer draw calls: each joint keeps moving, but its parts are merged per material.
+  const keep = new Set<THREE.Object3D>(eyes);
+  root.traverse((o) => {
+    if (o.children.length > 1) mergeChildren(o, keep);
+  });
 
   return { root, squash, body, head, armL: arms[0], armR: arms[1], legL: legs[0], legR: legs[1], eyes, tails };
 }

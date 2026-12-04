@@ -164,6 +164,44 @@ export function seeded(seed: number) {
   };
 }
 
+/**
+ * Merge the direct mesh children of `g` that share a material into one mesh each, in `g`'s own
+ * space. For animated models (the avatar, critters): each joint group keeps moving, but costs one
+ * draw call per material instead of one per part. `keep` = children to leave alone (blinking eyes).
+ */
+export function mergeChildren(g: THREE.Object3D, keep: Set<THREE.Object3D> = new Set()) {
+  const groups = new Map<string, { mat: THREE.Material; cast: boolean; meshes: THREE.Mesh[] }>();
+  for (const c of g.children) {
+    const m = c as THREE.Mesh;
+    if (!m.isMesh || (m as THREE.InstancedMesh).isInstancedMesh || keep.has(m) || Array.isArray(m.material) || m.children.length) continue;
+    const key = `${m.material.uuid}|${m.castShadow}`;
+    let e = groups.get(key);
+    if (!e) groups.set(key, (e = { mat: m.material, cast: m.castShadow, meshes: [] }));
+    e.meshes.push(m);
+  }
+  for (const e of groups.values()) {
+    if (e.meshes.length < 2) continue;
+    const std = e.mat as THREE.MeshStandardMaterial;
+    const attrs = new Set(["position", "normal", ...(std.map ? ["uv"] : []), ...(e.mat.vertexColors ? ["color"] : [])]);
+    const geoms = e.meshes.map((m) => {
+      m.updateMatrix();
+      const gg = m.geometry.clone();
+      for (const name of Object.keys(gg.attributes)) if (!attrs.has(name)) gg.deleteAttribute(name);
+      gg.morphAttributes = {};
+      gg.applyMatrix4(m.matrix);
+      return gg.index ? gg.toNonIndexed() : gg;
+    });
+    const merged = mergeGeometries(geoms);
+    if (!merged) continue;
+    for (const m of e.meshes) m.removeFromParent();
+    const mesh = new THREE.Mesh(merged, e.mat);
+    mesh.castShadow = e.cast;
+    mesh.receiveShadow = true;
+    g.add(mesh);
+  }
+  return g;
+}
+
 /** True for geometries and materials from the shared caches above: they outlive any one world. */
 export function isShared(o: THREE.BufferGeometry | THREE.Material) {
   return (o as THREE.Material).isMaterial ? sharedMats.has(o as THREE.Material) : sharedGeoms.has(o as THREE.BufferGeometry);
