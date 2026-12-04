@@ -34,6 +34,7 @@ export const CYCLE_ALGORITHMS: Record<CycleAlgorithm, string> = {
 const DEG = Math.PI / 180;
 const LAT = 35 * DEG; // Shiga
 const DECL = 15 * DEG; // early summer / late summer
+/** Where the moon hangs on the picture book's night page. */
 const MOON_EL = 32;
 const MOON_AZ = 150;
 
@@ -116,11 +117,19 @@ function relight(c: string, a: string, b: string) {
 // --- Sun path and light rig -----------------------------------------------------------------
 
 /** Sun elevation and azimuth (degrees, azimuth from south toward east) at a solar hour. */
-export function solar(hour: number) {
+export function solar(hour: number, decl = DECL) {
   const H = (hour - 12) * 15 * DEG;
-  const el = Math.asin(Math.sin(LAT) * Math.sin(DECL) + Math.cos(LAT) * Math.cos(DECL) * Math.cos(H));
-  const azFromSouthWest = Math.atan2(Math.sin(H), Math.cos(H) * Math.sin(LAT) - Math.tan(DECL) * Math.cos(LAT));
+  const el = Math.asin(Math.sin(LAT) * Math.sin(decl) + Math.cos(LAT) * Math.cos(decl) * Math.cos(H));
+  const azFromSouthWest = Math.atan2(Math.sin(H), Math.cos(H) * Math.sin(LAT) - Math.tan(decl) * Math.cos(LAT));
   return { el: el / DEG, az: (((-azFromSouthWest / DEG) % 360) + 360) % 360 };
+}
+
+/**
+ * A full moon: opposite the sun, so it rises at sunset, is due south at midnight and sets at
+ * sunrise. In summer it rides low (opposite declination), topping out around 40°.
+ */
+export function moonPosition(hour: number) {
+  return solar(hour + 12, -DECL);
 }
 
 type Rig = {
@@ -162,9 +171,11 @@ function rig(s: Style, base: Style, hour: number): Rig {
     s.light.sunAzimuth = ((az % 360) + 360) % 360;
   } else {
     isMoon = true;
-    fade = smooth(-2, -12, el);
-    s.light.sunElevation = MOON_EL;
-    s.light.sunAzimuth = MOON_AZ;
+    const moon = moonPosition(hour);
+    // Fade in as the sun sinks and the moon climbs; same minimum height as the sun.
+    fade = smooth(-2, -12, el) * smooth(-2, 8, moon.el);
+    s.light.sunElevation = Math.max(moon.el, 10);
+    s.light.sunAzimuth = moon.az;
   }
   return { el, day, night: 1 - day, tw, fade, isMoon };
 }
