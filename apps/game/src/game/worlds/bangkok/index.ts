@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { waterGunStand } from "./songkran";
 import { RAPIER } from "../../../engine/physics";
 import { bakeStatic, geo, glows, mat, part, group, m4, seeded } from "../../../engine/kit";
 import { worldUVBox } from "../../../engine/textures";
@@ -222,6 +223,7 @@ export function build(ctx: GameCtx): BuiltWorld {
   stoolStack(ctx, -14.4, 14.2, 4, "#2f6fd6");
   parkedTukTuk(ctx, 12.8, 13.4, Math.PI / 2);
   spiritHouse(ctx, 19.5, 14.6);
+  waterGunStand(ctx, 15.6, 11.2, Math.PI);
   fruitStall(ctx, 23.5, 12.2, -Math.PI / 2, rnd);
   for (const [bx, bz] of [
     [17.6, 14.9],
