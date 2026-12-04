@@ -406,7 +406,7 @@ export function build(ctx: GameCtx): BuiltWorld {
   return {
     spawn: new THREE.Vector3(6.5, 0, 12.2),
     spawnYaw: 0.35,
-    arrival: { pos: new THREE.Vector3(STAIRS.x1 + 0.4, 0, STAIRS.z1 + 2.9), yaw: Math.PI / 2 + 0.25 },
+    arrival: { pos: new THREE.Vector3(STAIRS.x1 + 0.4, 0, STAIRS.z1 + 2.9), yaw: 2.4 },
     bounds: circleBounds(R + 2),
     surfaceAt,
     gifts: [

@@ -351,7 +351,7 @@ export function build(ctx: GameCtx): BuiltWorld {
   return {
     spawn: new THREE.Vector3(0, 0, 6.5),
     spawnYaw: 0,
-    arrival: { pos: new THREE.Vector3(STOP_X + 1.5, 0, 16.2), yaw: 0 },
+    arrival: { pos: new THREE.Vector3(STOP_X + 1.5, 0, 16.2), yaw: 1.7 },
     bounds: circleBounds(R + 2),
     surfaceAt,
     gifts: [
