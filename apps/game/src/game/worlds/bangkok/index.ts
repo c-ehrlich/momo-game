@@ -615,6 +615,7 @@ function spiritHouse(ctx: GameCtx, x: number, z: number) {
   let cd = 0;
   ctx.updaters.push((dt) => (cd -= dt));
   ctx.interactables.push({
+    onUse: { bread: null, squirtGun: null, snowball: null },
     pos: () => at,
     radius: 1.3,
     icon: "🙏",
@@ -663,6 +664,7 @@ function fruitStall(ctx: GameCtx, x: number, z: number, rot: number, rnd: () => 
   ctx.blocked.push({ x0: x - 1.2, x1: x + 1.2, z0: z - 1.2, z1: z + 1.2 });
   const at = new THREE.Vector3(x + Math.sin(rot) * 1.0, 0, z + Math.cos(rot) * 1.0);
   ctx.interactables.push({
+    onUse: { bread: null, squirtGun: null, snowball: null },
     pos: () => at,
     radius: 1.2,
     icon: "🍉",

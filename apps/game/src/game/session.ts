@@ -159,7 +159,7 @@ export class WorldSession {
   press(it: Interactable | null) {
     const h = this.heldItem;
     if (it) {
-      if (h.kind === "none" || !it.onUse || !useWith(it.onUse, h)) it.act();
+      if (h.kind === "none" || !useWith(it.onUse, h)) it.act();
       return;
     }
     if (h.kind === "none") return;

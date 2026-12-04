@@ -21,7 +21,7 @@ export interface Interactable {
   /** Pressing the action button with empty hands (and when `onUse` has nothing for what she holds). */
   act(): void;
   /** What it does when she holds an item. Every item kind must be listed (`null` = just `act()`). */
-  onUse?: UseHandlers;
+  onUse: UseHandlers;
 }
 
 export interface Fx {

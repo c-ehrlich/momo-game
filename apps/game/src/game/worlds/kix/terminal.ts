@@ -780,6 +780,7 @@ function departureBoard(ctx: GameCtx, x: number, z: number, facing: 1 | -1) {
 /** Buy something at a counter: the first time it's a gift, after that just a happy thank-you. */
 function counter(ctx: GameCtx, at: THREE.Vector3, icon: string, gift: GiftInfo, fxAt: THREE.Vector3) {
   ctx.interactables.push({
+    onUse: { bread: null, squirtGun: null, snowball: null },
     pos: () => at,
     radius: 1.3,
     icon,
@@ -888,6 +889,7 @@ function cafe(ctx: GameCtx, x: number, z: number, gift: GiftInfo) {
       ctx.physics.box(cx, 0.24, tz, 0.21, 0.24, 0.21);
       const seat = new THREE.Vector3(cx, 0.47, tz);
       ctx.interactables.push({
+        onUse: { bread: null, squirtGun: null, snowball: null },
         pos: () => seat,
         radius: 0.9,
         icon: "🪑",
@@ -951,6 +953,7 @@ function seats(ctx: GameCtx, x0: number, x1: number, z: number) {
     if (i % 4 === 1) {
       const seat = new THREE.Vector3(x, 0.47, z);
       ctx.interactables.push({
+        onUse: { bread: null, squirtGun: null, snowball: null },
         pos: () => seat,
         radius: 0.9,
         icon: "🪑",

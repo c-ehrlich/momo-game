@@ -170,6 +170,7 @@ export function foodTable(ctx: GameCtx, x: number, z: number, rnd: () => number,
       const yaw = Math.atan2(x - sx, z - sz);
       const seat = new THREE.Vector3(sx, 0.45, sz);
       ctx.interactables.push({
+        onUse: { bread: null, squirtGun: null, snowball: null },
         pos: () => seat,
         radius: 0.7,
         icon: "🪑",
@@ -473,7 +474,7 @@ export function mangoCart(ctx: GameCtx, x: number, z: number, rot: number, gift:
   ctx.physics.box(x, 0.7, z, 0.85 * Math.abs(Math.cos(rot)) + 0.45 * Math.abs(Math.sin(rot)), 0.7, 0.45 * Math.abs(Math.cos(rot)) + 0.85 * Math.abs(Math.sin(rot)));
   ctx.blocked.push({ x0: x - 1.2, x1: x + 1.2, z0: z - 1.2, z1: z + 1.2 });
   const at = new THREE.Vector3(x + Math.sin(rot) * 1.0, 0, z + Math.cos(rot) * 1.0);
-  ctx.interactables.push({ pos: () => at, radius: 1.2, icon: "🥭", label: "かう", enabled: () => true, act: () => treat(ctx, gift, at, "#ffb02e") });
+  ctx.interactables.push({ pos: () => at, radius: 1.2, icon: "🥭", label: "かう", enabled: () => true, act: () => treat(ctx, gift, at, "#ffb02e"), onUse: { bread: null, squirtGun: null, snowball: null } });
 }
 
 /**
@@ -510,6 +511,7 @@ export function teaStall(ctx: GameCtx, x: number, z: number, rot: number, gift: 
   const bags: { body: RAPIER.RigidBody; mesh: THREE.Object3D }[] = [];
   const bagGeo = teaBagGeo();
   ctx.interactables.push({
+    onUse: { bread: null, squirtGun: null, snowball: null },
     pos: () => at,
     radius: 1.1,
     icon: "🧋",

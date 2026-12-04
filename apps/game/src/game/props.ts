@@ -91,6 +91,7 @@ export function bench(ctx: GameCtx, x: number, z: number, rot: number, y = 0) {
   const at = new THREE.Vector3(x, y, z).addScaledVector(fwd, 0.6);
   const seat = new THREE.Vector3(x, y + 0.47, z).addScaledVector(fwd, 0.04);
   ctx.interactables.push({
+    onUse: { bread: null, squirtGun: null, snowball: null },
     pos: () => at,
     radius: 1.1,
     icon: "🪑",
@@ -215,6 +216,7 @@ export function vendingMachine(ctx: GameCtx, x: number, z: number, rot: number, 
   const at = new THREE.Vector3(x, 0, z).addScaledVector(front, 0.9);
   const cans: { body: RAPIER.RigidBody; mesh: THREE.Object3D }[] = [];
   ctx.interactables.push({
+    onUse: { bread: null, squirtGun: null, snowball: null },
     pos: () => at,
     radius: 1.1,
     icon: "🥤",
@@ -358,6 +360,7 @@ export function shrine(ctx: GameCtx, cx: number, cz: number, rnd: () => number) 
   });
   const bellAt = new THREE.Vector3(cx, H, cz + hz - 1.6);
   ctx.interactables.push({
+    onUse: { bread: null, squirtGun: null, snowball: null },
     pos: () => bellAt,
     radius: 1.3,
     icon: "🔔",
@@ -396,6 +399,7 @@ export function stampPodium(ctx: GameCtx, px: number, py: number, pz: number, ro
   });
   const at = new THREE.Vector3(px, py, pz).add(new THREE.Vector3(Math.sin(rot), 0, Math.cos(rot)).multiplyScalar(0.75));
   ctx.interactables.push({
+    onUse: { bread: null, squirtGun: null, snowball: null },
     pos: () => at,
     radius: 1.1,
     icon,

@@ -350,6 +350,7 @@ function bellRow(ctx: GameCtx, x: number, z: number, rnd: () => number) {
   });
   const at = new THREE.Vector3(x - 0.9, 0, z);
   ctx.interactables.push({
+    onUse: { bread: null, squirtGun: null, snowball: null },
     pos: () => at,
     radius: 2.0,
     icon: "🔔",
@@ -496,6 +497,7 @@ export function convenienceStore(ctx: GameCtx, gift: GiftInfo, geckos: WallSpot[
   });
   const at = new THREE.Vector3(-19.1, 0.12, 11.6);
   ctx.interactables.push({
+    onUse: { bread: null, squirtGun: null, snowball: null },
     pos: () => at,
     radius: 1.2,
     icon: "🍙",

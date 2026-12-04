@@ -3,7 +3,7 @@ import { geo, mat, part, group, damp, rand } from "../../../engine/kit";
 import { wrapAngle } from "../../../engine/camera";
 import type { GameCtx } from "../../context";
 import type { Area } from "../types";
-import type { Target } from "../../items";
+import { NONE, type Target } from "../../items";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 
 /**
@@ -124,6 +124,17 @@ export class Dachshund {
     this.root.userData.dynamic = true;
 
     ctx.interactables.push({
+      // Holding bread: he gets a bite (and is very happy about it).
+      onUse: {
+        bread: (b) => {
+          ctx.hold(b.bites > 1 ? { kind: "bread", bites: b.bites - 1 } : NONE);
+          ctx.sfx.bark();
+          ctx.sfx.yum();
+          this.pet();
+        },
+        squirtGun: null,
+        snowball: null,
+      },
       pos: () => this.at.copy(this.pos),
       radius: 0.9,
       icon: "🐕",

@@ -10,6 +10,7 @@ import { WORLDS } from "./worlds";
  */
 export function travelPoint(ctx: GameCtx, at: THREE.Vector3, radius = 1.3) {
   ctx.interactables.push({
+    onUse: { bread: null, squirtGun: null, snowball: null },
     pos: () => at,
     radius,
     icon: "🗺️",

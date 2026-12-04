@@ -65,6 +65,7 @@ export function parkedTukTuk(ctx: GameCtx, x: number, z: number, rot: number) {
   const side = new THREE.Vector3(Math.cos(rot), 0, -Math.sin(rot));
   const at = new THREE.Vector3(x, 0, z).addScaledVector(back, 0.5).addScaledVector(side, 1.25);
   ctx.interactables.push({
+    onUse: { bread: null, squirtGun: null, snowball: null },
     pos: () => at,
     radius: 1.3,
     icon: "🛺",

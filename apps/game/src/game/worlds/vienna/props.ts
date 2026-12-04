@@ -245,6 +245,7 @@ function displayGoods(g: THREE.Object3D, kind: ShopKind, x: number, z: number, w
  */
 export function treatSpot(ctx: GameCtx, at: THREE.Vector3, icon: string, label: string, gift: GiftInfo, radius = 1.4, hold?: HeldItem) {
   ctx.interactables.push({
+    onUse: { bread: null, squirtGun: null, snowball: null },
     pos: () => at,
     radius,
     icon,
@@ -336,6 +337,7 @@ export function cafeTable(ctx: GameCtx, x: number, z: number, rot: number) {
     const at = new THREE.Vector3(cx, 0, cz).addScaledVector(fwd, 0.55);
     const seat = new THREE.Vector3(cx, 0.48, cz).addScaledVector(fwd, 0.02);
     ctx.interactables.push({
+      onUse: { bread: null, squirtGun: null, snowball: null },
       pos: () => at,
       radius: 0.8,
       icon: "🪑",
@@ -478,6 +480,7 @@ export function fountain(ctx: GameCtx, x: number, z: number, rnd: () => number) 
   const coinAt = new THREE.Vector3(x, 0, z + R + 0.9);
   let busy = 0;
   ctx.interactables.push({
+    onUse: { bread: null, squirtGun: null, snowball: null },
     pos: () => coinAt,
     radius: 1.3,
     icon: "🪙",
@@ -934,6 +937,7 @@ export function ringBell(ctx: GameCtx, x: number, z: number, onRing: () => void)
   });
   const at = new THREE.Vector3(x + 0.3, 0, z - 0.7);
   ctx.interactables.push({
+    onUse: { bread: null, squirtGun: null, snowball: null },
     pos: () => at,
     radius: 1.2,
     icon: "🔔",

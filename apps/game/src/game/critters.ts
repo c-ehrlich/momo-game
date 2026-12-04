@@ -83,6 +83,7 @@ export class Cat {
     mergeChildren(this.body);
 
     ctx.interactables.push({
+      onUse: { bread: null, squirtGun: null, snowball: null },
       pos: () => this.interactPos.copy(this.pos),
       radius: 1.0,
       icon: "🐾",

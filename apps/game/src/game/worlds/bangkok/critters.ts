@@ -57,6 +57,7 @@ export function soiCat(ctx: GameCtx, x: number, y: number, z: number, yaw: numbe
   const at = new THREE.Vector3(x, y - 0.75, z);
   const top = new THREE.Vector3(x, y + 0.35, z);
   ctx.interactables.push({
+    onUse: { bread: null, squirtGun: null, snowball: null },
     pos: () => at,
     radius: 0.85,
     icon: "🐾",
@@ -68,6 +69,7 @@ export function soiCat(ctx: GameCtx, x: number, y: number, z: number, yaw: numbe
     },
   });
   ctx.interactables.push({
+    onUse: { bread: null, squirtGun: null, snowball: null },
     pos: () => horn,
     radius: 0.7,
     icon: "📯",
@@ -200,6 +202,7 @@ export function monitorLizard(ctx: GameCtx, boat: THREE.Vector3) {
   const baseY = WATER_Y - 0.02;
   const at = new THREE.Vector3();
   ctx.interactables.push({
+    onUse: { bread: null, squirtGun: null, snowball: null },
     pos: () => at.set(pos.x, pos.y + 0.2, pos.z),
     radius: 1.6,
     icon: "🦎",
