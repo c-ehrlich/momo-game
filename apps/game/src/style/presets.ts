@@ -191,7 +191,7 @@ export const PRESETS: Style[] = [
     // Storybook with crisper ink, pastel ochre and mint facades under a cobalt winter sky.
     cycle: { algorithm: "colorScript", hour: 11, stretch: 0.6 },
     shading: { model: "toon", bands: 2, shadowFloor: 0.6, rim: 0.12, rimColor: "#eaf2ff" },
-    palette: { saturation: 0.98, lightness: 0.03 },
+    palette: { saturation: 1.0, lightness: 0.0 },
     detail: { grain: 0.08, grainScale: 9, splotch: 0.12, splotchScale: 0.35 },
     light: {
       sunColor: "#fff1dc",
@@ -203,9 +203,9 @@ export const PRESETS: Style[] = [
       groundColor: "#a89aa8",
       hemiIntensity: 1.7,
     },
-    sky: { top: "#1f56c2", mid: "#5f97e0", horizon: "#dfe9f7", fogNear: 55, fogFar: 190 },
+    sky: { top: "#1f56c2", mid: "#5f97e0", horizon: "#cfe0f6", fogNear: 55, fogFar: 190 },
     post: {
-      exposure: 1.1,
+      exposure: 1.04,
       outline: { enabled: true, width: 1.5, color: "#3a2f45", tint: 0.4, wobble: 0.25, fadeStart: 22, fadeEnd: 80 },
       grade: { saturation: 1.02, contrast: 1.04, warmth: 0.0, vignette: 0.2, grain: 0.03 },
     },
