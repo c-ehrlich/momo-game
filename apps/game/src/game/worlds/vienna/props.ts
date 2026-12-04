@@ -455,7 +455,7 @@ export function fountain(ctx: GameCtx, x: number, z: number, rnd: () => number) 
       const p = ctx.playerPos;
       if (h > 1.0 && bounceCd <= 0 && p.y < 0.6 && Math.hypot(p.x - jx, p.z - jz) < 0.45) {
         bounceCd = 0.9;
-        ctx.launchPlayer?.(10.5);
+        ctx.launchPlayer?.({ vy: 10.5 });
         ctx.sfx.splash(1.2);
         for (let k = 0; k < 16; k++) {
           ctx.fx.sparkle.spawn(new THREE.Vector3(jx, 0.7, jz), new THREE.Vector3((Math.random() - 0.5) * 2.5, 2 + Math.random() * 3, (Math.random() - 0.5) * 2.5), {

@@ -6,6 +6,11 @@ import type { Sfx } from "../engine/audio";
 import type { Hud } from "../ui/hud";
 import type { HeldItem, Target, UseHandlers } from "./items";
 
+/** Options for `ctx.launchPlayer`. An object so more can be added later (sideways push, spin…). */
+export interface LaunchOpts {
+  vy: number;
+}
+
 /** Something the player can walk up to and use with the action button. */
 export interface Interactable {
   pos(): THREE.Vector3;
@@ -79,6 +84,6 @@ export interface GameCtx {
   movePlayer?: (x: number, y: number, z: number) => void;
   sitPlayer?: (seat: THREE.Vector3, yaw: number) => void;
   isSeated?: () => boolean;
-  /** Bounce her up with this vertical speed (m/s; 10 ≈ a normal jump). */
-  launchPlayer?: (vy: number) => void;
+  /** Bounce her up (fountain jets, trampolines). `vy` = upward speed in m/s (10 ≈ a normal jump). */
+  launchPlayer?: (o: LaunchOpts) => void;
 }

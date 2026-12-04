@@ -4,7 +4,7 @@ import { damp } from "../engine/kit";
 import { wrapAngle } from "../engine/camera";
 import { buildAvatar, AVATAR_HIP_Y, type Avatar, type AvatarConfig } from "./avatar";
 import { HandSlot } from "./items";
-import type { Fx } from "./context";
+import type { Fx, LaunchOpts } from "./context";
 import type { Sfx, Surface } from "../engine/audio";
 
 // Movement tuning. These numbers are most of the "feel".
@@ -129,7 +129,7 @@ export class Player {
   }
 
   /** Bounce her straight up (a fountain jet, a trampoline). */
-  launch(vy: number) {
+  launch({ vy }: LaunchOpts) {
     this.seat = null;
     this.vel.y = Math.max(this.vel.y, vy);
     this.grounded = false;
