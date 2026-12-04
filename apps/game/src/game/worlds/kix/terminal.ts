@@ -6,6 +6,7 @@ import { stampPodium } from "../../props";
 import { travelPoint } from "../../travel";
 import { WORLDS } from "../index";
 import { airliner, bakeLocal } from "./planes";
+import { heldModel, type CarriedKind, type HeldItem, type ItemKind } from "../../items";
 
 /** The terminal hall: x ∈ [-HX, HX], z ∈ [HZ0, HZ1]. The airside (planes) is toward −z. */
 export const HX = 30;
@@ -378,12 +379,6 @@ function beltFeedback(ctx: GameCtx, belts: Belt[]) {
 // --- Security: metal detector and X-ray monitor ----------------------------------------------
 
 /**
- * Hook for the X-ray: whatever is put in this group shows up in the skeleton's right hand on the
- * monitor (for things she carries, once there's a held-item system). Reset with each world build.
- */
-export let xrayHeld: THREE.Group | null = null;
-
-/**
  * A walk-through metal detector arch with an X-ray monitor beside it. When she walks through,
  * it goes beep-boop and the monitor shows her as a chunky cartoon skeleton that walks along with her.
  */
@@ -463,10 +458,29 @@ function security(ctx: GameCtx, x: number, z: number) {
   const legL = limb(-0.05, -0.04, 0.3);
   const legR = limb(0.05, -0.04, 0.3);
   for (const leg of [legL, legR]) B(leg, geo.box(0.06, 0.02, 0.02), 0.012, -0.31);
-  xrayHeld = new THREE.Group();
-  xrayHeld.name = "xray-held";
-  xrayHeld.position.set(0, -0.28 * S, 0);
-  armR.add(xrayHeld);
+  // Whatever she carries shows up in the skeleton's hand, drawn as a bright X-ray silhouette.
+  const heldSlot = group(armR, 0, -0.3 * S, 0.03);
+  const ghost = new THREE.MeshBasicMaterial({ color: "#ffe27a" });
+  const ghosts = new Map<CarriedKind, THREE.Object3D>();
+  let heldKind: ItemKind = "none";
+  const showHeld = (item: HeldItem) => {
+    heldKind = item.kind;
+    for (const m of ghosts.values()) m.visible = false;
+    if (item.kind === "none") return;
+    let m = ghosts.get(item.kind);
+    if (!m) {
+      m = heldModel(item)!;
+      m.traverse((o) => {
+        if (o instanceof THREE.Mesh) {
+          o.material = ghost;
+          o.castShadow = o.receiveShadow = false;
+        }
+      });
+      ghosts.set(item.kind, m);
+      heldSlot.add(m);
+    }
+    m.visible = true;
+  };
 
   let inside = false;
   let show = 0;
@@ -482,6 +496,11 @@ function security(ctx: GameCtx, x: number, z: number) {
       ctx.sfx.tone(988, 0.12, { type: "square", vol: 0.06 });
       ctx.sfx.tone(659, 0.16, { type: "square", vol: 0.06, delay: 0.14 });
       ctx.sfx.tone(1318, 0.2, { type: "triangle", vol: 0.05, delay: 0.32 });
+      // Carrying something: an extra "ooh, what's that?" double beep.
+      if (ctx.held().kind !== "none") {
+        ctx.sfx.tone(1568, 0.08, { type: "square", vol: 0.05, delay: 0.55 });
+        ctx.sfx.tone(1568, 0.08, { type: "square", vol: 0.05, delay: 0.68 });
+      }
       pop = 1;
       for (let i = 0; i < 12; i++) {
         ctx.fx.sparkle.spawn(new THREE.Vector3(mx, sy + 0.2, z + 0.2), new THREE.Vector3((Math.random() - 0.5) * 3, Math.random() * 2, 1 + Math.random()), {
@@ -501,6 +520,7 @@ function security(ctx: GameCtx, x: number, z: number) {
     screenM.emissiveIntensity = 0.35 + show * 0.5 + pop * 0.6;
     scan.position.y = sy + 0.2 + Math.sin(t * 1.7) * (SH / 2 - 0.05);
     if (!sk.visible) return;
+    if (ctx.held().kind !== heldKind) showHeld(ctx.held());
     const speed = Math.hypot(v.x, v.z);
     phase += speed * dt * 3.6;
     const sw = Math.sin(phase) * Math.min(1, speed / 1.5) * 0.6;
