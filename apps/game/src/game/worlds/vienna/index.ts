@@ -130,7 +130,7 @@ export function build(ctx: GameCtx): BuiltWorld {
   const bakeryAt = facade(ctx, -21.5, 5.25, Math.PI / 2, { w: 6.5, d: 11, floors: 4, color: "#f2cf7a", shop: "bakery", sign: "パン", awning: ["#a8532c", "#f6efe0"] });
   treatSpot(ctx, pastryAt, "🍰", "かう", GIFTS.cake);
   treatSpot(ctx, cafeAt, "☕", "のむ", GIFTS.cocoa);
-  treatSpot(ctx, bakeryAt, "🥨", "かう", GIFTS.pretzel);
+  treatSpot(ctx, bakeryAt, "🥐", "ください", GIFTS.pretzel, 1.4, { kind: "bread", bites: 3 });
   pretzelSign(ctx, -16, 4.3, 7.4, 1.2);
   cafeTable(ctx, -13.2, -3.6, Math.PI / 2);
   cafeTable(ctx, -13.2, -0.2, Math.PI / 2);
@@ -308,7 +308,21 @@ export function build(ctx: GameCtx): BuiltWorld {
   }
   vienna.pigeons.scare = () => pigeons.scare();
   ctx.targets.push(pigeons.target, ...swans.targets(), ...dogs.map((d) => d.hitTarget));
+  // While she carries bread, nearby dachshunds trot after her (and give up when it's eaten).
+  const begging = new Set<Dachshund>();
   ctx.updaters.push((dt, t) => {
+    const bread = ctx.held().kind === "bread";
+    for (const d of dogs) {
+      const near = Math.hypot(d.pos.x - ctx.playerPos.x, d.pos.z - ctx.playerPos.z) < 9;
+      if (bread && near && !begging.has(d)) {
+        begging.add(d);
+        d.chase(ctx.playerPos, 0.8);
+        ctx.sfx.bark();
+      } else if (!bread && begging.has(d)) {
+        begging.delete(d);
+        d.stopChase();
+      }
+    }
     for (const d of dogs) d.update(dt, t);
     swans.update(dt, t);
     pigeons.update(dt, t);

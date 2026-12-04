@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { geo, glows, mat, part, group, m4, textTexture } from "../../../engine/kit";
 import type { GameCtx, GiftInfo } from "../../context";
+import type { HeldItem } from "../../items";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { hipRoof } from "../../japan";
 
@@ -238,8 +239,11 @@ function displayGoods(g: THREE.Object3D, kind: ShopKind, x: number, z: number, w
   }
 }
 
-/** A place that hands out a treat: the first time a gift, after that just a happy yum. */
-export function treatSpot(ctx: GameCtx, at: THREE.Vector3, icon: string, label: string, gift: GiftInfo, radius = 1.4) {
+/**
+ * A place that hands out a treat: the first time a gift, after that just a happy yum. With `hold`,
+ * it also puts something in her hand every time (the bakery hands her bread).
+ */
+export function treatSpot(ctx: GameCtx, at: THREE.Vector3, icon: string, label: string, gift: GiftInfo, radius = 1.4, hold?: HeldItem) {
   ctx.interactables.push({
     pos: () => at,
     radius,
@@ -247,6 +251,7 @@ export function treatSpot(ctx: GameCtx, at: THREE.Vector3, icon: string, label: 
     label,
     enabled: () => true,
     act: () => {
+      if (hold) ctx.hold(hold);
       if (!ctx.progress.giveGift(gift)) {
         ctx.sfx.yum();
         for (let i = 0; i < 5; i++) {

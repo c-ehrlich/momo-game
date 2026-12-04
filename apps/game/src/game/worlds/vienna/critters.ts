@@ -75,6 +75,7 @@ export class Dachshund {
   private wag = 0;
   private at = new THREE.Vector3();
   private chaseTarget: THREE.Vector3 | null = null;
+  private chaseNear = 0.35;
 
   constructor(
     private ctx: GameCtx,
@@ -133,8 +134,9 @@ export class Dachshund {
   }
 
   /** Run after something (a ball, a piece of bread). `target` is read every frame, so it can move. */
-  chase(target: THREE.Vector3) {
+  chase(target: THREE.Vector3, near = 0.35) {
     this.chaseTarget = target;
+    this.chaseNear = near;
     this.state = "chase";
   }
 
@@ -222,7 +224,7 @@ export class Dachshund {
           this.toSniff();
           break;
         }
-        if (Math.hypot(tg.x - this.pos.x, tg.z - this.pos.z) > 0.35) {
+        if (Math.hypot(tg.x - this.pos.x, tg.z - this.pos.z) > this.chaseNear) {
           goal = this.target.set(tg.x, 0, tg.z);
           speed = 2.6;
         }
