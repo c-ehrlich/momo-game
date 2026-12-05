@@ -48,6 +48,8 @@ export class Hud {
   setCounts(gifts: number, giftTotal: number, stamps: number, stampTotal: number, bump?: "gift" | "stamp") {
     this.giftPill.innerHTML = `<span class="icon">🎁</span>${gifts}/${giftTotal}`;
     this.stampPill.innerHTML = `<span class="icon">📕</span>${stamps}/${stampTotal}`;
+    // Places without gifts of their own (her house) hide the gift counter.
+    this.giftPill.style.display = giftTotal ? "" : "none";
     const pill = bump === "gift" ? this.giftPill : bump === "stamp" ? this.stampPill : null;
     if (pill) {
       pill.classList.remove("bump");

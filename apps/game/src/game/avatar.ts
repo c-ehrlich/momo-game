@@ -45,6 +45,8 @@ export interface Avatar {
   handY: number;
   /** Sits at the middle of the head (for cameras that frame the face). */
   headCenter: THREE.Object3D;
+  /** Her shoe meshes and their material, so she can take them off indoors (`Player.setFeet`). */
+  shoes?: { meshes: THREE.Mesh[]; mat: THREE.Material };
 }
 
 const HIP_Y = 0.3;
@@ -61,10 +63,11 @@ export function buildAvatar(c: AvatarConfig): Avatar {
   const white = mat("#ffffff", { rough: 0.3 });
 
   // Legs pivot at the hips.
+  const shoeMeshes: THREE.Mesh[] = [];
   const legs = [0.075, -0.075].map((x) => {
     const leg = group(squash, x, HIP_Y, 0);
     part(leg, geo.capsule(0.052, 0.16), skin, 0, -0.14, 0);
-    part(leg, geo.sphere(0.075, 14, 10), shoe, 0, -0.27, 0.025, { sx: 0.85, sy: 0.6, sz: 1.15 });
+    shoeMeshes.push(part(leg, geo.sphere(0.075, 14, 10), shoe, 0, -0.27, 0.025, { sx: 0.85, sy: 0.6, sz: 1.15 }));
     return leg;
   });
 
@@ -150,5 +153,7 @@ export function buildAvatar(c: AvatarConfig): Avatar {
   headCenter.position.copy(hc);
   head.add(headCenter);
 
-  return { root, squash, body, head, armL: arms[0], armR: arms[1], legL: legs[0], legR: legs[1], eyes, tails, hipY: HIP_Y, height: 1.1, handY: -0.24, headCenter };
+  // Each leg's shoe is its only mesh in that material, so merging left it alone.
+  const shoes = { meshes: shoeMeshes.filter((m) => m.parent), mat: shoe };
+  return { root, squash, body, head, armL: arms[0], armR: arms[1], legL: legs[0], legR: legs[1], eyes, tails, hipY: HIP_Y, height: 1.1, handY: -0.24, headCenter, shoes };
 }

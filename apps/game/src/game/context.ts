@@ -5,6 +5,19 @@ import type { Particles } from "../engine/particles";
 import type { Sfx } from "../engine/audio";
 import type { Hud } from "../ui/hud";
 import type { HeldItem, Target, UseHandlers } from "./items";
+import type { LevelId } from "./worlds/types";
+
+/** A door: the level it leads to and the named spot there (`BuiltWorld.entries`). */
+export interface DoorTarget {
+  to: LevelId;
+  entry: string;
+  /** Shown on the loading curtain and as a toast when she comes out the other side. */
+  icon: string;
+  label: string;
+}
+
+/** How she wears her feet: indoors she takes her shoes off; garden sandals wait by the veranda. */
+export type Feet = "shoes" | "socks" | "sandals";
 
 /** Options for `ctx.launchPlayer`. An object so more can be added later (sideways push, spin…). */
 export interface LaunchOpts {
@@ -80,9 +93,15 @@ export interface GameCtx {
   targets: Target[];
   /** Open the travel picker (travel points call this). */
   travel: () => void;
+  /** Go through a door: to a spot in another level (or in this one). She keeps what she holds. */
+  goTo: (door: DoorTarget) => void;
+  /** Where the camera was last frame (for walls that cut away in front of it). */
+  camPos: THREE.Vector3;
   /** Set once the player exists. */
   movePlayer?: (x: number, y: number, z: number) => void;
-  sitPlayer?: (seat: THREE.Vector3, yaw: number) => void;
+  /** Sit her down (`pose: "lie"` lays her on her back, feet toward `yaw`). Any stick push stands her up. */
+  sitPlayer?: (seat: THREE.Vector3, yaw: number, pose?: "sit" | "lie") => void;
+  setFeet?: (feet: Feet) => void;
   isSeated?: () => boolean;
   /** Bounce her up (fountain jets, trampolines). `vy` = upward speed in m/s (10 ≈ a normal jump). */
   launchPlayer?: (o: LaunchOpts) => void;

@@ -1,0 +1,74 @@
+import * as THREE from "three";
+import { geo, mat, seeded } from "../../../engine/kit";
+import type { Surface } from "../../../engine/audio";
+import type { GameCtx } from "../../context";
+import { buildClouds, buildMountains, rectBounds } from "../../scenery";
+import type { BuiltWorld } from "../types";
+import { buildShell, inRect, FLOOR, BATH, BEDROOM, DOMA, DOOR_X, ENGAWA, HOUSE, LIVING } from "./shell";
+import { genkan } from "./genkan";
+import { kitchen } from "./kitchen";
+import { living, CAT_SPOT } from "./living";
+import { bedroom } from "./bedroom";
+import { bath, TUB } from "./bath";
+import { garden, pondD } from "./garden";
+
+/**
+ * Momo's house in Konan, entered through its front door on the bakery's street. A traditional
+ * Japanese house, bigger inside than out: the genkan where shoes come off, a kitchen, a living
+ * room with a kotatsu, her bedroom, the bathroom and toilet, a veranda, and a garden with a koi
+ * pond. There are no ceilings: the camera looks down from above and the walls in front of it cut
+ * away (`cutaway.ts`).
+ */
+export function build(ctx: GameCtx): BuiltWorld {
+  const rnd = seeded(5);
+  const { inst } = ctx;
+  inst.define("trunk", geo.cyl(0.13, 0.2, 1.5, 8), mat("#a87a55"));
+  inst.define("canopy", new THREE.IcosahedronGeometry(1, 2), mat("#ffffff", { rough: 0.9 }));
+  inst.define("rock", new THREE.IcosahedronGeometry(1, 1), mat("#ffffff", { rough: 0.95 }));
+  inst.define("pineTrunk", geo.cyl(0.07, 0.1, 1, 7), mat("#6b4f3c"));
+  inst.define("pineCloud", new THREE.IcosahedronGeometry(1, 2), mat("#ffffff", { rough: 0.9 }));
+
+  const { sandals } = garden(ctx, rnd);
+  const shell = buildShell(ctx);
+  genkan(ctx, shell, sandals);
+  kitchen(ctx, shell);
+  living(ctx, shell);
+  bedroom(ctx, shell);
+  bath(ctx, shell);
+  buildClouds(ctx, rnd);
+  buildMountains(ctx, rnd);
+  inst.flush(ctx.scene);
+
+  const indoors = (x: number, z: number) => inRect(HOUSE, x, z) || inRect(ENGAWA, x, z);
+  const surfaceAt = (x: number, z: number, y: number): Surface => {
+    if (y < 0 && pondD(x, z) < 0.8) return "paddy";
+    if (x > TUB.x0 && x < TUB.x1 && z > TUB.z0 && z < TUB.z1 && y < FLOOR + 0.3) return "paddy";
+    if (y > FLOOR - 0.12 && indoors(x, z)) {
+      if (inRect(LIVING, x, z) || inRect(BEDROOM, x, z)) return "tatami";
+      if (inRect(BATH, x, z)) return "stone";
+      return "wood";
+    }
+    if (inRect(DOMA, x, z)) return "stone";
+    if (Math.abs(x - DOOR_X) < 0.75 && z > 3.5) return "stone";
+    return "grass";
+  };
+
+  return {
+    // In the living room, looking at the TV and the kotatsu.
+    spawn: new THREE.Vector3(-1.2, FLOOR, 2.4),
+    spawnYaw: 0,
+    // Just inside the front door, on the doma, facing into the house.
+    entries: { front: { pos: new THREE.Vector3(DOOR_X, 0, 2.45), yaw: 0 } },
+    bounds: rectBounds(-7.35, 7.35, -4.85, 11.25),
+    surfaceAt,
+    gifts: [],
+    cats: [
+      { x: CAT_SPOT.x, z: CAT_SPOT.z, y: CAT_SPOT.y, r: 0, nap: true, yaw: -Math.PI / 2 },
+      { x: -3.5, z: 8.2, r: 2.2 },
+    ],
+    butterflies: [new THREE.Vector3(-3.5, 0, 7.5), new THREE.Vector3(5.5, 0, 10.2)],
+    // Higher and a bit further back, looking down into the rooms; walls cut away instead of
+    // pushing the camera in.
+    camera: { distance: 5.8, pitch: 0.8, collide: false },
+  };
+}

@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { geo, mat, part, seeded, textTexture } from "../../../engine/kit";
+import { geo, glows, mat, part, seeded, textTexture } from "../../../engine/kit";
 import type { Surface } from "../../../engine/audio";
 import type { GameCtx, Rect } from "../../context";
 import { shop, crate, bench, postBox, utilityPoles, vendingMachine, ball, tree, rock, shrine } from "../../props";
@@ -9,6 +9,7 @@ import { OMIYAGE } from "../../pickups";
 import { EGRET } from "../../critters";
 import { travelBoard } from "../../travel";
 import { bakery } from "../../bakery";
+import { doorway } from "../../doors";
 import type { BuiltWorld } from "../types";
 import {
   ISLAND_R,
@@ -152,7 +153,12 @@ export function build(ctx: GameCtx): BuiltWorld {
   vendingMachine(ctx, 17.6, -4.0, 0, "#e94b4b");
   vendingMachine(ctx, 18.65, -4.0, 0, "#3f7fd6");
   postBox(ctx, 20.2, -3.9);
-  minka(ctx, 28.5, -9.4, { w: 7, d: 6, rot: 0, twoStory: true });
+  // Momo's house, on the bakery's street: its front door leads inside (worlds/home).
+  const home = { x: 28.5, z: -9.4, w: 7, d: 6 };
+  minka(ctx, home.x, home.z, { w: home.w, d: home.d, rot: 0, twoStory: true });
+  const homeDoor = new THREE.Vector3(home.x - home.w * 0.22, 0, home.z + home.d / 2 + 0.05);
+  homeSigns(ctx, homeDoor, 26.0, -WALL_Z);
+  doorway(ctx, new THREE.Vector3(homeDoor.x, 0, homeDoor.z + 0.65), "home", "front", { icon: "🏠", label: "ただいま", radius: 1.2 });
   blockWall(ctx, 22.5, -WALL_Z, 25.8, -WALL_Z);
   blockWall(ctx, 29.4, -WALL_Z, 35, -WALL_Z);
   gatePost(ctx, 26.0, -WALL_Z, true);
@@ -266,6 +272,10 @@ export function build(ctx: GameCtx): BuiltWorld {
     spawn: new THREE.Vector3(-30, 0, 0.6),
     spawnYaw: -Math.PI / 2,
     arrival: { pos: new THREE.Vector3(12.2, 0.9, PLATFORM_Z - 0.2), yaw: -Math.PI / 2 },
+    // Out of her front door, a couple of steps into the front garden (out of the door's reach),
+    // with the camera on the street side looking back at her and the house (angled past the
+    // utility pole right across the lane).
+    entries: { home: { pos: new THREE.Vector3(homeDoor.x, 0, homeDoor.z + 2.0), yaw: 0.6 } },
     bounds: circleBounds(BOUNDS_R),
     surfaceAt,
     gifts: omiyageSpots.map((pos, i) => ({ id: `gift-${i}`, ...OMIYAGE[i % OMIYAGE.length], pos })),
@@ -282,6 +292,23 @@ export function build(ctx: GameCtx): BuiltWorld {
     ],
     butterflies: [new THREE.Vector3(21.6, 0, 7.2), new THREE.Vector3(-30, 0, 5), new THREE.Vector3(-8, 0, -22), new THREE.Vector3(14, 0, 18)],
   };
+}
+
+/**
+ * What marks her house: a nameplate (表札) with her name on the gate post, a warm lamp over the
+ * front door and a welcome mat. `door` = middle of the door at the ground; the gate post at (px, pz).
+ */
+function homeSigns(ctx: GameCtx, door: THREE.Vector3, px: number, pz: number) {
+  const plate = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.34, 0.15),
+    new THREE.MeshStandardMaterial({ map: textTexture("もも", { bg: "#e9d3ad", fg: "#4a3426", w: 256, h: 112 }), roughness: 0.8 }),
+  );
+  plate.position.set(px, 1.02, pz + 0.225);
+  ctx.scene.add(plate);
+  part(ctx.scene, geo.box(0.38, 0.19, 0.03), mat("#6b4a33"), px, 1.02, pz + 0.205, { shadow: false });
+  // Lamp over the door, and a mat on the step.
+  part(ctx.scene, geo.rbox(0.2, 0.2, 0.12, 0.04), glows(mat("#fff6e2", { emissive: "#ffd59a", emissiveIntensity: 0.6 }), 2.5), door.x, 2.2, door.z + 0.1);
+  part(ctx.scene, geo.rbox(0.9, 0.02, 0.5, 0.01), mat("#7fae6a"), door.x, 0.165, door.z + 0.5, { shadow: false });
 }
 
 function buildHill(ctx: GameCtx, x: number, z: number, r: number, top: number) {

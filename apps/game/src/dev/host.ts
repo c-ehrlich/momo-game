@@ -5,7 +5,7 @@ import type { Sfx } from "../engine/audio";
 import type { Hud } from "../ui/hud";
 import type { Fx } from "../game/context";
 import type { WorldSession } from "../game/session";
-import type { WorldDef } from "../game/worlds";
+import type { LevelDef } from "../game/worlds";
 import type { Look } from "../style/look";
 import type { StyleRenderer } from "../style/render";
 import type { Style } from "../style/types";
@@ -14,7 +14,8 @@ import type { Style } from "../style/types";
 export interface DevHost {
   readonly session: WorldSession;
   readonly look: Look;
-  readonly worlds: WorldDef[];
+  /** Every level (worlds, then places such as her house). */
+  readonly worlds: LevelDef[];
   /** `?hour=` from the URL, or null. */
   readonly urlHour: number | null;
   canvas: HTMLCanvasElement;

@@ -1,4 +1,4 @@
-export type Surface = "grass" | "asphalt" | "stone" | "wood" | "paddy" | "metal";
+export type Surface = "grass" | "asphalt" | "stone" | "wood" | "paddy" | "metal" | "tatami";
 
 type ToneOpts = {
   type?: OscillatorType;
@@ -106,6 +106,10 @@ export class Sfx {
         break;
       case "paddy":
         this.splash(0.5);
+        break;
+      case "tatami":
+        // Soft socks on rush mats: a quiet brush.
+        this.noise(0.07, { vol: 0.05, freq: alt ? 1600 : 1400, q: 0.6, filter: "lowpass" });
         break;
       case "metal":
         this.tone(alt ? 520 : 470, 0.06, { vol: 0.04, type: "triangle" });

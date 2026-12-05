@@ -1,6 +1,6 @@
-import type { WorldDef, WorldId } from "./types";
+import type { LevelDef, PlaceDef, WorldDef, WorldId } from "./types";
 
-export type { WorldDef, WorldId, BuiltWorld, WorldModule } from "./types";
+export type { WorldDef, WorldId, PlaceDef, PlaceId, LevelDef, LevelId, BuiltWorld, WorldModule } from "./types";
 
 /**
  * Every world she can travel to. Each world's module is loaded only when she goes there, so the
@@ -45,8 +45,33 @@ export const WORLDS: WorldDef[] = [
   },
 ];
 
+/** Places inside worlds, entered through doors (`doors.ts`). Not in the travel picker; no stamps. */
+export const PLACES: PlaceDef[] = [
+  {
+    id: "home",
+    name: "おうち",
+    icon: "🏠",
+    style: "home",
+    world: "japan",
+    load: () => import("./home"),
+  },
+];
+
+/** Every level: worlds first, then places. */
+export const LEVELS: LevelDef[] = [...WORLDS, ...PLACES];
+
 export function worldById(id: string | null | undefined): WorldDef | undefined {
   return WORLDS.find((w) => w.id === id);
+}
+
+export function levelById(id: string | null | undefined): LevelDef | undefined {
+  return LEVELS.find((w) => w.id === id);
+}
+
+/** The world a level is in: itself for a world, the surrounding world for a place. */
+export function worldOf(level: LevelDef): WorldDef {
+  const p = PLACES.find((x) => x.id === level.id);
+  return worldById(p ? p.world : level.id)!;
 }
 
 export const DEFAULT_WORLD: WorldId = "japan";
