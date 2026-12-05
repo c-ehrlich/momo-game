@@ -79,6 +79,21 @@ export class Hud {
   /** The stamp counter (the passport flies into it after a new stamp). */
   stampTarget = () => this.stampPill;
 
+  /** Make the stamp counter a button. */
+  onStampTap(cb: () => void) {
+    const pill = this.stampPill;
+    pill.classList.add("tappable");
+    pill.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      pill.classList.remove("bump");
+      void pill.offsetWidth;
+      pill.classList.add("bump");
+      this.sfx.pop();
+      cb();
+    });
+  }
+
   /**
    * The travel picker: one big card per destination (icon + short name). Resolves with the chosen
    * id, or null if she closes it. The current world's card is marked and can't be picked.
