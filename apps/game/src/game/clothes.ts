@@ -36,9 +36,24 @@ function cone(g: THREE.Object3D, c: Cone, m: THREE.Material) {
 }
 
 /** A small part on a cone's surface at angle `a` (0 = her front) and height `y`, facing out. */
-function onCone(g: THREE.Object3D, c: Cone, a: number, y: number, geom: THREE.BufferGeometry, m: THREE.Material, o: { out?: number; sx?: number; sy?: number; sz?: number; rz?: number } = {}) {
+function onCone(
+  g: THREE.Object3D,
+  c: Cone,
+  a: number,
+  y: number,
+  geom: THREE.BufferGeometry,
+  m: THREE.Material,
+  o: { out?: number; sx?: number; sy?: number; sz?: number; rz?: number } = {},
+) {
   const r = radiusAt(c, y) + (o.out ?? 0);
-  return part(g, geom, m, Math.sin(a) * r, y, Math.cos(a) * r, { ry: a, rz: o.rz, sx: o.sx, sy: o.sy, sz: o.sz, shadow: false });
+  return part(g, geom, m, Math.sin(a) * r, y, Math.cos(a) * r, {
+    ry: a,
+    rz: o.rz,
+    sx: o.sx,
+    sy: o.sy,
+    sz: o.sz,
+    shadow: false,
+  });
 }
 
 function torsoCone(o: Outfit): Cone {
@@ -57,9 +72,13 @@ export function torso(g: THREE.Object3D, o: Outfit) {
     cone(g, c, topM);
     part(g, geo.sphere(0.12, 16, 12), topM, 0, 0.27, 0, { sy: 0.7 });
   }
-  if (t.kind === "dress") part(g, geo.torus(r3(c.rb - 0.003), 0.022), mat(WHITE), 0, c.bottom + 0.005, 0, { rx: Math.PI / 2 });
+  if (t.kind === "dress")
+    part(g, geo.torus(r3(c.rb - 0.003), 0.022), mat(WHITE), 0, c.bottom + 0.005, 0, { rx: Math.PI / 2 });
   // Shorts and trousers (or the top itself) round off under a short top.
-  if (!isLong(o)) part(g, geo.sphere(0.166, 16, 12), o.bottom.kind === "none" ? topM : mat(o.bottom.color), 0, -0.04, 0, { sy: 0.62 });
+  if (!isLong(o))
+    part(g, geo.sphere(0.166, 16, 12), o.bottom.kind === "none" ? topM : mat(o.bottom.color), 0, -0.04, 0, {
+      sy: 0.62,
+    });
 
   if (t.print && !layered(o)) {
     // Dots (flowers on a yukata), in staggered rings.
@@ -70,14 +89,21 @@ export function torso(g: THREE.Object3D, o: Outfit) {
     let row = 0;
     for (let y = c.bottom + 0.045; y < 0.2; y += step, row++) {
       const n = big ? 5 : 6;
-      for (let i = 0; i < n; i++) onCone(g, c, ((i + (row % 2) * 0.5) / n) * Math.PI * 2 + 0.3, y, dot, pm, { sz: 0.3 });
+      for (let i = 0; i < n; i++)
+        onCone(g, c, ((i + (row % 2) * 0.5) / n) * Math.PI * 2 + 0.3, y, dot, pm, { sz: 0.3 });
     }
   }
 
   if (t.collar === "turtle") part(g, geo.torus(0.085, 0.032), topM, 0, 0.285, 0, { rx: Math.PI / 2 });
   else if (t.collar === "camp" && !layered(o)) {
     // Two round white leaves under her chin.
-    for (const side of [1, -1]) part(g, geo.sphere(0.052, 10, 8), mat(WHITE), side * 0.05, 0.258, 0.105, { sy: 0.5, sz: 0.4, rz: side * 0.35, shadow: false });
+    for (const side of [1, -1])
+      part(g, geo.sphere(0.052, 10, 8), mat(WHITE), side * 0.05, 0.258, 0.105, {
+        sy: 0.5,
+        sz: 0.4,
+        rz: side * 0.35,
+        shadow: false,
+      });
   }
 
   if (t.kind === "yukata") {
@@ -87,7 +113,13 @@ export function torso(g: THREE.Object3D, o: Outfit) {
     const h = 0.085;
     part(g, geo.cyl(r3(radiusAt(c, y + h / 2) + 0.007), r3(radiusAt(c, y - h / 2) + 0.007), h, 20), acc, 0, y, 0);
     const back = radiusAt(c, y) + 0.03;
-    for (const side of [1, -1]) part(g, geo.sphere(0.07, 10, 8), acc, side * 0.07, y + 0.02, -back, { sx: 1.05, sy: 0.8, sz: 0.45, rz: side * 0.35 });
+    for (const side of [1, -1])
+      part(g, geo.sphere(0.07, 10, 8), acc, side * 0.07, y + 0.02, -back, {
+        sx: 1.05,
+        sy: 0.8,
+        sz: 0.45,
+        rz: side * 0.35,
+      });
     part(g, geo.sphere(0.032, 8, 6), mat(shade(o.accent, 0.85)), 0, y + 0.02, -back - 0.02);
   }
 
@@ -96,14 +128,20 @@ export function torso(g: THREE.Object3D, o: Outfit) {
     const coat = o.layer.kind === "coat";
     const lm = mat(o.layer.color);
     const bottom = coat ? r3(-HIP_Y * o.layer.length) : Math.max(c.bottom - 0.012, -0.05);
-    const L: Cone = { top: NECK + 0.004, bottom, rt: 0.124, rb: coat ? r3(0.185 + o.layer.length * 0.05) : r3(radiusAt(c, bottom) + 0.012) };
+    const L: Cone = {
+      top: NECK + 0.004,
+      bottom,
+      rt: 0.124,
+      rb: coat ? r3(0.185 + o.layer.length * 0.05) : r3(radiusAt(c, bottom) + 0.012),
+    };
     cone(g, L, lm);
     part(g, geo.sphere(0.128, 16, 12), lm, 0, 0.272, 0, { sy: 0.7 });
     part(g, geo.torus(0.098, 0.022), mat(shade(o.layer.color, 0.88)), 0, 0.284, 0, { rx: Math.PI / 2 });
     if (coat) {
       // Buttoned up: three big buttons down the front.
       const btn = mat("#fff8ea", { rough: 0.4 });
-      for (let i = 0; i < 3; i++) onCone(g, L, 0, 0.19 - i * 0.085, geo.sphere(0.018, 8, 6), btn, { out: 0.003, sz: 0.5 });
+      for (let i = 0; i < 3; i++)
+        onCone(g, L, 0, 0.19 - i * 0.085, geo.sphere(0.018, 8, 6), btn, { out: 0.003, sz: 0.5 });
     } else {
       // Open at the front: what's underneath shows in a wedge.
       const h = L.top - L.bottom;
@@ -133,8 +171,8 @@ export function sleeve(arm: THREE.Object3D, o: Outfit, side: number) {
   const over = layered(o);
   const m = over ? mat(o.layer.color) : topMat(o);
   const kind = over ? "long" : o.top.sleeves;
-  if (kind === "short") part(arm, geo.capsule(0.042, 0.16), m, 0, -0.05, 0, { sy: 0.6 });
-  else if (kind === "long") part(arm, geo.capsule(over ? 0.049 : 0.045, 0.14), m, 0, -0.085, 0);
+  if (kind === "short") part(arm, geo.capsule(0.042, 0.16, 6, 20), m, 0, -0.05, 0, { sy: 0.6 });
+  else if (kind === "long") part(arm, geo.capsule(over ? 0.049 : 0.045, 0.14, 6, 20), m, 0, -0.085, 0);
   // A yukata's sleeves hang down in a wide flap.
   if (o.top.kind === "yukata" && !over) part(arm, geo.rbox(0.07, 0.15, 0.13, 0.03), m, side * 0.012, -0.135, -0.03);
 }
@@ -147,7 +185,8 @@ export function trouserLeg(leg: THREE.Object3D, o: Outfit) {
   const rb = b.kind === "wide" ? 0.085 : 0.067;
   part(leg, geo.cyl(0.064, rb, len, 14), mat(b.color), 0, -0.005 - len / 2, 0);
   // Rolled-up cuffs on jeans.
-  if (b.kind === "jeans") part(leg, geo.cyl(rb + 0.005, rb + 0.005, 0.03, 14), mat(shade(b.color, 1.2)), 0, -0.005 - len + 0.015, 0);
+  if (b.kind === "jeans")
+    part(leg, geo.cyl(rb + 0.005, rb + 0.005, 0.03, 14), mat(shade(b.color, 1.2)), 0, -0.005 - len + 0.015, 0);
 }
 
 /**
@@ -162,7 +201,11 @@ export function shoe(leg: THREE.Object3D, o: Outfit, bare: THREE.Material) {
   const low = s.kind === "flats" || s.kind === "loafers" || s.kind === "sandals";
   const sy = low ? 0.48 : 0.6;
   const footMat = s.kind === "sandals" ? bare : sm;
-  const foot = part(leg, geo.sphere(0.075, 14, 10), footMat, 0, low ? -0.278 : -0.27, 0.025, { sx: 0.85, sy, sz: 1.15 });
+  const foot = part(leg, geo.sphere(0.075, 14, 10), footMat, 0, low ? -0.278 : -0.27, 0.025, {
+    sx: 0.85,
+    sy,
+    sz: 1.15,
+  });
   const blob = geo.sphere(0.075, 14, 10);
   if (s.kind === "sandals") {
     part(extras, blob, sole, 0, -0.305, 0.025, { sx: 0.95, sy: 0.18, sz: 1.25 });
@@ -220,7 +263,10 @@ export function hats(head: THREE.Object3D, hc: THREE.Vector3, o: Outfit) {
     g.rotation.set(-0.7, 0.5, 0);
     for (let i = 0; i < 5; i++) {
       const a = (i / 5) * Math.PI * 2;
-      part(g, geo.sphere(0.03, 8, 6), mat(o.top.print || "#ffd1e0"), Math.cos(a) * 0.035, Math.sin(a) * 0.035, 0, { sz: 0.45, shadow: false });
+      part(g, geo.sphere(0.03, 8, 6), mat(o.top.print || "#ffd1e0"), Math.cos(a) * 0.035, Math.sin(a) * 0.035, 0, {
+        sz: 0.45,
+        shadow: false,
+      });
     }
     part(g, geo.sphere(0.02, 8, 6), acc, 0, 0, 0.012, { shadow: false });
   }
@@ -230,7 +276,8 @@ export function hats(head: THREE.Object3D, hc: THREE.Vector3, o: Outfit) {
 export function hanger(parent: THREE.Object3D) {
   const g = group(parent);
   part(g, geo.torus(0.022, 0.006, Math.PI), mat("#b9bcc4", { rough: 0.3 }), 0, -0.022, 0, { shadow: false });
-  for (const side of [1, -1]) part(g, geo.box(0.16, 0.016, 0.016), mat("#d9a868"), side * 0.072, -0.062, 0, { rz: -side * 0.2, shadow: false });
+  for (const side of [1, -1])
+    part(g, geo.box(0.16, 0.016, 0.016), mat("#d9a868"), side * 0.072, -0.062, 0, { rz: -side * 0.2, shadow: false });
   return g;
 }
 
@@ -255,7 +302,8 @@ export function hangingClothes(o: Outfit, material: THREE.Material) {
     const m = ob as THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
     if (!m.isMesh) return;
     const src = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone();
-    for (const name of Object.keys(src.attributes)) if (name !== "position" && name !== "normal") src.deleteAttribute(name);
+    for (const name of Object.keys(src.attributes))
+      if (name !== "position" && name !== "normal") src.deleteAttribute(name);
     src.applyMatrix4(m.matrixWorld);
     const n = src.attributes.position.count;
     const col = new Float32Array(n * 3);

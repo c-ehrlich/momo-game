@@ -6,7 +6,10 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 
 const matCache = new Map<string, THREE.MeshStandardMaterial>();
 
-export function mat(color: THREE.ColorRepresentation, o: { rough?: number; emissive?: THREE.ColorRepresentation; emissiveIntensity?: number } = {}) {
+export function mat(
+  color: THREE.ColorRepresentation,
+  o: { rough?: number; emissive?: THREE.ColorRepresentation; emissiveIntensity?: number } = {},
+) {
   const key = `${new THREE.Color(color).getHexString()}|${o.rough ?? 0.85}|${o.emissive === undefined ? "" : new THREE.Color(o.emissive).getHexString()}|${o.emissiveIntensity ?? 0}`;
   let m = matCache.get(key);
   if (!m) {
@@ -40,14 +43,20 @@ function cached<T extends THREE.BufferGeometry>(key: string, make: () => T): T {
 
 export const geo = {
   rbox: (w: number, h: number, d: number, r = 0.08) =>
-    cached(`rbox${w},${h},${d},${r}`, () => new RoundedBoxGeometry(w, h, d, 2, Math.min(r, w / 2, h / 2, d / 2) * 0.999)),
+    cached(
+      `rbox${w},${h},${d},${r}`,
+      () => new RoundedBoxGeometry(w, h, d, 2, Math.min(r, w / 2, h / 2, d / 2) * 0.999),
+    ),
   /** Plain box (12 triangles) for thin trim and repeated small parts where rounding isn't visible. */
   box: (w: number, h: number, d: number) => cached(`box${w},${h},${d}`, () => new THREE.BoxGeometry(w, h, d)),
   sphere: (r: number, w = 20, h = 14) => cached(`sph${r},${w},${h}`, () => new THREE.SphereGeometry(r, w, h)),
-  cyl: (rt: number, rb: number, h: number, seg = 16) => cached(`cyl${rt},${rb},${h},${seg}`, () => new THREE.CylinderGeometry(rt, rb, h, seg)),
-  capsule: (r: number, len: number) => cached(`cap${r},${len}`, () => new THREE.CapsuleGeometry(r, len, 4, 12)),
+  cyl: (rt: number, rb: number, h: number, seg = 16) =>
+    cached(`cyl${rt},${rb},${h},${seg}`, () => new THREE.CylinderGeometry(rt, rb, h, seg)),
+  capsule: (r: number, len: number, cap = 4, seg = 12) =>
+    cached(`cap${r},${len},${cap},${seg}`, () => new THREE.CapsuleGeometry(r, len, cap, seg)),
   cone: (r: number, h: number, seg = 12) => cached(`cone${r},${h},${seg}`, () => new THREE.ConeGeometry(r, h, seg)),
-  torus: (r: number, tube: number, arc = Math.PI * 2) => cached(`tor${r},${tube},${arc}`, () => new THREE.TorusGeometry(r, tube, 8, 20, arc)),
+  torus: (r: number, tube: number, arc = Math.PI * 2) =>
+    cached(`tor${r},${tube},${arc}`, () => new THREE.TorusGeometry(r, tube, 8, 20, arc)),
 };
 
 /** Create a shadow-casting mesh, position it, add it to a parent. */
@@ -173,7 +182,14 @@ export function mergeChildren(g: THREE.Object3D, keep: Set<THREE.Object3D> = new
   const groups = new Map<string, { mat: THREE.Material; cast: boolean; meshes: THREE.Mesh[] }>();
   for (const c of g.children) {
     const m = c as THREE.Mesh;
-    if (!m.isMesh || (m as THREE.InstancedMesh).isInstancedMesh || keep.has(m) || Array.isArray(m.material) || m.children.length) continue;
+    if (
+      !m.isMesh ||
+      (m as THREE.InstancedMesh).isInstancedMesh ||
+      keep.has(m) ||
+      Array.isArray(m.material) ||
+      m.children.length
+    )
+      continue;
     const key = `${m.material.uuid}|${m.castShadow}`;
     let e = groups.get(key);
     if (!e) groups.set(key, (e = { mat: m.material, cast: m.castShadow, meshes: [] }));
@@ -204,7 +220,9 @@ export function mergeChildren(g: THREE.Object3D, keep: Set<THREE.Object3D> = new
 
 /** True for geometries and materials from the shared caches above: they outlive any one world. */
 export function isShared(o: THREE.BufferGeometry | THREE.Material) {
-  return (o as THREE.Material).isMaterial ? sharedMats.has(o as THREE.Material) : sharedGeoms.has(o as THREE.BufferGeometry);
+  return (o as THREE.Material).isMaterial
+    ? sharedMats.has(o as THREE.Material)
+    : sharedGeoms.has(o as THREE.BufferGeometry);
 }
 const sharedMats = new WeakSet<THREE.Material>();
 const sharedGeoms = new WeakSet<THREE.BufferGeometry>();
@@ -252,7 +270,10 @@ export function damp(current: number, target: number, rate: number, dt: number) 
  */
 export function bakeStatic(root: THREE.Object3D) {
   root.updateMatrixWorld(true);
-  const groups = new Map<string, { mat: THREE.Material; cast: boolean; geoms: THREE.BufferGeometry[]; meshes: THREE.Mesh[] }>();
+  const groups = new Map<
+    string,
+    { mat: THREE.Material; cast: boolean; geoms: THREE.BufferGeometry[]; meshes: THREE.Mesh[] }
+  >();
   const visit = (o: THREE.Object3D) => {
     if (o.userData.dynamic) return;
     if ((o as THREE.Mesh).isMesh && !(o as THREE.InstancedMesh).isInstancedMesh) {
@@ -262,7 +283,12 @@ export function bakeStatic(root: THREE.Object3D) {
         const key = `${m.uuid}|${mesh.castShadow}`;
         let g = groups.get(key);
         if (!g) groups.set(key, (g = { mat: m, cast: mesh.castShadow, geoms: [], meshes: [] }));
-        const keep = new Set(["position", "normal", ...((m as THREE.MeshStandardMaterial).map ? ["uv"] : []), ...(m.vertexColors ? ["color"] : [])]);
+        const keep = new Set([
+          "position",
+          "normal",
+          ...((m as THREE.MeshStandardMaterial).map ? ["uv"] : []),
+          ...(m.vertexColors ? ["color"] : []),
+        ]);
         const geom = mesh.geometry.clone();
         for (const name of Object.keys(geom.attributes)) if (!keep.has(name)) geom.deleteAttribute(name);
         geom.morphAttributes = {};
