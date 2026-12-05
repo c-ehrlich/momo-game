@@ -1,5 +1,6 @@
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import type { DevHost } from "./host";
+import { clearSave } from "../game/save";
 import { LOCALES, locale, setLocale, t, type Locale } from "../i18n";
 import type { Tab } from "./panel";
 import { button, el, heading, hint, loadJson, loadUi, row, saveJson } from "./ui";
@@ -138,8 +139,19 @@ export function worldTab(host: DevHost): Tab & { setCamera(mode: "follow" | "orb
         button("Reset gifts & stamps", false, () => {
           if (confirm("Forget every gift and stamp in this browser?")) void host.resetProgress().then(render);
         }),
+        button("New game", false, newGame, "Start over like the first time: no progress, title screen, she wakes up at home. Settings and dev edits stay."),
       ),
     );
+  };
+
+  /** Wipe the save and reload into a fresh game. Drops `?world=` and `?reset` so it starts at home. */
+  const newGame = () => {
+    if (!confirm("Start a new game? Every gift, stamp and where she was is forgotten.")) return;
+    clearSave();
+    const url = new URL(location.href);
+    url.searchParams.delete("world");
+    url.searchParams.delete("reset");
+    location.replace(url);
   };
 
   return {

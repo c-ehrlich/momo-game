@@ -38,7 +38,6 @@ type Saved = {
   rig?: Partial<typeof RIG_TUNING>;
   params?: Partial<Record<PetStyleId, Record<string, number>>>;
   repeat?: boolean;
-  closeUp?: boolean;
 };
 
 /** One pair in the line-up: a copy of Momo and a cat, playing one style. */
@@ -61,13 +60,14 @@ export function animTab(host: DevHost): Tab {
   Object.assign(RIG_TUNING, saved.rig);
   for (const id of PET_ORDER) Object.assign(PET_STYLES[id].params, saved.params?.[id]);
   petClipsChanged();
-  const ui = { repeat: saved.repeat ?? false, closeUp: saved.closeUp ?? false, compare: false, last: "pat" as Style };
+  // The close-up isn't saved: it pauses her controls, and it frames a stage that a reload or a trip clears.
+  const ui = { repeat: saved.repeat ?? false, closeUp: false, compare: false, last: "pat" as Style };
   let saveT = 0;
   const save = () => {
     clearTimeout(saveT);
     saveT = window.setTimeout(() => {
       const params = Object.fromEntries(PET_ORDER.map((id) => [id, PET_STYLES[id].params]));
-      saveJson(UI_KEY, { pet: PET, rig: RIG_TUNING, params, repeat: ui.repeat, closeUp: ui.closeUp } satisfies Saved);
+      saveJson(UI_KEY, { pet: PET, rig: RIG_TUNING, params, repeat: ui.repeat } satisfies Saved);
     }, 200);
   };
 
@@ -420,7 +420,6 @@ export function animTab(host: DevHost): Tab {
 
   let builtPane = false;
   renderSpeeds();
-  if (ui.closeUp) setCloseUp(true);
 
   return {
     id: "anim",
@@ -488,7 +487,12 @@ export function animTab(host: DevHost): Tab {
       pairs = [];
       ui.compare = false;
       overlay.remove();
-      frame();
+      // Nothing left to look at: give her the controls back (the game already pointed its camera).
+      if (controls) {
+        controls.dispose();
+        controls = null;
+        ui.closeUp = false;
+      }
       if (root.isConnected) render();
     },
   };
