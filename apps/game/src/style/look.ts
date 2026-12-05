@@ -314,7 +314,7 @@ export class Look {
       // Alpha marks foliage for the post pass (opaque materials write alpha straight through).
       const prev = v.onBeforeCompile;
       v.onBeforeCompile = (shader, renderer) => {
-        prev(shader, renderer);
+        prev.call(v, shader, renderer);
         shader.fragmentShader = shader.fragmentShader
           .replace("#include <common>", "#include <common>\nuniform float uFoliageMark;")
           .replace("#include <dithering_fragment>", "#include <dithering_fragment>\nif (uFoliageMark > 0.5) gl_FragColor.a = 0.0;");
