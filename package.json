@@ -11,9 +11,15 @@
     "dev": "npm run dev -w @momo/game --",
     "build": "npm run build -w @momo/game --",
     "preview": "npm run preview -w @momo/game --",
-    "typecheck": "npm run typecheck --workspaces --if-present"
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "lint": "oxlint --type-aware",
+    "format": "oxfmt",
+    "format:check": "oxfmt --check"
   },
   "devDependencies": {
+    "oxfmt": "^0.81.0",
+    "oxlint": "^1.96.0",
+    "oxlint-tsgolint": "^7.0.2009",
     "typescript": "^7.0.2"
   }
 }

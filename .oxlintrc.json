@@ -1,0 +1,22 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "unicorn", "oxc", "import"],
+  "categories": { "correctness": "error" },
+  "env": { "browser": true, "es2024": true },
+  "ignorePatterns": ["**/dist/**"],
+  "rules": {
+    // Comma sequences like `g.beginPath(), g.arc(…), g.fill()` are house style.
+    "no-unused-expressions": "off",
+    // `void el.offsetWidth` forces a reflow to restart CSS animations.
+    "typescript/no-meaningless-void-operator": "off",
+    // Copying `[...o.children]` before a loop that may reparent them is deliberate.
+    "unicorn/no-useless-spread": "off",
+    // Spreading kana strings into characters is what we want.
+    "typescript/no-misused-spread": "off",
+    "unicorn/no-new-array": "off",
+    // Hop state keeps its continuation in a field called `then`.
+    "unicorn/no-thenable": "off",
+    // Three.js types declare callbacks like onBeforeCompile as methods; we call them with .call().
+    "typescript/unbound-method": "off"
+  }
+}

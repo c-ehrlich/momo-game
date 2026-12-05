@@ -82,7 +82,8 @@ The family isn't in the game yet; the dev panel's People tab brings them in. Fac
 Run from the repo root; they delegate to the game workspace.
 
 - `npm run dev`: dev server on the LAN (open `http://<mac-ip>:5173` on the iPad, same Wi-Fi).
-- `npm run typecheck` (every workspace), `npm run build` (output in `apps/game/dist`).
+- `npm run typecheck` (every workspace, TypeScript 7's native `tsc`), `npm run build` (output in `apps/game/dist`).
+- `npm run lint` (oxlint, type-aware, config in `.oxlintrc.json`), `npm run format` / `npm run format:check` (oxfmt, `.oxfmtrc.json`).
 - `?debug` in the URL shows fps, draw calls and triangles (so does the dev panel's header). `?reset` clears saved progress (localStorage key `momo.save.v1`). `window.__game` exposes the player, camera and so on for console poking and automated checks.
 
 ## Verifying changes

@@ -7,7 +7,7 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 const matCache = new Map<string, THREE.MeshStandardMaterial>();
 
 export function mat(color: THREE.ColorRepresentation, o: { rough?: number; emissive?: THREE.ColorRepresentation; emissiveIntensity?: number } = {}) {
-  const key = `${new THREE.Color(color).getHexString()}|${o.rough ?? 0.85}|${o.emissive ?? ""}|${o.emissiveIntensity ?? 0}`;
+  const key = `${new THREE.Color(color).getHexString()}|${o.rough ?? 0.85}|${o.emissive === undefined ? "" : new THREE.Color(o.emissive).getHexString()}|${o.emissiveIntensity ?? 0}`;
   let m = matCache.get(key);
   if (!m) {
     m = new THREE.MeshStandardMaterial({ color, roughness: o.rough ?? 0.85, metalness: 0 });
