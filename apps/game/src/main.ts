@@ -13,6 +13,7 @@ import { MOMO_OUTFITS, momoOutfit } from "./game/outfits";
 import { outfitCard } from "./ui/snapshot";
 import { loadSave, writeSave, maybeReset } from "./game/save";
 import { WorldSession, type SessionStart } from "./game/session";
+import type { Direction } from "./game/player";
 import { WORLDS, LEVELS, levelById, worldOf, DEFAULT_LEVEL, type LevelDef } from "./game/worlds";
 import { Look } from "./style/look";
 import { StyleRenderer } from "./style/render";
@@ -75,7 +76,8 @@ async function main() {
 
   // --- The passport moment: plays over the game, then the counter goes up ---
   let passport: PassportShow | null = null;
-  const showPassport = async (ids: string[], newIndex: number, fresh?: StampDef) => {
+  /** `newIndex` = which stamp is new (it gets stamped in), or null to just look through it. */
+  const showPassport = async (ids: string[], newIndex: number | null, fresh?: StampDef) => {
     if (passport) return;
     const stamps = ids.map((id) => WORLDS.find((w) => w.stamp.id === id)?.stamp ?? (fresh?.id === id ? fresh : { id, title: id, sub: "" }));
     const wasBusy = busy;
@@ -112,8 +114,14 @@ async function main() {
     look?.dispose();
     look = new Look(loadActiveStyle(def.id, def.style));
     if (hour !== null) look.setHour(hour);
-    session = new WorldSession(def, mod, { scene, fx, sfx, hud, avatar: DEFAULT_AVATAR, outfit: momoOutfit(save.outfit), dressUp, progress, travel: openTravel, goTo, camera }, start);
+    session = new WorldSession(
+      def,
+      mod,
+      { scene, fx, sfx, hud, avatar: DEFAULT_AVATAR, outfit: momoOutfit(save.outfit), dressUp, progress, travel: openTravel, goTo, camera, stageCamera: (o) => cam.stage(o) },
+      start,
+    );
     session.begun = started;
+    cam.stage(null);
     cam.frame(session.world.camera);
     cam.setSubject(session.player.avatar.height);
     cam.yaw = session.startSpot(start).yaw;
@@ -232,19 +240,20 @@ async function main() {
   };
 
   /**
-   * Her closet: she turns to face `yaw`, the camera comes round to her front, and a tray of outfits
+   * Her closet: she steps onto `mark`, the camera comes round to her front, and a tray of outfits
    * slides up. Each one she taps is on her at once; ✓ closes it.
    */
-  const dressUp = async (yaw?: number) => {
+  const dressUp = async (mark?: Direction) => {
     if (busy) return;
     busy = true;
     input.enabled = false;
     const p = session.momo;
-    if (yaw !== undefined) p.yaw = yaw;
-    // Low and close, looking a little below her middle so she stands clear above the tray.
-    cam.stage({ yaw: p.yaw, pitch: 0.2, distance: 3.0, height: 0.3 });
+    if (mark) p.direct(mark);
+    // Low and close (3 m), looking a little below her middle so she stands clear above the tray.
+    cam.stage({ yaw: mark?.yaw ?? p.yaw, pitch: 0.2, zoom: 3 / (session.world.camera?.distance ?? 5), height: 0.32 });
     const items = MOMO_OUTFITS.map((o) => ({ id: o.id, name: o.name, picture: outfitCard(renderer, DEFAULT_AVATAR, o) }));
     await hud.pickOutfit(items, session.outfit.id, wear);
+    p.direct(null);
     cam.stage(null);
     input.enabled = started;
     busy = false;
@@ -259,6 +268,10 @@ async function main() {
 
   const castCam = (o: THREE.Vector3, d: THREE.Vector3, max: number) => session.physics.castStatic(o, d, max);
 
+  // Tapping the stamp counter opens her passport to look through.
+  hud.onStampTap(() => {
+    if (started && !busy) void showPassport(save.stamps.slice(), null);
+  });
   void hud.waitForStart().then(() => {
     started = true;
     session.begun = true;

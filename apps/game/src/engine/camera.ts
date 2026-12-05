@@ -5,9 +5,6 @@ const PITCH_SPEED = 0.004;
 const MIN_PITCH = 0.06;
 const MAX_PITCH = 1.1;
 
-/** A view of her to hold: where the camera sits around her, how far, and how high above her feet it looks. */
-export type StagedView = { yaw: number; pitch: number; distance: number; height: number };
-
 export type RayFn = (origin: THREE.Vector3, dir: THREE.Vector3, maxDist: number) => number | null;
 
 /**
@@ -24,15 +21,15 @@ export class FollowCamera {
   private want = { height: 0.95, distance: 5 };
   private focus = new THREE.Vector3();
   private lastManual = -10;
+  private staged: CameraStage | null = null;
+  /** The pitch from before a stage that set its own, to tilt back to afterwards. */
+  private pitchHome: number | null = null;
   private tmp = new THREE.Vector3();
   private dir = new THREE.Vector3();
   /** Size of the subject relative to Momo, and the level's framing (`frame`). */
   private subject = 1;
   private base = 5;
   private collide = true;
-  /** A held view of her (`stage`), and where the camera eases back to afterwards. */
-  private staged: StagedView | null = null;
-  private back: { yaw: number; pitch: number } | null = null;
 
   constructor(readonly cam: THREE.PerspectiveCamera) {}
 
@@ -62,40 +59,42 @@ export class FollowCamera {
   frame(o: { distance?: number; pitch?: number; collide?: boolean } = {}) {
     this.base = o.distance ?? 5;
     this.pitch = o.pitch ?? 0.3;
+    this.pitchHome = null;
     this.collide = o.collide ?? true;
     this.setSubject(this.subject * 1.1);
   }
 
   /**
-   * Hold a set view of her (the outfit picker looks at her from the front): the camera eases round
-   * to it and ignores dragging. `stage(null)` lets go, and it eases back to where it was.
+   * Frame a moment (she pets a cat, she tries on clothes): come closer, swing round to `yaw`, tilt
+   * to `pitch`, look at a lower point. Eased; dragging the view still works and wins. `null` goes
+   * back to following her, at the pitch it had before.
    */
-  stage(view: StagedView | null) {
-    if (view && !this.staged) this.back = { yaw: this.yaw, pitch: this.pitch };
-    this.staged = view;
+  stage(o: CameraStage | null) {
+    if (o?.pitch !== undefined && this.pitchHome === null) this.pitchHome = this.pitch;
+    this.staged = o;
   }
 
   update(dt: number, now: number, target: THREE.Vector3, vel: THREE.Vector3, look: THREE.Vector2, ray: RayFn) {
-    const st = this.staged;
-    const speed = Math.hypot(vel.x, vel.z);
-    const ease = 1 - Math.exp(-dt * 5);
-    if (st) {
-      this.yaw += wrapAngle(st.yaw - this.yaw) * ease;
-      this.pitch += (st.pitch - this.pitch) * ease;
-    } else if (look.x !== 0 || look.y !== 0) {
+    if (look.x !== 0 || look.y !== 0) {
       this.yaw -= look.x * LOOK_SPEED;
       this.pitch = THREE.MathUtils.clamp(this.pitch + look.y * PITCH_SPEED, MIN_PITCH, MAX_PITCH);
       this.lastManual = now;
-      this.back = null;
-    } else if (this.back) {
-      // Back from a staged view, unless she is already off somewhere.
-      const dy = wrapAngle(this.back.yaw - this.yaw);
-      const dp = this.back.pitch - this.pitch;
-      this.yaw += dy * ease;
-      this.pitch += dp * ease;
-      if (speed > 0.6 || Math.abs(dy) + Math.abs(dp) < 0.01) this.back = null;
+      this.pitchHome = null;
     }
 
+    const speed = Math.hypot(vel.x, vel.z);
+    const st = this.staged;
+    const ease = 1 - Math.exp(-dt * 5);
+    if (st) {
+      if (now - this.lastManual > 1.5) {
+        if (st.yaw !== undefined) this.yaw += wrapAngle(st.yaw - this.yaw) * ease;
+        if (st.pitch !== undefined) this.pitch += (st.pitch - this.pitch) * ease;
+      }
+    } else if (this.pitchHome !== null) {
+      // The stage is over: tilt back to where it was.
+      this.pitch += (this.pitchHome - this.pitch) * ease;
+      if (Math.abs(this.pitchHome - this.pitch) < 0.004) this.pitchHome = null;
+    }
     if (!st && speed > 0.6 && now - this.lastManual > 1.5) {
       const desired = Math.atan2(-vel.x, -vel.z);
       const diff = wrapAngle(desired - this.yaw);
@@ -108,9 +107,9 @@ export class FollowCamera {
     const ky = 1 - Math.exp(-dt * 5);
     this.focus.x += (target.x - this.focus.x) * kx;
     this.focus.z += (target.z - this.focus.z) * kx;
-    const ks = st || this.back ? ease : 1 - Math.exp(-dt * 3);
-    this.height += ((st?.height ?? this.want.height) - this.height) * ks;
-    this.distance += ((st?.distance ?? this.want.distance) - this.distance) * ks;
+    const ks = 1 - Math.exp(-dt * 3);
+    this.height += (this.want.height * (st?.height ?? 1) - this.height) * ks;
+    this.distance += (this.want.distance * (st?.zoom ?? 1) - this.distance) * ks;
     this.focus.y += (target.y + this.height - this.focus.y) * ky;
 
     this.offsetDir(this.dir);
@@ -134,6 +133,15 @@ export class FollowCamera {
     this.cam.position.copy(this.focus).addScaledVector(this.tmp, this.curDist);
     this.cam.lookAt(this.focus);
   }
+}
+
+/** See `FollowCamera.stage`. `zoom` and `height` multiply the usual distance and focus height. */
+export interface CameraStage {
+  yaw?: number;
+  /** Tilt to this pitch while it lasts. */
+  pitch?: number;
+  zoom?: number;
+  height?: number;
 }
 
 export function wrapAngle(a: number) {

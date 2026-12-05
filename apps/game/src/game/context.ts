@@ -5,7 +5,10 @@ import type { Particles } from "../engine/particles";
 import type { Sfx } from "../engine/audio";
 import type { Hud } from "../ui/hud";
 import type { HeldItem, Target, UseHandlers } from "./items";
+import type { Direction } from "./player";
 import type { LevelId } from "./worlds/types";
+import type { Player } from "./player";
+import type { CameraStage } from "../engine/camera";
 
 /** A door: the level it leads to and the named spot there (`BuiltWorld.entries`). */
 export interface DoorTarget {
@@ -98,10 +101,11 @@ export interface GameCtx {
   /** What Momo is wearing: the id of one of `MOMO_OUTFITS`. */
   outfit: () => string;
   /**
-   * Open the outfit picker (her closet does). She turns to face `yaw`, the camera comes round to
-   * her front, and each outfit she taps is on her at once. Resolves when she closes it.
+   * Open the outfit picker (her closet does). She steps onto `mark` and turns the way it says, the
+   * camera comes round to her front, and each outfit she taps is on her at once. Resolves when she
+   * closes it.
    */
-  dressUp: (yaw?: number) => Promise<void>;
+  dressUp: (mark?: Direction) => Promise<void>;
   /** Where the camera was last frame (for walls that cut away in front of it). */
   camPos: THREE.Vector3;
   /** Set once the player exists. */
@@ -110,6 +114,10 @@ export interface GameCtx {
   sitPlayer?: (seat: THREE.Vector3, yaw: number, pose?: "sit" | "lie") => void;
   setFeet?: (feet: Feet) => void;
   isSeated?: () => boolean;
+  /** Whoever the controls drive now (for interactions that animate her: petting, handing things over). */
+  player?: () => Player;
+  /** Frame an interaction with the game camera, or `null` to follow her again. */
+  stageCamera?: (o: CameraStage | null) => void;
   /** Bounce her up (fountain jets, trampolines). `vy` = upward speed in m/s (10 ≈ a normal jump). */
   launchPlayer?: (o: LaunchOpts) => void;
 }

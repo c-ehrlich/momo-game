@@ -2,11 +2,12 @@ import * as THREE from "three";
 import { Physics } from "../engine/physics";
 import { Instancer, bakeStatic, disposeTree } from "../engine/kit";
 import type { Sfx } from "../engine/audio";
+import type { CameraStage } from "../engine/camera";
 import type { Hud } from "../ui/hud";
 import type { DoorTarget, Fx, GameCtx, GiftInfo, Interactable, Progress } from "./context";
-import { Player } from "./player";
+import { Player, type Direction } from "./player";
 import { buildAvatar, type AvatarConfig } from "./avatar";
-import { Cat, PigeonFlock, Butterflies } from "./critters";
+import { Cat, PigeonFlock, Butterflies, type CatHome } from "./critters";
 import { Pickup } from "./pickups";
 import { Scent } from "./scent";
 import type { Outfit } from "./family/types";
@@ -25,13 +26,15 @@ export interface SessionDeps {
   /** What Momo wears when she comes in. */
   outfit: Outfit;
   /** Opens the outfit picker (`GameCtx.dressUp`). */
-  dressUp: (yaw?: number) => Promise<void>;
+  dressUp: (mark?: Direction) => Promise<void>;
   /** Saved progress. `onGift` runs after a gift is collected. */
   progress: { hasGift(id: string): boolean; addGift(gift: GiftInfo): void; hasStamp(id: string): boolean; stamp(id: string, title: string, sub: string): boolean };
   travel: () => void;
   goTo: (door: DoorTarget) => void;
   /** The game camera: walls that cut away (`cutaway.ts`) follow where it is. */
   camera: THREE.Camera;
+  /** Frame an interaction (`FollowCamera.stage`). */
+  stageCamera: (o: CameraStage | null) => void;
 }
 
 /** How she comes into a level: at the spawn, at the travel point (`arriving`), or through a door (`entry`). */
@@ -60,7 +63,7 @@ export class WorldSession {
   /** What Momo is wearing (`wear` changes it). */
   outfit: Outfit;
   readonly pickups: Pickup[] = [];
-  readonly cats: Cat[];
+  cats: Cat[];
   private flocks: PigeonFlock[];
   private butterflies: Butterflies | null;
   private disposed = false;
@@ -141,6 +144,8 @@ export class WorldSession {
     ctx.setFeet = (feet) => this.player.setFeet(feet);
     ctx.isSeated = () => this.player.seated;
     ctx.launchPlayer = (o) => this.player.launch(o);
+    ctx.player = () => this.player;
+    ctx.stageCamera = deps.stageCamera;
     ctx.playerPos.copy(at.pos);
     this.scent = new Scent(this.root, deps.fx);
     if (start.held && start.held.kind !== "none") this.hold(start.held);
@@ -190,6 +195,18 @@ export class WorldSession {
     for (const [i, f] of [523, 659, 784].entries()) sfx.tone(f, 0.22, { vol: 0.07, type: "triangle", delay: i * 0.14 });
     const w = this.world.wake;
     if (w) hud.toast(w.icon, w.label);
+  }
+
+  /** One more cat (the dev panel's animation lab brings its own). */
+  addCat(home: CatHome, coat = this.cats.length) {
+    const c = new Cat(this.ctx, home, coat);
+    this.cats.push(c);
+    return c;
+  }
+
+  removeCat(c: Cat) {
+    this.cats = this.cats.filter((x) => x !== c);
+    c.dispose();
   }
 
   /** Where she starts, and the camera yaw. Unknown entries fall back to the arrival or spawn. */

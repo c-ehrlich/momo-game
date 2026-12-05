@@ -259,3 +259,30 @@ body.dev-open .dev-panel {
   cursor: zoom-out;
   pointer-events: auto;
 }
+
+/* Anim tab: the clip's timeline. Under the scrubber: the loop section and a tick per event. */
+.dev-marks {
+  position: relative;
+  height: 9px;
+  margin: 0 7px 2px;
+}
+.dev-marks i {
+  position: absolute;
+  top: 0;
+  width: 2px;
+  height: 9px;
+  margin-left: -1px;
+  background: var(--dev-accent);
+  border-radius: 1px;
+}
+.dev-marks i.cat {
+  background: #ff9fc0;
+  top: 3px;
+  height: 6px;
+}
+.dev-marks i.loop {
+  margin: 0;
+  top: 3px;
+  height: 3px;
+  background: var(--dev-line);
+}

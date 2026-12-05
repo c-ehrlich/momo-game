@@ -6,6 +6,9 @@ import type { Avatar } from "./avatar";
 import { HandSlot } from "./items";
 import type { Feet, Fx, LaunchOpts } from "./context";
 import type { Sfx, Surface } from "../engine/audio";
+import { Animator, type PlayOpts } from "../engine/anim/animator";
+import type { Clip } from "../engine/anim/clip";
+import { AvatarRig } from "./anim/avatarRig";
 
 // Movement tuning. These numbers are most of the "feel".
 const RUN_SPEED = 4.3;
@@ -37,11 +40,25 @@ const tmpV = new THREE.Vector3();
 
 export type SurfaceFn = (x: number, z: number, y: number) => Surface;
 
+/**
+ * Where an interaction wants her: she walks the last steps to `pos` on her own and turns to `yaw`.
+ * The stick does nothing meanwhile, except that a firm push (or jump) calls `cancel`. The
+ * interaction may keep changing `pos` and `yaw` (its partner moves).
+ */
+export interface Direction {
+  pos?: THREE.Vector3;
+  yaw: number;
+  cancel?: () => void;
+}
+
 export class Player {
   /** Her model. `wear()` swaps it for one in other clothes. */
   avatar: Avatar;
   /** What she carries in her right hand. */
   readonly hand: HandSlot;
+  /** Clips (petting, waving…) play here, over the walking and standing below. */
+  rig: AvatarRig;
+  anim: Animator;
   readonly pos = new THREE.Vector3();
   readonly vel = new THREE.Vector3();
   grounded = false;
@@ -80,6 +97,8 @@ export class Player {
   /** Seconds left of the twirl she does in new clothes. */
   private twirl = 0;
   private seatBlend = 0;
+  private script: Direction | null = null;
+  private scriptAge = 0;
   private spawn: THREE.Vector3;
   private wish = new THREE.Vector3();
   private belt = new THREE.Vector3();
@@ -103,6 +122,8 @@ export class Player {
     this.spawn = spawn.clone();
     this.avatar = avatar;
     this.hand = new HandSlot(avatar.armR, avatar.handY);
+    this.rig = new AvatarRig(avatar);
+    this.anim = new Animator(this.rig);
     scene.add(avatar.root);
     const scale = avatar.height / MOMO_HEIGHT;
     this.r = 0.2 * THREE.MathUtils.clamp(scale, 1, 1.2);
@@ -194,6 +215,33 @@ export class Player {
     this.squashV += 4;
   }
 
+  /** An interaction takes over her feet (see `Direction`); `null` gives them back. Stands her up if she sat. */
+  direct(d: Direction | null) {
+    this.script = d;
+    this.scriptAge = 0;
+    if (d) this.seat = null;
+  }
+
+  get directed() {
+    return this.script !== null;
+  }
+
+  /** Play a clip on her (a wave, a cheer), over whatever she is doing. Its `bounce` events squash and stretch her. */
+  play(clip: Clip, opts: PlayOpts = {}) {
+    return this.anim.play(clip, {
+      ...opts,
+      onEvent: (e) => {
+        if (e.name === "bounce") this.bounce(e.value);
+        opts.onEvent?.(e);
+      },
+    });
+  }
+
+  /** A little squash and stretch (negative squashes first), for clips that land or hop. */
+  bounce(v: number) {
+    this.squashV += v;
+  }
+
   /** Shoes, socks (indoors) or garden sandals: swaps the material of her shoes. */
   setFeet(feet: Feet) {
     if (feet === this.feet) return;
@@ -229,6 +277,9 @@ export class Player {
     old.root.removeFromParent();
     disposeTree(old.root);
     this.avatar = next;
+    // Clips play on the new model's joints (changing clothes ends any that were playing).
+    this.rig = new AvatarRig(next);
+    this.anim = new Animator(this.rig);
     this.eyeY = next.eyes.map((e) => e.scale.y);
     this.applyFeet();
     this.twirl = TWIRL;
@@ -254,6 +305,15 @@ export class Player {
       }
     }
 
+    const sc = this.script;
+    if (sc) {
+      this.scriptAge += dt;
+      if (sc.cancel && this.scriptAge > 0.4 && (move.lengthSq() > 0.3 || jumpPressed)) {
+        this.script = null;
+        sc.cancel();
+      } else jumpPressed = false;
+    }
+
     // Camera-relative input.
     const fx = -Math.sin(camYaw);
     const fz = -Math.cos(camYaw);
@@ -263,6 +323,15 @@ export class Player {
     const mag = Math.min(1, this.wish.length());
     const top = RUN_SPEED * this.speedScale * (this.surface === "paddy" && this.grounded ? WADE : 1);
     if (mag > 0) this.wish.multiplyScalar((top * mag) / this.wish.length());
+    if (this.script) {
+      // Walk the last steps to her mark, slowing down as she gets there.
+      this.wish.set(0, 0, 0);
+      const to = this.script.pos;
+      if (to) {
+        const d = Math.hypot(to.x - t.x, to.z - t.z);
+        if (d > 0.02) this.wish.set(to.x - t.x, 0, to.z - t.z).multiplyScalar(Math.min(2.2, d * 7) / d);
+      }
+    }
 
     // Move horizontal velocity toward the wish velocity.
     const dx = this.wish.x - this.vel.x;
@@ -413,6 +482,7 @@ export class Player {
 
   /** Copy physics to visuals and animate. Call after physics.step(). */
   animate(dt: number, time: number) {
+    this.rig.restore();
     const t = this.body.translation();
     this.pos.set(t.x, t.y - this.centerY, t.z);
     // Ease up/down steps while walking; follow exactly in the air.
@@ -435,7 +505,8 @@ export class Player {
 
     const speed = Math.hypot(this.vel.x, this.vel.z);
     const run = Math.min(1, speed / RUN_SPEED);
-    if (speed > 0.25) {
+    if (this.script) this.yaw += wrapAngle(this.script.yaw - this.yaw) * (1 - Math.exp(-10 * dt));
+    else if (speed > 0.25) {
       const target = Math.atan2(this.vel.x, this.vel.z);
       this.yaw += wrapAngle(target - this.yaw) * (1 - Math.exp(-TURN_RATE * dt));
     }
@@ -471,10 +542,9 @@ export class Player {
       a.armR.rotation.x = THREE.MathUtils.lerp(a.armR.rotation.x, -1.05 + swing * 0.12, this.carry);
       a.armR.rotation.z = THREE.MathUtils.lerp(a.armR.rotation.z, -0.12, this.carry);
     }
-    this.hand.root.rotation.set(-a.armR.rotation.x, 0, -a.armR.rotation.z);
 
     const bob = moving ? Math.abs(Math.cos(this.phase)) * (0.02 + 0.035 * run) : 0;
-    this.idleT = moving || !this.grounded ? 0 : this.idleT + dt;
+    this.idleT = moving || !this.grounded || this.anim.busy ? 0 : this.idleT + dt;
     const breathe = Math.sin(time * 2.2) * 0.008 * (moving ? 0 : 1);
     a.body.position.y = a.hipY + bob + breathe;
     this.lean = damp(this.lean, run * 0.2, 8, dt);
@@ -502,6 +572,11 @@ export class Player {
     const blink = this.blinkT < 0.12 ? 0.1 : 1;
     if (this.blinkT < 0) this.blinkT = 2 + Math.random() * 3;
     a.eyes.forEach((e, i) => (e.scale.y = this.eyeY[i] * blink));
+
+    // Clips go over all of the above; then what she carries is kept level.
+    this.anim.update(dt, time);
+    this.rig.solve();
+    this.hand.root.rotation.set(-a.armR.rotation.x, 0, -a.armR.rotation.z);
 
     // Footsteps: a sound (depending on the ground) and dust or water every half cycle.
     const stepIdx = Math.floor(this.phase / Math.PI);

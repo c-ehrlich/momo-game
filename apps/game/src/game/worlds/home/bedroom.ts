@@ -217,9 +217,6 @@ function closet(ctx: GameCtx) {
 
   let open = false;
   let k = 0;
-  /** Seconds left of her little walk to the spot in front of the closet. */
-  let walk = 0;
-  const from = new THREE.Vector3();
   let worn = ctx.outfit();
   const pop = new Spring(ctx, 90, 5);
   const slide = () => ctx.sfx.noise(0.3, { vol: 0.06, freq: 700, q: 0.7, filter: "lowpass" });
@@ -228,11 +225,6 @@ function closet(ctx: GameCtx) {
     panels[1].position.z = z1 - pw / 2 - k * pw;
     bunny.position.y = FLOOR + 0.845 + Math.max(0, pop.x) * 0.2;
     bunny.rotation.z = pop.x * 0.3;
-    if (walk > 0) {
-      walk = Math.max(0, walk - dt);
-      const p = from.clone().lerp(MIRROR, 1 - (walk / 0.3) ** 2);
-      ctx.movePlayer?.(p.x, p.y, p.z);
-    }
     // What she wears is off its hanger. Clothes sway when they are taken down or hung back.
     const now = ctx.outfit();
     for (const h of hung) {
@@ -254,10 +246,8 @@ function closet(ctx: GameCtx) {
         pop.kick(4);
         ctx.sfx.boing();
       });
-      from.copy(ctx.playerPos);
-      walk = 0.3;
-      // She turns her back to the closet, and the camera comes round to look at her.
-      void ctx.dressUp(Math.PI / 2).then(() => {
+      // She steps in front of it and turns her back to it, and the camera comes round to look at her.
+      void ctx.dressUp({ pos: MIRROR, yaw: Math.PI / 2 }).then(() => {
         open = false;
         slide();
       });
