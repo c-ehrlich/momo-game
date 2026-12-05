@@ -9,7 +9,13 @@ import type { Outfit } from "../game/family/types";
  */
 
 /** Render `scene` into a canvas with a transparent background. */
-export function snapshot(renderer: THREE.WebGLRenderer, scene: THREE.Scene, cam: THREE.Camera, w: number, h: number): HTMLCanvasElement {
+export function snapshot(
+  renderer: THREE.WebGLRenderer,
+  scene: THREE.Scene,
+  cam: THREE.Camera,
+  w: number,
+  h: number,
+): HTMLCanvasElement {
   const rt = new THREE.WebGLRenderTarget(w, h, { samples: 4 });
   const prevTarget = renderer.getRenderTarget();
   const prevColor = renderer.getClearColor(new THREE.Color());
@@ -50,7 +56,15 @@ export function snapshot(renderer: THREE.WebGLRenderer, scene: THREE.Scene, cam:
 }
 
 /** Her in a photo studio: soft light from the front. `pose` can tilt her head; the scene is freed afterwards. */
-export function studioShot(renderer: THREE.WebGLRenderer, config: AvatarConfig, outfit: Outfit, cam: THREE.Camera, w: number, h: number, pose?: (av: Avatar) => void) {
+export function studioShot(
+  renderer: THREE.WebGLRenderer,
+  config: AvatarConfig,
+  outfit: Outfit,
+  cam: THREE.Camera,
+  w: number,
+  h: number,
+  pose?: (av: Avatar) => void,
+) {
   const scene = new THREE.Scene();
   const av = buildAvatar(config, outfit);
   scene.add(av.root);

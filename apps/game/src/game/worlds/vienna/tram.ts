@@ -19,7 +19,8 @@ export function tramLine(ctx: GameCtx, o: { z: number; stopX: number; landHalf: 
   const { z, stopX } = o;
   const steel = mat("#8d9096", { rough: 0.35 });
   // Rails and the groove plates between them.
-  for (const s of [-0.72, 0.72]) part(ctx.scene, geo.box(FAR * 2, 0.05, 0.1), steel, 0, 0.035, z + s, { shadow: false });
+  for (const s of [-0.72, 0.72])
+    part(ctx.scene, geo.box(FAR * 2, 0.05, 0.1), steel, 0, 0.035, z + s, { shadow: false });
   part(ctx.scene, geo.box(o.landHalf * 2, 0.02, 1.2), mat("#7d766c"), 0, 0.022, z, { shadow: false });
   // Causeway over the water at both ends.
   for (const s of [-1, 1]) {
@@ -145,15 +146,31 @@ function buildSection(parent: THREE.Object3D, cx: number, lead: boolean) {
   part(g, geo.box(SEC - 0.4, 0.3, 2.0), mat("#c9c6c0"), 0, 3.15, 0);
   part(g, geo.box(SEC - 0.4, 0.3, 2.3), mat("#3a3a40"), 0, 0.3, 0);
   // Doors on the stop side.
-  for (const dx of [-1.6, 1.6]) part(g, geo.box(1.0, 2.1, 0.06), mat("#b8161f", { rough: 0.45 }), dx, 1.45, 1.22, { shadow: false });
+  for (const dx of [-1.6, 1.6])
+    part(g, geo.box(1.0, 2.1, 0.06), mat("#b8161f", { rough: 0.45 }), dx, 1.45, 1.22, { shadow: false });
   const fx = lead ? SEC / 2 : -SEC / 2;
   const s = lead ? 1 : -1;
   part(g, geo.box(0.06, 1.0, 1.9), glass, fx + s * 0.02, 2.15, 0);
   part(g, geo.box(0.06, 0.3, 2.0), white, fx + s * 0.03, 1.45, 0);
   for (const dz of [-0.75, 0.75])
-    part(g, geo.sphere(0.11, 10, 8), glows(mat("#fff6d8", { emissive: "#fff2c0", emissiveIntensity: 1.2 }), 1.5), fx + s * 0.05, 1.0, dz, { sx: 0.4 });
+    part(
+      g,
+      geo.sphere(0.11, 10, 8),
+      glows(mat("#fff6d8", { emissive: "#fff2c0", emissiveIntensity: 1.2 }), 1.5),
+      fx + s * 0.05,
+      1.0,
+      dz,
+      { sx: 0.4 },
+    );
   // Route number box.
-  part(g, geo.box(0.06, 0.32, 0.7), glows(mat("#ffe9a0", { emissive: "#ffcf60", emissiveIntensity: 0.4 }), 1.4), fx + s * 0.04, 2.85, 0);
+  part(
+    g,
+    geo.box(0.06, 0.32, 0.7),
+    glows(mat("#ffe9a0", { emissive: "#ffcf60", emissiveIntensity: 0.4 }), 1.4),
+    fx + s * 0.04,
+    2.85,
+    0,
+  );
   if (lead) {
     // Pantograph.
     const blk = mat("#2b2b30");

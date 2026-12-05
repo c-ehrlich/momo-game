@@ -24,7 +24,12 @@ const SPEEDS: [string, number][] = [
 ];
 /** What each switch takes away, to see what it adds. */
 const SWITCHES: [string, string, () => boolean, (v: boolean) => void][] = [
-  ["Hand IK", "Her hand goes to the cat and her body follows. Off: only the keyed pose.", () => RIG_TUNING.ik, (v) => (RIG_TUNING.ik = v)],
+  [
+    "Hand IK",
+    "Her hand goes to the cat and her body follows. Off: only the keyed pose.",
+    () => RIG_TUNING.ik,
+    (v) => (RIG_TUNING.ik = v),
+  ],
   ["Look", "Her head turns to the cat.", () => RIG_TUNING.look, (v) => (RIG_TUNING.look = v)],
   ["Cat acts", "The cat plays its half of the animation.", () => PET.react, (v) => (PET.react = v)],
   ["Springs", "The dip under her hand, ears folding as it passes.", () => PET.springs, (v) => (PET.springs = v)],
@@ -53,7 +58,10 @@ export function animTab(host: DevHost): Tab {
   // The versions in code, to reset to.
   const codePet = { ...PET };
   const codeRig = { ...RIG_TUNING };
-  const codeParams = Object.fromEntries(PET_ORDER.map((id) => [id, { ...PET_STYLES[id].params }])) as Record<PetStyleId, Record<string, number>>;
+  const codeParams = Object.fromEntries(PET_ORDER.map((id) => [id, { ...PET_STYLES[id].params }])) as Record<
+    PetStyleId,
+    Record<string, number>
+  >;
 
   const saved = loadJson<Saved>(UI_KEY, {});
   Object.assign(PET, saved.pet);
@@ -89,7 +97,8 @@ export function animTab(host: DevHost): Tab {
   const nearestCat = () => {
     const p = host.session.player.pos;
     let best: Cat | null = null;
-    for (const c of host.session.cats) if (!pairs.some((x) => x.cat === c) && (!best || c.pos.distanceTo(p) < best.pos.distanceTo(p))) best = c;
+    for (const c of host.session.cats)
+      if (!pairs.some((x) => x.cat === c) && (!best || c.pos.distanceTo(p) < best.pos.distanceTo(p))) best = c;
     return best;
   };
   /** Put the lab's cat in front of her, on the ground or `up` meters in the air (as if on a wall). */
@@ -97,7 +106,10 @@ export function animTab(host: DevHost): Tab {
     const s = host.session;
     if (labCat) s.removeCat(labCat);
     const at = ahead(s.player, 0.95);
-    labCat = s.addCat({ x: at.x, z: at.z, y: at.y + up, r: 0, stay: true, perch: up > 0, yaw: s.player.yaw + Math.PI }, 0);
+    labCat = s.addCat(
+      { x: at.x, z: at.z, y: at.y + up, r: 0, stay: true, perch: up > 0, yaw: s.player.yaw + Math.PI },
+      0,
+    );
     render();
   };
   const goToCat = () => {
@@ -126,7 +138,19 @@ export function animTab(host: DevHost): Tab {
       styles.forEach((style, i) => {
         // A row to her right; she is the first.
         const at = ahead(me, 0, -i * 1.5);
-        const player = i === 0 ? me : new Player(s.physics, s.root, buildAvatar(DEFAULT_AVATAR), at, host.fx, silent, s.world.surfaceAt, s.world.conveyor);
+        const player =
+          i === 0
+            ? me
+            : new Player(
+                s.physics,
+                s.root,
+                buildAvatar(DEFAULT_AVATAR),
+                at,
+                host.fx,
+                silent,
+                s.world.surfaceAt,
+                s.world.conveyor,
+              );
         player.yaw = me.yaw;
         const c = ahead(me, 0.95, -i * 1.5);
         const cat = s.addCat({ x: c.x, z: c.z, y: c.y, r: 0, stay: true, yaw: me.yaw + Math.PI }, i);
@@ -142,7 +166,8 @@ export function animTab(host: DevHost): Tab {
   };
 
   /** Everything being petted right now. */
-  const scenes = () => (pairs.length ? pairs.map((p) => p.cat) : host.session.cats).flatMap((c) => (c.scene ? [c.scene] : []));
+  const scenes = () =>
+    (pairs.length ? pairs.map((p) => p.cat) : host.session.cats).flatMap((c) => (c.scene ? [c.scene] : []));
 
   const play = (style: Style) => {
     ui.last = style;
@@ -178,7 +203,12 @@ export function animTab(host: DevHost): Tab {
       return out.multiplyScalar(0.5 / pairs.length).setY(p.pos.y + 0.4);
     }
     const cat = labCat ?? nearestCat();
-    if (cat && cat.pos.distanceTo(p.pos) < 3) return out.copy(p.pos).add(cat.pos).multiplyScalar(0.5).setY(p.pos.y + 0.4);
+    if (cat && cat.pos.distanceTo(p.pos) < 3)
+      return out
+        .copy(p.pos)
+        .add(cat.pos)
+        .multiplyScalar(0.5)
+        .setY(p.pos.y + 0.4);
     return out.copy(p.pos).setY(p.pos.y + 0.5);
   };
   /** Point the close-up at the stage from direction `a` (default: beyond the cat, a little to her right). */
@@ -192,7 +222,11 @@ export function animTab(host: DevHost): Tab {
       const tan = Math.tan(THREE.MathUtils.degToRad(host.camera.fov / 2)) * host.camera.aspect;
       dist = Math.max(3, half / tan + 1);
     }
-    host.camera.position.set(controls.target.x + Math.sin(a) * dist, controls.target.y + dist * 0.32, controls.target.z + Math.cos(a) * dist);
+    host.camera.position.set(
+      controls.target.x + Math.sin(a) * dist,
+      controls.target.y + dist * 0.32,
+      controls.target.z + Math.cos(a) * dist,
+    );
     controls.update();
   };
   const setCloseUp = (on: boolean) => {
@@ -283,7 +317,12 @@ export function animTab(host: DevHost): Tab {
       heading("Cat"),
       row(
         button("Bring a cat", false, () => bringCat(), "A cat that stays put, in front of her"),
-        button("…on a wall", false, () => bringCat(1.07), "The same cat 1.07 m up, as on a block wall: it hops down to her"),
+        button(
+          "…on a wall",
+          false,
+          () => bringCat(1.07),
+          "The same cat 1.07 m up, as on a block wall: it hops down to her",
+        ),
         button("Go to nearest", false, goToCat),
         labCat &&
           button("Remove", false, () => {
@@ -303,46 +342,83 @@ export function animTab(host: DevHost): Tab {
           save();
           render();
         }),
-        button("Side by side", ui.compare, () => setCompare(!ui.compare), "Four copies of her, one style each, petting at the same time"),
-        button("Close-up", ui.closeUp, () => setCloseUp(!ui.closeUp), "A camera that orbits the two of them (drag to turn, scroll to zoom). She stands still."),
+        button(
+          "Side by side",
+          ui.compare,
+          () => setCompare(!ui.compare),
+          "Four copies of her, one style each, petting at the same time",
+        ),
+        button(
+          "Close-up",
+          ui.closeUp,
+          () => setCloseUp(!ui.closeUp),
+          "A camera that orbits the two of them (drag to turn, scroll to zoom). She stands still.",
+        ),
       ),
       hint(ui.last === "classic" ? "Classic: how it was before." : PET_STYLES[ui.last].about),
       heading("Ingredients"),
       row(
         ...SWITCHES.map(([label, title, get, set]) =>
-          button(label, get(), () => {
-            set(!get());
-            save();
-            render();
-          }, title),
+          button(
+            label,
+            get(),
+            () => {
+              set(!get());
+              save();
+              render();
+            },
+            title,
+          ),
         ),
       ),
       heading("The game uses"),
       row(
         ...(["auto", ...PET_ORDER, "classic"] as const).map((id) =>
-          button(id === "auto" ? "Each in turn" : id === "classic" ? "Classic" : PET_STYLES[id].name, PET.style === id, () => {
-            PET.style = id;
-            save();
-            render();
-          }),
+          button(
+            id === "auto" ? "Each in turn" : id === "classic" ? "Classic" : PET_STYLES[id].name,
+            PET.style === id,
+            () => {
+              PET.style = id;
+              save();
+              render();
+            },
+          ),
         ),
       ),
       heading("Other clips"),
       row(
         ...Object.entries(CLIPS).map(([id, c]) =>
-          button(id, false, () => {
-            solo?.stop();
-            solo = s.player.play(c, { loops: c.loop ? 2 : 0 });
-          }, "Plays over walking: try it while she runs"),
+          button(
+            id,
+            false,
+            () => {
+              solo?.stop();
+              solo = s.player.play(c, { loops: c.loop ? 2 : 0 });
+            },
+            "Plays over walking: try it while she runs",
+          ),
         ),
         ...(["morning", "quick"] as const).map((kind) =>
-          button(`get up (${kind})`, false, () => {
-            // Lay her down on the floor behind where she stands, then get up: she hops back to this spot.
-            const p = s.player;
-            const back = new THREE.Vector3(-Math.sin(p.yaw), 0, -Math.cos(p.yaw)).multiplyScalar(0.6);
-            p.sit(p.pos.clone().add(back).setY(p.pos.y + 0.22), p.yaw, "lie", true);
-            p.getUp(kind === "morning");
-          }, "Out of bed: the morning wake-up, or the quick one when the stick gets her up"),
+          button(
+            `get up (${kind})`,
+            false,
+            () => {
+              // Lay her down on the floor behind where she stands, then get up: she hops back to this spot.
+              const p = s.player;
+              const back = new THREE.Vector3(-Math.sin(p.yaw), 0, -Math.cos(p.yaw)).multiplyScalar(0.6);
+              p.sit(
+                p.pos
+                  .clone()
+                  .add(back)
+                  .setY(p.pos.y + 0.22),
+                p.yaw,
+                "lie",
+                true,
+              );
+              p.getUp(kind === "morning");
+            },
+            "Out of bed: the morning wake-up, or the quick one when the stick gets her up",
+          ),
         ),
       ),
     );
@@ -377,7 +453,9 @@ export function animTab(host: DevHost): Tab {
     all.addBinding(PET, "dist", { min: -0.3, max: 0.4, step: 0.01, label: "stand further" }).on("change", save);
     all.addBinding(PET, "aside", { min: 0, max: 1.3, step: 0.01, label: "cat to her side" }).on("change", save);
     const body = pane.addFolder({ title: "Her body" });
-    body.addBinding(RIG_TUNING, "crouch", { options: { "shorter legs": "squash", "legs out": "frog", kneel: "kneel" } }).on("change", save);
+    body
+      .addBinding(RIG_TUNING, "crouch", { options: { "shorter legs": "squash", "legs out": "frog", kneel: "kneel" } })
+      .on("change", save);
     body.addBinding(RIG_TUNING, "drop", { min: 0.2, max: 0.9, step: 0.01, label: "crouch depth" }).on("change", save);
     body.addBinding(RIG_TUNING, "reach", { min: 1, max: 1.8, step: 0.01, label: "arm reach" }).on("change", save);
     body.addBinding(RIG_TUNING, "stretch", { min: 1, max: 2, step: 0.01, label: "arm stretch max" }).on("change", save);
@@ -473,7 +551,9 @@ export function animTab(host: DevHost): Tab {
       }
       // Repeat: once everything has finished, wait a moment and go again.
       if (ui.repeat && !paused && ui.last !== "classic") {
-        const busy = active.length > 0 || (pairs.length ? pairs : [{ player: host.session.player }]).some((p) => p.player.anim.busy);
+        const busy =
+          active.length > 0 ||
+          (pairs.length ? pairs : [{ player: host.session.player }]).some((p) => p.player.anim.busy);
         if (busy) repeatAt = 0;
         else if (!repeatAt) repeatAt = t + 0.7;
         else if (t >= repeatAt) play(ui.last);

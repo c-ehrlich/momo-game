@@ -112,8 +112,15 @@ export class PetScene {
     this.head = new Playhead(clips.actor.length, clips.actor.loop, (o.loops ?? PET.loops) - 1);
     this.head.rate = PET.speed;
     const onEvent = (e: ClipEvent) => this.event(e);
-    this.actor = player.anim.play(clips.actor, { playhead: this.head, mirror: this.side === "L", onEvent, fadeIn: 0.12, fadeOut: 0.25 });
-    if (PET.react) this.partner = pet.anim.play(clips.partner, { playhead: this.head, onEvent, fadeIn: 0.15, fadeOut: 0.35 });
+    this.actor = player.anim.play(clips.actor, {
+      playhead: this.head,
+      mirror: this.side === "L",
+      onEvent,
+      fadeIn: 0.12,
+      fadeOut: 0.25,
+    });
+    if (PET.react)
+      this.partner = pet.anim.play(clips.partner, { playhead: this.head, onEvent, fadeIn: 0.15, fadeOut: 0.35 });
     this.place();
     player.direct(this.dir);
     this.aim();
@@ -137,7 +144,10 @@ export class PetScene {
     const dx = p.pos.x - a.x;
     const dz = p.pos.z - a.z;
     const d = Math.hypot(dx, dz) || 1;
-    const off = p.rig.standOff(a.y + PET.palm * this.size - p.pos.y, PET.aside, style.stand.bend, style.stand.crouch) + PET.dist + (style.stand.gap ?? 0) * this.size;
+    const off =
+      p.rig.standOff(a.y + PET.palm * this.size - p.pos.y, PET.aside, style.stand.bend, style.stand.crouch) +
+      PET.dist +
+      (style.stand.gap ?? 0) * this.size;
     this.slot.set(a.x + (dx / d) * off, p.pos.y, a.z + (dz / d) * off);
     this.yaw = Math.atan2(-dx, -dz) + this.s * PET.aside;
     this.dir.pos = this.slot;
@@ -216,7 +226,13 @@ export class PetScene {
         // Purring swells with the stroke.
         if (quiet) break;
         const beats = Math.max(2, Math.round((e.value / PET.speed) * 9));
-        for (let i = 0; i < beats; i++) sfx.noise(0.09, { vol: 0.05 + 0.05 * Math.sin((i / beats) * Math.PI), freq: 150, filter: "lowpass", delay: i * 0.11 });
+        for (let i = 0; i < beats; i++)
+          sfx.noise(0.09, {
+            vol: 0.05 + 0.05 * Math.sin((i / beats) * Math.PI),
+            freq: 150,
+            filter: "lowpass",
+            delay: i * 0.11,
+          });
         break;
       }
       case "meow":
@@ -231,7 +247,11 @@ export class PetScene {
         this.pet.spot("back", hand);
         for (let i = 0; i < 4; i++) {
           const ang = Math.random() * Math.PI * 2;
-          this.ctx.fx.dust.spawn(new THREE.Vector3(hand.x, this.pet.pos.y + 0.04, hand.z), new THREE.Vector3(Math.cos(ang) * 0.7, 0.4, Math.sin(ang) * 0.7), { life: 0.4, size: 0.04, drag: 4, color: "#f3eadb" });
+          this.ctx.fx.dust.spawn(
+            new THREE.Vector3(hand.x, this.pet.pos.y + 0.04, hand.z),
+            new THREE.Vector3(Math.cos(ang) * 0.7, 0.4, Math.sin(ang) * 0.7),
+            { life: 0.4, size: 0.04, drag: 4, color: "#f3eadb" },
+          );
         }
         break;
       case "bounce":

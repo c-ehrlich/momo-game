@@ -45,7 +45,14 @@ export function garden(ctx: GameCtx, rnd: () => number) {
     hydrangea(ctx, x, z, c, rnd);
   for (let i = 0; i < 9; i++) {
     const a = (i / 9) * Math.PI * 2 + rnd() * 0.3;
-    rock(ctx, POND.x + Math.cos(a) * (POND.rx + 0.15), POND.z + Math.sin(a) * (POND.rz + 0.15), 0.22 + rnd() * 0.2, rnd, false);
+    rock(
+      ctx,
+      POND.x + Math.cos(a) * (POND.rx + 0.15),
+      POND.z + Math.sin(a) * (POND.rz + 0.15),
+      0.22 + rnd() * 0.2,
+      rnd,
+      false,
+    );
   }
   neighbors(ctx, rnd);
   return { sandals };
@@ -68,7 +75,8 @@ function ground(ctx: GameCtx) {
     },
     color: (x, z, y, out) => {
       if (y < -0.05) out.copy(mud);
-      else if (x > GARDEN.x0 && x < GARDEN.x1 && z > GARDEN.z0 - 9 && z < GARDEN.z1) out.copy(moss).lerp(moss2, 0.5 + 0.5 * Math.sin(x * 1.7) * Math.cos(z * 1.3));
+      else if (x > GARDEN.x0 && x < GARDEN.x1 && z > GARDEN.z0 - 9 && z < GARDEN.z1)
+        out.copy(moss).lerp(moss2, 0.5 + 0.5 * Math.sin(x * 1.7) * Math.cos(z * 1.3));
       else out.copy(field);
     },
   });
@@ -82,7 +90,15 @@ function ground(ctx: GameCtx) {
   water.userData.dynamic = true;
   ctx.scene.add(water);
   // Gravel path to the gate.
-  part(ctx.scene, geo.box(PATH.x1 - PATH.x0, 0.02, GARDEN.z1 - 3.6), mat("#d9d4c8", { rough: 1 }), DOOR_X, 0.01, (GARDEN.z1 + 3.6) / 2, { shadow: false });
+  part(
+    ctx.scene,
+    geo.box(PATH.x1 - PATH.x0, 0.02, GARDEN.z1 - 3.6),
+    mat("#d9d4c8", { rough: 1 }),
+    DOOR_X,
+    0.01,
+    (GARDEN.z1 + 3.6) / 2,
+    { shadow: false },
+  );
 }
 
 /**
@@ -109,7 +125,11 @@ function steppingStones(ctx: GameCtx) {
     [-2.4, 6.3],
   ])
     part(s, geo.cyl(0.24, 0.27, 0.06, 12), stone, x, 0.03, z, { sz: 0.8, shadow: false });
-  for (let z = 5.0; z < 11; z += 0.9) part(s, geo.cyl(0.26, 0.28, 0.05, 12), stone, DOOR_X + (Math.round(z) % 2 ? 0.1 : -0.1), 0.03, z, { sz: 0.75, shadow: false });
+  for (let z = 5.0; z < 11; z += 0.9)
+    part(s, geo.cyl(0.26, 0.28, 0.05, 12), stone, DOOR_X + (Math.round(z) % 2 ? 0.1 : -0.1), 0.03, z, {
+      sz: 0.75,
+      shadow: false,
+    });
   return sandals;
 }
 
@@ -149,7 +169,10 @@ function koiPond(ctx: GameCtx) {
     };
   });
   const ripples = Array.from({ length: 5 }, () => {
-    const m = new THREE.Mesh(geo.torus(1, 0.04), new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0 }));
+    const m = new THREE.Mesh(
+      geo.torus(1, 0.04),
+      new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0 }),
+    );
     m.rotation.x = Math.PI / 2;
     m.userData.dynamic = true;
     ctx.scene.add(m);
@@ -219,7 +242,8 @@ function koiPond(ctx: GameCtx) {
     // A point in the water just in from where she stands.
     call.set(POND.x + (at.x - POND.x) * 0.6, 0, POND.z + (at.z - POND.z) * 0.6);
     excited = 5;
-    for (let i = 0; i < n; i++) later(ctx, i * 0.25, () => ripple(call.x + (Math.random() - 0.5) * 0.4, call.z + (Math.random() - 0.5) * 0.3));
+    for (let i = 0; i < n; i++)
+      later(ctx, i * 0.25, () => ripple(call.x + (Math.random() - 0.5) * 0.4, call.z + (Math.random() - 0.5) * 0.3));
   };
   press(
     ctx,
@@ -244,7 +268,11 @@ function koiPond(ctx: GameCtx) {
           for (let i = 0; i < 10; i++) {
             ctx.fx.dust.spawn(
               new THREE.Vector3(at.x, 0.7, at.z),
-              new THREE.Vector3((call.x - at.x) * 1.4 + (Math.random() - 0.5) * 0.6, 1 + Math.random(), (call.z - at.z) * 1.4 + (Math.random() - 0.5) * 0.6),
+              new THREE.Vector3(
+                (call.x - at.x) * 1.4 + (Math.random() - 0.5) * 0.6,
+                1 + Math.random(),
+                (call.z - at.z) * 1.4 + (Math.random() - 0.5) * 0.6,
+              ),
               { life: 0.7, size: 0.02, grav: 7, color: "#e3a04f" },
             );
           }
@@ -295,12 +323,16 @@ function shishiOdoshi(ctx: GameCtx, x: number, z: number) {
       ang += (TIP - ang) * Math.min(1, dt * 8);
       if (Math.random() < dt * 20) {
         const mx = x - Math.cos(ang) * 0.5;
-        ctx.fx.dust.spawn(new THREE.Vector3(mx, 0.42 + Math.sin(ang) * 0.5, z), new THREE.Vector3(-0.4, -0.3, (Math.random() - 0.5) * 0.2), {
-          life: 0.5,
-          size: 0.02,
-          grav: 6,
-          color: "#cdeeff",
-        });
+        ctx.fx.dust.spawn(
+          new THREE.Vector3(mx, 0.42 + Math.sin(ang) * 0.5, z),
+          new THREE.Vector3(-0.4, -0.3, (Math.random() - 0.5) * 0.2),
+          {
+            life: 0.5,
+            size: 0.02,
+            grav: 6,
+            color: "#cdeeff",
+          },
+        );
       }
       if (pouring <= 0) vel = 4;
     } else {
@@ -313,7 +345,8 @@ function shishiOdoshi(ctx: GameCtx, x: number, z: number) {
         if (before < REST - 0.02 && vel > 1) kokon();
         vel = 0;
       }
-      if (Math.random() < dt * 6) ctx.fx.dust.spawn(spout, new THREE.Vector3(0, -0.5, 0), { life: 0.25, size: 0.015, grav: 6, color: "#cdeeff" });
+      if (Math.random() < dt * 6)
+        ctx.fx.dust.spawn(spout, new THREE.Vector3(0, -0.5, 0), { life: 0.25, size: 0.015, grav: 6, color: "#cdeeff" });
       // As it fills, the mouth sags a little, until it tips over.
       if (fill >= 1) {
         fill = 0;
@@ -346,10 +379,13 @@ function fence(ctx: GameCtx, rnd: () => number) {
     const L = Math.hypot(bx - ax, bz - az);
     const ux = (bx - ax) / L;
     const uz = (bz - az) / L;
-    for (let s = 0.03; s < L; s += 0.065) ctx.inst.add("slat", m4(ax + ux * s, H / 2, az + uz * s, 0), tones[Math.floor(rnd() * tones.length)]);
+    for (let s = 0.03; s < L; s += 0.065)
+      ctx.inst.add("slat", m4(ax + ux * s, H / 2, az + uz * s, 0), tones[Math.floor(rnd() * tones.length)]);
     const rot = Math.atan2(-uz, ux);
-    for (const y of [0.35, 0.95, 1.45]) part(ctx.scene, geo.box(L, 0.05, 0.05), rail, (ax + bx) / 2, y, (az + bz) / 2, { ry: rot, shadow: false });
-    for (let s = 0; s <= L + 0.01; s += 1.8) part(ctx.scene, geo.box(0.09, H + 0.1, 0.09), mat("#6b4a33"), ax + ux * s, (H + 0.1) / 2, az + uz * s);
+    for (const y of [0.35, 0.95, 1.45])
+      part(ctx.scene, geo.box(L, 0.05, 0.05), rail, (ax + bx) / 2, y, (az + bz) / 2, { ry: rot, shadow: false });
+    for (let s = 0; s <= L + 0.01; s += 1.8)
+      part(ctx.scene, geo.box(0.09, H + 0.1, 0.09), mat("#6b4a33"), ax + ux * s, (H + 0.1) / 2, az + uz * s);
     ctx.physics.box((ax + bx) / 2, H / 2, (az + bz) / 2, L / 2 + 0.03, H / 2, 0.06, rot);
   };
   const { x0, x1, z1 } = GARDEN;
@@ -364,12 +400,17 @@ function fence(ctx: GameCtx, rnd: () => number) {
   for (const sx of [-1, 1]) {
     part(g, geo.box(0.12, 2.1, 0.12), mat("#6b4a33"), sx * 0.68, 1.05, 0);
     part(g, geo.box(0.6, 1.45, 0.05), mat("#9b6a45"), sx * 0.32, 0.85, 0);
-    for (let k = 0; k < 4; k++) part(g, geo.box(0.04, 1.45, 0.06), mat("#7a4b2c"), sx * 0.32 - 0.2 + k * 0.13, 0.85, 0, { shadow: false });
+    for (let k = 0; k < 4; k++)
+      part(g, geo.box(0.04, 1.45, 0.06), mat("#7a4b2c"), sx * 0.32 - 0.2 + k * 0.13, 0.85, 0, { shadow: false });
   }
   part(g, geo.rbox(1.8, 0.12, 0.7, 0.04), mat("#565d68", { rough: 0.5 }), 0, 2.15, 0);
   part(g, geo.box(1.5, 0.08, 0.12), mat("#6b4a33"), 0, 2.02, 0);
   ctx.physics.box(DOOR_X, 1.0, z1, 0.68, 1.0, 0.08);
-  doorway(ctx, new THREE.Vector3(DOOR_X, 0, z1 - 0.55), "japan", "home", { icon: "🚪", label: t("door.out"), radius: 0.75 });
+  doorway(ctx, new THREE.Vector3(DOOR_X, 0, z1 - 0.55), "japan", "home", {
+    icon: "🚪",
+    label: t("door.out"),
+    radius: 0.75,
+  });
 }
 
 /** A Japanese maple with red and orange leaves. */
@@ -379,7 +420,19 @@ function maple(ctx: GameCtx, x: number, z: number, rnd: () => number) {
   for (let i = 0; i < 6; i++) {
     const a = (i / 6) * Math.PI * 2 + rnd();
     const r = i === 0 ? 0 : 0.6;
-    ctx.inst.add("canopy", m4(x + Math.cos(a) * r, 1.55 + rnd() * 0.4 + (i === 0 ? 0.25 : 0), z + Math.sin(a) * r, 0, 0.5 + rnd() * 0.2, 0.42, 0.5 + rnd() * 0.2), cols[i % cols.length]);
+    ctx.inst.add(
+      "canopy",
+      m4(
+        x + Math.cos(a) * r,
+        1.55 + rnd() * 0.4 + (i === 0 ? 0.25 : 0),
+        z + Math.sin(a) * r,
+        0,
+        0.5 + rnd() * 0.2,
+        0.42,
+        0.5 + rnd() * 0.2,
+      ),
+      cols[i % cols.length],
+    );
   }
   ctx.physics.cylinder(x, 0.6, z, 0.6, 0.1);
 }
@@ -390,7 +443,11 @@ function hydrangea(ctx: GameCtx, x: number, z: number, color: string, rnd: () =>
   const c = new THREE.Color(color);
   for (let i = 0; i < 5; i++) {
     const a = (i / 5) * Math.PI * 2 + rnd();
-    ctx.inst.add("canopy", m4(x + Math.cos(a) * 0.25, 0.5 + rnd() * 0.15, z + Math.sin(a) * 0.25, 0, 0.14), c.clone().offsetHSL((rnd() - 0.5) * 0.06, 0, (rnd() - 0.5) * 0.1));
+    ctx.inst.add(
+      "canopy",
+      m4(x + Math.cos(a) * 0.25, 0.5 + rnd() * 0.15, z + Math.sin(a) * 0.25, 0, 0.14),
+      c.clone().offsetHSL((rnd() - 0.5) * 0.06, 0, (rnd() - 0.5) * 0.1),
+    );
   }
   ctx.physics.cylinder(x, 0.3, z, 0.3, 0.35);
 }

@@ -134,7 +134,13 @@ export function buildGround(ctx: GameCtx) {
 export function buildWater(ctx: GameCtx, o: { y?: number; color?: string; foamR?: number | null } = {}) {
   const water = new THREE.Mesh(
     new THREE.CircleGeometry(700, 64),
-    new THREE.MeshStandardMaterial({ color: o.color ?? "#5cc6dc", roughness: 0.2, metalness: 0, transparent: true, opacity: 0.9 }),
+    new THREE.MeshStandardMaterial({
+      color: o.color ?? "#5cc6dc",
+      roughness: 0.2,
+      metalness: 0,
+      transparent: true,
+      opacity: 0.9,
+    }),
   );
   water.rotation.x = -Math.PI / 2;
   water.position.y = o.y ?? -0.35;
@@ -159,7 +165,13 @@ export function buildWater(ctx: GameCtx, o: { y?: number; color?: string; foamR?
 }
 
 export function buildClouds(ctx: GameCtx, rnd: () => number) {
-  const m = new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 1, emissive: "#ffffff", emissiveIntensity: 0.35, fog: false });
+  const m = new THREE.MeshStandardMaterial({
+    color: "#ffffff",
+    roughness: 1,
+    emissive: "#ffffff",
+    emissiveIntensity: 0.35,
+    fog: false,
+  });
   m.userData.cloud = true;
   const parts: THREE.BufferGeometry[] = [];
   for (let i = 0; i < 5; i++) {
@@ -243,14 +255,16 @@ export function swayMaterial(color: THREE.ColorRepresentation, rough = 1, streng
   const m = new THREE.MeshStandardMaterial({ color, roughness: rough });
   m.onBeforeCompile = (shader) => {
     shader.uniforms.uTime = uTime;
-    shader.vertexShader = shader.vertexShader.replace("#include <common>", "#include <common>\nuniform float uTime;").replace(
-      "#include <begin_vertex>",
-      `#include <begin_vertex>
+    shader.vertexShader = shader.vertexShader
+      .replace("#include <common>", "#include <common>\nuniform float uTime;")
+      .replace(
+        "#include <begin_vertex>",
+        `#include <begin_vertex>
       vec2 wp = instanceMatrix[3].xz;
       float w = sin(uTime * 1.8 + wp.x * 0.35 + wp.y * 0.25) * 0.5 + sin(uTime * 3.1 + wp.x) * 0.15;
       transformed.x += w * position.y * ${strength.toFixed(2)};
       transformed.z += w * position.y * ${(strength * 0.5).toFixed(2)};`,
-    );
+      );
   };
   // The shader text depends on strength, so programs must not be shared across strengths.
   m.customProgramCacheKey = () => `sway${strength.toFixed(2)}`;
@@ -319,13 +333,23 @@ export function plantGrass(
     const x = Math.cos(a) * r;
     const z = Math.sin(a) * r;
     if (!ok(x, z)) continue;
-    flowers.push({ x, z, y: ctx.physics.groundY(x, z, 3), color: wild[Math.floor(rnd() * wild.length)], s: 0.8 + rnd() * 0.5 });
+    flowers.push({
+      x,
+      z,
+      y: ctx.physics.groundY(x, z, 3),
+      color: wild[Math.floor(rnd() * wild.length)],
+      s: 0.8 + rnd() * 0.5,
+    });
   }
   const stemGeo = new THREE.CylinderGeometry(0.012, 0.012, 0.26, 4).translate(0, 0.13, 0);
   const headGeo = new THREE.CylinderGeometry(0.065, 0.04, 0.025, 7).translate(0, 0.27, 0);
   const stems = new THREE.InstancedMesh(stemGeo, swayMaterial("#6fb24f"), flowers.length);
   const heads = new THREE.InstancedMesh(headGeo, swayMaterial("#ffffff", 0.8), flowers.length);
-  const centers = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.026, 0).translate(0, 0.29, 0), swayMaterial("#ffc93c", 0.8), flowers.length);
+  const centers = new THREE.InstancedMesh(
+    new THREE.IcosahedronGeometry(0.026, 0).translate(0, 0.29, 0),
+    swayMaterial("#ffc93c", 0.8),
+    flowers.length,
+  );
   const col = new THREE.Color();
   flowers.forEach((f, i) => {
     d.position.set(f.x, f.y, f.z);

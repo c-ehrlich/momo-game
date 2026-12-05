@@ -69,24 +69,40 @@ export function build(ctx: GameCtx): BuiltWorld {
       [laneX0, CROSS_X - CROSS_HALF],
       [CROSS_X + CROSS_HALF, laneX1],
     ]) {
-      part(scene, geo.rbox(x1 - x0, 0.01, 0.12, 0.005), white, (x0 + x1) / 2, 0.035, s * (LANE_HALF - 0.2), { shadow: false });
+      part(scene, geo.rbox(x1 - x0, 0.01, 0.12, 0.005), white, (x0 + x1) / 2, 0.035, s * (LANE_HALF - 0.2), {
+        shadow: false,
+      });
     }
   }
   // Green safety strip for kids walking to school, on one side.
-  part(scene, geo.rbox(CROSS_X - CROSS_HALF - laneX0, 0.01, 0.55, 0.005), mat("#7fbf8e"), (laneX0 + CROSS_X - CROSS_HALF) / 2, 0.034, LANE_HALF - 0.6, {
-    shadow: false,
-  });
+  part(
+    scene,
+    geo.rbox(CROSS_X - CROSS_HALF - laneX0, 0.01, 0.55, 0.005),
+    mat("#7fbf8e"),
+    (laneX0 + CROSS_X - CROSS_HALF) / 2,
+    0.034,
+    LANE_HALF - 0.6,
+    {
+      shadow: false,
+    },
+  );
   part(scene, geo.rbox(CROSS_HALF * 2, 0.03, 80, 0.01), asphalt, CROSS_X, 0.017, 0, { shadow: false });
-  for (const s of [1, -1]) part(scene, geo.rbox(0.12, 0.01, 76, 0.005), white, CROSS_X + s * (CROSS_HALF - 0.25), 0.037, 0, { shadow: false });
+  for (const s of [1, -1])
+    part(scene, geo.rbox(0.12, 0.01, 76, 0.005), white, CROSS_X + s * (CROSS_HALF - 0.25), 0.037, 0, { shadow: false });
   // "とまれ" painted on the lane where it meets the bigger road.
   const tomare = new THREE.Mesh(
     new THREE.PlaneGeometry(1.8, 2.2),
-    new THREE.MeshStandardMaterial({ map: textTexture("とまれ", { bg: "#6e737c", fg: "#f2efe6", w: 384, h: 128 }), roughness: 0.95 }),
+    new THREE.MeshStandardMaterial({
+      map: textTexture("とまれ", { bg: "#6e737c", fg: "#f2efe6", w: 384, h: 128 }),
+      roughness: 0.95,
+    }),
   );
   tomare.rotation.set(-Math.PI / 2, 0, -Math.PI / 2);
   tomare.position.set(CROSS_X - CROSS_HALF - 1.6, 0.036, -1.1);
   scene.add(tomare);
-  part(scene, geo.rbox(0.3, 0.01, LANE_HALF, 0.005), white, CROSS_X - CROSS_HALF - 0.4, 0.035, -LANE_HALF / 2, { shadow: false });
+  part(scene, geo.rbox(0.3, 0.01, LANE_HALF, 0.005), white, CROSS_X - CROSS_HALF - 0.4, 0.035, -LANE_HALF / 2, {
+    shadow: false,
+  });
 
   const roads: Rect[] = [
     { x0: laneX0, x1: laneX1, z0: -LANE_HALF - 0.5, z1: LANE_HALF + 0.5 },
@@ -135,7 +151,8 @@ export function build(ctx: GameCtx): BuiltWorld {
       const pineX = gateX < hx ? x1 - 1.4 : x0 + 1.4;
       niwaki(ctx, pineX, gz, 1.1 + rnd() * 0.25, rnd);
       if (i !== 1) lantern(ctx, (pineX + gateX) / 2, 0, gz + side * 0.3, 0.8);
-      for (let k = 0; k < 3; k++) rock(ctx, pineX + (rnd() - 0.5) * 2.4, gz + side * (rnd() - 0.2) * 0.8, 0.25 + rnd() * 0.2, rnd, false);
+      for (let k = 0; k < 3; k++)
+        rock(ctx, pineX + (rnd() - 0.5) * 2.4, gz + side * (rnd() - 0.2) * 0.8, 0.25 + rnd() * 0.2, rnd, false);
     }
   }
 
@@ -159,7 +176,11 @@ export function build(ctx: GameCtx): BuiltWorld {
   minka(ctx, home.x, home.z, { w: home.w, d: home.d, rot: 0, twoStory: true });
   const homeDoor = new THREE.Vector3(home.x - home.w * 0.22, 0, home.z + home.d / 2 + 0.05);
   homeSigns(ctx, homeDoor, 26.0, -WALL_Z);
-  doorway(ctx, new THREE.Vector3(homeDoor.x, 0, homeDoor.z + 0.65), "home", "front", { icon: "🏠", label: t("door.home"), radius: 1.2 });
+  doorway(ctx, new THREE.Vector3(homeDoor.x, 0, homeDoor.z + 0.65), "home", "front", {
+    icon: "🏠",
+    label: t("door.home"),
+    radius: 1.2,
+  });
   blockWall(ctx, 22.5, -WALL_Z, 25.8, -WALL_Z);
   blockWall(ctx, 29.4, -WALL_Z, 35, -WALL_Z);
   gatePost(ctx, 26.0, -WALL_Z, true);
@@ -192,9 +213,27 @@ export function build(ctx: GameCtx): BuiltWorld {
     tree(ctx, x, z, s, "green", rnd);
 
   // --- Rice paddies behind the houses ---
-  const north = paddies(ctx, { x0: -36.4, x1: CROSS_X - CROSS_HALF - 0.7, z0: -27.2, z1: -15.6 }, { w: 4.45, d: 5.8 }, inside, rnd);
-  const northE = paddies(ctx, { x0: CROSS_X + CROSS_HALF + 0.7, x1: 36, z0: -27.2, z1: -15.6 }, { w: 4.8, d: 5.8 }, inside, rnd);
-  const south = paddies(ctx, { x0: -34, x1: CROSS_X - CROSS_HALF - 0.7, z0: 16.2, z1: 31 }, { w: 4.75, d: 4.9 }, inside, rnd);
+  const north = paddies(
+    ctx,
+    { x0: -36.4, x1: CROSS_X - CROSS_HALF - 0.7, z0: -27.2, z1: -15.6 },
+    { w: 4.45, d: 5.8 },
+    inside,
+    rnd,
+  );
+  const northE = paddies(
+    ctx,
+    { x0: CROSS_X + CROSS_HALF + 0.7, x1: 36, z0: -27.2, z1: -15.6 },
+    { w: 4.8, d: 5.8 },
+    inside,
+    rnd,
+  );
+  const south = paddies(
+    ctx,
+    { x0: -34, x1: CROSS_X - CROSS_HALF - 0.7, z0: 16.2, z1: 31 },
+    { w: 4.75, d: 4.9 },
+    inside,
+    rnd,
+  );
   const plots = [...north.plots, ...northE.plots, ...south.plots];
   scarecrow(ctx, -18.6, -21.3, 0.4);
   scarecrow(ctx, -14, 23.6, -0.3);
@@ -291,7 +330,12 @@ export function build(ctx: GameCtx): BuiltWorld {
       { area: { x: 15, z: 7.5, r: 4 }, count: 9 },
       { area: { x: -20, z: -21, r: 9 }, count: 7, style: EGRET },
     ],
-    butterflies: [new THREE.Vector3(21.6, 0, 7.2), new THREE.Vector3(-30, 0, 5), new THREE.Vector3(-8, 0, -22), new THREE.Vector3(14, 0, 18)],
+    butterflies: [
+      new THREE.Vector3(21.6, 0, 7.2),
+      new THREE.Vector3(-30, 0, 5),
+      new THREE.Vector3(-8, 0, -22),
+      new THREE.Vector3(14, 0, 18),
+    ],
   };
 }
 
@@ -302,13 +346,23 @@ export function build(ctx: GameCtx): BuiltWorld {
 function homeSigns(ctx: GameCtx, door: THREE.Vector3, px: number, pz: number) {
   const plate = new THREE.Mesh(
     new THREE.PlaneGeometry(0.34, 0.15),
-    new THREE.MeshStandardMaterial({ map: textTexture("もも", { bg: "#e9d3ad", fg: "#4a3426", w: 256, h: 112 }), roughness: 0.8 }),
+    new THREE.MeshStandardMaterial({
+      map: textTexture("もも", { bg: "#e9d3ad", fg: "#4a3426", w: 256, h: 112 }),
+      roughness: 0.8,
+    }),
   );
   plate.position.set(px, 1.02, pz + 0.225);
   ctx.scene.add(plate);
   part(ctx.scene, geo.box(0.38, 0.19, 0.03), mat("#6b4a33"), px, 1.02, pz + 0.205, { shadow: false });
   // Lamp over the door, and a mat on the step.
-  part(ctx.scene, geo.rbox(0.2, 0.2, 0.12, 0.04), glows(mat("#fff6e2", { emissive: "#ffd59a", emissiveIntensity: 0.6 }), 2.5), door.x, 2.2, door.z + 0.1);
+  part(
+    ctx.scene,
+    geo.rbox(0.2, 0.2, 0.12, 0.04),
+    glows(mat("#fff6e2", { emissive: "#ffd59a", emissiveIntensity: 0.6 }), 2.5),
+    door.x,
+    2.2,
+    door.z + 0.1,
+  );
   part(ctx.scene, geo.rbox(0.9, 0.02, 0.5, 0.01), mat("#7fae6a"), door.x, 0.165, door.z + 0.5, { shadow: false });
 }
 
@@ -335,7 +389,10 @@ function buildHill(ctx: GameCtx, x: number, z: number, r: number, top: number) {
 
 function flowerBed(ctx: GameCtx, x: number, z: number, r: number, rnd: () => number): FlowerSpot[] {
   part(ctx.scene, geo.torus(r, 0.12), mat("#cfc7bb"), x, 0.05, z, { rx: Math.PI / 2 });
-  part(ctx.scene, new THREE.CircleGeometry(r, 32), mat("#9a7458", { rough: 1 }), x, 0.03, z, { rx: -Math.PI / 2, shadow: false });
+  part(ctx.scene, new THREE.CircleGeometry(r, 32), mat("#9a7458", { rough: 1 }), x, 0.03, z, {
+    rx: -Math.PI / 2,
+    shadow: false,
+  });
   ctx.physics.cylinder(x, 0.08, z, 0.08, r + 0.1);
   ctx.blocked.push({ x0: x - r - 0.2, x1: x + r + 0.2, z0: z - r - 0.2, z1: z + r + 0.2 });
   const cols = ["#ff6b8b", "#ffd166", "#ffffff", "#c79bff", "#ff9f5a"];
@@ -343,7 +400,13 @@ function flowerBed(ctx: GameCtx, x: number, z: number, r: number, rnd: () => num
   for (let i = 0; i < 80; i++) {
     const a = rnd() * Math.PI * 2;
     const rr = Math.sqrt(rnd()) * (r - 0.15);
-    out.push({ x: x + Math.cos(a) * rr, z: z + Math.sin(a) * rr, y: 0.12, color: cols[Math.floor(rnd() * cols.length)], s: 1.2 });
+    out.push({
+      x: x + Math.cos(a) * rr,
+      z: z + Math.sin(a) * rr,
+      y: 0.12,
+      color: cols[Math.floor(rnd() * cols.length)],
+      s: 1.2,
+    });
   }
   return out;
 }

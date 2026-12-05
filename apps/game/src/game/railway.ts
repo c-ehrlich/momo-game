@@ -19,7 +19,14 @@ const TRAIN_HALF = CAR + GAP / 2;
  */
 export function railway(
   ctx: GameCtx,
-  o: { z: number; crossX: number; landHalf: number; platform: { x0: number; x1: number }; onStamp: () => boolean; stamped: boolean },
+  o: {
+    z: number;
+    crossX: number;
+    landHalf: number;
+    platform: { x0: number; x1: number };
+    onStamp: () => boolean;
+    stamped: boolean;
+  },
 ) {
   const { z, crossX } = o;
   const stopX = (o.platform.x0 + o.platform.x1) / 2;
@@ -33,7 +40,8 @@ export function railway(
   }
   ctx.inst.define("sleeper", geo.box(0.24, 0.1, 2.1), mat("#8b7b6a"), false);
   for (let x = -140; x <= 140; x += 0.62) ctx.inst.add("sleeper", m4(x, 0.33, z, 0));
-  for (const s of [-0.54, 0.54]) part(ctx.scene, geo.rbox(FAR * 2, 0.09, 0.08, 0.01), mat("#9a9da3", { rough: 0.35 }), 0, 0.42, z + s);
+  for (const s of [-0.54, 0.54])
+    part(ctx.scene, geo.rbox(FAR * 2, 0.09, 0.08, 0.01), mat("#9a9da3", { rough: 0.35 }), 0, 0.42, z + s);
   ctx.physics.box(0, 0.15, z, o.landHalf, 0.15, 1.5);
   ctx.blocked.push({ x0: -o.landHalf - 2, x1: o.landHalf + 2, z0: z - 2.2, z1: z + 2.2 });
   // Crossing deck between the rails.
@@ -63,8 +71,12 @@ export function railway(
   const pz = z + 1.45 + 1.2;
   const PH = 0.9;
   part(ctx.scene, geo.rbox(px1 - px0, PH, 2.4, 0.04), mat("#d3cec4"), (px0 + px1) / 2, PH / 2, pz);
-  part(ctx.scene, geo.rbox(px1 - px0, 0.02, 0.3, 0.01), mat("#f2c94c"), (px0 + px1) / 2, PH + 0.01, pz - 0.65, { shadow: false });
-  part(ctx.scene, geo.rbox(px1 - px0, 0.02, 0.08, 0.01), mat("#ffffff"), (px0 + px1) / 2, PH + 0.01, pz - 1.1, { shadow: false });
+  part(ctx.scene, geo.rbox(px1 - px0, 0.02, 0.3, 0.01), mat("#f2c94c"), (px0 + px1) / 2, PH + 0.01, pz - 0.65, {
+    shadow: false,
+  });
+  part(ctx.scene, geo.rbox(px1 - px0, 0.02, 0.08, 0.01), mat("#ffffff"), (px0 + px1) / 2, PH + 0.01, pz - 1.1, {
+    shadow: false,
+  });
   ctx.physics.box((px0 + px1) / 2, PH / 2, pz, (px1 - px0) / 2, PH / 2, 1.2);
   ctx.blocked.push({ x0: px0 - 3, x1: px1 + 0.3, z0: pz - 1.3, z1: pz + 1.3 });
   // Steps up from the west end.
@@ -76,20 +88,25 @@ export function railway(
   }
   // Canopy on two posts.
   const cx = px0 + (px1 - px0) * 0.62;
-  for (const dx of [-2.4, 2.4]) part(ctx.scene, geo.cyl(0.07, 0.07, 2.6, 8), mat("#7b8590"), cx + dx, PH + 1.3, pz + 0.6);
+  for (const dx of [-2.4, 2.4])
+    part(ctx.scene, geo.cyl(0.07, 0.07, 2.6, 8), mat("#7b8590"), cx + dx, PH + 1.3, pz + 0.6);
   part(ctx.scene, geo.rbox(6.5, 0.12, 2.0, 0.04), mat("#3f8f8a"), cx, PH + 2.65, pz + 0.2);
   for (const dx of [-2.4, 2.4]) ctx.physics.cylinder(cx + dx, PH + 1.3, pz + 0.6, 1.3, 0.08);
   bench(ctx, cx, pz + 0.75, Math.PI, PH);
   // Station name board (駅名標).
   const bx = px0 + 2.4;
-  for (const dx of [-0.8, 0.8]) part(ctx.scene, geo.cyl(0.04, 0.04, 1.8, 6), mat("#7b8590"), bx + dx, PH + 0.9, pz + 0.5);
+  for (const dx of [-0.8, 0.8])
+    part(ctx.scene, geo.cyl(0.04, 0.04, 1.8, 6), mat("#7b8590"), bx + dx, PH + 0.9, pz + 0.5);
   part(ctx.scene, geo.rbox(2.0, 0.75, 0.08, 0.03), mat("#ffffff"), bx, PH + 1.55, pz + 0.5);
   const nameTex = textTexture("こなん", { bg: "#ffffff", fg: "#2f3a45", w: 512, h: 192 });
   for (const [side, ry] of [
     [-0.045, Math.PI],
     [0.045, 0],
   ] as const) {
-    const sign = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 0.6), new THREE.MeshStandardMaterial({ map: nameTex, roughness: 0.7 }));
+    const sign = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.9, 0.6),
+      new THREE.MeshStandardMaterial({ map: nameTex, roughness: 0.7 }),
+    );
     sign.position.set(bx, PH + 1.58, pz + 0.5 + side);
     sign.rotation.y = ry;
     ctx.scene.add(sign);
@@ -100,7 +117,10 @@ export function railway(
 
   // --- Level crossing ---
   const stripes = new THREE.MeshStandardMaterial({ map: hazardStripes(), roughness: 0.6 });
-  const lightMats = [0, 1].map(() => new THREE.MeshStandardMaterial({ color: "#5a1d1d", emissive: "#ff2a2a", emissiveIntensity: 0, roughness: 0.4 }));
+  const lightMats = [0, 1].map(
+    () =>
+      new THREE.MeshStandardMaterial({ color: "#5a1d1d", emissive: "#ff2a2a", emissiveIntensity: 0, roughness: 0.4 }),
+  );
   const arms: { pivot: THREE.Group; collider: ReturnType<GameCtx["physics"]["box"]> }[] = [];
   const crossing = (sx: number, sz: number, facing: number) => {
     const g = group(ctx.scene, sx, 0, sz, facing);
@@ -249,9 +269,25 @@ function buildCar(parent: THREE.Object3D, cx: number, lead: boolean) {
     const fx = CAR / 2 + 0.01;
     part(g, geo.rbox(0.06, 1.0, 2.2, 0.05), glass, fx, 2.25, 0);
     part(g, geo.rbox(0.08, 0.3, 2.82, 0.05), stripe, fx, 1.25, 0);
-    const hl = part(g, geo.sphere(0.12, 10, 8), mat("#fff6d8", { emissive: "#fff2c0", emissiveIntensity: 1.5 }), fx + 0.02, 1.0, 0.9, { sx: 0.4 });
+    const hl = part(
+      g,
+      geo.sphere(0.12, 10, 8),
+      mat("#fff6d8", { emissive: "#fff2c0", emissiveIntensity: 1.5 }),
+      fx + 0.02,
+      1.0,
+      0.9,
+      { sx: 0.4 },
+    );
     hl.name = "headlight";
-    part(g, geo.sphere(0.12, 10, 8), mat("#fff6d8", { emissive: "#fff2c0", emissiveIntensity: 1.5 }), fx + 0.02, 1.0, -0.9, { sx: 0.4 });
+    part(
+      g,
+      geo.sphere(0.12, 10, 8),
+      mat("#fff6d8", { emissive: "#fff2c0", emissiveIntensity: 1.5 }),
+      fx + 0.02,
+      1.0,
+      -0.9,
+      { sx: 0.4 },
+    );
     part(g, geo.rbox(1.2, 0.05, 0.05, 0.01), mat("#3a3d44"), 0, 3.75, 0);
     for (const r of [0.7, -0.7]) part(g, geo.rbox(0.05, 0.75, 0.05, 0.01), mat("#3a3d44"), r * 0.3, 3.5, 0, { rz: r });
   } else {

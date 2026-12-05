@@ -29,7 +29,16 @@ export const CLIPS: Record<string, Clip> = {
       ["armL", 1],
     ] as const) {
       b.keys(`${arm}.rx`, [0, 0], [0.3, 0]);
-      b.keys(`${arm}.rz`, [0, s * 0.18], [0.16, s * 0.5, "out"], [0.36, s * 2.75, "outBack"], [0.55, s * 2.45], [0.75, s * 2.75, "out"], [0.9, s * 2.6], [1.15, s * 0.18, "inOut"]);
+      b.keys(
+        `${arm}.rz`,
+        [0, s * 0.18],
+        [0.16, s * 0.5, "out"],
+        [0.36, s * 2.75, "outBack"],
+        [0.55, s * 2.45],
+        [0.75, s * 2.75, "out"],
+        [0.9, s * 2.6],
+        [1.15, s * 0.18, "inOut"],
+      );
     }
     b.keys("smile", [0.2, 0], [0.34, 1], [0.95, 1], [1.15, 0]);
     b.event(0.3, "bounce", -5).event(0.72, "bounce", -4);

@@ -32,8 +32,16 @@ export function living(ctx: GameCtx, shell: Shell) {
   for (let i = 0; i < 7; i++) {
     const a = (i / 7) * Math.PI * 2;
     const ly = 0.62 + (i % 3) * 0.12;
-    part(pot, geo.sphere(0.2, 10, 6), mat(i % 2 ? "#4f9a58" : "#5fae62"), Math.cos(a) * 0.2, ly, Math.sin(a) * 0.2, { sy: 0.35, ry: -a, rz: 0.5 });
-    part(pot, geo.cyl(0.012, 0.012, 0.2, 5), mat("#4a8a4f"), Math.cos(a) * 0.08, ly - 0.05, Math.sin(a) * 0.08, { ry: -a, rz: -1.0, shadow: false });
+    part(pot, geo.sphere(0.2, 10, 6), mat(i % 2 ? "#4f9a58" : "#5fae62"), Math.cos(a) * 0.2, ly, Math.sin(a) * 0.2, {
+      sy: 0.35,
+      ry: -a,
+      rz: 0.5,
+    });
+    part(pot, geo.cyl(0.012, 0.012, 0.2, 5), mat("#4a8a4f"), Math.cos(a) * 0.08, ly - 0.05, Math.sin(a) * 0.08, {
+      ry: -a,
+      rz: -1.0,
+      shadow: false,
+    });
   }
   ctx.physics.cylinder(6.55, FLOOR + 0.3, 3.05, 0.3, 0.22);
 }
@@ -47,7 +55,8 @@ function television(ctx: GameCtx) {
   const s = ctx.scene;
   const { x, z } = TV;
   part(s, geo.rbox(1.5, 0.4, 0.4, 0.03), mat("#9b6a45"), x, FLOOR + 0.2, z);
-  for (const dx of [-0.37, 0.37]) part(s, geo.box(0.66, 0.3, 0.01), mat("#b98257"), x + dx, FLOOR + 0.2, z + 0.2, { shadow: false });
+  for (const dx of [-0.37, 0.37])
+    part(s, geo.box(0.66, 0.3, 0.01), mat("#b98257"), x + dx, FLOOR + 0.2, z + 0.2, { shadow: false });
   ctx.physics.box(x, FLOOR + 0.2, z, 0.75, 0.2, 0.2);
   const ty = FLOOR + 0.4;
   part(s, geo.rbox(0.3, 0.03, 0.16, 0.01), mat("#2a2a2e"), x, ty + 0.015, z);
@@ -61,7 +70,14 @@ function television(ctx: GameCtx) {
   const g = c.getContext("2d")!;
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
-  const screen = new THREE.MeshStandardMaterial({ map: tex, emissive: "#ffffff", emissiveMap: tex, emissiveIntensity: 0, roughness: 0.25, color: "#ffffff" });
+  const screen = new THREE.MeshStandardMaterial({
+    map: tex,
+    emissive: "#ffffff",
+    emissiveMap: tex,
+    emissiveIntensity: 0,
+    roughness: 0.25,
+    color: "#ffffff",
+  });
   glows(screen, 0.3);
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(0.96, 0.54), screen);
   mesh.position.set(x, ty + 0.42, z + 0.032);
@@ -174,7 +190,7 @@ const rainbowShow: Channel = (g, w, h, t) => {
       [0, 12],
       [11, 9],
     ])
-      g.beginPath(), g.arc(cx + dx, 22 + i * 26, r, 0, Math.PI * 2), g.fill();
+      (g.beginPath(), g.arc(cx + dx, 22 + i * 26, r, 0, Math.PI * 2), g.fill());
   }
 };
 
@@ -185,7 +201,7 @@ const fishShow: Channel = (g, w, h, t) => {
   g.fillRect(0, h - 12, w, 12);
   for (let i = 0; i < 4; i++) {
     const dir = i % 2 ? 1 : -1;
-    const x = (((t * (18 + i * 6) * dir + i * 60) % (w + 40)) + w + 40) % (w + 40) - 20;
+    const x = ((((t * (18 + i * 6) * dir + i * 60) % (w + 40)) + w + 40) % (w + 40)) - 20;
     const y = 22 + i * 20 + Math.sin(t * 2 + i) * 4;
     g.fillStyle = ["#ff8a3d", "#ffd166", "#ff6b8b", "#ffffff"][i];
     g.beginPath();
@@ -266,7 +282,9 @@ const kittyShow: Channel = (g, w, h, t) => {
   g.fill();
   g.strokeStyle = "#3b2b26";
   g.lineWidth = 2;
-  for (const s of [-1, 1]) for (const dy of [-2, 5]) g.beginPath(), g.moveTo(cx + s * 22, cy + 8 + dy), g.lineTo(cx + s * 48, cy + 4 + dy * 1.6), g.stroke();
+  for (const s of [-1, 1])
+    for (const dy of [-2, 5])
+      (g.beginPath(), g.moveTo(cx + s * 22, cy + 8 + dy), g.lineTo(cx + s * 48, cy + 4 + dy * 1.6), g.stroke());
 };
 
 // --- Kotatsu ---------------------------------------------------------------------------------------
@@ -284,7 +302,10 @@ function kotatsu(ctx: GameCtx) {
   // Dots on the quilt.
   for (let i = 0; i < 12; i++) {
     const a = (i / 12) * Math.PI * 2;
-    part(s, geo.sphere(0.035, 8, 6), mat("#fff1df"), x + Math.cos(a) * 0.66, FLOOR + 0.18, z + Math.sin(a) * 0.66, { sx: 0.4, shadow: false });
+    part(s, geo.sphere(0.035, 8, 6), mat("#fff1df"), x + Math.cos(a) * 0.66, FLOOR + 0.18, z + Math.sin(a) * 0.66, {
+      sx: 0.4,
+      shadow: false,
+    });
   }
   part(s, geo.rbox(0.95, 0.05, 0.95, 0.02), mat("#b98257", { rough: 0.5 }), x, FLOOR + 0.37, z);
   ctx.physics.box(x, FLOOR + 0.2, z, 0.62, 0.2, 0.62);
@@ -311,7 +332,9 @@ function kotatsu(ctx: GameCtx) {
     [0, 0.06, 0],
     [0, 0, 0.06],
   ]) {
-    const m = part(s, geo.sphere(0.055, 12, 8), mat("#ff9a1f", { rough: 0.6 }), x + dx, FLOOR + 0.47 + dy, z + dz, { sy: 0.85 });
+    const m = part(s, geo.sphere(0.055, 12, 8), mat("#ff9a1f", { rough: 0.6 }), x + dx, FLOOR + 0.47 + dy, z + dz, {
+      sy: 0.85,
+    });
     m.userData.dynamic = true;
     mikans.push(m);
   }
@@ -330,11 +353,15 @@ function kotatsu(ctx: GameCtx) {
     warm += ((sitting ? 1 : 0) - warm) * (1 - Math.exp(-dt * 2));
     glowMat.opacity = warm * 0.55;
     if (sitting && Math.random() < dt * 0.6) {
-      ctx.fx.hearts.spawn(new THREE.Vector3(x + (Math.random() - 0.5) * 0.8, FLOOR + 0.6, z + (Math.random() - 0.5) * 0.8), new THREE.Vector3(0, 0.5, 0), {
-        life: 1.4,
-        size: 0.08,
-        color: "#ff9a6b",
-      });
+      ctx.fx.hearts.spawn(
+        new THREE.Vector3(x + (Math.random() - 0.5) * 0.8, FLOOR + 0.6, z + (Math.random() - 0.5) * 0.8),
+        new THREE.Vector3(0, 0.5, 0),
+        {
+          life: 1.4,
+          size: 0.08,
+          color: "#ff9a6b",
+        },
+      );
     }
     if (mikans.some((m) => !m.visible)) {
       restock -= dt;
@@ -362,12 +389,16 @@ function kotatsu(ctx: GameCtx) {
         restock = 6;
         ctx.sfx.yum();
         for (let i = 0; i < 8; i++) {
-          ctx.fx.sparkle.spawn(m.position.clone(), new THREE.Vector3((Math.random() - 0.5) * 1.2, 1 + Math.random(), (Math.random() - 0.5) * 1.2), {
-            life: 0.6,
-            size: 0.03,
-            grav: 5,
-            color: i % 2 ? "#ff9a1f" : "#ffd28a",
-          });
+          ctx.fx.sparkle.spawn(
+            m.position.clone(),
+            new THREE.Vector3((Math.random() - 0.5) * 1.2, 1 + Math.random(), (Math.random() - 0.5) * 1.2),
+            {
+              life: 0.6,
+              size: 0.03,
+              grav: 5,
+              color: i % 2 ? "#ff9a1f" : "#ffd28a",
+            },
+          );
         }
         return;
       }
@@ -403,7 +434,10 @@ function cuckooClock(ctx: GameCtx, shell: Shell, x: number) {
   part(minute, geo.box(0.012, 0.12, 0.008), mat("#2b1d1b"), 0, 0.055, 0, { shadow: false });
   const pend = group(g, 0, -0.25, 0.03);
   part(pend, geo.box(0.012, 0.32, 0.01), mat("#d4a84a", { rough: 0.3 }), 0, -0.16, 0, { shadow: false });
-  part(pend, geo.cyl(0.05, 0.05, 0.015, 16), mat("#e6be5a", { rough: 0.3 }), 0, -0.34, 0, { rx: Math.PI / 2, shadow: false });
+  part(pend, geo.cyl(0.05, 0.05, 0.015, 16), mat("#e6be5a", { rough: 0.3 }), 0, -0.34, 0, {
+    rx: Math.PI / 2,
+    shadow: false,
+  });
   // The bird hides behind the little door and slides out.
   const bird = group(g, 0, 0.16, 0.0);
   part(bird, geo.sphere(0.045, 12, 8), mat("#ffd166"), 0, 0, 0);
@@ -459,11 +493,15 @@ function tokonoma(ctx: GameCtx, shell: Shell) {
   // Hanging scroll: mountains, a red sun and two cranes.
   const scroll = new THREE.Group();
   scroll.position.set(6.35, FLOOR + 1.35, -0.43);
-  const paint = new THREE.Mesh(new THREE.PlaneGeometry(0.46, 1.0), new THREE.MeshStandardMaterial({ map: scrollTexture(), roughness: 0.9 }));
+  const paint = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.46, 1.0),
+    new THREE.MeshStandardMaterial({ map: scrollTexture(), roughness: 0.9 }),
+  );
   paint.position.z = 0.012;
   scroll.add(paint);
   part(scroll, geo.box(0.56, 1.16, 0.01), mat("#7d9a8a"), 0, 0, 0, { shadow: false });
-  for (const dy of [-0.6, 0.6]) part(scroll, geo.cyl(0.015, 0.015, 0.6, 8), mat("#3b2416"), 0, dy, 0.015, { rz: Math.PI / 2, shadow: false });
+  for (const dy of [-0.6, 0.6])
+    part(scroll, geo.cyl(0.015, 0.015, 0.6, 8), mat("#3b2416"), 0, dy, 0.015, { rz: Math.PI / 2, shadow: false });
   shell.mount(scroll);
   // Vase with a blossom branch.
   const vx = 6.65;
@@ -471,7 +509,14 @@ function tokonoma(ctx: GameCtx, shell: Shell) {
   for (let i = 0; i < 5; i++) {
     const a = -0.5 + i * 0.25;
     part(s, geo.cyl(0.006, 0.008, 0.45, 5), mat("#5a3d2b"), vx + Math.sin(a) * 0.12, FLOOR + 0.55, -0.15, { rz: -a });
-    part(s, geo.sphere(0.04, 8, 6), mat(i % 2 ? "#ffb7cf" : "#ffd3e2"), vx + Math.sin(a) * 0.24, FLOOR + 0.76 + (i % 2) * 0.04, -0.15);
+    part(
+      s,
+      geo.sphere(0.04, 8, 6),
+      mat(i % 2 ? "#ffb7cf" : "#ffd3e2"),
+      vx + Math.sin(a) * 0.24,
+      FLOOR + 0.76 + (i % 2) * 0.04,
+      -0.15,
+    );
   }
   // Daruma: round, red, with a big face. Tap it and it wobbles back upright.
   const dx = 6.15;
@@ -567,7 +612,13 @@ function windChime(ctx: GameCtx, sx: number, z: number) {
   part(g, geo.cyl(0.003, 0.003, 0.12, 4), mat("#ffffff"), 0, -0.06, 0, { shadow: false });
   const bell = new THREE.Mesh(
     new THREE.SphereGeometry(0.075, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.55),
-    new THREE.MeshStandardMaterial({ color: "#bfe8ff", roughness: 0.1, transparent: true, opacity: 0.7, side: THREE.DoubleSide }),
+    new THREE.MeshStandardMaterial({
+      color: "#bfe8ff",
+      roughness: 0.1,
+      transparent: true,
+      opacity: 0.7,
+      side: THREE.DoubleSide,
+    }),
   );
   bell.position.y = -0.18;
   g.add(bell);
@@ -644,12 +695,16 @@ function mosquitoPig(ctx: GameCtx, x: number, z: number) {
       ctx.sfx.tone(140, 0.12, { vol: 0.12, type: "sawtooth", slideTo: 110 });
       ctx.sfx.tone(160, 0.16, { vol: 0.1, type: "sawtooth", slideTo: 120, delay: 0.16 });
       for (let i = 0; i < 6; i++) {
-        ctx.fx.dust.spawn(snout, new THREE.Vector3((Math.random() - 0.5) * 0.6, 0.5 + Math.random() * 0.4, (Math.random() - 0.5) * 0.6), {
-          life: 1.2,
-          size: 0.04,
-          drag: 1,
-          color: "#ece8e0",
-        });
+        ctx.fx.dust.spawn(
+          snout,
+          new THREE.Vector3((Math.random() - 0.5) * 0.6, 0.5 + Math.random() * 0.4, (Math.random() - 0.5) * 0.6),
+          {
+            life: 1.2,
+            size: 0.04,
+            drag: 1,
+            color: "#ece8e0",
+          },
+        );
       }
     },
     { radius: 0.7 },

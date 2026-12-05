@@ -96,10 +96,12 @@ function wingRoof(ctx: GameCtx) {
   // Edge strips (eaves and tips), sharing the grids' vertices.
   const at = (base: number, i: number, j: number) => base + i * (NS + 1) + j;
   for (let i = 0; i < NX; i++) {
-    for (const j of [0, NS]) idx.push(at(top, i, j), at(bot, i, j), at(top, i + 1, j), at(top, i + 1, j), at(bot, i, j), at(bot, i + 1, j));
+    for (const j of [0, NS])
+      idx.push(at(top, i, j), at(bot, i, j), at(top, i + 1, j), at(top, i + 1, j), at(bot, i, j), at(bot, i + 1, j));
   }
   for (const i of [0, NX]) {
-    for (let j = 0; j < NS; j++) idx.push(at(top, i, j), at(bot, i, j), at(top, i, j + 1), at(top, i, j + 1), at(bot, i, j), at(bot, i, j + 1));
+    for (let j = 0; j < NS; j++)
+      idx.push(at(top, i, j), at(bot, i, j), at(top, i, j + 1), at(top, i, j + 1), at(bot, i, j), at(bot, i, j + 1));
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
@@ -176,7 +178,16 @@ export function glass() {
 }
 
 /** Glass panels along a straight line from (x0, z0) to (x1, z1), from `bottom` up to just under the roof. */
-function glassStrip(out: THREE.BufferGeometry[], ctx: GameCtx, x0: number, z0: number, x1: number, z1: number, bottom = 0, bay = 2.4) {
+function glassStrip(
+  out: THREE.BufferGeometry[],
+  ctx: GameCtx,
+  x0: number,
+  z0: number,
+  x1: number,
+  z1: number,
+  bottom = 0,
+  bay = 2.4,
+) {
   const L = Math.hypot(x1 - x0, z1 - z0);
   const n = Math.max(1, Math.round(L / bay));
   const pos: number[] = [];
@@ -201,7 +212,10 @@ function glassStrip(out: THREE.BufferGeometry[], ctx: GameCtx, x0: number, z0: n
   }
   if (bottom === 0) {
     const ry = Math.atan2(z1 - z0, x1 - x0);
-    part(ctx.scene, geo.box(L, 0.12, 0.14), mat("#9fb0c0", { rough: 0.4 }), (x0 + x1) / 2, 3.1, (z0 + z1) / 2, { ry: -ry, shadow: false });
+    part(ctx.scene, geo.box(L, 0.12, 0.14), mat("#9fb0c0", { rough: 0.4 }), (x0 + x1) / 2, 3.1, (z0 + z1) / 2, {
+      ry: -ry,
+      shadow: false,
+    });
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
@@ -274,7 +288,9 @@ function walkways(ctx: GameCtx, belts: Belt[]) {
   for (const b of belts) {
     const L = b.x1 - b.x0;
     const cx = (b.x0 + b.x1) / 2;
-    part(ctx.scene, geo.box(L + 0.8, BELT_TOP - 0.01, BELT_HALF * 2 + 0.5), steel, cx, (BELT_TOP - 0.01) / 2, b.z, { shadow: false });
+    part(ctx.scene, geo.box(L + 0.8, BELT_TOP - 0.01, BELT_HALF * 2 + 0.5), steel, cx, (BELT_TOP - 0.01) / 2, b.z, {
+      shadow: false,
+    });
     const pg = new THREE.PlaneGeometry(L, BELT_HALF * 2);
     pg.rotateX(-Math.PI / 2);
     const uv = pg.attributes.uv;
@@ -286,7 +302,16 @@ function walkways(ctx: GameCtx, belts: Belt[]) {
     belt.position.set(cx, BELT_TOP + 0.003, b.z);
     belt.receiveShadow = true;
     ctx.scene.add(belt);
-    for (const end of [b.x0, b.x1]) part(ctx.scene, geo.box(0.35, 0.02, BELT_HALF * 2), comb, end + (end === b.x0 ? 0.15 : -0.15), BELT_TOP + 0.01, b.z, { shadow: false });
+    for (const end of [b.x0, b.x1])
+      part(
+        ctx.scene,
+        geo.box(0.35, 0.02, BELT_HALF * 2),
+        comb,
+        end + (end === b.x0 ? 0.15 : -0.15),
+        BELT_TOP + 0.01,
+        b.z,
+        { shadow: false },
+      );
     ctx.physics.box(cx, BELT_TOP / 2, b.z, (L + 0.8) / 2, BELT_TOP / 2, BELT_HALF + 0.25);
     // Balustrades: a glass panel with a black handrail on both sides, open at both ends.
     for (const s of [-1, 1]) {
@@ -298,7 +323,12 @@ function walkways(ctx: GameCtx, belts: Belt[]) {
     }
     // Arrows on the floor before the entry.
     const entry = b.dir > 0 ? b.x0 - 0.9 : b.x1 + 0.9;
-    part(ctx.scene, geo.cone(0.35, 0.6, 3), comb, entry, FLOOR + 0.02, b.z, { rz: -b.dir * (Math.PI / 2), sy: 1, sz: 0.06, shadow: false });
+    part(ctx.scene, geo.cone(0.35, 0.6, 3), comb, entry, FLOOR + 0.02, b.z, {
+      rz: -b.dir * (Math.PI / 2),
+      sy: 1,
+      sz: 0.06,
+      shadow: false,
+    });
   }
   ctx.updaters.push((dt) => {
     tex.offset.x -= (BELT_SPEED / PLATE) * dt;
@@ -330,12 +360,16 @@ function beltFeedback(ctx: GameCtx, belts: Belt[]) {
       ctx.sfx.tone(880, 0.12, { type: "triangle", vol: 0.05, slideTo: 1320 });
       for (let i = 0; i < 8; i++) {
         const a = (i / 8) * Math.PI * 2;
-        ctx.fx.sparkle.spawn(new THREE.Vector3(p.x, p.y + 0.1, p.z), new THREE.Vector3(Math.cos(a) * 1.2, 0.8, Math.sin(a) * 1.2), {
-          life: 0.5,
-          size: 0.06,
-          drag: 3,
-          color: "#bfe8ff",
-        });
+        ctx.fx.sparkle.spawn(
+          new THREE.Vector3(p.x, p.y + 0.1, p.z),
+          new THREE.Vector3(Math.cos(a) * 1.2, 0.8, Math.sin(a) * 1.2),
+          {
+            life: 0.5,
+            size: 0.06,
+            drag: 3,
+            color: "#bfe8ff",
+          },
+        );
       }
     }
     on = b;
@@ -385,7 +419,12 @@ function beltFeedback(ctx: GameCtx, belts: Belt[]) {
  */
 function security(ctx: GameCtx, x: number, z: number) {
   const archM = mat("#d9e1e8", { rough: 0.35 });
-  const lightM = new THREE.MeshStandardMaterial({ color: "#2a5a3a", emissive: "#5dff8a", emissiveIntensity: 0.2, roughness: 0.4 });
+  const lightM = new THREE.MeshStandardMaterial({
+    color: "#2a5a3a",
+    emissive: "#5dff8a",
+    emissiveIntensity: 0.2,
+    roughness: 0.4,
+  });
   glows(lightM, 0.6);
   for (const s of [-1, 1]) {
     part(ctx.scene, geo.rbox(0.26, 2.3, 0.6, 0.06), archM, x + s * 0.68, 1.15, z);
@@ -404,14 +443,22 @@ function security(ctx: GameCtx, x: number, z: number) {
   part(ctx.scene, geo.rbox(SW + 0.2, SH + 0.2, 0.18, 0.06), mat("#3a4350"), mx, sy + 0.2, z);
   part(ctx.scene, geo.cyl(0.35, 0.4, 0.06, 16), mat("#5d6470"), mx, 0.03, z);
   ctx.physics.cylinder(mx, sy / 2, z, sy / 2, 0.15);
-  const screenM = new THREE.MeshStandardMaterial({ color: "#0b2350", emissive: "#103a7a", emissiveIntensity: 0.35, roughness: 0.6 });
+  const screenM = new THREE.MeshStandardMaterial({
+    color: "#0b2350",
+    emissive: "#103a7a",
+    emissiveIntensity: 0.35,
+    roughness: 0.6,
+  });
   glows(screenM, 0.6);
   const screen = new THREE.Mesh(new THREE.PlaneGeometry(SW, SH), screenM);
   screen.position.set(mx, sy + 0.2, z + 0.095);
   screen.userData.dynamic = true;
   ctx.scene.add(screen);
   // Scan line sweeping the screen.
-  const scan = new THREE.Mesh(new THREE.PlaneGeometry(SW, 0.03), new THREE.MeshBasicMaterial({ color: "#5fe6ff", transparent: true, opacity: 0.5 }));
+  const scan = new THREE.Mesh(
+    new THREE.PlaneGeometry(SW, 0.03),
+    new THREE.MeshBasicMaterial({ color: "#5fe6ff", transparent: true, opacity: 0.5 }),
+  );
   scan.position.set(mx, sy + 0.2, z + 0.1);
   scan.userData.dynamic = true;
   ctx.scene.add(scan);
@@ -426,14 +473,22 @@ function security(ctx: GameCtx, x: number, z: number) {
   ctx.scene.add(sk);
   const S = 0.92; // skeleton scale (her height → screen)
   const body = group(sk, 0, 0.5 * S, 0);
-  const B = (g: THREE.Object3D, gm: THREE.BufferGeometry, px: number, py: number, o: Parameters<typeof part>[6] = {}, m: THREE.Material = bone) => {
+  const B = (
+    g: THREE.Object3D,
+    gm: THREE.BufferGeometry,
+    px: number,
+    py: number,
+    o: Parameters<typeof part>[6] = {},
+    m: THREE.Material = bone,
+  ) => {
     const mesh = part(g, gm, m, px * S, py * S, 0, { ...o, shadow: false });
     mesh.receiveShadow = false;
     return mesh;
   };
   // Spine, ribs, pelvis.
   for (let i = 0; i < 5; i++) B(body, geo.box(0.05, 0.035, 0.03), 0, 0.03 + i * 0.055);
-  for (let i = 0; i < 4; i++) B(body, geo.torus(0.1 - i * 0.012, 0.012, Math.PI), 0, 0.11 + i * 0.045, { rz: 0, sy: 0.55, rx: 0 });
+  for (let i = 0; i < 4; i++)
+    B(body, geo.torus(0.1 - i * 0.012, 0.012, Math.PI), 0, 0.11 + i * 0.045, { rz: 0, sy: 0.55, rx: 0 });
   B(body, geo.box(0.22, 0.02, 0.02), 0, 0.27);
   B(body, geo.sphere(0.075, 12, 8), 0, -0.02, { sx: 1.5, sy: 0.6, sz: 0.3 });
   // Skull with big eye holes, a nose hole and a toothy grin; two little pigtail buns.
@@ -504,12 +559,16 @@ function security(ctx: GameCtx, x: number, z: number) {
       }
       pop = 1;
       for (let i = 0; i < 12; i++) {
-        ctx.fx.sparkle.spawn(new THREE.Vector3(mx, sy + 0.2, z + 0.2), new THREE.Vector3((Math.random() - 0.5) * 3, Math.random() * 2, 1 + Math.random()), {
-          life: 0.7,
-          size: 0.06,
-          drag: 2,
-          color: "#5fe6ff",
-        });
+        ctx.fx.sparkle.spawn(
+          new THREE.Vector3(mx, sy + 0.2, z + 0.2),
+          new THREE.Vector3((Math.random() - 0.5) * 3, Math.random() * 2, 1 + Math.random()),
+          {
+            life: 0.7,
+            size: 0.06,
+            drag: 2,
+            color: "#5fe6ff",
+          },
+        );
       }
     }
     inside = now;
@@ -610,7 +669,15 @@ function carousel(ctx: GameCtx) {
   // Sign above: a big "1" with a suitcase.
   const sign = new THREE.Mesh(
     new THREE.PlaneGeometry(2.4, 0.8),
-    glows(new THREE.MeshStandardMaterial({ map: textTexture("🧳 1", { bg: "#2f3a4a", fg: "#ffd166", w: 384, h: 128 }), emissive: "#ffffff", emissiveIntensity: 0.15, roughness: 0.5 }), 0.6),
+    glows(
+      new THREE.MeshStandardMaterial({
+        map: textTexture("🧳 1", { bg: "#2f3a4a", fg: "#ffd166", w: 384, h: 128 }),
+        emissive: "#ffffff",
+        emissiveIntensity: 0.15,
+        roughness: 0.5,
+      }),
+      0.6,
+    ),
   );
   sign.position.set(C.x, 4.2, C.z - 0.01);
   ctx.scene.add(sign);
@@ -625,11 +692,21 @@ function carousel(ctx: GameCtx) {
   const rc = (C.ri + C.ro) / 2;
   const per = 2 * C.L + 2 * Math.PI * rc;
   const nSlats = Math.round(per / 0.42);
-  const slats = new THREE.InstancedMesh(geo.box(0.36, 0.05, C.ro - C.ri - 0.06), mat("#59616b", { rough: 0.4 }), nSlats);
+  const slats = new THREE.InstancedMesh(
+    geo.box(0.36, 0.05, C.ro - C.ri - 0.06),
+    mat("#59616b", { rough: 0.4 }),
+    nSlats,
+  );
   const bagGeo = geo.rbox(0.62, 0.36, 0.44, 0.08);
   const bagCols = ["#ff6b6b", "#ffd166", "#4ecdc4", "#7aa6ff", "#ff9fd2", "#a0e57c", "#c79bff", "#ff9f5a"];
   const bags: { s: number; off: number; yaw: number; sc: number }[] = [];
-  for (let i = 0; i < 14; i++) bags.push({ s: (i / 14) * per + Math.random() * 0.8, off: (Math.random() - 0.5) * 0.4, yaw: (Math.random() - 0.5) * 0.6, sc: 0.8 + Math.random() * 0.5 });
+  for (let i = 0; i < 14; i++)
+    bags.push({
+      s: (i / 14) * per + Math.random() * 0.8,
+      off: (Math.random() - 0.5) * 0.4,
+      yaw: (Math.random() - 0.5) * 0.6,
+      sc: 0.8 + Math.random() * 0.5,
+    });
   const bagMesh = new THREE.InstancedMesh(bagGeo, mat("#ffffff", { rough: 0.45 }), bags.length);
   bags.forEach((_, i) => bagMesh.setColorAt(i, new THREE.Color(bagCols[i % bagCols.length])));
   for (const m of [slats, bagMesh]) {
@@ -718,7 +795,14 @@ function departureBoard(ctx: GameCtx, x: number, z: number, facing: 1 | -1) {
   const yc = 3.2;
   const frame = mat("#3a4350", { rough: 0.5 });
   for (const s of [-1, 1]) {
-    part(ctx.scene, geo.rbox(0.36, yc + H / 2, 0.36, 0.06), mat("#c3ccd5", { rough: 0.3 }), x + s * (W / 2 + 0.1), (yc + H / 2) / 2, z);
+    part(
+      ctx.scene,
+      geo.rbox(0.36, yc + H / 2, 0.36, 0.06),
+      mat("#c3ccd5", { rough: 0.3 }),
+      x + s * (W / 2 + 0.1),
+      (yc + H / 2) / 2,
+      z,
+    );
     ctx.physics.box(x + s * (W / 2 + 0.1), (yc + H / 2) / 2, z, 0.2, (yc + H / 2) / 2, 0.2);
   }
   part(ctx.scene, geo.rbox(W + 0.3, H + 0.3, 0.4, 0.08), frame, x, yc, z);
@@ -728,7 +812,16 @@ function departureBoard(ctx: GameCtx, x: number, z: number, facing: 1 | -1) {
     t.needsUpdate = true;
     t.repeat.set(1, 1 / (N + 1));
     t.offset.y = 1 - (idx + 1) / (N + 1);
-    return glows(new THREE.MeshStandardMaterial({ map: t, emissive: "#ffffff", emissiveMap: t, emissiveIntensity: 0.35, roughness: 0.5 }), 0.9);
+    return glows(
+      new THREE.MeshStandardMaterial({
+        map: t,
+        emissive: "#ffffff",
+        emissiveMap: t,
+        emissiveIntensity: 0.35,
+        roughness: 0.5,
+      }),
+      0.9,
+    );
   };
   const face = group(ctx.scene, x, yc, z + facing * 0.205);
   face.rotation.y = facing > 0 ? 0 : Math.PI;
@@ -793,19 +886,41 @@ function counter(ctx: GameCtx, at: THREE.Vector3, icon: string, gift: GiftInfo, 
         ctx.hud.toast(t("ui.thanks"));
       }
       for (let i = 0; i < 10; i++) {
-        ctx.fx.sparkle.spawn(fxAt, new THREE.Vector3((Math.random() - 0.5) * 2, 1 + Math.random() * 1.5, (Math.random() - 0.5) * 2), {
-          life: 0.8,
-          size: 0.08,
-          drag: 2,
-          color: gift.box,
-        });
+        ctx.fx.sparkle.spawn(
+          fxAt,
+          new THREE.Vector3((Math.random() - 0.5) * 2, 1 + Math.random() * 1.5, (Math.random() - 0.5) * 2),
+          {
+            life: 0.8,
+            size: 0.08,
+            drag: 2,
+            color: gift.box,
+          },
+        );
       }
     },
   });
 }
 
-function signPlane(ctx: GameCtx, text: string, x: number, y: number, z: number, w: number, h: number, bg: string, fg: string, ry = 0) {
-  const m = glows(new THREE.MeshStandardMaterial({ map: textTexture(text, { bg, fg, w: 512, h: Math.round((512 * h) / w) }), emissive: "#ffffff", roughness: 0.5 }), 0.7);
+function signPlane(
+  ctx: GameCtx,
+  text: string,
+  x: number,
+  y: number,
+  z: number,
+  w: number,
+  h: number,
+  bg: string,
+  fg: string,
+  ry = 0,
+) {
+  const m = glows(
+    new THREE.MeshStandardMaterial({
+      map: textTexture(text, { bg, fg, w: 512, h: Math.round((512 * h) / w) }),
+      emissive: "#ffffff",
+      roughness: 0.5,
+    }),
+    0.7,
+  );
   m.emissiveMap = m.map;
   m.emissiveIntensity = 0.25;
   const p = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m);
@@ -837,14 +952,23 @@ function souvenirShop(ctx: GameCtx, x: number, z: number, gift: GiftInfo) {
     part(ctx.scene, geo.box(W - 0.6, 0.06, 0.6), shelfM, x, y, bz - 0.4, { shadow: false });
     for (let i = 0; i < 12; i++) {
       const bx = x - W / 2 + 0.6 + i * ((W - 1.2) / 11);
-      ctx.inst.add("giftBox", m4(bx, y + 0.2, bz - 0.4, (i * 0.37) % 0.4, 0.9 + ((i + k) % 3) * 0.15), BOX_COLS[(i + k * 3) % BOX_COLS.length]);
+      ctx.inst.add(
+        "giftBox",
+        m4(bx, y + 0.2, bz - 0.4, (i * 0.37) % 0.4, 0.9 + ((i + k) % 3) * 0.15),
+        BOX_COLS[(i + k * 3) % BOX_COLS.length],
+      );
     }
   }
   for (const s of [-1, 1]) {
     for (let k = 0; k < 3; k++) {
       const y = 0.45 + k * 0.62;
       part(ctx.scene, geo.box(0.5, 0.06, D - 1.2), shelfM, x + s * (W / 2 - 0.4), y, z + 0.2, { shadow: false });
-      for (let i = 0; i < 4; i++) ctx.inst.add("giftBox", m4(x + s * (W / 2 - 0.4), y + 0.2, z - 0.9 + i * 0.75, 0, 1), BOX_COLS[(i + k + (s > 0 ? 2 : 5)) % BOX_COLS.length]);
+      for (let i = 0; i < 4; i++)
+        ctx.inst.add(
+          "giftBox",
+          m4(x + s * (W / 2 - 0.4), y + 0.2, z - 0.9 + i * 0.75, 0, 1),
+          BOX_COLS[(i + k + (s > 0 ? 2 : 5)) % BOX_COLS.length],
+        );
     }
   }
   // Counter with a register and a pile of octopus-cracker boxes.
@@ -866,7 +990,16 @@ function cafe(ctx: GameCtx, x: number, z: number, gift: GiftInfo) {
   // Pastry case with melon bread.
   const caseM = glows(mat("#e8f6ff", { rough: 0.15, emissive: "#fff6e0", emissiveIntensity: 0.25 }), 1);
   part(ctx.scene, geo.box(0.7, 0.4, 1.4), caseM, x, 1.3, z - 0.8, { shadow: false });
-  for (let i = 0; i < 4; i++) part(ctx.scene, geo.sphere(0.12, 12, 8), mat("#c8e07a"), x - 0.15 + (i % 2) * 0.3, 1.2, z - 1.2 + Math.floor(i / 2) * 0.5 + (i % 2) * 0.15, { sy: 0.6 });
+  for (let i = 0; i < 4; i++)
+    part(
+      ctx.scene,
+      geo.sphere(0.12, 12, 8),
+      mat("#c8e07a"),
+      x - 0.15 + (i % 2) * 0.3,
+      1.2,
+      z - 1.2 + Math.floor(i / 2) * 0.5 + (i % 2) * 0.15,
+      { sy: 0.6 },
+    );
   // Coffee machine and menu board on the wall behind.
   part(ctx.scene, geo.rbox(0.5, 0.55, 0.45, 0.06), mat("#c3ccd5", { rough: 0.25 }), x - 0.05, 1.37, z + 0.9);
   const wallX = -HX + 0.3;
@@ -886,7 +1019,8 @@ function cafe(ctx: GameCtx, x: number, z: number, gift: GiftInfo) {
       const rot = s > 0 ? -Math.PI / 2 : Math.PI / 2;
       part(ctx.scene, geo.rbox(0.42, 0.06, 0.42, 0.03), mat("#ff8a5c"), cx, 0.45, tz);
       part(ctx.scene, geo.rbox(0.06, 0.45, 0.42, 0.03), mat("#ff8a5c"), cx + s * 0.2, 0.7, tz);
-      for (const lx of [-0.15, 0.15]) part(ctx.scene, geo.box(0.04, 0.44, 0.04), mat("#5d6470"), cx + lx, 0.22, tz + lx);
+      for (const lx of [-0.15, 0.15])
+        part(ctx.scene, geo.box(0.04, 0.44, 0.04), mat("#5d6470"), cx + lx, 0.22, tz + lx);
       ctx.physics.box(cx, 0.24, tz, 0.21, 0.24, 0.21);
       const seat = new THREE.Vector3(cx, 0.47, tz);
       ctx.interactables.push({
@@ -907,10 +1041,14 @@ function cafe(ctx: GameCtx, x: number, z: number, gift: GiftInfo) {
 function toyStand(ctx: GameCtx, x: number, z: number, gift: GiftInfo) {
   const g = group(ctx.scene, x, 0, z);
   part(g, geo.rbox(1.8, 0.9, 0.8, 0.08), mat("#7ec8ff"), 0, 0.55, 0);
-  for (const s of [-1, 1]) part(g, geo.cyl(0.14, 0.14, 0.06, 12), mat("#3a4048"), s * 0.6, 0.14, 0.42, { rx: Math.PI / 2 });
+  for (const s of [-1, 1])
+    part(g, geo.cyl(0.14, 0.14, 0.06, 12), mat("#3a4048"), s * 0.6, 0.14, 0.42, { rx: Math.PI / 2 });
   for (const s of [-0.8, 0.8]) part(g, geo.cyl(0.03, 0.03, 1.3, 6), mat("#c3ccd5"), s, 1.6, 0);
   const n = 8;
-  for (let i = 0; i < n; i++) part(g, geo.box(2.0 / n, 0.06, 1.1), mat(i % 2 ? "#ffffff" : "#ff8a5c"), -1 + (i + 0.5) * (2 / n), 2.25, 0, { rx: 0.1 });
+  for (let i = 0; i < n; i++)
+    part(g, geo.box(2.0 / n, 0.06, 1.1), mat(i % 2 ? "#ffffff" : "#ff8a5c"), -1 + (i + 0.5) * (2 / n), 2.25, 0, {
+      rx: 0.1,
+    });
   // Little toy planes on top.
   ["#ff6f91", "#2f7de1", "#ffb020"].forEach((c, i) => {
     const toy = airliner(g, { fin: c, stripe: c, engine: "#c3ccd5" }, false);
@@ -929,7 +1067,14 @@ function passportControl(ctx: GameCtx, z: number) {
     part(ctx.scene, geo.rbox(1.3, 1.15, 1.6, 0.08), body, x, 0.58, z);
     part(ctx.scene, geo.box(1.3, 0.7, 0.05), mat("#cdeaf2", { rough: 0.15 }), x, 1.5, z + 0.78, { shadow: false });
     part(ctx.scene, geo.rbox(1.45, 0.12, 1.75, 0.04), mat("#3a4350"), x, 1.9, z);
-    part(ctx.scene, geo.rbox(0.9, 0.3, 0.08, 0.03), glows(mat("#9be3b4", { emissive: "#9be3b4", emissiveIntensity: 0.6 }), 1.5), x, 2.2, z + 0.4);
+    part(
+      ctx.scene,
+      geo.rbox(0.9, 0.3, 0.08, 0.03),
+      glows(mat("#9be3b4", { emissive: "#9be3b4", emissiveIntensity: 0.6 }), 1.5),
+      x,
+      2.2,
+      z + 0.4,
+    );
     ctx.physics.box(x, 0.95, z, 0.65, 0.95, 0.8);
   }
   stampPodium(
@@ -975,7 +1120,8 @@ function hangingSign(ctx: GameCtx, text: string, x: number, z: number, y = 4.6) 
   signPlane(ctx, text, x, y, z - 0.05, 2.8, 0.6, "#2f3a4a", "#ffd166", Math.PI);
   signPlane(ctx, text, x, y, z + 0.05, 2.8, 0.6, "#2f3a4a", "#ffd166");
   const top = roofUnder(x, z) ?? y + 2;
-  for (const s of [-1, 1]) part(ctx.scene, geo.box(0.03, top - y, 0.03), mat("#8e9cab"), x + s * 1.2, (top + y) / 2, z, { shadow: false });
+  for (const s of [-1, 1])
+    part(ctx.scene, geo.box(0.03, top - y, 0.03), mat("#8e9cab"), x + s * 1.2, (top + y) / 2, z, { shadow: false });
 }
 
 /** The departure board stands against the landside glass, facing into the hall. */
@@ -997,14 +1143,29 @@ export function terminal(ctx: GameCtx, gifts: TerminalGifts): Belt[] {
   ctx.inst.define("giftBox", geo.rbox(0.28, 0.32, 0.26, 0.04), mat("#ffffff", { rough: 0.5 }), false);
   ctx.inst.define("seat", geo.rbox(0.52, 0.09, 0.5, 0.03), mat("#3f7fd6", { rough: 0.6 }));
   ctx.inst.define("seatBack", geo.rbox(0.52, 0.5, 0.08, 0.03), mat("#3f7fd6", { rough: 0.6 }));
-  ctx.inst.define("pendant", geo.sphere(0.32, 14, 10), glows(mat("#fffaf0", { emissive: "#fff2d0", emissiveIntensity: 0.5 }), 2.4), false);
+  ctx.inst.define(
+    "pendant",
+    geo.sphere(0.32, 14, 10),
+    glows(mat("#fffaf0", { emissive: "#fff2d0", emissiveIntensity: 0.5 }), 2.4),
+    false,
+  );
   ctx.inst.define("cord", geo.box(0.03, 1, 0.03), mat("#8e9cab"), false);
 
   wingRoof(ctx);
 
   // Floor: pale stone with a soft blue walkway down the middle.
-  part(ctx.scene, geo.box(HX * 2, FLOOR, HZ1 - HZ0), glows(mat("#eef0ec", { rough: 0.6, ...warm }), 0.35), 0, FLOOR / 2, (HZ0 + HZ1) / 2, { shadow: false });
-  part(ctx.scene, geo.box(HX * 2 - 2, 0.01, 1.8), mat("#cfe3f0", { rough: 0.6 }), 0, FLOOR + 0.005, 2.6, { shadow: false });
+  part(
+    ctx.scene,
+    geo.box(HX * 2, FLOOR, HZ1 - HZ0),
+    glows(mat("#eef0ec", { rough: 0.6, ...warm }), 0.35),
+    0,
+    FLOOR / 2,
+    (HZ0 + HZ1) / 2,
+    { shadow: false },
+  );
+  part(ctx.scene, geo.box(HX * 2 - 2, 0.01, 1.8), mat("#cfe3f0", { rough: 0.6 }), 0, FLOOR + 0.005, 2.6, {
+    shadow: false,
+  });
   ctx.physics.box(0, FLOOR / 2, (HZ0 + HZ1) / 2, HX, FLOOR / 2, (HZ1 - HZ0) / 2);
 
   // Glass walls with doors: one to the apron, two to the curb.

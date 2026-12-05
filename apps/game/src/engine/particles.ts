@@ -30,7 +30,16 @@ export class Particles {
     this.mesh.frustumCulled = false;
     this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     for (let i = 0; i < max; i++) {
-      this.pool.push({ pos: new THREE.Vector3(), vel: new THREE.Vector3(), life: 0, max: 1, size: 0, grav: 0, drag: 0, spin: 0 });
+      this.pool.push({
+        pos: new THREE.Vector3(),
+        vel: new THREE.Vector3(),
+        life: 0,
+        max: 1,
+        size: 0,
+        grav: 0,
+        drag: 0,
+        spin: 0,
+      });
       dummy.scale.setScalar(0);
       dummy.updateMatrix();
       this.mesh.setMatrixAt(i, dummy.matrix);
@@ -85,7 +94,13 @@ export function heartGeometry() {
   s.bezierCurveTo(-0.4, 0.5, -0.05, 0.5, 0, 0.25);
   s.bezierCurveTo(0.05, 0.5, 0.4, 0.5, 0.5, 0.2);
   s.bezierCurveTo(0.6, -0.1, 0.15, -0.3, 0, -0.5);
-  const g = new THREE.ExtrudeGeometry(s, { depth: 0.15, bevelEnabled: true, bevelSize: 0.05, bevelThickness: 0.05, bevelSegments: 2 });
+  const g = new THREE.ExtrudeGeometry(s, {
+    depth: 0.15,
+    bevelEnabled: true,
+    bevelSize: 0.05,
+    bevelThickness: 0.05,
+    bevelSegments: 2,
+  });
   g.center();
   return g;
 }

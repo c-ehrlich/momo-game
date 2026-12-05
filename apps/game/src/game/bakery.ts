@@ -24,13 +24,23 @@ export function bakery(ctx: GameCtx, x: number, z: number) {
     part(g, geo.box(0.7, 0.03, 0.34), mat("#9aa1a9", { rough: 0.4 }), tx, 1.02, cz);
     for (let k = 0; k < 3; k++) {
       const bx = tx - 0.22 + k * 0.22;
-      if (i === 1) part(g, geo.torus(0.06, 0.035, Math.PI * 1.25), crust, bx, 1.07, cz, { rx: Math.PI / 2, rz: k * 0.4, shadow: false });
+      if (i === 1)
+        part(g, geo.torus(0.06, 0.035, Math.PI * 1.25), crust, bx, 1.07, cz, {
+          rx: Math.PI / 2,
+          rz: k * 0.4,
+          shadow: false,
+        });
       else part(g, geo.sphere(0.08, 12, 8), i === 0 ? crust : dark, bx, 1.07, cz, { sy: 0.7, sx: 1.2, shadow: false });
     }
   }
   // The baker stands on a step behind the counter, so their face shows above it.
   part(g, geo.box(1.0, 0.32, 0.5), mat("#9a6a44"), 0, 0.16, 0.33);
-  const baker = shopkeeper(ctx, x, 0.32, z + 0.33, 0, { hat: "chef", shirt: "#ffffff", apron: "#f3d9b8", hair: "#4b3328" });
+  const baker = shopkeeper(ctx, x, 0.32, z + 0.33, 0, {
+    hat: "chef",
+    shirt: "#ffffff",
+    apron: "#f3d9b8",
+    hair: "#4b3328",
+  });
   // Beside the baker's head, under the awning.
   pictureBubble(ctx, x + 0.85, 1.6, z + 0.95, ["🥐"]);
 

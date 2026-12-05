@@ -71,7 +71,8 @@ export class Cutaway {
     const y = p.y + 0.15;
     for (const w of this.walls) {
       if (w.dirty) this.adopt(w);
-      const blocks = hides(cam, p.x, y, p.z, w) || hides(cam, p.x + sx, y, p.z + sz, w) || hides(cam, p.x - sx, y, p.z - sz, w);
+      const blocks =
+        hides(cam, p.x, y, p.z, w) || hides(cam, p.x + sx, y, p.z + sz, w) || hides(cam, p.x - sx, y, p.z - sz, w);
       w.clear = blocks ? 0 : w.clear + dt;
       const want = w.clear < LINGER ? 0 : 1;
       if (w.show === want) continue;

@@ -12,7 +12,12 @@ import { t } from "../../../i18n";
  * `g` (except inside the `keep` groups, which animate on their own) into one mesh in `g`'s space,
  * with the parts' colors as vertex colors.
  */
-export function flatten(g: THREE.Object3D, material: THREE.Material, cast: boolean, keep: Set<THREE.Object3D> = new Set()) {
+export function flatten(
+  g: THREE.Object3D,
+  material: THREE.Material,
+  cast: boolean,
+  keep: Set<THREE.Object3D> = new Set(),
+) {
   g.updateMatrixWorld(true);
   const inv = g.matrixWorld.clone().invert();
   const geoms: THREE.BufferGeometry[] = [];
@@ -22,7 +27,8 @@ export function flatten(g: THREE.Object3D, material: THREE.Material, cast: boole
       const mesh = c as THREE.Mesh;
       if (mesh.isMesh) {
         let gg = mesh.geometry.clone();
-        for (const name of Object.keys(gg.attributes)) if (name !== "position" && name !== "normal") gg.deleteAttribute(name);
+        for (const name of Object.keys(gg.attributes))
+          if (name !== "position" && name !== "normal") gg.deleteAttribute(name);
         if (gg.index) gg = gg.toNonIndexed();
         gg.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, mesh.matrixWorld));
         const col = (mesh.material as THREE.MeshStandardMaterial).color;
@@ -93,7 +99,8 @@ export class Dachshund {
     part(this.body, geo.capsule(0.075, 0.36), fur, 0, 0, 0, { rx: Math.PI / 2 });
     // The sweater: a fatter knit tube around the middle with two stripes.
     part(this.body, geo.capsule(0.088, 0.2), knit, 0, 0.005, 0.0, { rx: Math.PI / 2 });
-    for (const zz of [-0.06, 0.06]) part(this.body, geo.cyl(0.091, 0.091, 0.03, 12), stripe, 0, 0.005, zz, { rx: Math.PI / 2, shadow: false });
+    for (const zz of [-0.06, 0.06])
+      part(this.body, geo.cyl(0.091, 0.091, 0.03, 12), stripe, 0, 0.005, zz, { rx: Math.PI / 2, shadow: false });
     // (Small parts below skip the shadow pass: they're too small to see in it.)
     for (const [x, z] of [
       [0.045, 0.16],
@@ -110,9 +117,16 @@ export class Dachshund {
     part(this.head, geo.capsule(0.042, 0.09), fur, 0, -0.02, 0.09, { rx: Math.PI / 2, shadow: false });
     part(this.head, geo.sphere(0.024, 8, 6), mat("#1e1a1a", { rough: 0.3 }), 0, -0.015, 0.17, { shadow: false });
     for (const s of [1, -1]) {
-      part(this.head, geo.sphere(0.014, 6, 4), mat("#1e1a1a", { rough: 0.3 }), s * 0.035, 0.025, 0.06, { shadow: false });
+      part(this.head, geo.sphere(0.014, 6, 4), mat("#1e1a1a", { rough: 0.3 }), s * 0.035, 0.025, 0.06, {
+        shadow: false,
+      });
       const ear = group(this.head, s * 0.06, 0.03, -0.01);
-      part(ear, geo.sphere(0.045, 8, 6), mat(COATS[(idx + 1) % COATS.length], { rough: 0.9 }), 0, -0.05, 0, { sx: 0.35, sy: 1.2, sz: 0.8, shadow: false });
+      part(ear, geo.sphere(0.045, 8, 6), mat(COATS[(idx + 1) % COATS.length], { rough: 0.9 }), 0, -0.05, 0, {
+        sx: 0.35,
+        sy: 1.2,
+        sz: 0.8,
+        shadow: false,
+      });
       this.ears.push(ear);
     }
     this.tail = group(this.body, 0, 0.03, -0.25);
@@ -281,14 +295,18 @@ export class Dachshund {
     this.root.position.copy(this.pos);
     this.root.rotation.y = this.yaw;
     this.body.position.y = 0.17 + (moving ? Math.abs(Math.sin(this.phase)) * 0.02 : 0);
-    this.legs.forEach((leg, i) => (leg.rotation.x = moving ? Math.sin(this.phase + (i === 0 || i === 3 ? 0 : Math.PI)) * 0.8 : 0));
-    const happy = this.state === "petted" || this.state === "follow" || this.state === "hello" || this.state === "chase";
+    this.legs.forEach(
+      (leg, i) => (leg.rotation.x = moving ? Math.sin(this.phase + (i === 0 || i === 3 ? 0 : Math.PI)) * 0.8 : 0),
+    );
+    const happy =
+      this.state === "petted" || this.state === "follow" || this.state === "hello" || this.state === "chase";
     this.wag = damp(this.wag, happy ? 1 : 0.3, 4, dt);
     this.tail.rotation.y = Math.sin(t * (happy ? 18 : 6)) * 0.7 * this.wag;
     this.body.rotation.z = this.state === "petted" ? Math.sin(t * 14) * 0.08 : 0;
     const sniff = this.state === "sniff" ? Math.max(0, Math.sin(t * 2.3)) * 0.5 : 0;
     this.head.rotation.x = sniff + (this.state === "petted" ? -0.3 : 0);
-    for (const [i, e] of this.ears.entries()) e.rotation.z = (i ? -1 : 1) * (moving ? 0.25 + Math.sin(this.phase) * 0.25 : 0.1);
+    for (const [i, e] of this.ears.entries())
+      e.rotation.z = (i ? -1 : 1) * (moving ? 0.25 + Math.sin(this.phase) * 0.25 : 0.1);
   }
 
   private toSniff(time = rand(1.5, 4)) {
@@ -299,7 +317,14 @@ export class Dachshund {
 
 /** Swans gliding on the pond. They drift away from her if she wades close, with a honk. */
 export class Swans {
-  private birds: { root: THREE.Group; neck: THREE.Group; pos: THREE.Vector3; vel: THREE.Vector3; yaw: number; t: number }[] = [];
+  private birds: {
+    root: THREE.Group;
+    neck: THREE.Group;
+    pos: THREE.Vector3;
+    vel: THREE.Vector3;
+    yaw: number;
+    t: number;
+  }[] = [];
   private honkT = 0;
 
   constructor(
@@ -315,7 +340,14 @@ export class Swans {
       const root = group(ctx.scene);
       part(root, geo.sphere(0.24, 16, 10), white, 0, 0.1, 0, { sx: 0.85, sy: 0.6, sz: 1.3 });
       // Folded wings raised a little at the back, and a tail tip.
-      for (const s of [1, -1]) part(root, geo.sphere(0.18, 12, 8), white, s * 0.12, 0.2, -0.06, { sx: 0.45, sy: 0.55, sz: 1.2, rx: 0.3, shadow: false });
+      for (const s of [1, -1])
+        part(root, geo.sphere(0.18, 12, 8), white, s * 0.12, 0.2, -0.06, {
+          sx: 0.45,
+          sy: 0.55,
+          sz: 1.2,
+          rx: 0.3,
+          shadow: false,
+        });
       part(root, geo.cone(0.09, 0.2, 8), white, 0, 0.17, -0.34, { rx: -2.0, shadow: false });
       // S-shaped neck from three segments.
       const neck = group(root, 0, 0.18, 0.22);
@@ -353,10 +385,19 @@ export class Swans {
         const d = Math.hypot(dx, dz) + 0.01;
         b.vel.set((dx / d) * 0.9, 0, (dz / d) * 0.9);
         for (let i = 0; i < 10; i++) {
-          this.ctx.fx.sparkle.spawn(at.clone(), new THREE.Vector3(rand(-1, 1), rand(1, 2), rand(-1, 1)), { life: 0.6, size: 0.04, grav: 7, color: "#bfe8ff" });
+          this.ctx.fx.sparkle.spawn(at.clone(), new THREE.Vector3(rand(-1, 1), rand(1, 2), rand(-1, 1)), {
+            life: 0.6,
+            size: 0.04,
+            grav: 7,
+            color: "#bfe8ff",
+          });
         }
       };
-      return { pos: () => at.set(b.pos.x, this.pond.y + 0.25, b.pos.z), radius: 0.4, onHit: { snowball: startle, squirtGun: startle } };
+      return {
+        pos: () => at.set(b.pos.x, this.pond.y + 0.25, b.pos.z),
+        radius: 0.4,
+        onHit: { snowball: startle, squirtGun: startle },
+      };
     });
   }
 

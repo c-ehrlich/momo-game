@@ -44,7 +44,8 @@ export class Pickup {
     const rib = mat(info.ribbon, { rough: 0.4 });
     part(box, geo.rbox(0.07, 0.33, 0.37, 0.02), rib);
     part(box, geo.rbox(0.37, 0.33, 0.07, 0.02), rib);
-    for (const s of [1, -1]) part(box, geo.sphere(0.07, 10, 8), rib, s * 0.06, 0.26, 0, { sx: 1.2, sy: 0.7, sz: 0.5, rz: s * 0.5 });
+    for (const s of [1, -1])
+      part(box, geo.sphere(0.07, 10, 8), rib, s * 0.06, 0.26, 0, { sx: 1.2, sy: 0.7, sz: 0.5, rz: s * 0.5 });
     // Soft glow disc on the ground so it's easy to spot.
     const glow = new THREE.Mesh(
       new THREE.CircleGeometry(0.5, 24),
@@ -84,7 +85,11 @@ export class Pickup {
       this.sparkleT = 0.25;
       const a = Math.random() * Math.PI * 2;
       this.ctx.fx.sparkle.spawn(
-        new THREE.Vector3(this.base.x + Math.cos(a) * 0.35, this.base.y + 0.4 + Math.random() * 0.4, this.base.z + Math.sin(a) * 0.35),
+        new THREE.Vector3(
+          this.base.x + Math.cos(a) * 0.35,
+          this.base.y + 0.4 + Math.random() * 0.4,
+          this.base.z + Math.sin(a) * 0.35,
+        ),
         new THREE.Vector3(0, 0.6, 0),
         { life: 0.8, size: 0.06, color: "#fff2a0" },
       );

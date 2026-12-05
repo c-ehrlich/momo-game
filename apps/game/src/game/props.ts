@@ -24,7 +24,13 @@ function gableRoof(w: number, d: number, h: number) {
     s.lineTo(w / 2, 0);
     s.lineTo(0, h);
     s.closePath();
-    g = new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: true, bevelSize: 0.08, bevelThickness: 0.08, bevelSegments: 2 });
+    g = new THREE.ExtrudeGeometry(s, {
+      depth: d,
+      bevelEnabled: true,
+      bevelSize: 0.08,
+      bevelThickness: 0.08,
+      bevelSegments: 2,
+    });
     g.translate(0, 0, -d / 2);
     roofCache.set(key, g);
   }
@@ -32,7 +38,12 @@ function gableRoof(w: number, d: number, h: number) {
 }
 
 /** Small corner shop with a flat, climbable roof. */
-export function shop(ctx: GameCtx, x: number, z: number, o: { w: number; d: number; h: number; wall: string; stripe: [string, string]; sign: string }) {
+export function shop(
+  ctx: GameCtx,
+  x: number,
+  z: number,
+  o: { w: number; d: number; h: number; wall: string; stripe: [string, string]; sign: string },
+) {
   const { w, d, h } = o;
   const g = group(ctx.scene, x, 0, z);
   part(g, geo.rbox(w, h, d, 0.12), mat(o.wall), 0, h / 2, 0);
@@ -47,12 +58,21 @@ export function shop(ctx: GameCtx, x: number, z: number, o: { w: number; d: numb
   ctx.physics.box(x + w / 2 - 1.0, h + 0.35, z - d / 2 + 0.8, 0.5, 0.35, 0.35);
 
   const fz = d / 2 + 0.03;
-  part(g, geo.rbox(w * 0.82, 1.9, 0.1, 0.05), glows(mat("#cdeaf2", { rough: 0.2, emissive: "#e8f8ff", emissiveIntensity: 0.35 }), 1.2), 0, 1.05, fz);
+  part(
+    g,
+    geo.rbox(w * 0.82, 1.9, 0.1, 0.05),
+    glows(mat("#cdeaf2", { rough: 0.2, emissive: "#e8f8ff", emissiveIntensity: 0.35 }), 1.2),
+    0,
+    1.05,
+    fz,
+  );
   part(g, geo.rbox(0.06, 1.9, 0.14, 0.02), mat("#9aa6ad"), 0, 1.05, fz);
   // Shelves visible through the glass.
   for (let i = 0; i < 3; i++) {
     const sx = -w * 0.28 + i * w * 0.28;
-    part(g, geo.rbox(1.2, 0.9, 0.3, 0.04), mat(["#ffd166", "#8fd3c9", "#ff9fae"][i]), sx, 0.6, fz - 0.4, { shadow: false });
+    part(g, geo.rbox(1.2, 0.9, 0.3, 0.04), mat(["#ffd166", "#8fd3c9", "#ff9fae"][i]), sx, 0.6, fz - 0.4, {
+      shadow: false,
+    });
   }
   // Striped awning.
   const aw = group(g, 0, 2.35, fz + 0.45);
@@ -70,7 +90,16 @@ export function shop(ctx: GameCtx, x: number, z: number, o: { w: number; d: numb
   for (const px of [-sw * 0.35, sw * 0.35]) part(g, geo.box(0.08, 0.5, 0.08), mat("#9aa6ad"), px, h + 0.25, sz);
   part(g, geo.rbox(sw + 0.1, sh, 0.14, 0.06), mat(o.stripe[0]), 0, sy, sz);
   const signTex = textTexture(o.sign, { bg: o.stripe[1], fg: o.stripe[0] });
-  const signMat = glows(new THREE.MeshStandardMaterial({ map: signTex, emissiveMap: signTex, emissive: "#ffffff", emissiveIntensity: 0.15, roughness: 0.6 }), 2);
+  const signMat = glows(
+    new THREE.MeshStandardMaterial({
+      map: signTex,
+      emissiveMap: signTex,
+      emissive: "#ffffff",
+      emissiveIntensity: 0.15,
+      roughness: 0.6,
+    }),
+    2,
+  );
   const plane = new THREE.Mesh(new THREE.PlaneGeometry(sw - 0.1, sh - 0.16), signMat);
   plane.position.set(0, sy, sz + 0.075);
   g.add(plane);
@@ -113,7 +142,14 @@ export function bench(ctx: GameCtx, x: number, z: number, rot: number, y = 0) {
 export function lamp(ctx: GameCtx, x: number, z: number) {
   const g = group(ctx.scene, x, 0, z);
   part(g, geo.cyl(0.05, 0.07, 3.2, 10), mat("#5d6470"), 0, 1.6, 0);
-  part(g, geo.sphere(0.2, 14, 10), glows(mat("#fff1c9", { emissive: "#ffe2a0", emissiveIntensity: 0.6 }), 3.5), 0, 3.3, 0);
+  part(
+    g,
+    geo.sphere(0.2, 14, 10),
+    glows(mat("#fff1c9", { emissive: "#ffe2a0", emissiveIntensity: 0.6 }), 3.5),
+    0,
+    3.3,
+    0,
+  );
   ctx.physics.cylinder(x, 1.6, z, 1.6, 0.08);
 }
 
@@ -208,12 +244,27 @@ const DRINKS = ["#ff6b6b", "#ffd166", "#4ecdc4", "#a0e57c", "#7aa6ff", "#ff9fd2"
 export function vendingMachine(ctx: GameCtx, x: number, z: number, rot: number, color: string) {
   const g = group(ctx.scene, x, 0, z, rot);
   part(g, geo.rbox(0.95, 1.85, 0.75, 0.08), mat(color, { rough: 0.45 }), 0, 0.93, 0);
-  part(g, geo.rbox(0.8, 0.8, 0.06, 0.04), glows(mat("#f4fbff", { emissive: "#eaf6ff", emissiveIntensity: 0.6 }), 1.4), 0, 1.35, 0.37);
+  part(
+    g,
+    geo.rbox(0.8, 0.8, 0.06, 0.04),
+    glows(mat("#f4fbff", { emissive: "#eaf6ff", emissiveIntensity: 0.6 }), 1.4),
+    0,
+    1.35,
+    0.37,
+  );
   for (let r = 0; r < 3; r++) {
     for (let c = 0; c < 5; c++) {
-      part(g, geo.rbox(0.1, 0.18, 0.06, 0.03), mat(DRINKS[(r * 5 + c) % DRINKS.length], { rough: 0.4 }), -0.28 + c * 0.14, 1.1 + r * 0.24, 0.41, {
-        shadow: false,
-      });
+      part(
+        g,
+        geo.rbox(0.1, 0.18, 0.06, 0.03),
+        mat(DRINKS[(r * 5 + c) % DRINKS.length], { rough: 0.4 }),
+        -0.28 + c * 0.14,
+        1.1 + r * 0.24,
+        0.41,
+        {
+          shadow: false,
+        },
+      );
     }
   }
   part(g, geo.rbox(0.62, 0.2, 0.06, 0.03), mat("#2c2c34"), 0, 0.35, 0.37);
@@ -237,7 +288,10 @@ export function vendingMachine(ctx: GameCtx, x: number, z: number, rot: number, 
         const old = cans.shift()!;
         ctx.physics.world.removeRigidBody(old.body);
         old.mesh.removeFromParent();
-        ctx.dynamics.splice(ctx.dynamics.findIndex((d) => d.body === old.body), 1);
+        ctx.dynamics.splice(
+          ctx.dynamics.findIndex((d) => d.body === old.body),
+          1,
+        );
       }
       const color = DRINKS[Math.floor(Math.random() * DRINKS.length)];
       const mesh = new THREE.Group();
@@ -250,7 +304,10 @@ export function vendingMachine(ctx: GameCtx, x: number, z: number, rot: number, 
           .setLinvel(front.x * 2.2, 1.6, front.z * 2.2)
           .setAngvel({ x: Math.random() * 4, y: 0, z: 6 }),
       );
-      ctx.physics.world.createCollider(RAPIER.ColliderDesc.cylinder(0.07, 0.05).setDensity(0.5).setRestitution(0.4).setFriction(0.6), body);
+      ctx.physics.world.createCollider(
+        RAPIER.ColliderDesc.cylinder(0.07, 0.05).setDensity(0.5).setRestitution(0.4).setFriction(0.6),
+        body,
+      );
       const entry = { body, mesh };
       cans.push(entry);
       ctx.dynamics.push(entry);
@@ -276,13 +333,27 @@ export function ball(ctx: GameCtx, x: number, z: number, r: number, colors: stri
   mesh.userData.dynamic = true;
   ctx.scene.add(mesh);
   const body = ctx.physics.world.createRigidBody(
-    RAPIER.RigidBodyDesc.dynamic().setTranslation(x, r + 0.05, z).setLinearDamping(0.4).setAngularDamping(0.6),
+    RAPIER.RigidBodyDesc.dynamic()
+      .setTranslation(x, r + 0.05, z)
+      .setLinearDamping(0.4)
+      .setAngularDamping(0.6),
   );
-  ctx.physics.world.createCollider(RAPIER.ColliderDesc.ball(r).setDensity(0.15).setRestitution(0.75).setFriction(0.8), body);
+  ctx.physics.world.createCollider(
+    RAPIER.ColliderDesc.ball(r).setDensity(0.15).setRestitution(0.75).setFriction(0.8),
+    body,
+  );
   ctx.dynamics.push({ body, mesh });
 }
 
-export function tree(ctx: GameCtx, x: number, z: number, s: number, kind: "green" | "sakura", rnd: () => number, y = 0) {
+export function tree(
+  ctx: GameCtx,
+  x: number,
+  z: number,
+  s: number,
+  kind: "green" | "sakura",
+  rnd: () => number,
+  y = 0,
+) {
   ctx.inst.add("trunk", m4(x, y + 0.75 * s, z, rnd() * 6, s, s, s));
   const greens = ["#7cc46a", "#8fd16f", "#6ab65f", "#9ad97a"];
   const pinks = ["#ffc4d6", "#ffb3c9", "#ffd3e0", "#ffbcd0"];
@@ -390,7 +461,16 @@ export function shrine(ctx: GameCtx, cx: number, cz: number, rnd: () => number) 
 }
 
 /** Podium with a big rubber stamp: stamps her passport once. */
-export function stampPodium(ctx: GameCtx, px: number, py: number, pz: number, rot: number, onStamp: () => boolean, alreadyDone: boolean, icon: string) {
+export function stampPodium(
+  ctx: GameCtx,
+  px: number,
+  py: number,
+  pz: number,
+  rot: number,
+  onStamp: () => boolean,
+  alreadyDone: boolean,
+  icon: string,
+) {
   const pod = group(ctx.scene, px, py, pz, rot);
   part(pod, geo.rbox(0.7, 0.85, 0.55, 0.06), mat("#c98a55"), 0, 0.42, 0);
   part(pod, geo.rbox(0.8, 0.06, 0.62, 0.03), mat("#fff3e0"), 0, 0.87, 0);

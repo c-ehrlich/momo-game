@@ -45,7 +45,11 @@ async function main() {
   const hour = hourParam !== null && Number.isFinite(Number(hourParam)) ? Number(hourParam) : null;
 
   const fx = {
-    dust: new Particles(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 1 }), 120),
+    dust: new Particles(
+      new THREE.IcosahedronGeometry(1, 1),
+      new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 1 }),
+      120,
+    ),
     sparkle: new Particles(new THREE.OctahedronGeometry(1), new THREE.MeshBasicMaterial({ color: "#ffffff" }), 200),
     hearts: new Particles(heartGeometry(), new THREE.MeshBasicMaterial({ color: "#ffffff" }), 40, camera),
   };
@@ -91,7 +95,16 @@ async function main() {
     input.enabled = false;
     photo.abort();
     const { PassportShow } = await import("./ui/passport/show");
-    passport = new PassportShow({ renderer, sfx, hudRoot, stamps, slots: stampTotal, newIndex, outfit: session.outfit, target: hud.stampTarget });
+    passport = new PassportShow({
+      renderer,
+      sfx,
+      hudRoot,
+      stamps,
+      slots: stampTotal,
+      newIndex,
+      outfit: session.outfit,
+      target: hud.stampTarget,
+    });
     await passport.done;
     passport.dispose();
     passport = null;
@@ -140,7 +153,20 @@ async function main() {
     session = new WorldSession(
       def,
       mod,
-      { scene, fx, sfx, hud, avatar: DEFAULT_AVATAR, outfit: momoOutfit(save.outfit), dressUp, progress, travel: openTravel, goTo, camera, stageCamera: (o) => cam.stage(o) },
+      {
+        scene,
+        fx,
+        sfx,
+        hud,
+        avatar: DEFAULT_AVATAR,
+        outfit: momoOutfit(save.outfit),
+        dressUp,
+        progress,
+        travel: openTravel,
+        goTo,
+        camera,
+        stageCamera: (o) => cam.stage(o),
+      },
       start,
     );
     session.begun = started;
@@ -206,7 +232,9 @@ async function main() {
     busy = true;
     input.enabled = false;
     const here = worldOf(session.def).id;
-    const id = await hud.pickWorld(WORLDS.map((w) => ({ id: w.id, name: t(w.name), icon: w.icon, color: w.color, here: w.id === here })));
+    const id = await hud.pickWorld(
+      WORLDS.map((w) => ({ id: w.id, name: t(w.name), icon: w.icon, color: w.color, here: w.id === here })),
+    );
     const def = levelById(id);
     if (def) {
       sfx.whoosh();
@@ -288,7 +316,11 @@ async function main() {
     if (mark) p.direct(mark);
     // Low and close (3 m), looking a little below her middle so she stands clear above the tray.
     cam.stage({ yaw: mark?.yaw ?? p.yaw, pitch: 0.2, zoom: 3 / (session.world.camera?.distance ?? 5), height: 0.32 });
-    const items = MOMO_OUTFITS.map((o) => ({ id: o.id, name: outfitName(o), picture: outfitCard(renderer, DEFAULT_AVATAR, o) }));
+    const items = MOMO_OUTFITS.map((o) => ({
+      id: o.id,
+      name: outfitName(o),
+      picture: outfitCard(renderer, DEFAULT_AVATAR, o),
+    }));
     await hud.pickOutfit(items, session.outfit.id, wear);
     p.direct(null);
     cam.stage(null);
@@ -345,7 +377,14 @@ async function main() {
     const jumping = !frozen && !shooting;
 
     // input.move is zeroed until the title screen is dismissed, so she just stands there.
-    player.update(dt, move, presses.jump && jumping, input.jumpHeld && jumping, shooting ? photo.moveYaw : cam.yaw, session.world.bounds);
+    player.update(
+      dt,
+      move,
+      presses.jump && jumping,
+      input.jumpHeld && jumping,
+      shooting ? photo.moveYaw : cam.yaw,
+      session.world.bounds,
+    );
     dev?.beforePhysics(dt, t);
     session.physics.step(dt);
     player.animate(dt, t);
@@ -391,7 +430,9 @@ async function main() {
     frames++;
     fpsT += dt;
     if (fpsT > 0.5) {
-      hud.debug(`${Math.round(frames / fpsT)} fps · ${renderer.info.render.calls} calls · ${Math.round(renderer.info.render.triangles / 1000)}k tris`);
+      hud.debug(
+        `${Math.round(frames / fpsT)} fps · ${renderer.info.render.calls} calls · ${Math.round(renderer.info.render.triangles / 1000)}k tris`,
+      );
       frames = 0;
       fpsT = 0;
     }

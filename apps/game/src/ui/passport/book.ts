@@ -115,7 +115,11 @@ export class Sheet {
     const f = THREE.MathUtils.clamp(s / W, 0, 1) * SEG;
     const i = Math.min(SEG - 1, Math.floor(f));
     const t = f - i;
-    return out.set(this.X[i] + (this.X[i + 1] - this.X[i]) * t, y, this.Z[i] + (this.Z[i + 1] - this.Z[i]) * t + this.z0);
+    return out.set(
+      this.X[i] + (this.X[i + 1] - this.X[i]) * t,
+      y,
+      this.Z[i] + (this.Z[i + 1] - this.Z[i]) * t + this.z0,
+    );
   }
 
   dispose() {

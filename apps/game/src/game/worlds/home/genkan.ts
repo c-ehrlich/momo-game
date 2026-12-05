@@ -26,10 +26,19 @@ export function genkan(ctx: GameCtx, shell: Shell, sandals: THREE.Object3D) {
   const gx = -6.72;
   const gz = 2.7;
   part(s, geo.rbox(0.42, 0.9, 1.3, 0.03), mat("#a0673f", { rough: 0.5 }), gx, 0.45, gz);
-  for (const dz of [-0.32, 0.32]) part(s, geo.box(0.01, 0.75, 0.6), mat("#b98257"), gx + 0.215, 0.45, gz + dz, { shadow: false });
+  for (const dz of [-0.32, 0.32])
+    part(s, geo.box(0.01, 0.75, 0.6), mat("#b98257"), gx + 0.215, 0.45, gz + dz, { shadow: false });
   ctx.physics.box(gx, 0.45, gz, 0.21, 0.45, 0.65);
   part(s, geo.cyl(0.05, 0.07, 0.18, 10), mat("#5f8fb4", { rough: 0.3 }), gx, 0.99, gz + 0.45);
-  for (let i = 0; i < 3; i++) part(s, geo.sphere(0.035, 8, 6), mat(["#ffd166", "#ff8fab", "#ffffff"][i]), gx + (i - 1) * 0.04, 1.12 + (i % 2) * 0.03, gz + 0.45);
+  for (let i = 0; i < 3; i++)
+    part(
+      s,
+      geo.sphere(0.035, 8, 6),
+      mat(["#ffd166", "#ff8fab", "#ffffff"][i]),
+      gx + (i - 1) * 0.04,
+      1.12 + (i % 2) * 0.03,
+      gz + 0.45,
+    );
   manekiNeko(ctx, gx, 0.9, gz - 0.2);
 
   // Umbrella stand by the door.
@@ -84,8 +93,15 @@ export function genkan(ctx: GameCtx, shell: Shell, sandals: THREE.Object3D) {
   part(hat, geo.sphere(0.105, 16, 10), yellow, 0, 0, 0.012, { sz: 0.75 });
   part(hat, geo.torus(0.104, 0.012), mat("#e58a1f"), 0, 0, 0.022, { shadow: false });
   // A skipping rope looped over the next peg.
-  part(hook, geo.torus(0.09, 0.008, Math.PI * 1.7), mat("#ff6b8b"), 0.24, -0.1, 0.07, { rz: -Math.PI * 0.35, shadow: false });
-  for (const sx of [-1, 1]) part(hook, geo.cyl(0.013, 0.013, 0.09, 6), mat("#4fa8ff"), 0.24 + sx * 0.03, -0.23, 0.07, { rz: sx * 0.15, shadow: false });
+  part(hook, geo.torus(0.09, 0.008, Math.PI * 1.7), mat("#ff6b8b"), 0.24, -0.1, 0.07, {
+    rz: -Math.PI * 0.35,
+    shadow: false,
+  });
+  for (const sx of [-1, 1])
+    part(hook, geo.cyl(0.013, 0.013, 0.09, 6), mat("#4fa8ff"), 0.24 + sx * 0.03, -0.23, 0.07, {
+      rz: sx * 0.15,
+      shadow: false,
+    });
   shell.mount(hook);
 
   // Shoes off on the floor, sandals in the garden, shoes on the doma.
@@ -156,12 +172,16 @@ function manekiNeko(ctx: GameCtx, x: number, y: number, z: number) {
         });
       }
       for (let i = 0; i < 10; i++) {
-        ctx.fx.sparkle.spawn(new THREE.Vector3(x + 0.05, y + 0.3, z), new THREE.Vector3((Math.random() - 0.3) * 1.2, 1.2 + Math.random(), (Math.random() - 0.5) * 1.2), {
-          life: 0.9,
-          size: 0.035,
-          grav: 5,
-          color: i % 2 ? "#ffd23f" : "#fff2a8",
-        });
+        ctx.fx.sparkle.spawn(
+          new THREE.Vector3(x + 0.05, y + 0.3, z),
+          new THREE.Vector3((Math.random() - 0.3) * 1.2, 1.2 + Math.random(), (Math.random() - 0.5) * 1.2),
+          {
+            life: 0.9,
+            size: 0.035,
+            grav: 5,
+            color: i % 2 ? "#ffd23f" : "#fff2a8",
+          },
+        );
       }
     },
     { radius: 0.7 },

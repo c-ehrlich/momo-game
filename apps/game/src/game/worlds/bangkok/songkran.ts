@@ -22,7 +22,8 @@ export function waterGunStand(ctx: GameCtx, x: number, z: number, rot: number) {
     [0.75, 0.35],
   ])
     part(g, geo.cyl(0.03, 0.03, 2.1, 6), mat("#e8e2d8"), px, 1.05, pz);
-  for (let i = 0; i < 6; i++) part(g, geo.box(0.29, 0.05, 1.0), mat(i % 2 ? "#ffffff" : "#2fb4ff"), -0.725 + i * 0.29, 2.12, 0);
+  for (let i = 0; i < 6; i++)
+    part(g, geo.box(0.29, 0.05, 1.0), mat(i % 2 ? "#ffffff" : "#2fb4ff"), -0.725 + i * 0.29, 2.12, 0);
   // A tub of water with guns sticking out, and a few lying on the table.
   part(g, geo.cyl(0.32, 0.28, 0.4, 16), mat("#2f6fd6", { rough: 0.4 }), -0.35, 1.04, 0);
   part(g, geo.cyl(0.29, 0.29, 0.02, 16), mat("#8fd8ff", { rough: 0.1 }), -0.35, 1.2, 0, { shadow: false });
@@ -43,7 +44,14 @@ export function waterGunStand(ctx: GameCtx, x: number, z: number, rot: number) {
     tint(gun, colors[(i + 1) % 4]);
     g.add(gun);
   }
-  ctx.physics.box(x, 0.5, z, Math.abs(Math.cos(rot)) * 0.8 + Math.abs(Math.sin(rot)) * 0.4, 0.5, Math.abs(Math.sin(rot)) * 0.8 + Math.abs(Math.cos(rot)) * 0.4);
+  ctx.physics.box(
+    x,
+    0.5,
+    z,
+    Math.abs(Math.cos(rot)) * 0.8 + Math.abs(Math.sin(rot)) * 0.4,
+    0.5,
+    Math.abs(Math.sin(rot)) * 0.8 + Math.abs(Math.cos(rot)) * 0.4,
+  );
   ctx.blocked.push({ x0: x - 1.1, x1: x + 1.1, z0: z - 1.1, z1: z + 1.1 });
   pictureBubble(ctx, x, 2.8, z, ["💦"]);
 

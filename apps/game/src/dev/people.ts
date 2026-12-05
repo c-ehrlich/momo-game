@@ -36,7 +36,8 @@ const SLOTS = [
 /** Saved values over code defaults, so fields added later get their defaults. */
 function fill<T>(def: T, saved: unknown): T {
   if (saved === undefined || saved === null) return structuredClone(def);
-  if (typeof def !== "object" || def === null || Array.isArray(def)) return (typeof saved === typeof def ? saved : def) as T;
+  if (typeof def !== "object" || def === null || Array.isArray(def))
+    return (typeof saved === typeof def ? saved : def) as T;
   const out = {} as Record<string, unknown>;
   for (const [k, v] of Object.entries(def)) out[k] = fill(v, (saved as Record<string, unknown>)[k]);
   return out as T;
@@ -73,7 +74,12 @@ export function peopleTab(host: DevHost): Tab {
   const outfits = {} as Record<Id, Outfit[]>;
   for (const p of FAMILY) {
     looks[p.id] = fill(p.look, savedLooks[p.id]);
-    outfits[p.id] = p.outfits.map((o) => fill(o, savedOutfits[p.id]?.find((s) => (s as Outfit).id === o.id)));
+    outfits[p.id] = p.outfits.map((o) =>
+      fill(
+        o,
+        savedOutfits[p.id]?.find((s) => (s as Outfit).id === o.id),
+      ),
+    );
   }
   const history: Record<Id, PersonLook[]> = { papa: [], mama: [], omi: [] };
   let saveTimer = 0;
@@ -96,7 +102,16 @@ export function peopleTab(host: DevHost): Tab {
 
   const makePlayer = (id: Id, at: THREE.Vector3, yaw: number) => {
     const s = host.session;
-    const p = new Player(s.physics, s.root, buildPerson(looks[id], outfitOf(id)), at, host.fx, silent, s.world.surfaceAt, s.world.conveyor);
+    const p = new Player(
+      s.physics,
+      s.root,
+      buildPerson(looks[id], outfitOf(id)),
+      at,
+      host.fx,
+      silent,
+      s.world.surfaceAt,
+      s.world.conveyor,
+    );
     p.yaw = yaw;
     return p;
   };
@@ -132,7 +147,8 @@ export function peopleTab(host: DevHost): Tab {
     const target = playerOf(ui.playAs) ?? momo;
     if (target !== s.player) {
       // Switching to someone standing far away: bring them over, so the camera doesn't jump.
-      if (target.pos.distanceTo(s.player.pos) > 6) target.teleport(s.player.pos.x + 0.8, s.player.pos.y, s.player.pos.z);
+      if (target.pos.distanceTo(s.player.pos) > 6)
+        target.teleport(s.player.pos.x + 0.8, s.player.pos.y, s.player.pos.z);
       takeControl(target);
       host.cam.yaw = target.yaw + Math.PI;
     }
@@ -209,7 +225,9 @@ export function peopleTab(host: DevHost): Tab {
     if (jump) jumpAt.delete(p);
     p.update(dt, mv, jump, jump || p.vel.y > 0, 0, bounds);
     // Standing around: turn to look at the leader.
-    if (mag === 0) p.yaw += wrapAngle(Math.atan2(leader.pos.x - p.pos.x, leader.pos.z - p.pos.z) - p.yaw) * (1 - Math.exp(-2.5 * dt));
+    if (mag === 0)
+      p.yaw +=
+        wrapAngle(Math.atan2(leader.pos.x - p.pos.x, leader.pos.z - p.pos.z) - p.yaw) * (1 - Math.exp(-2.5 * dt));
   };
 
   // --- Faces ---
@@ -255,7 +273,9 @@ export function peopleTab(host: DevHost): Tab {
   const render = () => {
     controls.replaceChildren(
       heading("Play as"),
-      row(...(["momo", "papa", "mama", "omi"] as Who[]).map((w) => button(NAMES[w], ui.playAs === w, () => setPlayAs(w)))),
+      row(
+        ...(["momo", "papa", "mama", "omi"] as Who[]).map((w) => button(NAMES[w], ui.playAs === w, () => setPlayAs(w))),
+      ),
       heading("Momo wears"),
       row(
         ...MOMO_OUTFITS.map((o) =>
@@ -385,7 +405,9 @@ export function peopleTab(host: DevHost): Tab {
     const id = ui.edit;
     pane = new Pane({ container: paneHolder, title: NAMES[id] });
     const meta = pane.addFolder({ title: "Save" });
-    meta.addButton({ title: "Copy JSON (look + outfits)" }).on("click", () => void copyText(JSON.stringify({ id, look: looks[id], outfits: outfits[id] }, null, 2), "JSON"));
+    meta
+      .addButton({ title: "Copy JSON (look + outfits)" })
+      .on("click", () => void copyText(JSON.stringify({ id, look: looks[id], outfits: outfits[id] }, null, 2), "JSON"));
     meta.addButton({ title: "Reset to code version" }).on("click", () => {
       if (!confirm(`Reset ${NAMES[id]} to the version in code?`)) return;
       const p = FAMILY.find((x) => x.id === id)!;
@@ -400,15 +422,33 @@ export function peopleTab(host: DevHost): Tab {
     });
 
     const folders = new Map<string, ReturnType<Pane["addFolder"]>>();
-    const titles: Record<string, string> = { root: "Person", head: "Head", eyes: "Eyes", brows: "Brows", nose: "Nose", mouth: "Mouth", hair: "Hair", glasses: "Glasses", beard: "Beard", body: "Body" };
+    const titles: Record<string, string> = {
+      root: "Person",
+      head: "Head",
+      eyes: "Eyes",
+      brows: "Brows",
+      nose: "Nose",
+      mouth: "Mouth",
+      hair: "Hair",
+      glasses: "Glasses",
+      beard: "Beard",
+      body: "Body",
+    };
     for (const k of KNOBS) {
       let f = folders.get(k.section);
       if (!f) {
-        f = pane.addFolder({ title: titles[k.section] ?? k.section, expanded: ["root", "eyes", "hair"].includes(k.section) });
+        f = pane.addFolder({
+          title: titles[k.section] ?? k.section,
+          expanded: ["root", "eyes", "hair"].includes(k.section),
+        });
         folders.set(k.section, f);
       }
       const opts =
-        k.kind === "num" ? { min: k.min, max: k.max, step: k.step, label: k.label } : k.kind === "pick" ? { options: Object.fromEntries(k.options.map((o) => [o, o])), label: k.label } : { label: k.label };
+        k.kind === "num"
+          ? { min: k.min, max: k.max, step: k.step, label: k.label }
+          : k.kind === "pick"
+            ? { options: Object.fromEntries(k.options.map((o) => [o, o])), label: k.label }
+            : { label: k.label };
       f.addBinding(knobHost(looks[id], k), k.key, opts).on("change", onLook(id));
     }
 
@@ -416,20 +456,32 @@ export function peopleTab(host: DevHost): Tab {
     const of = pane.addFolder({ title: `Outfit: ${o.name}`, expanded: false });
     const changed = onLook(id);
     const opt = (xs: string[]) => ({ options: Object.fromEntries(xs.map((x) => [x, x])) });
-    of.addBinding(o.top, "kind", { ...opt(["tee", "sweater", "shirt", "dress", "yukata"]), label: "top" }).on("change", changed);
+    of.addBinding(o.top, "kind", { ...opt(["tee", "sweater", "shirt", "dress", "yukata"]), label: "top" }).on(
+      "change",
+      changed,
+    );
     of.addBinding(o.top, "color", { label: "top color" }).on("change", changed);
     of.addBinding(o.top, "sleeves", opt(["none", "short", "long"])).on("change", changed);
     of.addBinding(o.top, "collar", opt(["crew", "turtle", "camp", "boat"])).on("change", changed);
     of.addBinding(o.top, "hem", { min: 0.15, max: 0.95, label: "dress hem" }).on("change", changed);
     of.addBinding(o.top, "flare", { min: 0, max: 1, label: "dress flare" }).on("change", changed);
-    of.addBinding(o.layer, "kind", { ...opt(["none", "denim", "coat", "cardigan"]), label: "jacket" }).on("change", changed);
+    of.addBinding(o.layer, "kind", { ...opt(["none", "denim", "coat", "cardigan"]), label: "jacket" }).on(
+      "change",
+      changed,
+    );
     of.addBinding(o.layer, "color", { label: "jacket color" }).on("change", changed);
     of.addBinding(o.layer, "inner", { label: "underneath" }).on("change", changed);
     of.addBinding(o.layer, "length", { min: 0, max: 0.9, label: "coat length" }).on("change", changed);
-    of.addBinding(o.bottom, "kind", { ...opt(["none", "shorts", "trousers", "jeans", "wide"]), label: "bottom" }).on("change", changed);
+    of.addBinding(o.bottom, "kind", { ...opt(["none", "shorts", "trousers", "jeans", "wide"]), label: "bottom" }).on(
+      "change",
+      changed,
+    );
     of.addBinding(o.bottom, "color", { label: "bottom color" }).on("change", changed);
     of.addBinding(o.bottom, "length", { min: 0.2, max: 0.7, label: "shorts length" }).on("change", changed);
-    of.addBinding(o.shoes, "kind", { ...opt(["sneakers", "flats", "sandals", "boots", "loafers"]), label: "shoes" }).on("change", changed);
+    of.addBinding(o.shoes, "kind", { ...opt(["sneakers", "flats", "sandals", "boots", "loafers"]), label: "shoes" }).on(
+      "change",
+      changed,
+    );
     of.addBinding(o.shoes, "color", { label: "shoe color" }).on("change", changed);
     of.addBinding(o.shoes, "sole", { label: "sole" }).on("change", changed);
     of.addBinding(o, "accent", { label: "hat/scarf/bag" }).on("change", changed);
@@ -446,7 +498,22 @@ export function peopleTab(host: DevHost): Tab {
   sync();
   let builtPane = false;
 
-  Object.assign(window, { __people: { ui, looks, outfits, players, faces, setPlayAs, setFamily, setEdit, lineUp, get momo() { return momo; } } });
+  Object.assign(window, {
+    __people: {
+      ui,
+      looks,
+      outfits,
+      players,
+      faces,
+      setPlayAs,
+      setFamily,
+      setEdit,
+      lineUp,
+      get momo() {
+        return momo;
+      },
+    },
+  });
 
   return {
     id: "people",
@@ -467,7 +534,8 @@ export function peopleTab(host: DevHost): Tab {
       faces.beforePhysics();
       const leader = host.session.player;
       if (ui.family === "follow") {
-        if (!leader.grounded && !leaderAir && leader.vel.y > 3) for (const p of all()) if (p !== leader) jumpAt.set(p, t + 0.06 + Math.random() * 0.14);
+        if (!leader.grounded && !leaderAir && leader.vel.y > 3)
+          for (const p of all()) if (p !== leader) jumpAt.set(p, t + 0.06 + Math.random() * 0.14);
         leaderAir = !leader.grounded;
       }
       let slot = 0;

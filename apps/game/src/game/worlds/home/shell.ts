@@ -177,7 +177,8 @@ function floors(ctx: GameCtx) {
   // Engawa edge beam.
   part(s, geo.box(10.5, 0.1, 0.12), mat("#a0673f", { rough: 0.4 }), 1.75, FLOOR - 0.05, 4.6, { shadow: false });
   // Footings under the engawa.
-  for (let x = -3.3; x < 7; x += 1.75) part(s, geo.box(0.22, FLOOR, 0.22), mat("#b7afa2"), x, FLOOR / 2 - 0.02, 4.45, { shadow: false });
+  for (let x = -3.3; x < 7; x += 1.75)
+    part(s, geo.box(0.22, FLOOR, 0.22), mat("#b7afa2"), x, FLOOR / 2 - 0.02, 4.45, { shadow: false });
 }
 
 /** Casts a wall's shadow whether the wall is faded or not, so the light in a room never changes. Draws nothing. */
@@ -271,8 +272,12 @@ export function fusumaPanel(g: THREE.Object3D, x: number, z: number, w: number) 
   part(g, geo.box(w, h, 0.03), mat("#f4ecd8", { rough: 0.95 }), x, FLOOR + h / 2, z, { shadow: false });
   part(g, geo.box(w, 0.35, 0.035), mat("#a9c7d6", { rough: 0.95 }), x, FLOOR + 0.3, z, { shadow: false });
   part(g, geo.box(w, 0.12, 0.036), mat("#7fa6bd", { rough: 0.95 }), x, FLOOR + 0.18, z, { shadow: false });
-  part(g, geo.cyl(0.045, 0.045, 0.02, 12), mat("#6b4a33", { rough: 0.4 }), x - w * 0.36, FLOOR + 0.95, z + 0.02, { rx: Math.PI / 2, shadow: false });
-  for (const s of [-1, 1]) part(g, geo.box(0.04, h, 0.04), mat(DARK), x + (s * w) / 2, FLOOR + h / 2, z, { shadow: false });
+  part(g, geo.cyl(0.045, 0.045, 0.02, 12), mat("#6b4a33", { rough: 0.4 }), x - w * 0.36, FLOOR + 0.95, z + 0.02, {
+    rx: Math.PI / 2,
+    shadow: false,
+  });
+  for (const s of [-1, 1])
+    part(g, geo.box(0.04, h, 0.04), mat(DARK), x + (s * w) / 2, FLOOR + h / 2, z, { shadow: false });
 }
 
 /**
@@ -307,8 +312,10 @@ function shoji(ctx: GameCtx, cut: Cutaway) {
     const h = DOOR_H - 0.06;
     part(g, geo.box(w, h, 0.03), paper, cx, FLOOR + 0.03 + h / 2, 0, { shadow: false });
     // Kumiko lattice: 3 columns, 6 rows, plus a wooden kick panel at the bottom.
-    for (let c = 1; c < 3; c++) part(g, geo.box(0.03, h, 0.05), wood, cx - w / 2 + (c * w) / 3, FLOOR + 0.03 + h / 2, 0, { shadow: false });
-    for (let r = 0; r <= 6; r++) part(g, geo.box(w, 0.03, 0.05), wood, cx, FLOOR + 0.3 + (r * (h - 0.27)) / 6, 0, { shadow: false });
+    for (let c = 1; c < 3; c++)
+      part(g, geo.box(0.03, h, 0.05), wood, cx - w / 2 + (c * w) / 3, FLOOR + 0.03 + h / 2, 0, { shadow: false });
+    for (let r = 0; r <= 6; r++)
+      part(g, geo.box(w, 0.03, 0.05), wood, cx, FLOOR + 0.3 + (r * (h - 0.27)) / 6, 0, { shadow: false });
     part(g, geo.box(w, 0.27, 0.055), wood, cx, FLOOR + 0.165, 0, { shadow: false });
     ctx.physics.box(x0 + cx, FLOOR + h / 2, z, bw / 2, h / 2, 0.05);
   }
@@ -327,11 +334,19 @@ function genkanDoor(ctx: GameCtx, shell: Shell) {
     const zz = i === 0 ? -0.02 : 0.02;
     part(g, geo.box(0.72, 2.0, 0.04), wood, x, 1.0, zz, { shadow: false });
     part(g, geo.box(0.6, 1.5, 0.05), glass, x, 1.15, zz, { shadow: false });
-    for (let c = 1; c < 3; c++) part(g, geo.box(0.025, 1.5, 0.06), wood, x - 0.3 + c * 0.2, 1.15, zz, { shadow: false });
+    for (let c = 1; c < 3; c++)
+      part(g, geo.box(0.025, 1.5, 0.06), wood, x - 0.3 + c * 0.2, 1.15, zz, { shadow: false });
     for (let r = 1; r < 6; r++) part(g, geo.box(0.6, 0.025, 0.06), wood, x, 0.4 + r * 0.25, zz, { shadow: false });
   }
   // Outside: a lamp over the door.
-  part(g, geo.rbox(0.22, 0.22, 0.14, 0.05), glows(mat("#fff6e2", { emissive: "#ffd59a", emissiveIntensity: 0.6 }), 2.5), 0, 2.3, 0.12);
+  part(
+    g,
+    geo.rbox(0.22, 0.22, 0.14, 0.05),
+    glows(mat("#fff6e2", { emissive: "#ffd59a", emissiveIntensity: 0.6 }), 2.5),
+    0,
+    2.3,
+    0.12,
+  );
   shell.mount(g);
   ctx.physics.box(DOOR_X, 1.0, 3.5, 0.75, 1.0, 0.06);
   // Shoe-removal stone in front of the step.
@@ -414,7 +429,7 @@ function domaTexture() {
       g.fillStyle = "#a9a49b";
       g.fillRect(0, 0, w, h);
       let s = 7;
-      const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+      const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
       for (let i = 0; i < 260; i++) {
         g.fillStyle = ["#8e897f", "#c4beb3", "#7d786f", "#b5aea2"][i % 4];
         g.fillRect(rnd() * w, rnd() * h, 1 + rnd() * 3, 1 + rnd() * 3);

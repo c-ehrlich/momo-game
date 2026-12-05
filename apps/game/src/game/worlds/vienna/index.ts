@@ -3,7 +3,15 @@ import { geo, glows, mat, part, group, seeded, textTexture } from "../../../engi
 import type { Surface } from "../../../engine/audio";
 import type { GameCtx, GiftInfo } from "../../context";
 import { bench, stampPodium } from "../../props";
-import { buildTerrain, buildWater, buildClouds, buildMountains, plantGrass, startSway, circleBounds } from "../../scenery";
+import {
+  buildTerrain,
+  buildWater,
+  buildClouds,
+  buildMountains,
+  plantGrass,
+  startSway,
+  circleBounds,
+} from "../../scenery";
 import { travelBoard } from "../../travel";
 import type { BuiltWorld } from "../types";
 import {
@@ -103,7 +111,10 @@ export function build(ctx: GameCtx): BuiltWorld {
     },
   });
   buildWater(ctx, { y: -0.4, foamR: R + 0.9 });
-  const pond = new THREE.Mesh(new THREE.CircleGeometry(1, 40), new THREE.MeshStandardMaterial({ color: "#6fbcd6", roughness: 0.15, transparent: true, opacity: 0.85 }));
+  const pond = new THREE.Mesh(
+    new THREE.CircleGeometry(1, 40),
+    new THREE.MeshStandardMaterial({ color: "#6fbcd6", roughness: 0.15, transparent: true, opacity: 0.85 }),
+  );
   pond.rotation.x = -Math.PI / 2;
   pond.scale.set(POND.rx - 0.15, POND.rz - 0.15, 1);
   pond.position.set(POND.x, POND.y, POND.z);
@@ -118,7 +129,8 @@ export function build(ctx: GameCtx): BuiltWorld {
   cobbleArea(ctx, { z0: STREET.z1, z1: WALK_Z1, r: R - 1.5, color: "#fff4e6" });
   cobbleArea(ctx, { z0: WALK_Z1, z1: 20.5, x0: -23, x1: 1, color: "#fff4e6" });
   // Curbs along the Ring.
-  for (const z of [STREET.z0, STREET.z1]) part(ctx.scene, geo.box((R - 1.6) * 2, 0.08, 0.22), mat("#d8d0c2"), 0, 0.04, z, { shadow: false });
+  for (const z of [STREET.z0, STREET.z1])
+    part(ctx.scene, geo.box((R - 1.6) * 2, 0.08, 0.22), mat("#d8d0c2"), 0, 0.04, z, { shadow: false });
   ctx.blocked.push({ x0: -R, x1: R, z0: -R, z1: WALK_Z1 });
 
   // --- North: the cathedral; the plaza with its fountain ---
@@ -126,9 +138,34 @@ export function build(ctx: GameCtx): BuiltWorld {
   fountain(ctx, FOUNTAIN.x, FOUNTAIN.z, rnd);
 
   // --- West side of the plaza: pastry shop, café, bakery ---
-  const pastryAt = facade(ctx, -21.5, -9, Math.PI / 2, { w: 8, d: 11, floors: 5, color: "#f4c2c2", shop: "pastry", sign: t("sign.cake"), awning: ["#d6577a", "#ffffff"] });
-  const cafeAt = facade(ctx, -21.5, -1.5, Math.PI / 2, { w: 7, d: 11, floors: 4, color: "#bfe3cf", roof: "#6a8a8a", shop: "cafe", sign: t("sign.cafe"), awning: ["#2f6b52", "#f6efe0"] });
-  const bakeryAt = facade(ctx, -21.5, 5.25, Math.PI / 2, { w: 6.5, d: 11, floors: 4, color: "#f2cf7a", shop: "bakery", sign: t("sign.bakery"), awning: ["#a8532c", "#f6efe0"] });
+  const pastryAt = facade(ctx, -21.5, -9, Math.PI / 2, {
+    w: 8,
+    d: 11,
+    floors: 5,
+    color: "#f4c2c2",
+    shop: "pastry",
+    sign: t("sign.cake"),
+    awning: ["#d6577a", "#ffffff"],
+  });
+  const cafeAt = facade(ctx, -21.5, -1.5, Math.PI / 2, {
+    w: 7,
+    d: 11,
+    floors: 4,
+    color: "#bfe3cf",
+    roof: "#6a8a8a",
+    shop: "cafe",
+    sign: t("sign.cafe"),
+    awning: ["#2f6b52", "#f6efe0"],
+  });
+  const bakeryAt = facade(ctx, -21.5, 5.25, Math.PI / 2, {
+    w: 6.5,
+    d: 11,
+    floors: 4,
+    color: "#f2cf7a",
+    shop: "bakery",
+    sign: t("sign.bakery"),
+    awning: ["#a8532c", "#f6efe0"],
+  });
   treatSpot(ctx, pastryAt, "🍰", t("act.buy"), GIFTS.cake);
   treatSpot(ctx, cafeAt, "☕", t("act.drink"), GIFTS.cocoa);
   treatSpot(ctx, bakeryAt, "🥐", t("act.please"), GIFTS.pretzel, 1.4, { kind: "bread", bites: 3 });
@@ -156,7 +193,12 @@ export function build(ctx: GameCtx): BuiltWorld {
   // --- The Ring: tram line, tram stop (travel point and passport stamp) ---
   tramLine(ctx, { z: TRAM_Z, stopX: STOP_X, landHalf: Math.sqrt(R * R - TRAM_Z * TRAM_Z) });
   tramStop(ctx, STOP_X);
-  travelBoard(ctx, STOP_X + 3.8, 0, 16.7, Math.PI, { title: t("board.timetable"), frame: "#c8102e", accent: "#c8102e", row: "#fbeeee" });
+  travelBoard(ctx, STOP_X + 3.8, 0, 16.7, Math.PI, {
+    title: t("board.timetable"),
+    frame: "#c8102e",
+    accent: "#c8102e",
+    row: "#fbeeee",
+  });
   stampPodium(
     ctx,
     STOP_X - 3.6,
@@ -205,12 +247,16 @@ export function build(ctx: GameCtx): BuiltWorld {
           ctx.sfx.tone(2093, 0.4, { type: "sine", vol: 0.04, attack: 0.002 });
           for (let i = 0; i < 18; i++) {
             const s = i % 2 ? 0.6 : -0.6;
-            ctx.fx.dust.spawn(new THREE.Vector3(x + s, 4.35, z), new THREE.Vector3(rnd() - 0.5, rnd() * 0.6, rnd() - 0.5), {
-              life: 1.0,
-              size: 0.06,
-              grav: 5,
-              color: "#ffffff",
-            });
+            ctx.fx.dust.spawn(
+              new THREE.Vector3(x + s, 4.35, z),
+              new THREE.Vector3(rnd() - 0.5, rnd() * 0.6, rnd() - 0.5),
+              {
+                life: 1.0,
+                size: 0.06,
+                grav: 5,
+                color: "#ffffff",
+              },
+            );
           }
         },
         squirtGun: null,
@@ -233,12 +279,16 @@ export function build(ctx: GameCtx): BuiltWorld {
       ctx.hold({ kind: "snowball" });
       ctx.sfx.noise(0.25, { vol: 0.12, freq: 700, filter: "lowpass" });
       for (let i = 0; i < 10; i++) {
-        ctx.fx.dust.spawn(new THREE.Vector3(x, 0.35 * k, z), new THREE.Vector3((rnd() - 0.5) * 2, 1 + rnd(), (rnd() - 0.5) * 2), {
-          life: 0.5,
-          size: 0.05,
-          grav: 8,
-          color: "#ffffff",
-        });
+        ctx.fx.dust.spawn(
+          new THREE.Vector3(x, 0.35 * k, z),
+          new THREE.Vector3((rnd() - 0.5) * 2, 1 + rnd(), (rnd() - 0.5) * 2),
+          {
+            life: 0.5,
+            size: 0.05,
+            grav: 8,
+            color: "#ffffff",
+          },
+        );
       }
     };
     ctx.interactables.push({
@@ -378,7 +428,15 @@ function tramStop(ctx: GameCtx, x: number) {
   }
   part(g, geo.box(5.2, 0.14, 1.9), mat("#c8102e"), 0, 2.65, 0.1);
   part(g, geo.box(5.3, 0.06, 2.0), mat("#f6f2ea"), 0, 2.56, 0.1);
-  part(g, geo.box(4.8, 1.9, 0.05), glows(mat("#bcd6e2", { rough: 0.2, emissive: "#ffe8c0", emissiveIntensity: 0.05 }), 0.35), 0, 1.25, 0.75, { shadow: false });
+  part(
+    g,
+    geo.box(4.8, 1.9, 0.05),
+    glows(mat("#bcd6e2", { rough: 0.2, emissive: "#ffe8c0", emissiveIntensity: 0.05 }), 0.35),
+    0,
+    1.25,
+    0.75,
+    { shadow: false },
+  );
   // Round "H" stop sign on a pole.
   part(g, geo.cyl(0.05, 0.05, 2.9, 8), iron, -3.0, 1.45, -0.6);
   part(g, geo.cyl(0.34, 0.34, 0.06, 20), mat("#2f7a4a"), -3.0, 2.75, -0.6, { rx: Math.PI / 2 });
@@ -387,7 +445,10 @@ function tramStop(ctx: GameCtx, x: number) {
     [-0.035, Math.PI],
     [0.035, 0],
   ] as const) {
-    const disc = new THREE.Mesh(new THREE.CircleGeometry(0.28, 20), new THREE.MeshStandardMaterial({ map: hTex, roughness: 0.6 }));
+    const disc = new THREE.Mesh(
+      new THREE.CircleGeometry(0.28, 20),
+      new THREE.MeshStandardMaterial({ map: hTex, roughness: 0.6 }),
+    );
     disc.position.set(-3.0, 2.75, -0.6 + dz);
     disc.rotation.y = ry;
     g.add(disc);

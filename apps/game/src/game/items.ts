@@ -78,19 +78,30 @@ export const ITEMS: { [K in CarriedKind]: ItemBehavior<K> } = {
       // Chomp! Crumbs and hearts; three bites and it's gone.
       u.ctx.sfx.yum();
       for (let i = 0; i < 10; i++) {
-        u.ctx.fx.dust.spawn(u.hand.clone(), new THREE.Vector3((Math.random() - 0.5) * 1.6, 0.6 + Math.random(), (Math.random() - 0.5) * 1.6), {
-          life: 0.6,
-          size: 0.025,
-          grav: 6,
-          color: "#e9b36a",
-        });
+        u.ctx.fx.dust.spawn(
+          u.hand.clone(),
+          new THREE.Vector3((Math.random() - 0.5) * 1.6, 0.6 + Math.random(), (Math.random() - 0.5) * 1.6),
+          {
+            life: 0.6,
+            size: 0.025,
+            grav: 6,
+            color: "#e9b36a",
+          },
+        );
       }
       for (let i = 0; i < 3; i++) {
-        u.ctx.fx.hearts.spawn(tmp.copy(u.hand).add(new THREE.Vector3(0, 0.35, 0)).clone(), new THREE.Vector3((Math.random() - 0.5) * 0.4, 0.9, (Math.random() - 0.5) * 0.4), {
-          life: 1.0,
-          size: 0.1,
-          color: "#ff7a9c",
-        });
+        u.ctx.fx.hearts.spawn(
+          tmp
+            .copy(u.hand)
+            .add(new THREE.Vector3(0, 0.35, 0))
+            .clone(),
+          new THREE.Vector3((Math.random() - 0.5) * 0.4, 0.9, (Math.random() - 0.5) * 0.4),
+          {
+            life: 1.0,
+            size: 0.1,
+            color: "#ff7a9c",
+          },
+        );
       }
       u.hold(item.bites > 1 ? { kind: "bread", bites: item.bites - 1 } : NONE);
     },
@@ -107,7 +118,11 @@ export const ITEMS: { [K in CarriedKind]: ItemBehavior<K> } = {
         const sp = 5 + Math.random() * 2.5;
         u.ctx.fx.sparkle.spawn(
           u.hand.clone().addScaledVector(u.facing, 0.15),
-          new THREE.Vector3(u.facing.x * sp + (Math.random() - 0.5) * 0.6, 1.6 + Math.random() * 0.8, u.facing.z * sp + (Math.random() - 0.5) * 0.6),
+          new THREE.Vector3(
+            u.facing.x * sp + (Math.random() - 0.5) * 0.6,
+            1.6 + Math.random() * 0.8,
+            u.facing.z * sp + (Math.random() - 0.5) * 0.6,
+          ),
           { life: 0.7, size: 0.045, grav: 9, drag: 0.4, color: i % 3 ? "#8fd8ff" : "#ffffff" },
         );
       }
@@ -173,12 +188,16 @@ function throwSnowball(u: ItemUse) {
       hit?.onHit.snowball?.();
       ctx.sfx.noise(0.15, { vol: 0.15, freq: 900, filter: "lowpass" });
       for (let i = 0; i < 14; i++) {
-        ctx.fx.dust.spawn(ball.position.clone(), new THREE.Vector3((Math.random() - 0.5) * 3, 1 + Math.random() * 2, (Math.random() - 0.5) * 3), {
-          life: 0.6,
-          size: 0.05,
-          grav: 8,
-          color: "#ffffff",
-        });
+        ctx.fx.dust.spawn(
+          ball.position.clone(),
+          new THREE.Vector3((Math.random() - 0.5) * 3, 1 + Math.random() * 2, (Math.random() - 0.5) * 3),
+          {
+            life: 0.6,
+            size: 0.05,
+            grav: 8,
+            color: "#ffffff",
+          },
+        );
       }
       ball.removeFromParent();
       const i = ctx.updaters.indexOf(step);
@@ -193,8 +212,16 @@ function throwSnowball(u: ItemUse) {
 function croissant() {
   const g = new THREE.Group();
   const crust = mat("#e3a04f", { rough: 0.7 });
-  part(g, geo.torus(0.07, 0.04, Math.PI * 1.25), crust, 0, 0, 0, { rx: Math.PI / 2, rz: -Math.PI * 0.12, shadow: false });
-  part(g, geo.sphere(0.05, 10, 8), mat("#f0b865", { rough: 0.7 }), 0, 0.005, 0.065, { sx: 1.4, sy: 0.85, shadow: false });
+  part(g, geo.torus(0.07, 0.04, Math.PI * 1.25), crust, 0, 0, 0, {
+    rx: Math.PI / 2,
+    rz: -Math.PI * 0.12,
+    shadow: false,
+  });
+  part(g, geo.sphere(0.05, 10, 8), mat("#f0b865", { rough: 0.7 }), 0, 0.005, 0.065, {
+    sx: 1.4,
+    sy: 0.85,
+    shadow: false,
+  });
   return g;
 }
 
@@ -202,7 +229,10 @@ function squirtGun() {
   const g = new THREE.Group();
   const body = mat("#2fb4ff", { rough: 0.35 });
   part(g, geo.rbox(0.07, 0.08, 0.2, 0.03), body, 0, 0.02, 0.06, { shadow: false });
-  part(g, geo.cyl(0.018, 0.018, 0.12, 8), mat("#ffd23f", { rough: 0.35 }), 0, 0.03, 0.2, { rx: Math.PI / 2, shadow: false });
+  part(g, geo.cyl(0.018, 0.018, 0.12, 8), mat("#ffd23f", { rough: 0.35 }), 0, 0.03, 0.2, {
+    rx: Math.PI / 2,
+    shadow: false,
+  });
   part(g, geo.sphere(0.065, 12, 10), mat("#ff6fa8", { rough: 0.3 }), 0, 0.1, 0.02, { shadow: false });
   part(g, geo.rbox(0.05, 0.1, 0.05, 0.02), body, 0, -0.04, -0.01, { rx: 0.3, shadow: false });
   return g;

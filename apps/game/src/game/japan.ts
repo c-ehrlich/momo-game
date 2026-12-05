@@ -63,7 +63,14 @@ function roof(parent: THREE.Object3D, w: number, d: number, h: number, y: number
   part(parent, geo.rbox(w, 0.14, d, 0.04), mat("#3d3833"), 0, y - 0.06, z);
   // Ridge cap and the decorative end tiles (onigawara).
   const len = Math.max(0.6, ridge + 0.5);
-  part(parent, geo.rbox(along ? len : 0.3, 0.22, along ? 0.3 : len, 0.08), mat("#565d68", { rough: 0.5 }), 0, y + h + 0.02, z);
+  part(
+    parent,
+    geo.rbox(along ? len : 0.3, 0.22, along ? 0.3 : len, 0.08),
+    mat("#565d68", { rough: 0.5 }),
+    0,
+    y + h + 0.02,
+    z,
+  );
   for (const s of [1, -1]) {
     const ox = along ? (s * len) / 2 : 0;
     const oz = along ? 0 : (s * len) / 2;
@@ -72,18 +79,40 @@ function roof(parent: THREE.Object3D, w: number, d: number, h: number, y: number
 }
 
 /** Lattice panel (sliding door or window). */
-function lattice(parent: THREE.Object3D, x: number, y: number, z: number, w: number, h: number, cols: number, rows: number, fill = "#efe6cf", ry = 0) {
+function lattice(
+  parent: THREE.Object3D,
+  x: number,
+  y: number,
+  z: number,
+  w: number,
+  h: number,
+  cols: number,
+  rows: number,
+  fill = "#efe6cf",
+  ry = 0,
+) {
   const g = group(parent, x, y, z, ry);
   part(g, geo.rbox(w + 0.12, h + 0.12, 0.08, 0.02), mat(WOOD), 0, 0, 0);
-  part(g, geo.rbox(w, h, 0.1, 0.02), glows(mat(fill, { emissive: "#ffefd2", emissiveIntensity: 0.15 }), 0.9), 0, 0, 0.01, { shadow: false });
-  for (let i = 1; i < cols; i++) part(g, geo.box(0.03, h, 0.12), mat(WOOD), -w / 2 + (i * w) / cols, 0, 0.02, { shadow: false });
-  for (let j = 1; j < rows; j++) part(g, geo.box(w, 0.03, 0.12), mat(WOOD), 0, -h / 2 + (j * h) / rows, 0.02, { shadow: false });
+  part(
+    g,
+    geo.rbox(w, h, 0.1, 0.02),
+    glows(mat(fill, { emissive: "#ffefd2", emissiveIntensity: 0.15 }), 0.9),
+    0,
+    0,
+    0.01,
+    { shadow: false },
+  );
+  for (let i = 1; i < cols; i++)
+    part(g, geo.box(0.03, h, 0.12), mat(WOOD), -w / 2 + (i * w) / cols, 0, 0.02, { shadow: false });
+  for (let j = 1; j < rows; j++)
+    part(g, geo.box(w, 0.03, 0.12), mat(WOOD), 0, -h / 2 + (j * h) / rows, 0.02, { shadow: false });
 }
 
 /** Wall box with a dark wooden lower half, posts and a beam: the look of an old Shiga farmhouse. */
 function storey(parent: THREE.Object3D, w: number, h: number, d: number, y: number, z: number, wainscot: number) {
   part(parent, geo.rbox(w, h, d, 0.05), mat(PLASTER), 0, y + h / 2, z);
-  if (wainscot > 0) part(parent, geo.rbox(w + 0.04, wainscot, d + 0.04, 0.03), mat(WOOD, { rough: 0.9 }), 0, y + wainscot / 2, z);
+  if (wainscot > 0)
+    part(parent, geo.rbox(w + 0.04, wainscot, d + 0.04, 0.03), mat(WOOD, { rough: 0.9 }), 0, y + wainscot / 2, z);
   part(parent, geo.rbox(w + 0.06, 0.16, d + 0.06, 0.03), mat(WOOD), 0, y + h - 0.08, z);
   const posts = Math.max(2, Math.round(w / 1.8));
   for (let i = 0; i <= posts; i++) {
@@ -91,7 +120,8 @@ function storey(parent: THREE.Object3D, w: number, h: number, d: number, y: numb
     part(parent, geo.box(0.14, h, 0.06), mat(WOOD), px, y + h / 2, z + d / 2 + 0.02, { shadow: false });
     part(parent, geo.box(0.14, h, 0.06), mat(WOOD), px, y + h / 2, z - d / 2 - 0.02, { shadow: false });
   }
-  for (const s of [1, -1]) part(parent, geo.box(0.06, h, 0.14), mat(WOOD), s * (w / 2 + 0.02), y + h / 2, z, { shadow: false });
+  for (const s of [1, -1])
+    part(parent, geo.box(0.06, h, 0.14), mat(WOOD), s * (w / 2 + 0.02), y + h / 2, z, { shadow: false });
 }
 
 /** Traditional house (民家) with a tiled hip roof. Front faces +z before rotation. */
@@ -160,7 +190,15 @@ export function gatePost(ctx: GameCtx, x: number, z: number, light: boolean) {
   const g = group(ctx.scene, x, 0, z);
   part(g, geo.rbox(0.38, 1.3, 0.38, 0.04), mat("#bdb6aa"), 0, 0.65, 0);
   part(g, geo.rbox(0.46, 0.08, 0.46, 0.03), mat("#a59e92"), 0, 1.34, 0);
-  if (light) part(g, geo.sphere(0.13, 14, 10), glows(mat("#ffffff", { emissive: "#fff3d6", emissiveIntensity: 0.4 }), 2.5), 0, 1.5, 0);
+  if (light)
+    part(
+      g,
+      geo.sphere(0.13, 14, 10),
+      glows(mat("#ffffff", { emissive: "#fff3d6", emissiveIntensity: 0.4 }), 2.5),
+      0,
+      1.5,
+      0,
+    );
   ctx.physics.box(x, 0.68, z, 0.2, 0.68, 0.2);
 }
 
@@ -171,7 +209,14 @@ export function lantern(ctx: GameCtx, x: number, y: number, z: number, s = 1) {
   const grey = mat("#c9c2b7");
   part(l, geo.cyl(0.25, 0.3, 0.2, 8), grey, 0, 0.1, 0);
   part(l, geo.cyl(0.1, 0.12, 0.7, 8), grey, 0, 0.55, 0);
-  part(l, geo.rbox(0.42, 0.34, 0.42, 0.04), glows(mat("#efe8da", { emissive: "#ffe6a8", emissiveIntensity: 0.3 }), 1.8), 0, 1.07, 0);
+  part(
+    l,
+    geo.rbox(0.42, 0.34, 0.42, 0.04),
+    glows(mat("#efe8da", { emissive: "#ffe6a8", emissiveIntensity: 0.3 }), 1.8),
+    0,
+    1.07,
+    0,
+  );
   part(l, geo.cone(0.42, 0.3, 4), grey, 0, 1.39, 0, { ry: Math.PI / 4 });
   part(l, geo.sphere(0.07, 8, 6), grey, 0, 1.58, 0);
   ctx.physics.cylinder(x, y + 0.7 * s, z, 0.7 * s, 0.28 * s);
@@ -212,7 +257,11 @@ export function niwaki(ctx: GameCtx, x: number, z: number, s: number, rnd: () =>
   const greens = ["#3f7d48", "#4a8a50", "#386f42", "#55955a"];
   for (const t of tips) {
     const r = (0.45 + rnd() * 0.25) * s;
-    ctx.inst.add("pineCloud", m4(t.x, t.y, t.z, rnd() * 6, r * 1.25, r * 0.55, r * 1.1), greens[Math.floor(rnd() * greens.length)]);
+    ctx.inst.add(
+      "pineCloud",
+      m4(t.x, t.y, t.z, rnd() * 6, r * 1.25, r * 0.55, r * 1.1),
+      greens[Math.floor(rnd() * greens.length)],
+    );
   }
   ctx.physics.cylinder(x, 0.6 * s, z, 0.6 * s, 0.14 * s);
   ctx.blocked.push({ x0: x - 0.5, x1: x + 0.5, z0: z - 0.5, z1: z + 0.5 });
@@ -259,7 +308,12 @@ export function paddies(
   const rows = Math.floor((area.z1 - area.z0) / cell.d);
   for (let i = 0; i < cols; i++) {
     for (let j = 0; j < rows; j++) {
-      const p = { x0: area.x0 + i * cell.w, x1: area.x0 + (i + 1) * cell.w, z0: area.z0 + j * cell.d, z1: area.z0 + (j + 1) * cell.d };
+      const p = {
+        x0: area.x0 + i * cell.w,
+        x1: area.x0 + (i + 1) * cell.w,
+        z0: area.z0 + j * cell.d,
+        z1: area.z0 + (j + 1) * cell.d,
+      };
       if (![p.x0, p.x1].every((x) => [p.z0, p.z1].every((z) => insideIsland(x, z)))) continue;
       plots.push(p);
       ridges.add(`x|${p.x0}|${p.z0}|${p.x1}`);
@@ -271,14 +325,26 @@ export function paddies(
   const water = mat("#8fa868", { rough: 0.3 });
   const water2 = mat("#9ab26c", { rough: 0.3 });
   for (const [k, p] of plots.entries()) {
-    part(ctx.scene, geo.rbox(p.x1 - p.x0, 0.03, p.z1 - p.z0, 0.01), k % 3 === 0 ? water2 : water, (p.x0 + p.x1) / 2, 0.015, (p.z0 + p.z1) / 2, {
-      shadow: false,
-    });
+    part(
+      ctx.scene,
+      geo.rbox(p.x1 - p.x0, 0.03, p.z1 - p.z0, 0.01),
+      k % 3 === 0 ? water2 : water,
+      (p.x0 + p.x1) / 2,
+      0.015,
+      (p.z0 + p.z1) / 2,
+      {
+        shadow: false,
+      },
+    );
     // Rows of rice, slightly irregular like hand planting.
     const tilt = (rnd() - 0.5) * 0.03;
     for (let x = p.x0 + 0.55; x < p.x1 - 0.4; x += 0.5) {
       for (let z = p.z0 + 0.5; z < p.z1 - 0.35; z += 0.38) {
-        rice.push({ x: x + (rnd() - 0.5) * 0.06 + (z - p.z0) * tilt, z: z + (rnd() - 0.5) * 0.06, s: 0.8 + rnd() * 0.4 });
+        rice.push({
+          x: x + (rnd() - 0.5) * 0.06 + (z - p.z0) * tilt,
+          z: z + (rnd() - 0.5) * 0.06,
+          s: 0.8 + rnd() * 0.4,
+        });
       }
     }
     ctx.blocked.push(p);

@@ -6,7 +6,15 @@ import type { Tab } from "./panel";
 import { button, el, heading, hint, loadJson, loadUi, row, saveJson } from "./ui";
 
 /** A place to jump to: her feet and facing; `cam`/`target` also aim the orbit camera. */
-type Spot = { name: string; x: number; z: number; yaw: number; y?: number; cam?: [number, number, number]; target?: [number, number, number] };
+type Spot = {
+  name: string;
+  x: number;
+  z: number;
+  yaw: number;
+  y?: number;
+  cam?: [number, number, number];
+  target?: [number, number, number];
+};
 
 /** Hand-picked views (from the old style lab) for judging styles. */
 const BUILT_IN: Record<string, Spot[]> = {
@@ -76,18 +84,37 @@ export function worldTab(host: DevHost): Tab & { setCamera(mode: "follow" | "orb
     root.replaceChildren();
 
     root.append(heading("Language"));
-    root.append(row(...(Object.keys(LOCALES) as Locale[]).map((l) => button(LOCALES[l], l === locale(), () => setLocale(l)))));
+    root.append(
+      row(...(Object.keys(LOCALES) as Locale[]).map((l) => button(LOCALES[l], l === locale(), () => setLocale(l)))),
+    );
 
     root.append(heading("Travel"));
-    root.append(row(...worlds.map((w) => button(`${w.icon} ${t(w.name)}`, w.id === here, () => void host.travel(w.id).then(render)))));
+    root.append(
+      row(
+        ...worlds.map((w) =>
+          button(`${w.icon} ${t(w.name)}`, w.id === here, () => void host.travel(w.id).then(render)),
+        ),
+      ),
+    );
 
     root.append(heading("Spots"));
     const mine = (saved[here] ??= []);
     const w = session.world;
     root.append(
       row(
-        button("Start", false, () => go({ name: "", x: w.spawn.x, y: w.spawn.y, z: w.spawn.z, yaw: w.spawnYaw + Math.PI })),
-        w.arrival && button("Arrival", false, () => go({ name: "", x: w.arrival!.pos.x, y: w.arrival!.pos.y, z: w.arrival!.pos.z, yaw: w.arrival!.yaw + Math.PI })),
+        button("Start", false, () =>
+          go({ name: "", x: w.spawn.x, y: w.spawn.y, z: w.spawn.z, yaw: w.spawnYaw + Math.PI }),
+        ),
+        w.arrival &&
+          button("Arrival", false, () =>
+            go({
+              name: "",
+              x: w.arrival!.pos.x,
+              y: w.arrival!.pos.y,
+              z: w.arrival!.pos.z,
+              yaw: w.arrival!.yaw + Math.PI,
+            }),
+          ),
         ...(BUILT_IN[here] ?? []).map((s) => button(s.name, false, () => go(s))),
       ),
     );
@@ -108,7 +135,13 @@ export function worldTab(host: DevHost): Tab & { setCamera(mode: "follow" | "orb
         const p = session.player.pos;
         const name = prompt("Name for this spot", `Spot ${mine.length + 1}`);
         if (!name) return;
-        const spot: Spot = { name, x: +p.x.toFixed(2), y: +p.y.toFixed(2), z: +p.z.toFixed(2), yaw: +session.player.yaw.toFixed(3) };
+        const spot: Spot = {
+          name,
+          x: +p.x.toFixed(2),
+          y: +p.y.toFixed(2),
+          z: +p.z.toFixed(2),
+          yaw: +session.player.yaw.toFixed(3),
+        };
         if (controls) {
           const c = host.camera.position;
           const t = controls.target;
@@ -128,18 +161,33 @@ export function worldTab(host: DevHost): Tab & { setCamera(mode: "follow" | "orb
     root.append(
       row(
         button("Follow", ui.camera === "follow", () => setCamera("follow"), "The game's own camera"),
-        button("Orbit", ui.camera === "orbit", () => setCamera("orbit"), "Free camera: drag to orbit, right-drag to pan, scroll to zoom. She stands still."),
+        button(
+          "Orbit",
+          ui.camera === "orbit",
+          () => setCamera("orbit"),
+          "Free camera: drag to orbit, right-drag to pan, scroll to zoom. She stands still.",
+        ),
       ),
     );
 
     root.append(heading("Progress"));
     root.append(
       row(
-        button("▶ Stamp", false, () => host.previewPassport(), "Play the passport moment with her next stamp (not saved)"),
+        button(
+          "▶ Stamp",
+          false,
+          () => host.previewPassport(),
+          "Play the passport moment with her next stamp (not saved)",
+        ),
         button("Reset gifts & stamps", false, () => {
           if (confirm("Forget every gift and stamp in this browser?")) void host.resetProgress().then(render);
         }),
-        button("New game", false, newGame, "Start over like the first time: no progress, title screen, she wakes up at home. Settings and dev edits stay."),
+        button(
+          "New game",
+          false,
+          newGame,
+          "Start over like the first time: no progress, title screen, she wakes up at home. Settings and dev edits stay.",
+        ),
       ),
     );
   };

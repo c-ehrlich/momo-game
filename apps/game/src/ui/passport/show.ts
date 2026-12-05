@@ -143,7 +143,11 @@ export class PassportShow {
       const c =
         p === 0
           ? drawIdPage(renderPortrait(r, o.outfit))
-          : drawStampPage(p, slot < o.stamps.length && slot !== o.newIndex ? o.stamps[slot] : null, slot < Math.max(o.slots, o.stamps.length));
+          : drawStampPage(
+              p,
+              slot < o.stamps.length && slot !== o.newIndex ? o.stamps[slot] : null,
+              slot < Math.max(o.slots, o.stamps.length),
+            );
       this.pageCanvases[p] = c;
       pages.push(tex(c));
     }
@@ -168,7 +172,13 @@ export class PassportShow {
 
     // --- A warm sunburst behind the passport ---
     const bdMat = new THREE.ShaderMaterial({
-      uniforms: { uAlpha: { value: 0 }, uTime: { value: 0 }, uAspect: { value: 1 }, uFlash: { value: 0 }, uRays: { value: 0 } },
+      uniforms: {
+        uAlpha: { value: 0 },
+        uTime: { value: 0 },
+        uAspect: { value: 1 },
+        uFlash: { value: 0 },
+        uRays: { value: 0 },
+      },
       vertexShader: BACKDROP_VS,
       fragmentShader: BACKDROP_FS,
       transparent: true,
@@ -188,14 +198,18 @@ export class PassportShow {
       const ink = stampInk(this.newStamp.id);
       this.banner = document.createElement("div");
       this.banner.className = "passport-banner";
-      const main = [...t("ui.stampGet")].map((ch, i) => `<span style="--i:${i}">${ch === " " ? "&nbsp;" : ch}</span>`).join("");
+      const main = [...t("ui.stampGet")]
+        .map((ch, i) => `<span style="--i:${i}">${ch === " " ? "&nbsp;" : ch}</span>`)
+        .join("");
       this.banner.innerHTML = `<div class="pb-main">${main}</div><div class="pb-sub" style="--ink:${ink}">${this.newStamp.title} ${this.newStamp.sub}</div>`;
       o.hudRoot.append(this.banner);
       this.veil.addEventListener("pointerdown", (e) => {
         e.preventDefault();
         e.stopPropagation();
-        if (this.celebrating) for (const j of this.jobs) if (j.skippable) j.t = j.dur;
-        else this.speed = 2.2;
+        if (this.celebrating)
+          for (const j of this.jobs)
+            if (j.skippable) j.t = j.dur;
+            else this.speed = 2.2;
       });
     } else {
       this.buildControls();
@@ -240,11 +254,23 @@ export class PassportShow {
     this.book.inner.add(this.tool);
 
     // --- The new stamp on the page, and a ring of ink that ripples out from it ---
-    const decalMat = new THREE.MeshBasicMaterial({ map: art, transparent: true, opacity: 0.92, toneMapped: false, depthWrite: false });
+    const decalMat = new THREE.MeshBasicMaterial({
+      map: art,
+      transparent: true,
+      opacity: 0.92,
+      toneMapped: false,
+      depthWrite: false,
+    });
     const decalGeo = new THREE.PlaneGeometry(SLOT.size * W, SLOT.size * W);
     const decal = (this.decal = new THREE.Mesh(decalGeo, decalMat));
     decal.visible = false;
-    const waveMat = new THREE.MeshBasicMaterial({ color: ink, transparent: true, opacity: 0, toneMapped: false, depthWrite: false });
+    const waveMat = new THREE.MeshBasicMaterial({
+      color: ink,
+      transparent: true,
+      opacity: 0,
+      toneMapped: false,
+      depthWrite: false,
+    });
     const waveGeo = new THREE.RingGeometry(R * 0.96, R * 1.04, 64);
     const wave = (this.wave = new THREE.Mesh(waveGeo, waveMat));
     wave.visible = false;
@@ -591,8 +617,15 @@ export class PassportShow {
     for (let i = 0; i < 46; i++) {
       const a = Math.random() * Math.PI * 2;
       const sp = 1.2 + Math.random() * 1.8;
-      const v = x.clone().multiplyScalar(Math.cos(a) * sp).addScaledVector(y, Math.sin(a) * sp).addScaledVector(z, 0.8 + Math.random() * 1.5);
-      const p = origin.clone().addScaledVector(x, Math.cos(a) * 0.32).addScaledVector(y, Math.sin(a) * 0.32);
+      const v = x
+        .clone()
+        .multiplyScalar(Math.cos(a) * sp)
+        .addScaledVector(y, Math.sin(a) * sp)
+        .addScaledVector(z, 0.8 + Math.random() * 1.5);
+      const p = origin
+        .clone()
+        .addScaledVector(x, Math.cos(a) * 0.32)
+        .addScaledVector(y, Math.sin(a) * 0.32);
       const confetti = i % 3 === 0;
       (confetti ? this.confetti : this.stars).spawn(p, v, {
         life: 0.8 + Math.random() * 0.6,
@@ -610,13 +643,21 @@ export class PassportShow {
     const { origin, x, y, z } = this.frame(at);
     for (let i = 0; i < n; i++) {
       const a = (i / n) * Math.PI * 2 + Math.random() * 0.4;
-      const p = origin.clone().addScaledVector(x, Math.cos(a) * radius).addScaledVector(y, Math.sin(a) * radius * 1.1);
+      const p = origin
+        .clone()
+        .addScaledVector(x, Math.cos(a) * radius)
+        .addScaledVector(y, Math.sin(a) * radius * 1.1);
       const vel = x
         .clone()
         .multiplyScalar(Math.cos(a) * speed)
         .addScaledVector(y, Math.sin(a) * speed)
         .addScaledVector(z, 0.3 + Math.random() * 0.4);
-      this.stars.spawn(p, vel, { life: 0.7 + Math.random() * 0.4, size: 0.035 + Math.random() * 0.035, drag: 2, color });
+      this.stars.spawn(p, vel, {
+        life: 0.7 + Math.random() * 0.4,
+        size: 0.035 + Math.random() * 0.035,
+        drag: 2,
+        color,
+      });
     }
   }
 
@@ -624,9 +665,19 @@ export class PassportShow {
     const cols = ["#ff8fa3", "#ffd166", "#8fd0ff", "#9fd88a", "#c8a8ff", "#ffffff"];
     const half = this.viewHalf();
     for (let i = 0; i < 110; i++) {
-      const p = new THREE.Vector3((Math.random() * 2 - 1) * half.x, half.y + Math.random() * 1.2, 0.2 + Math.random() * 0.6);
+      const p = new THREE.Vector3(
+        (Math.random() * 2 - 1) * half.x,
+        half.y + Math.random() * 1.2,
+        0.2 + Math.random() * 0.6,
+      );
       const v = new THREE.Vector3((Math.random() - 0.5) * 0.6, -0.4 - Math.random() * 0.6, 0);
-      this.confetti.spawn(p, v, { life: 2.6 + Math.random() * 1.4, size: 0.05 + Math.random() * 0.035, grav: 0.35, drag: 0.4, color: cols[i % cols.length] });
+      this.confetti.spawn(p, v, {
+        life: 2.6 + Math.random() * 1.4,
+        size: 0.05 + Math.random() * 0.035,
+        grav: 0.35,
+        drag: 0.4,
+        color: cols[i % cols.length],
+      });
     }
   }
 
@@ -696,7 +747,11 @@ export class PassportShow {
     this.nudge = Math.max(0, this.nudge - dt * 2.5);
     const root = this.book.root;
     root.position.set(P.x, P.y - 0.1 + Math.sin(this.time * 1.7) * 0.012, P.z);
-    root.rotation.set(P.rx + Math.sin(this.time * 1.1) * 0.012, P.ry + Math.sin(this.time * 0.8) * 0.02, P.rz + Math.sin(this.nudge * 22) * 0.05 * this.nudge);
+    root.rotation.set(
+      P.rx + Math.sin(this.time * 1.1) * 0.012,
+      P.ry + Math.sin(this.time * 0.8) * 0.02,
+      P.rz + Math.sin(this.nudge * 22) * 0.05 * this.nudge,
+    );
     root.scale.set(P.s * (1 + 0.03 * q), P.s * (1 + 0.03 * q), P.s * (1 - 0.3 * q));
     this.book.update();
 

@@ -1,12 +1,12 @@
 {
   "name": "momo",
   "private": true,
-  "type": "module",
   "workspaces": [
     "apps/*",
     "packages/*",
     "tools/*"
   ],
+  "type": "module",
   "scripts": {
     "dev": "npm run dev -w @momo/game --",
     "build": "npm run build -w @momo/game --",

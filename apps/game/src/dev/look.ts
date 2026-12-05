@@ -93,28 +93,43 @@ export function lookTab(host: DevHost): Tab {
     const every = styleLibrary.choice["*"];
     controls.append(
       row(
-        button("Use for every world", false, () => {
-          styleLibrary.choose("*", cur.id);
-          for (const w of worlds) styleLibrary.choose(w.id, null);
-          restyle();
-        }, "Every world uses this preset (until you pick another one for a world)"),
+        button(
+          "Use for every world",
+          false,
+          () => {
+            styleLibrary.choose("*", cur.id);
+            for (const w of worlds) styleLibrary.choose(w.id, null);
+            restyle();
+          },
+          "Every world uses this preset (until you pick another one for a world)",
+        ),
         every
-          ? button(`Every world: ${styleLibrary.get(every).name} ×`, true, () => {
-              styleLibrary.choose("*", null);
-              restyle();
-            }, "Stop using one preset everywhere")
+          ? button(
+              `Every world: ${styleLibrary.get(every).name} ×`,
+              true,
+              () => {
+                styleLibrary.choose("*", null);
+                restyle();
+              },
+              "Stop using one preset everywhere",
+            )
           : null,
       ),
     );
     if (urlStyle) controls.append(hint(`?style=${urlStyle} in the URL wins over these.`));
 
     controls.append(heading("Time of day"));
-    clockBtn = button("", false, () => {
-      ui.hour = ui.hour === null ? 12 : null;
-      ui.play = false;
-      save();
-      renderControls();
-    }, "Switch between a time of day and the preset as authored");
+    clockBtn = button(
+      "",
+      false,
+      () => {
+        ui.hour = ui.hour === null ? 12 : null;
+        ui.play = false;
+        save();
+        renderControls();
+      },
+      "Switch between a time of day and the preset as authored",
+    );
     clockBtn.classList.add("dev-clock");
     slider = el("input", "dev-hour");
     slider.type = "range";
@@ -129,12 +144,17 @@ export function lookTab(host: DevHost): Tab {
     controls.append(
       row(
         clockBtn,
-        button(ui.play ? "⏸" : "▶", ui.play, () => {
-          ui.play = !ui.play;
-          if (ui.play && ui.hour === null) ui.hour = 12;
-          save();
-          renderControls();
-        }, "Play the day (a day takes 48 seconds)"),
+        button(
+          ui.play ? "⏸" : "▶",
+          ui.play,
+          () => {
+            ui.play = !ui.play;
+            if (ui.play && ui.hour === null) ui.hour = 12;
+            save();
+            renderControls();
+          },
+          "Play the day (a day takes 48 seconds)",
+        ),
       ),
       row(slider),
     );
@@ -153,7 +173,12 @@ export function lookTab(host: DevHost): Tab {
         ),
       ),
     );
-    if (ui.compare > 1) controls.append(hint("The top-left view is this world's style (the one the editor below changes). Pick presets for the others on the views; ⬆ makes one this world's style."));
+    if (ui.compare > 1)
+      controls.append(
+        hint(
+          "The top-left view is this world's style (the one the editor below changes). Pick presets for the others on the views; ⬆ makes one this world's style.",
+        ),
+      );
 
     controls.append(heading(`Edit · ${cur.name}`));
   };
@@ -245,10 +270,15 @@ export function lookTab(host: DevHost): Tab {
               ui.views[i - 1] = sel.value;
               save();
             };
-            const use = button("⬆", false, () => {
-              styleLibrary.choose(session.def.id, ui.views[i - 1]);
-              restyle();
-            }, "Make this the world's style");
+            const use = button(
+              "⬆",
+              false,
+              () => {
+                styleLibrary.choose(session.def.id, ui.views[i - 1]);
+                restyle();
+              },
+              "Make this the world's style",
+            );
             const bar = el("div", "dev-label-row");
             bar.append(sel, use);
             cell.append(bar);

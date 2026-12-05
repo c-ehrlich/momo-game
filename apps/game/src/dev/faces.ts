@@ -130,7 +130,8 @@ export class Faces {
     const groups = new Set(this.ui.groups);
     const id = this.src.id();
     this.variants = [];
-    for (let i = 1; i < this.ui.grid; i++) this.variants.push(vary(this.src.look(), groups, this.ui.strength, this.ui.seed * 977 + i * 31 + id.length));
+    for (let i = 1; i < this.ui.grid; i++)
+      this.variants.push(vary(this.src.look(), groups, this.ui.strength, this.ui.seed * 977 + i * 31 + id.length));
     this.dirty = 2;
     this.renderControls();
   }
@@ -254,7 +255,11 @@ export class Faces {
       this.target.y += c.look.height * 0.5;
       dist = c.look.height * 1.25 + 0.6;
     }
-    camera.position.set(this.target.x + Math.sin(yaw) * dist, this.target.y + dist * 0.1, this.target.z + Math.cos(yaw) * dist);
+    camera.position.set(
+      this.target.x + Math.sin(yaw) * dist,
+      this.target.y + dist * 0.1,
+      this.target.z + Math.cos(yaw) * dist,
+    );
     camera.lookAt(this.target);
   }
 
@@ -320,7 +325,9 @@ export class Faces {
           }),
         );
       } else {
-        this.badges = this.cells.map((_, i) => el("div", i === 0 ? "dev-badge current" : "dev-badge", i === 0 ? "★" : String(i)));
+        this.badges = this.cells.map((_, i) =>
+          el("div", i === 0 ? "dev-badge current" : "dev-badge", i === 0 ? "★" : String(i)),
+        );
         this.overlay.replaceChildren(...this.badges);
       }
     }
@@ -332,7 +339,8 @@ export class Faces {
     const r = this.host.canvas.getBoundingClientRect();
     const x = clientX - r.left;
     const y = clientY - r.top;
-    if (this.ui.mode === "split") return this.rects.findIndex((c) => x >= c.x && x < c.x + c.w && y >= c.y && y < c.y + c.h);
+    if (this.ui.mode === "split")
+      return this.rects.findIndex((c) => x >= c.x && x < c.x + c.w && y >= c.y && y < c.y + c.h);
     this.ray.setFromCamera(new THREE.Vector2((x / r.width) * 2 - 1, -(y / r.height) * 2 + 1), this.host.camera);
     const hit = this.ray.intersectObjects(
       this.cells.map((c) => c.root),
@@ -349,18 +357,30 @@ export class Faces {
   /** The panel controls for faces. */
   renderControls() {
     const ui = this.ui;
-    const set = (fn: () => void, reroll = true) => () => {
-      fn();
-      this.save();
-      if (reroll) this.reroll();
-      else this.renderControls();
-    };
+    const set =
+      (fn: () => void, reroll = true) =>
+      () => {
+        fn();
+        this.save();
+        if (reroll) this.reroll();
+        else this.renderControls();
+      };
     this.el.replaceChildren(
       heading(`Faces · ${this.src.name()}`),
       row(
         button("Off", ui.mode === "off", () => this.setMode("off")),
-        button("Split view", ui.mode === "split", () => this.setMode("split"), "The game view becomes a grid of close-ups"),
-        button("Line up", ui.mode === "lineup", () => this.setMode("lineup"), "They stand in front of her in the world"),
+        button(
+          "Split view",
+          ui.mode === "split",
+          () => this.setMode("split"),
+          "The game view becomes a grid of close-ups",
+        ),
+        button(
+          "Line up",
+          ui.mode === "lineup",
+          () => this.setMode("lineup"),
+          "They stand in front of her in the world",
+        ),
       ),
     );
     if (ui.mode === "off") return;
@@ -370,23 +390,63 @@ export class Faces {
         button("↶ Undo", false, () => this.src.undo(), "Back to the look before the last pick (Z)"),
         button("⤓ Bring here", false, () => this.placeHere(), "Move them in front of her again"),
       ),
-      row(...STRENGTHS.map(([name, v]) => button(name, ui.strength === v, set(() => (ui.strength = v)), "How big the changes are"))),
       row(
-        ...GROUP_NAMES.map(([g, name]) =>
-          button(name, ui.groups.includes(g), set(() => {
-            ui.groups = ui.groups.includes(g) ? ui.groups.filter((x) => x !== g) : [...ui.groups, g];
-            if (!ui.groups.length) ui.groups = [g];
-          }), "Which parts the variations may change"),
+        ...STRENGTHS.map(([name, v]) =>
+          button(
+            name,
+            ui.strength === v,
+            set(() => (ui.strength = v)),
+            "How big the changes are",
+          ),
         ),
       ),
-      row(...[4, 6, 9].map((n) => button(`${n}`, ui.grid === n, set(() => (ui.grid = n)), "How many"))),
+      row(
+        ...GROUP_NAMES.map(([g, name]) =>
+          button(
+            name,
+            ui.groups.includes(g),
+            set(() => {
+              ui.groups = ui.groups.includes(g) ? ui.groups.filter((x) => x !== g) : [...ui.groups, g];
+              if (!ui.groups.length) ui.groups = [g];
+            }),
+            "Which parts the variations may change",
+          ),
+        ),
+      ),
+      row(
+        ...[4, 6, 9].map((n) =>
+          button(
+            `${n}`,
+            ui.grid === n,
+            set(() => (ui.grid = n)),
+            "How many",
+          ),
+        ),
+      ),
     );
     if (ui.mode === "split") {
       this.el.append(
         row(
-          ...(["head", "bust", "full"] as Framing[]).map((f) => button(f[0].toUpperCase() + f.slice(1), ui.framing === f, set(() => (ui.framing = f), false))),
-          ...ANGLES.map(([name, a]) => button(name, ui.angle === a, set(() => (ui.angle = a), false))),
-          button("↻ Spin", ui.spin, set(() => (ui.spin = !ui.spin), false), "Turn slowly"),
+          ...(["head", "bust", "full"] as Framing[]).map((f) =>
+            button(
+              f[0].toUpperCase() + f.slice(1),
+              ui.framing === f,
+              set(() => (ui.framing = f), false),
+            ),
+          ),
+          ...ANGLES.map(([name, a]) =>
+            button(
+              name,
+              ui.angle === a,
+              set(() => (ui.angle = a), false),
+            ),
+          ),
+          button(
+            "↻ Spin",
+            ui.spin,
+            set(() => (ui.spin = !ui.spin), false),
+            "Turn slowly",
+          ),
         ),
         hint("Tap a view to make it the current look."),
       );

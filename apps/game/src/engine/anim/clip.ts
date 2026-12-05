@@ -83,7 +83,12 @@ export class ClipBuilder {
       const u = i / n;
       // Whole cycles, so it ends where it began (and loops cleanly).
       const edge = o.fade ? Math.sin(u * Math.PI) : 1;
-      this.key(channel, t0 + (t1 - t0) * u, (o.mid ?? 0) + Math.sin(u * o.cycles * Math.PI * 2) * o.amp * edge, "inOut");
+      this.key(
+        channel,
+        t0 + (t1 - t0) * u,
+        (o.mid ?? 0) + Math.sin(u * o.cycles * Math.PI * 2) * o.amp * edge,
+        "inOut",
+      );
     }
     return this;
   }

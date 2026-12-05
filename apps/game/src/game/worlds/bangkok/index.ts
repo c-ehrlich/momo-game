@@ -9,7 +9,24 @@ import { buildTerrain, buildWater, buildClouds, circleBounds, plantGrass, startS
 import { tree } from "../../props";
 import { travelBoard } from "../../travel";
 import type { BuiltWorld } from "../types";
-import { CANAL_BED, CANAL_N, CANAL_S, CURB, GHAT, PIER, R, ROAD, SHOP_FRONT, SOI, STAIRS, STORE, TEMPLE, WALK, WATER_Y, type WallSpot } from "./layout";
+import {
+  CANAL_BED,
+  CANAL_N,
+  CANAL_S,
+  CURB,
+  GHAT,
+  PIER,
+  R,
+  ROAD,
+  SHOP_FRONT,
+  SOI,
+  STAIRS,
+  STORE,
+  TEMPLE,
+  WALK,
+  WATER_Y,
+  type WallSpot,
+} from "./layout";
 import {
   defineInstances,
   palm,
@@ -109,7 +126,8 @@ export function build(ctx: GameCtx): BuiltWorld {
   part(scene, geo.box(L, 0.03, ROAD * 2), mat("#6a6e76", { rough: 0.95 }), 0, 0.015, 0, { shadow: false });
   const white = mat("#f6f2ea");
   const yellow = mat("#f2c94c");
-  for (const s of [-1, 1]) part(scene, geo.box(L - 2, 0.01, 0.12), white, 0, 0.035, s * (ROAD - 0.3), { shadow: false });
+  for (const s of [-1, 1])
+    part(scene, geo.box(L - 2, 0.01, 0.12), white, 0, 0.035, s * (ROAD - 0.3), { shadow: false });
   for (const z of [0.05, 1.95]) part(scene, geo.box(L - 2, 0.01, 0.1), yellow, 0, 0.035, z, { shadow: false });
   const medianMat = mat("#c9c2b5");
   for (const [x0, x1] of [
@@ -118,10 +136,17 @@ export function build(ctx: GameCtx): BuiltWorld {
   ]) {
     part(scene, geo.box(x1 - x0, CURB, 1.6), medianMat, (x0 + x1) / 2, CURB / 2, 1.0);
     ctx.physics.box((x0 + x1) / 2, CURB / 2, 1.0, (x1 - x0) / 2, CURB / 2, 0.8);
-    for (let x = x0 + 1; x < x1 - 0.5; x += 1.6) if (Math.abs(x % 12) > 1.5) inst.add("bkBush", m4(x, 0.3, 1.0, rnd() * 6, 0.32 + rnd() * 0.1, 0.25, 0.32), rnd() < 0.3 ? "#ff3d9a" : "#4f9e3f");
+    for (let x = x0 + 1; x < x1 - 0.5; x += 1.6)
+      if (Math.abs(x % 12) > 1.5)
+        inst.add(
+          "bkBush",
+          m4(x, 0.3, 1.0, rnd() * 6, 0.32 + rnd() * 0.1, 0.25, 0.32),
+          rnd() < 0.3 ? "#ff3d9a" : "#4f9e3f",
+        );
   }
   // Zebra crossing from the soi to the food plaza.
-  for (let z = -ROAD + 0.5; z < ROAD - 0.3; z += 0.9) if (z < 0 || z > 2) part(scene, geo.box(2.4, 0.01, 0.45), white, -4, 0.036, z, { shadow: false });
+  for (let z = -ROAD + 0.5; z < ROAD - 0.3; z += 0.9)
+    if (z < 0 || z > 2) part(scene, geo.box(2.4, 0.01, 0.45), white, -4, 0.036, z, { shadow: false });
   const curbTex = (() => {
     const c = document.createElement("canvas");
     c.width = 64;
@@ -146,10 +171,26 @@ export function build(ctx: GameCtx): BuiltWorld {
     ctx.physics.box(0, CURB / 2, zc, WX, CURB / 2, WALK / 2);
   }
   // Paving: food plaza, soi, temple lane.
-  part(scene, geo.box(62, 0.02, CANAL_N - (ROAD + WALK)), mat("#d2c3ad", { rough: 0.9 }), 0, 0.01, (ROAD + WALK + CANAL_N) / 2, { shadow: false });
-  part(scene, geo.box(SOI.x1 - SOI.x0, 0.02, -SHOP_FRONT - ROAD + (-TEMPLE.z1 + SHOP_FRONT) + 0.2), mat("#d2c3ad", { rough: 0.9 }), (SOI.x0 + SOI.x1) / 2, 0.01, (TEMPLE.z1 - ROAD - WALK) / 2, {
-    shadow: false,
-  });
+  part(
+    scene,
+    geo.box(62, 0.02, CANAL_N - (ROAD + WALK)),
+    mat("#d2c3ad", { rough: 0.9 }),
+    0,
+    0.01,
+    (ROAD + WALK + CANAL_N) / 2,
+    { shadow: false },
+  );
+  part(
+    scene,
+    geo.box(SOI.x1 - SOI.x0, 0.02, -SHOP_FRONT - ROAD + (-TEMPLE.z1 + SHOP_FRONT) + 0.2),
+    mat("#d2c3ad", { rough: 0.9 }),
+    (SOI.x0 + SOI.x1) / 2,
+    0.01,
+    (TEMPLE.z1 - ROAD - WALK) / 2,
+    {
+      shadow: false,
+    },
+  );
   const roads: Rect[] = [
     { x0: -R, x1: R, z0: -ROAD, z1: ROAD },
     { x0: -WX, x1: WX, z0: -ROAD - WALK, z1: -ROAD },
@@ -157,7 +198,13 @@ export function build(ctx: GameCtx): BuiltWorld {
   ];
   const plaza: Rect = { x0: -31, x1: 31, z0: ROAD + WALK, z1: CANAL_N };
   const soi: Rect = { x0: SOI.x0, x1: SOI.x1, z0: TEMPLE.z1, z1: SHOP_FRONT };
-  ctx.blocked.push(...roads, plaza, soi, { x0: -R - 5, x1: R + 5, z0: CANAL_N - 0.3, z1: CANAL_S + 0.5 }, { x0: TEMPLE.x0, x1: TEMPLE.x1, z0: TEMPLE.z0, z1: TEMPLE.z1 });
+  ctx.blocked.push(
+    ...roads,
+    plaza,
+    soi,
+    { x0: -R - 5, x1: R + 5, z0: CANAL_N - 0.3, z1: CANAL_S + 0.5 },
+    { x0: TEMPLE.x0, x1: TEMPLE.x1, z0: TEMPLE.z0, z1: TEMPLE.z1 },
+  );
 
   // --- Shophouses on the north side, with the soi between them ---
   const west = [4, 4, 3.5, 4.5, 4, 4];
@@ -175,7 +222,14 @@ export function build(ctx: GameCtx): BuiltWorld {
     x += w;
   }
   // Lights strung across the soi.
-  for (const z of [-8.5, -11, -13.5]) stringLights(ctx, new THREE.Vector3(SOI.x0 + 0.05, 4.2, z), new THREE.Vector3(SOI.x1 - 0.05, 4.2, z + 0.6), 0.5, wires);
+  for (const z of [-8.5, -11, -13.5])
+    stringLights(
+      ctx,
+      new THREE.Vector3(SOI.x0 + 0.05, 4.2, z),
+      new THREE.Vector3(SOI.x1 - 0.05, 4.2, z + 0.6),
+      0.5,
+      wires,
+    );
   pottedPlant(ctx, SOI.x0 + 0.5, -8, rnd, 0, "bush");
   pottedPlant(ctx, SOI.x1 - 0.5, -12.5, rnd, 0, "palm");
 
@@ -278,7 +332,10 @@ export function build(ctx: GameCtx): BuiltWorld {
   const wood = mat("#a87a50", { rough: 0.8 });
   const pz = (PIER.z0 + PIER.z1) / 2;
   part(scene, geo.box(PIER.x1 - PIER.x0, 0.14, PIER.z1 - PIER.z0), wood, 0, PIER.y - 0.07, pz);
-  for (let k = 0; k < 7; k++) part(scene, geo.box(PIER.x1 - PIER.x0, 0.01, 0.04), mat("#7d5a3a"), 0, PIER.y + 0.005, PIER.z0 + 0.3 + k * 0.45, { shadow: false });
+  for (let k = 0; k < 7; k++)
+    part(scene, geo.box(PIER.x1 - PIER.x0, 0.01, 0.04), mat("#7d5a3a"), 0, PIER.y + 0.005, PIER.z0 + 0.3 + k * 0.45, {
+      shadow: false,
+    });
   ctx.physics.box(0, PIER.y - 0.07, pz, (PIER.x1 - PIER.x0) / 2, 0.07, (PIER.z1 - PIER.z0) / 2);
   for (const px of [PIER.x0 + 0.1, PIER.x1 - 0.1]) {
     for (const zz of [PIER.z0 + 0.6, PIER.z1 - 0.1]) {
@@ -287,8 +344,18 @@ export function build(ctx: GameCtx): BuiltWorld {
     }
   }
   // A little sala roof over the pier.
-  for (const px of [PIER.x0 + 0.1, PIER.x1 - 0.1]) for (const zz of [PIER.z0 + 0.6, PIER.z1 - 0.1]) part(scene, geo.cyl(0.06, 0.06, 2.4, 6), mat("#b8322a"), px, PIER.y + 1.2, zz);
-  part(scene, geo.rbox(PIER.x1 - PIER.x0 + 0.8, 0.12, PIER.z1 - PIER.z0 + 0.4, 0.04), mat("#e8742a"), 0, PIER.y + 2.45, pz + 0.2, { rx: 0 });
+  for (const px of [PIER.x0 + 0.1, PIER.x1 - 0.1])
+    for (const zz of [PIER.z0 + 0.6, PIER.z1 - 0.1])
+      part(scene, geo.cyl(0.06, 0.06, 2.4, 6), mat("#b8322a"), px, PIER.y + 1.2, zz);
+  part(
+    scene,
+    geo.rbox(PIER.x1 - PIER.x0 + 0.8, 0.12, PIER.z1 - PIER.z0 + 0.4, 0.04),
+    mat("#e8742a"),
+    0,
+    PIER.y + 2.45,
+    pz + 0.2,
+    { rx: 0 },
+  );
   part(scene, geo.cone(1.9, 0.9, 4), mat("#e8742a"), 0, PIER.y + 2.95, pz + 0.2, { ry: Math.PI / 4, sz: 1.0 });
   part(scene, geo.cone(0.08, 0.7, 6), mat("#f2c23a"), 0, PIER.y + 3.7, pz + 0.2);
   ctx.blocked.push({ x0: PIER.x0 - 0.5, x1: PIER.x1 + 0.5, z0: PIER.z0 - 0.5, z1: PIER.z1 });
@@ -298,8 +365,22 @@ export function build(ctx: GameCtx): BuiltWorld {
     const z0 = CANAL_N + 0.05 + k * 0.45;
     const zc = (z0 + CANAL_N + 0.05 + 0.9) / 2;
     const d = CANAL_N + 0.05 + 0.9 - z0;
-    part(scene, geo.box(GHAT.x1 - GHAT.x0, top - CANAL_BED, d), ghatMat, (GHAT.x0 + GHAT.x1) / 2, (top + CANAL_BED) / 2, zc);
-    ctx.physics.box((GHAT.x0 + GHAT.x1) / 2, (top + CANAL_BED) / 2, zc, (GHAT.x1 - GHAT.x0) / 2, (top - CANAL_BED) / 2, d / 2);
+    part(
+      scene,
+      geo.box(GHAT.x1 - GHAT.x0, top - CANAL_BED, d),
+      ghatMat,
+      (GHAT.x0 + GHAT.x1) / 2,
+      (top + CANAL_BED) / 2,
+      zc,
+    );
+    ctx.physics.box(
+      (GHAT.x0 + GHAT.x1) / 2,
+      (top + CANAL_BED) / 2,
+      zc,
+      (GHAT.x1 - GHAT.x0) / 2,
+      (top - CANAL_BED) / 2,
+      d / 2,
+    );
   }
   // Wooden houses on stilts across the canal, banana plants and palms on the bank.
   stiltHouse(ctx, -14, 25.5, rnd);
@@ -342,7 +423,15 @@ export function build(ctx: GameCtx): BuiltWorld {
     const seatY = motorbike(ctx, bx, bz, 0.08 * (i % 2 ? 1 : -1), bikeColors[i % bikeColors.length]);
     if (catBikes.has(i)) {
       const coat = COATS[[...catBikes].indexOf(i) % COATS.length];
-      soiCat(ctx, bx, seatY + CURB, bz - 0.15, Math.PI / 2 + (i % 2 ? 0.3 : -0.3), coat, new THREE.Vector3(bx, CURB, bz + 0.9));
+      soiCat(
+        ctx,
+        bx,
+        seatY + CURB,
+        bz - 0.15,
+        Math.PI / 2 + (i % 2 ? 0.3 : -0.3),
+        coat,
+        new THREE.Vector3(bx, CURB, bz + 0.9),
+      );
     }
   });
   const poles: [number, number][] = [];
@@ -389,7 +478,8 @@ export function build(ctx: GameCtx): BuiltWorld {
   for (const m of casters) if (!big.has(m.material as THREE.Material)) m.castShadow = false;
 
   // Everything that reacts to water (and snowballs) joins the shared held-item targets.
-  for (const t of squirtTargets) ctx.targets.push({ pos: () => t.pos, radius: t.r, onHit: { squirtGun: t.hit, snowball: t.hit } });
+  for (const t of squirtTargets)
+    ctx.targets.push({ pos: () => t.pos, radius: t.r, onHit: { squirtGun: t.hit, snowball: t.hit } });
 
   // --- Ground types for footsteps ---
   const surfaceAt = (px: number, pz: number, y: number): Surface => {
@@ -430,12 +520,20 @@ function stiltHouse(ctx: GameCtx, x: number, z: number, rnd: () => number) {
   const wood = mat("#9a6a44", { rough: 0.85 });
   const W = 5;
   const D = 3.6;
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) part(g, geo.cyl(0.1, 0.1, 1.4, 6), wood, (sx * (W - 0.4)) / 2, 0.7, (sz * (D - 0.4)) / 2);
+  for (const sx of [-1, 1])
+    for (const sz of [-1, 1]) part(g, geo.cyl(0.1, 0.1, 1.4, 6), wood, (sx * (W - 0.4)) / 2, 0.7, (sz * (D - 0.4)) / 2);
   part(g, geo.box(W, 0.15, D), mat("#b98552"), 0, 1.4, 0);
   part(g, geo.box(W - 0.4, 2.2, D - 0.8), mat(rnd() < 0.5 ? "#c98a55" : "#7fb3a8"), 0, 2.55, 0.2);
   part(g, geo.box(W + 0.6, 0.08, D + 0.6), mat("#8e98a3"), 0, 3.8, 0, { rx: 0.12 });
   part(g, geo.box(1.0, 1.6, 0.06), mat("#5a3a2a"), -0.8, 2.25, -D / 2 + 0.38);
-  part(g, geo.box(1.0, 0.8, 0.08), glows(mat("#9fb4c2", { rough: 0.25, emissive: "#ffd98f", emissiveIntensity: 0.05 }), 1.6), 1.0, 2.6, -D / 2 + 0.38);
+  part(
+    g,
+    geo.box(1.0, 0.8, 0.08),
+    glows(mat("#9fb4c2", { rough: 0.25, emissive: "#ffd98f", emissiveIntensity: 0.05 }), 1.6),
+    1.0,
+    2.6,
+    -D / 2 + 0.38,
+  );
   part(g, geo.box(W, 0.6, 0.05), wood, 0, 1.75, -D / 2 + 0.02);
   for (let k = 0; k < 5; k++) {
     const top = 1.4 - k * 0.28;
@@ -454,8 +552,13 @@ function looseStools(ctx: GameCtx, spots: [number, number, string][]) {
     const mesh = new THREE.Group();
     part(mesh, g, mat(c, { rough: 0.45 }), 0, -0.225, 0);
     ctx.scene.add(mesh);
-    const body = ctx.physics.world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(x, 0.24, z).setLinearDamping(0.6).setAngularDamping(0.8));
-    ctx.physics.world.createCollider(RAPIER.ColliderDesc.cylinder(0.225, 0.17).setDensity(0.25).setFriction(0.7).setRestitution(0.3), body);
+    const body = ctx.physics.world.createRigidBody(
+      RAPIER.RigidBodyDesc.dynamic().setTranslation(x, 0.24, z).setLinearDamping(0.6).setAngularDamping(0.8),
+    );
+    ctx.physics.world.createCollider(
+      RAPIER.ColliderDesc.cylinder(0.225, 0.17).setDensity(0.25).setFriction(0.7).setRestitution(0.3),
+      body,
+    );
     ctx.dynamics.push({ body, mesh });
     knockable(ctx, body, mesh, 0.5, 0.45);
   }
@@ -506,7 +609,8 @@ function flowerPots(ctx: GameCtx, spots: [number, number][]) {
       const a = (k / 3) * Math.PI * 2 + i;
       part(g, geo.cyl(0.015, 0.015, 0.45, 4), mat("#4f9e3f"), Math.cos(a) * 0.1, 0.22, Math.sin(a) * 0.1);
     }
-    for (let k = 0; k < 4; k++) part(g, geo.sphere(0.12, 8, 6), mat("#5cad46"), Math.cos(k * 1.6) * 0.12, 0.1, Math.sin(k * 1.6) * 0.12);
+    for (let k = 0; k < 4; k++)
+      part(g, geo.sphere(0.12, 8, 6), mat("#5cad46"), Math.cos(k * 1.6) * 0.12, 0.1, Math.sin(k * 1.6) * 0.12);
     bakeStatic(g);
     const bouquet = new THREE.Group();
     for (let k = 0; k < 3; k++) {
@@ -514,7 +618,10 @@ function flowerPots(ctx: GameCtx, spots: [number, number][]) {
       const h = group(bouquet, Math.cos(a) * 0.1, 0, Math.sin(a) * 0.1);
       for (let p = 0; p < 5; p++) {
         const pa = (p / 5) * Math.PI * 2;
-        part(h, geo.sphere(0.06, 8, 6), mat(colors[(i + k) % 3]), Math.cos(pa) * 0.06, 0, Math.sin(pa) * 0.06, { sy: 0.4, shadow: false });
+        part(h, geo.sphere(0.06, 8, 6), mat(colors[(i + k) % 3]), Math.cos(pa) * 0.06, 0, Math.sin(pa) * 0.06, {
+          sy: 0.4,
+          shadow: false,
+        });
       }
       part(h, geo.sphere(0.035, 8, 6), mat("#ffe680"), 0, 0.02, 0, { shadow: false });
     }
@@ -536,12 +643,16 @@ function flowerPots(ctx: GameCtx, spots: [number, number][]) {
         target = 1;
         ctx.sfx.pickup();
         for (let k = 0; k < 12; k++)
-          ctx.fx.sparkle.spawn(top.clone(), new THREE.Vector3((Math.random() - 0.5) * 2, 1 + Math.random(), (Math.random() - 0.5) * 2), {
-            life: 0.8,
-            size: 0.07,
-            drag: 2,
-            color: colors[(i + k) % 3],
-          });
+          ctx.fx.sparkle.spawn(
+            top.clone(),
+            new THREE.Vector3((Math.random() - 0.5) * 2, 1 + Math.random(), (Math.random() - 0.5) * 2),
+            {
+              life: 0.8,
+              size: 0.07,
+              drag: 2,
+              color: colors[(i + k) % 3],
+            },
+          );
       },
     });
     ctx.updaters.push((dt, t) => {
@@ -554,10 +665,20 @@ function flowerPots(ctx: GameCtx, spots: [number, number][]) {
 /** Glints drifting along the canal (so it reads as water) and clumps of water hyacinth. */
 function canalDetails(ctx: GameCtx, rnd: () => number) {
   const N = 40;
-  const glint = new THREE.InstancedMesh(geo.box(1, 0.01, 0.04), new THREE.MeshBasicMaterial({ color: "#e8fff8", transparent: true, opacity: 0.35 }), N);
+  const glint = new THREE.InstancedMesh(
+    geo.box(1, 0.01, 0.04),
+    new THREE.MeshBasicMaterial({ color: "#e8fff8", transparent: true, opacity: 0.35 }),
+    N,
+  );
   glint.userData.dynamic = true;
   glint.frustumCulled = false;
-  const g = Array.from({ length: N }, () => ({ x: (rnd() - 0.5) * 2 * R, z: CANAL_N + 0.5 + rnd() * (CANAL_S - CANAL_N - 1), l: 0.3 + rnd() * 0.6, v: 0.25 + rnd() * 0.3, ph: rnd() * 6 }));
+  const g = Array.from({ length: N }, () => ({
+    x: (rnd() - 0.5) * 2 * R,
+    z: CANAL_N + 0.5 + rnd() * (CANAL_S - CANAL_N - 1),
+    l: 0.3 + rnd() * 0.6,
+    v: 0.25 + rnd() * 0.3,
+    ph: rnd() * 6,
+  }));
   const m = new THREE.Matrix4();
   ctx.scene.add(glint);
   ctx.updaters.push((dt, t) => {
@@ -598,14 +719,25 @@ function spiritHouse(ctx: GameCtx, x: number, z: number) {
   part(g, geo.cyl(0.18, 0.22, 1.2, 10), white, 0, 0.8, 0);
   part(g, geo.box(1.1, 0.08, 1.1), gold, 0, 1.44, 0);
   part(g, geo.box(0.7, 0.55, 0.6), white, 0, 1.76, 0);
-  part(g, geo.box(0.26, 0.38, 0.02), glows(mat("#ffcf6a", { emissive: "#ffb84a", emissiveIntensity: 0.25 }), 2.5), 0, 1.72, 0.31, { shadow: false });
+  part(
+    g,
+    geo.box(0.26, 0.38, 0.02),
+    glows(mat("#ffcf6a", { emissive: "#ffb84a", emissiveIntensity: 0.25 }), 2.5),
+    0,
+    1.72,
+    0.31,
+    { shadow: false },
+  );
   for (const s of [-1, 1]) part(g, geo.box(0.06, 0.6, 0.06), red, s * 0.38, 1.78, 0.33);
   // Two little roof tiers and a gold spire.
   part(g, geo.cone(0.68, 0.4, 4), mat("#e8742a"), 0, 2.24, 0, { ry: Math.PI / 4, sx: 1.0, sz: 0.9 });
   part(g, geo.cone(0.45, 0.35, 4), mat("#2f9a5a", { rough: 0.5 }), 0, 2.5, 0, { ry: Math.PI / 4 });
   part(g, geo.cone(0.06, 0.45, 6), gold, 0, 2.85, 0);
   // Marigold garland, elephants and red drinks on the ledge.
-  for (let i = 0; i < 9; i++) part(g, geo.sphere(0.05, 6, 4), mat("#ff9a1a"), -0.4 + i * 0.1, 1.5, 0.5 - Math.abs(i - 4) * 0.012, { shadow: false });
+  for (let i = 0; i < 9; i++)
+    part(g, geo.sphere(0.05, 6, 4), mat("#ff9a1a"), -0.4 + i * 0.1, 1.5, 0.5 - Math.abs(i - 4) * 0.012, {
+      shadow: false,
+    });
   for (const s of [-1, 1]) {
     part(g, geo.sphere(0.07, 8, 6), mat("#a7a3a8"), s * 0.42, 1.55, 0.36, { sz: 1.3 });
     part(g, geo.cyl(0.03, 0.03, 0.14, 6), mat("#e8423c"), s * 0.3, 1.55, 0.44);
@@ -626,13 +758,21 @@ function spiritHouse(ctx: GameCtx, x: number, z: number) {
       cd = 2;
       ctx.sfx.bell();
       for (let i = 0; i < 14; i++)
-        ctx.fx.sparkle.spawn(new THREE.Vector3(x + (Math.random() - 0.5) * 1.2, 2.6 + Math.random() * 0.4, z - 0.4 + (Math.random() - 0.5) * 0.8), new THREE.Vector3((Math.random() - 0.5) * 0.4, -0.3, (Math.random() - 0.5) * 0.4), {
-          life: 1.8,
-          size: 0.07,
-          grav: 0.4,
-          drag: 1.5,
-          color: i % 3 ? "#ffb02e" : "#fff3b0",
-        });
+        ctx.fx.sparkle.spawn(
+          new THREE.Vector3(
+            x + (Math.random() - 0.5) * 1.2,
+            2.6 + Math.random() * 0.4,
+            z - 0.4 + (Math.random() - 0.5) * 0.8,
+          ),
+          new THREE.Vector3((Math.random() - 0.5) * 0.4, -0.3, (Math.random() - 0.5) * 0.4),
+          {
+            life: 1.8,
+            size: 0.07,
+            grav: 0.4,
+            drag: 1.5,
+            color: i % 3 ? "#ffb02e" : "#fff3b0",
+          },
+        );
     },
   });
 }
@@ -657,7 +797,11 @@ function fruitStall(ctx: GameCtx, x: number, z: number, rot: number, rnd: () => 
       const lx = -0.68 + k * 0.45 + (i % 2) * 0.18 - 0.09;
       const lz = -0.25 + Math.floor(i / 2) * 0.24;
       w.set(lx, 0.86 + f.r * f.sy, lz).applyEuler(e);
-      part(ctx.scene, geo.sphere(f.r, 10, 8), mat(f.c, { rough: 0.5 }), x + w.x, w.y, z + w.z, { sy: f.sy, ry: rnd() * 6, shadow: false });
+      part(ctx.scene, geo.sphere(f.r, 10, 8), mat(f.c, { rough: 0.5 }), x + w.x, w.y, z + w.z, {
+        sy: f.sy,
+        ry: rnd() * 6,
+        shadow: false,
+      });
     }
   });
   part(g, geo.cyl(0.02, 0.02, 0.35, 5), mat("#3f9a3f"), 0.0, 1.25, 0, { shadow: false });
@@ -674,7 +818,11 @@ function fruitStall(ctx: GameCtx, x: number, z: number, rot: number, rnd: () => 
     act: () => {
       ctx.sfx.yum();
       for (let i = 0; i < 5; i++)
-        ctx.fx.hearts.spawn(new THREE.Vector3(at.x, 1.3, at.z), new THREE.Vector3((Math.random() - 0.5) * 0.8, 1 + Math.random() * 0.6, (Math.random() - 0.5) * 0.8), { life: 1, size: 0.1, color: "#ff4f9a" });
+        ctx.fx.hearts.spawn(
+          new THREE.Vector3(at.x, 1.3, at.z),
+          new THREE.Vector3((Math.random() - 0.5) * 0.8, 1 + Math.random() * 0.6, (Math.random() - 0.5) * 0.8),
+          { life: 1, size: 0.1, color: "#ff4f9a" },
+        );
     },
   });
 }

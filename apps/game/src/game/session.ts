@@ -29,7 +29,12 @@ export interface SessionDeps {
   /** Opens the outfit picker (`GameCtx.dressUp`). */
   dressUp: (mark?: Direction) => Promise<void>;
   /** Saved progress. `onGift` runs after a gift is collected. */
-  progress: { hasGift(id: string): boolean; addGift(gift: GiftInfo): void; hasStamp(id: string): boolean; stamp(id: string): boolean };
+  progress: {
+    hasGift(id: string): boolean;
+    addGift(gift: GiftInfo): void;
+    hasStamp(id: string): boolean;
+    stamp(id: string): boolean;
+  };
   travel: () => void;
   goTo: (door: DoorTarget) => void;
   /** The game camera: walls that cut away (`cutaway.ts`) follow where it is. */
@@ -127,7 +132,9 @@ export class WorldSession {
     const world = mod.build(ctx);
     this.world = world;
     const baked = bakeStatic(this.root);
-    console.info(`${def.id}: built in ${Math.round(performance.now() - t0)} ms, static batching ${baked.before} meshes -> ${baked.after}`);
+    console.info(
+      `${def.id}: built in ${Math.round(performance.now() - t0)} ms, static batching ${baked.before} meshes -> ${baked.after}`,
+    );
 
     for (const g of world.gifts) {
       if (!g.pos || deps.progress.hasGift(g.id)) continue;
@@ -137,11 +144,25 @@ export class WorldSession {
     this.flocks = (world.birds ?? []).map((b) => new PigeonFlock(ctx, b.area, b.count, b.style));
     this.butterflies = world.butterflies?.length ? new Butterflies(ctx, world.butterflies) : null;
     // Shared critters can be squirted and hit with snowballs.
-    for (const c of this.cats) ctx.targets.push({ pos: () => c.pos, radius: 0.4, onHit: { squirtGun: () => c.drench(), snowball: () => c.drench() } });
+    for (const c of this.cats)
+      ctx.targets.push({
+        pos: () => c.pos,
+        radius: 0.4,
+        onHit: { squirtGun: () => c.drench(), snowball: () => c.drench() },
+      });
     for (const f of this.flocks) ctx.targets.push(f.target);
 
     const at = this.startSpot(start);
-    this.momo = this.player = new Player(this.physics, this.root, buildAvatar(deps.avatar, this.outfit), at.pos, deps.fx, deps.sfx, world.surfaceAt, world.conveyor);
+    this.momo = this.player = new Player(
+      this.physics,
+      this.root,
+      buildAvatar(deps.avatar, this.outfit),
+      at.pos,
+      deps.fx,
+      deps.sfx,
+      world.surfaceAt,
+      world.conveyor,
+    );
     this.player.yaw = at.yaw + Math.PI;
     ctx.movePlayer = (x, y, z) => this.player.teleport(x, y, z);
     ctx.sitPlayer = (seat, yaw, pose) => this.player.sit(seat, yaw, pose);
@@ -179,7 +200,11 @@ export class WorldSession {
     for (let i = 0; i < 18; i++) {
       const a = (i / 18) * Math.PI * 2;
       fx.sparkle.spawn(
-        new THREE.Vector3(p.pos.x + Math.cos(a) * 0.25, p.pos.y + 0.25 + Math.random() * 0.6, p.pos.z + Math.sin(a) * 0.25),
+        new THREE.Vector3(
+          p.pos.x + Math.cos(a) * 0.25,
+          p.pos.y + 0.25 + Math.random() * 0.6,
+          p.pos.z + Math.sin(a) * 0.25,
+        ),
         new THREE.Vector3(Math.cos(a) * 1.3, 0.8 + Math.random() * 1.2, Math.sin(a) * 1.3),
         { life: 0.7, size: 0.05 + Math.random() * 0.04, grav: 3, drag: 2.5, color: cols[i % cols.length] },
       );
@@ -233,7 +258,8 @@ export class WorldSession {
   }
 
   private giveGift(gift: GiftInfo) {
-    if (this.deps.progress.hasGift(gift.id) || this.pickups.some((p) => p.info.id === gift.id && !p.collected)) return false;
+    if (this.deps.progress.hasGift(gift.id) || this.pickups.some((p) => p.info.id === gift.id && !p.collected))
+      return false;
     const p = this.player.pos;
     const v = this.player.vel;
     const sp = Math.hypot(v.x, v.z);

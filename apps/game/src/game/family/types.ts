@@ -27,7 +27,16 @@ export interface PersonLook {
     blush: number;
     blushColor: string;
   };
-  eyes: { style: EyeStyle; size: number; spacing: number; y: number; tilt: number; color: string; lashes: boolean; shine: boolean };
+  eyes: {
+    style: EyeStyle;
+    size: number;
+    spacing: number;
+    y: number;
+    tilt: number;
+    color: string;
+    lashes: boolean;
+    shine: boolean;
+  };
   brows: { thick: number; y: number; tilt: number; arch: number; length: number; color: string };
   nose: { style: NoseStyle; size: number; y: number };
   mouth: { style: MouthStyle; width: number; y: number };

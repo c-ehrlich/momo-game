@@ -154,7 +154,11 @@ export class Hud {
    * it, and its name). Tapping a card calls `onPick` at once, so she sees it on herself above the
    * tray, and can try the next one. Resolves when she taps ✓.
    */
-  pickOutfit(items: { id: string; name: string; picture: HTMLCanvasElement }[], current: string, onPick: (id: string) => void): Promise<void> {
+  pickOutfit(
+    items: { id: string; name: string; picture: HTMLCanvasElement }[],
+    current: string,
+    onPick: (id: string) => void,
+  ): Promise<void> {
     this.sfx.pop();
     const wrap = el("div", "closet");
     const tray = el("div", "closet-tray");

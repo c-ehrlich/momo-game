@@ -19,7 +19,12 @@ export function defineInstances(ctx: GameCtx) {
   inst.define("bkBush", new THREE.IcosahedronGeometry(1, 1), mat("#ffffff", { rough: 0.9 }));
   inst.define("bkStool", stoolGeo(), mat("#ffffff", { rough: 0.45 }));
   inst.define("bkTable", tableGeo(), mat("#d9dde2", { rough: 0.5 }));
-  inst.define("bkBulb", geo.sphere(0.055, 8, 6), glows(mat("#fff3c4", { emissive: "#ffd98a", emissiveIntensity: 0.5 }), 3), false);
+  inst.define(
+    "bkBulb",
+    geo.sphere(0.055, 8, 6),
+    glows(mat("#fff3c4", { emissive: "#ffd98a", emissiveIntensity: 0.5 }), 3),
+    false,
+  );
   inst.define("bkTeaBag", teaBagGeo(), mat("#f08a2c"), false);
   for (const [k, a, b] of UMBRELLAS) inst.define(`bkUmbrella${k}`, umbrellaGeo(a, b), umbrellaMat(), true);
   inst.define("bkPole", geo.cyl(0.035, 0.035, 2.3, 6), mat("#f6f2ea"));
@@ -33,7 +38,8 @@ const UMBRELLAS = [
 ] as const;
 
 let uMat: THREE.MeshStandardMaterial | null = null;
-const umbrellaMat = () => (uMat ??= new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, side: THREE.DoubleSide }));
+const umbrellaMat = () =>
+  (uMat ??= new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, side: THREE.DoubleSide }));
 
 /** Striped umbrella canopy: a low cone whose segments alternate between two colors. */
 function umbrellaGeo(a: string, b: string) {
@@ -99,7 +105,14 @@ export function palm(ctx: GameCtx, x: number, z: number, h: number, rnd: () => n
     const v = new THREE.Vector3(dx, dy, dz).normalize();
     const qq = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), v);
     const s = 1 - i * 0.12;
-    ctx.inst.add("bkPalmTrunk", new THREE.Matrix4().compose(new THREE.Vector3(px + dx / 2, py + dy / 2, pz + dz / 2), qq, new THREE.Vector3(s * (h / 5), len, s * (h / 5))));
+    ctx.inst.add(
+      "bkPalmTrunk",
+      new THREE.Matrix4().compose(
+        new THREE.Vector3(px + dx / 2, py + dy / 2, pz + dz / 2),
+        qq,
+        new THREE.Vector3(s * (h / 5), len, s * (h / 5)),
+      ),
+    );
     px += dx;
     py += dy;
     pz += dz;
@@ -108,9 +121,18 @@ export function palm(ctx: GameCtx, x: number, z: number, h: number, rnd: () => n
   const k = h / 5;
   for (let i = 0; i < n; i++) {
     const yaw = (i / n) * Math.PI * 2 + rnd() * 0.4;
-    ctx.inst.add("bkFrond", m4yx(px, py, pz, yaw, 0.35 + rnd() * 0.5, k * (0.9 + rnd() * 0.3)), GREENS[Math.floor(rnd() * GREENS.length)]);
+    ctx.inst.add(
+      "bkFrond",
+      m4yx(px, py, pz, yaw, 0.35 + rnd() * 0.5, k * (0.9 + rnd() * 0.3)),
+      GREENS[Math.floor(rnd() * GREENS.length)],
+    );
   }
-  for (let i = 0; i < 3; i++) ctx.inst.add("bkBush", m4(px + Math.cos(i * 2.1) * 0.12 * k, py - 0.15 * k, pz + Math.sin(i * 2.1) * 0.12 * k, 0, 0.13 * k), "#8a6a3a");
+  for (let i = 0; i < 3; i++)
+    ctx.inst.add(
+      "bkBush",
+      m4(px + Math.cos(i * 2.1) * 0.12 * k, py - 0.15 * k, pz + Math.sin(i * 2.1) * 0.12 * k, 0, 0.13 * k),
+      "#8a6a3a",
+    );
   if (y === 0) {
     ctx.physics.cylinder(x, h / 2, z, h / 2, 0.15 * k);
     ctx.blocked.push({ x0: x - 0.5, x1: x + 0.5, z0: z - 0.5, z1: z + 0.5 });
@@ -122,20 +144,41 @@ export function banana(ctx: GameCtx, x: number, z: number, s: number, rnd: () =>
   ctx.inst.add("bkPalmTrunk", m4(x, 0.6 * s, z, 0, 0.25 * s, 1.2 * s, 0.25 * s));
   for (let i = 0; i < 6; i++) {
     const yaw = (i / 6) * Math.PI * 2 + rnd() * 0.5;
-    ctx.inst.add("bkFrond", m4yx(x, 1.15 * s, z, yaw, -0.85 + rnd() * 0.4, 2.0 * s, s, 0.85 * s), ["#7cc24f", "#8fd05a", "#6bb447"][i % 3]);
+    ctx.inst.add(
+      "bkFrond",
+      m4yx(x, 1.15 * s, z, yaw, -0.85 + rnd() * 0.4, 2.0 * s, s, 0.85 * s),
+      ["#7cc24f", "#8fd05a", "#6bb447"][i % 3],
+    );
   }
   ctx.physics.cylinder(x, 0.6 * s, z, 0.6 * s, 0.15 * s);
   ctx.blocked.push({ x0: x - 0.6, x1: x + 0.6, z0: z - 0.6, z1: z + 0.6 });
 }
 
 /** Terracotta pot with a small palm or a leafy bush. */
-export function pottedPlant(ctx: GameCtx, x: number, z: number, rnd: () => number, y = 0, kind: "palm" | "bush" = "palm") {
+export function pottedPlant(
+  ctx: GameCtx,
+  x: number,
+  z: number,
+  rnd: () => number,
+  y = 0,
+  kind: "palm" | "bush" = "palm",
+) {
   ctx.inst.add("bkPot", m4(x, y + 0.275, z, 0));
   if (kind === "palm") palm(ctx, x, z, 1.4 + rnd() * 0.5, rnd, y + 0.5);
   else {
     for (let i = 0; i < 3; i++)
-      ctx.inst.add("bkBush", m4(x + (rnd() - 0.5) * 0.25, y + 0.75 + rnd() * 0.2, z + (rnd() - 0.5) * 0.25, 0, 0.3 + rnd() * 0.1), GREENS[i % 4]);
-    if (rnd() < 0.6) for (let i = 0; i < 4; i++) ctx.inst.add("bkBush", m4(x + (rnd() - 0.5) * 0.5, y + 0.85 + rnd() * 0.25, z + (rnd() - 0.5) * 0.5, 0, 0.09), "#ff4fa3");
+      ctx.inst.add(
+        "bkBush",
+        m4(x + (rnd() - 0.5) * 0.25, y + 0.75 + rnd() * 0.2, z + (rnd() - 0.5) * 0.25, 0, 0.3 + rnd() * 0.1),
+        GREENS[i % 4],
+      );
+    if (rnd() < 0.6)
+      for (let i = 0; i < 4; i++)
+        ctx.inst.add(
+          "bkBush",
+          m4(x + (rnd() - 0.5) * 0.5, y + 0.85 + rnd() * 0.25, z + (rnd() - 0.5) * 0.5, 0, 0.09),
+          "#ff4fa3",
+        );
   }
   if (y === 0) ctx.physics.cylinder(x, 0.3, z, 0.3, 0.32);
   ctx.blocked.push({ x0: x - 0.4, x1: x + 0.4, z0: z - 0.4, z1: z + 0.4 });
@@ -145,7 +188,11 @@ export function pottedPlant(ctx: GameCtx, x: number, z: number, rnd: () => numbe
 export function bougainvillea(ctx: GameCtx, x: number, y: number, z: number, w: number, rnd: () => number) {
   for (let i = 0; i < 14; i++) {
     const t = rnd();
-    ctx.inst.add("bkBush", m4(x + (t - 0.5) * w, y - rnd() * 1.2 * (1 - Math.abs(t - 0.5)), z + rnd() * 0.25, 0, 0.18 + rnd() * 0.16), rnd() < 0.75 ? "#ff3d9a" : "#5cad46");
+    ctx.inst.add(
+      "bkBush",
+      m4(x + (t - 0.5) * w, y - rnd() * 1.2 * (1 - Math.abs(t - 0.5)), z + rnd() * 0.25, 0, 0.18 + rnd() * 0.16),
+      rnd() < 0.75 ? "#ff3d9a" : "#5cad46",
+    );
   }
 }
 
@@ -205,8 +252,23 @@ export function motorbike(ctx: GameCtx, x: number, z: number, rot: number, color
   part(g, geo.rbox(0.34, 0.1, 0.62, 0.05), dark, 0, 0.72, -0.18);
   part(g, geo.rbox(0.36, 0.75, 0.16, 0.08), body, 0, 0.62, 0.42, { rx: -0.25 });
   part(g, geo.box(0.62, 0.04, 0.04), dark, 0, 1.05, 0.5);
-  part(g, geo.sphere(0.07, 10, 8), glows(mat("#fff6d8", { emissive: "#fff2c0", emissiveIntensity: 0.3 }), 1.5), 0, 0.92, 0.55, { sz: 0.5 });
-  ctx.physics.box(x, 0.45, z, 0.25 * Math.abs(Math.cos(rot)) + 0.6 * Math.abs(Math.sin(rot)), 0.3, 0.6 * Math.abs(Math.cos(rot)) + 0.25 * Math.abs(Math.sin(rot)));
+  part(
+    g,
+    geo.sphere(0.07, 10, 8),
+    glows(mat("#fff6d8", { emissive: "#fff2c0", emissiveIntensity: 0.3 }), 1.5),
+    0,
+    0.92,
+    0.55,
+    { sz: 0.5 },
+  );
+  ctx.physics.box(
+    x,
+    0.45,
+    z,
+    0.25 * Math.abs(Math.cos(rot)) + 0.6 * Math.abs(Math.sin(rot)),
+    0.3,
+    0.6 * Math.abs(Math.cos(rot)) + 0.25 * Math.abs(Math.sin(rot)),
+  );
   return 0.77;
 }
 
@@ -217,12 +279,26 @@ export function streetLamp(ctx: GameCtx, x: number, z: number, rot: number) {
   part(g, geo.cyl(0.07, 0.1, 6, 8), grey, 0, 3, 0);
   part(g, geo.box(0.08, 0.08, 1.4), grey, 0, 6, 0.65);
   part(g, geo.rbox(0.3, 0.14, 0.5, 0.05), grey, 0, 5.95, 1.35);
-  part(g, geo.box(0.24, 0.04, 0.42), glows(mat("#fff4d0", { emissive: "#ffd890", emissiveIntensity: 0.4 }), 3.5), 0, 5.87, 1.35, { shadow: false });
+  part(
+    g,
+    geo.box(0.24, 0.04, 0.42),
+    glows(mat("#fff4d0", { emissive: "#ffd890", emissiveIntensity: 0.4 }), 3.5),
+    0,
+    5.87,
+    1.35,
+    { shadow: false },
+  );
   ctx.physics.cylinder(x, 3, z, 3, 0.1);
 }
 
 /** Fairy lights strung between points, sagging, with glowing bulbs. Returns the wire geometry. */
-export function stringLights(ctx: GameCtx, a: THREE.Vector3, b: THREE.Vector3, sag: number, wires: THREE.BufferGeometry[]) {
+export function stringLights(
+  ctx: GameCtx,
+  a: THREE.Vector3,
+  b: THREE.Vector3,
+  sag: number,
+  wires: THREE.BufferGeometry[],
+) {
   const mid = a.clone().lerp(b, 0.5);
   mid.y -= sag;
   const curve = new THREE.QuadraticBezierCurve3(a, mid, b);
@@ -238,7 +314,13 @@ export function stringLights(ctx: GameCtx, a: THREE.Vector3, b: THREE.Vector3, s
  * Utility poles with a tangle of sagging cables, coils and loose loops, and drops to the houses:
  * the most Bangkok thing there is. All cables end up in one mesh.
  */
-export function tangledWires(ctx: GameCtx, poles: [number, number][], drops: THREE.Vector3[], rnd: () => number, wires: THREE.BufferGeometry[]) {
+export function tangledWires(
+  ctx: GameCtx,
+  poles: [number, number][],
+  drops: THREE.Vector3[],
+  rnd: () => number,
+  wires: THREE.BufferGeometry[],
+) {
   const concrete = mat("#c9c2b5");
   for (const [x, z] of poles) {
     const g = group(ctx.scene, x, 0, z);
@@ -276,7 +358,9 @@ export function tangledWires(ctx: GameCtx, poles: [number, number][], drops: THR
       const mid = a.clone().lerp(b, 0.4 + rnd() * 0.2);
       mid.y -= 0.4 + rnd() * 1.3;
       mid.z += (rnd() - 0.5) * 0.6;
-      wires.push(new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(a, mid, b), 14, 0.014 + rnd() * 0.016, 3, false));
+      wires.push(
+        new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(a, mid, b), 14, 0.014 + rnd() * 0.016, 3, false),
+      );
     }
   }
   // Drops from the nearest pole to each house.
@@ -352,7 +436,10 @@ export function skyline(ctx: GameCtx, rnd: () => number) {
   for (let k = 0; k < land.attributes.position.count; k++) lc.set([c.r, c.g, c.b], k * 3);
   land.setAttribute("color", new THREE.BufferAttribute(lc, 3));
   parts.push(land);
-  const mesh = new THREE.Mesh(mergeGeometries(parts)!, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, fog: false }));
+  const mesh = new THREE.Mesh(
+    mergeGeometries(parts)!,
+    new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, fog: false }),
+  );
   mesh.userData.dynamic = true;
   ctx.scene.add(mesh);
 }
@@ -426,7 +513,16 @@ export function signMaterial() {
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 4;
-  signMat = glows(new THREE.MeshStandardMaterial({ map: t, roughness: 0.6, emissive: "#ffffff", emissiveMap: t, emissiveIntensity: 0.08 }), 0.7);
+  signMat = glows(
+    new THREE.MeshStandardMaterial({
+      map: t,
+      roughness: 0.6,
+      emissive: "#ffffff",
+      emissiveMap: t,
+      emissiveIntensity: 0.08,
+    }),
+    0.7,
+  );
   return signMat;
 }
 
@@ -445,11 +541,15 @@ function treat(ctx: GameCtx, gift: GiftInfo, at: THREE.Vector3, color: string) {
   if (!ctx.progress.giveGift(gift)) {
     ctx.sfx.yum();
     for (let i = 0; i < 6; i++)
-      ctx.fx.hearts.spawn(new THREE.Vector3(at.x, at.y + 1.3, at.z), new THREE.Vector3((Math.random() - 0.5) * 0.8, 1 + Math.random() * 0.6, (Math.random() - 0.5) * 0.8), {
-        life: 1,
-        size: 0.1,
-        color,
-      });
+      ctx.fx.hearts.spawn(
+        new THREE.Vector3(at.x, at.y + 1.3, at.z),
+        new THREE.Vector3((Math.random() - 0.5) * 0.8, 1 + Math.random() * 0.6, (Math.random() - 0.5) * 0.8),
+        {
+          life: 1,
+          size: 0.1,
+          color,
+        },
+      );
   }
 }
 
@@ -459,11 +559,29 @@ export function mangoCart(ctx: GameCtx, x: number, z: number, rot: number, gift:
   const wood = mat("#c98a55");
   part(g, geo.rbox(1.6, 0.8, 0.8, 0.06), mat("#2fa86a"), 0, 0.75, 0);
   part(g, geo.rbox(1.7, 0.06, 0.9, 0.03), wood, 0, 1.18, 0);
-  for (const s of [-1, 1]) part(g, geo.cyl(0.3, 0.3, 0.06, 16), mat("#3a3a40"), s * 0.65, 0.3, 0.42, { rx: Math.PI / 2 });
+  for (const s of [-1, 1])
+    part(g, geo.cyl(0.3, 0.3, 0.06, 16), mat("#3a3a40"), s * 0.65, 0.3, 0.42, { rx: Math.PI / 2 });
   // Glass case with mangoes and mounds of sticky rice.
-  part(g, geo.rbox(1.4, 0.45, 0.6, 0.04), glows(mat("#dff4ff", { rough: 0.1, emissive: "#fff6dc", emissiveIntensity: 0.15 }), 1.2), 0, 1.45, -0.05);
-  for (let i = 0; i < 7; i++) part(g, geo.sphere(0.09, 10, 8), mat(i % 2 ? "#ffc23a" : "#ffb02e", { rough: 0.5 }), -0.55 + i * 0.18, 1.29, -0.15, { sx: 0.8, sz: 1.3, shadow: false });
-  for (let i = 0; i < 4; i++) part(g, geo.sphere(0.1, 10, 6), mat("#f6f2ea"), -0.45 + i * 0.3, 1.27, 0.08, { sy: 0.6, shadow: false });
+  part(
+    g,
+    geo.rbox(1.4, 0.45, 0.6, 0.04),
+    glows(mat("#dff4ff", { rough: 0.1, emissive: "#fff6dc", emissiveIntensity: 0.15 }), 1.2),
+    0,
+    1.45,
+    -0.05,
+  );
+  for (let i = 0; i < 7; i++)
+    part(
+      g,
+      geo.sphere(0.09, 10, 8),
+      mat(i % 2 ? "#ffc23a" : "#ffb02e", { rough: 0.5 }),
+      -0.55 + i * 0.18,
+      1.29,
+      -0.15,
+      { sx: 0.8, sz: 1.3, shadow: false },
+    );
+  for (let i = 0; i < 4; i++)
+    part(g, geo.sphere(0.1, 10, 6), mat("#f6f2ea"), -0.45 + i * 0.3, 1.27, 0.08, { sy: 0.6, shadow: false });
   part(g, geo.cyl(0.03, 0.03, 2.1, 6), mat("#f6f2ea"), 0.7, 1.9, 0.3);
   const um = group(g, 0.7, 0, 0.3);
   part(um, new THREE.ConeGeometry(1.0, 0.35, 12, 1, true), mat("#ffd23f"), 0, 2.95, 0);
@@ -472,10 +590,25 @@ export function mangoCart(ctx: GameCtx, x: number, z: number, rot: number, gift:
   const sign = signPlane(SIGN_MANGO, 1.5, 0.38);
   sign.position.set(0, 0.75, 0.41);
   g.add(sign);
-  ctx.physics.box(x, 0.7, z, 0.85 * Math.abs(Math.cos(rot)) + 0.45 * Math.abs(Math.sin(rot)), 0.7, 0.45 * Math.abs(Math.cos(rot)) + 0.85 * Math.abs(Math.sin(rot)));
+  ctx.physics.box(
+    x,
+    0.7,
+    z,
+    0.85 * Math.abs(Math.cos(rot)) + 0.45 * Math.abs(Math.sin(rot)),
+    0.7,
+    0.45 * Math.abs(Math.cos(rot)) + 0.85 * Math.abs(Math.sin(rot)),
+  );
   ctx.blocked.push({ x0: x - 1.2, x1: x + 1.2, z0: z - 1.2, z1: z + 1.2 });
   const at = new THREE.Vector3(x + Math.sin(rot) * 1.0, 0, z + Math.cos(rot) * 1.0);
-  ctx.interactables.push({ pos: () => at, radius: 1.2, icon: "🥭", label: t("act.buy"), enabled: () => true, act: () => treat(ctx, gift, at, "#ffb02e"), onUse: { bread: null, squirtGun: null, snowball: null } });
+  ctx.interactables.push({
+    pos: () => at,
+    radius: 1.2,
+    icon: "🥭",
+    label: t("act.buy"),
+    enabled: () => true,
+    act: () => treat(ctx, gift, at, "#ffb02e"),
+    onUse: { bread: null, squirtGun: null, snowball: null },
+  });
 }
 
 /**
@@ -486,7 +619,14 @@ export function teaStall(ctx: GameCtx, x: number, z: number, rot: number, gift: 
   const g = group(ctx.scene, x, 0, z, rot);
   part(g, geo.rbox(1.8, 0.95, 0.7, 0.05), mat("#f6f2ea"), 0, 0.48, 0);
   part(g, geo.box(1.82, 0.12, 0.72), mat("#f08a2c"), 0, 0.9, 0);
-  part(g, geo.cyl(0.18, 0.18, 0.5, 14), glows(mat("#f08a2c", { rough: 0.2, emissive: "#ff9a3c", emissiveIntensity: 0.1 }), 0.8), -0.5, 1.21, -0.05);
+  part(
+    g,
+    geo.cyl(0.18, 0.18, 0.5, 14),
+    glows(mat("#f08a2c", { rough: 0.2, emissive: "#ff9a3c", emissiveIntensity: 0.1 }), 0.8),
+    -0.5,
+    1.21,
+    -0.05,
+  );
   part(g, geo.cyl(0.12, 0.12, 0.3, 12), mat("#f6f2ea"), 0.1, 1.11, -0.05);
   for (const s of [-1, 1]) part(g, geo.cyl(0.03, 0.03, 1.5, 6), mat("#8e98a3"), s * 0.85, 1.7, -0.3);
   part(g, geo.box(1.8, 0.04, 0.04), mat("#8e98a3"), 0, 2.2, -0.3);
@@ -494,7 +634,9 @@ export function teaStall(ctx: GameCtx, x: number, z: number, rot: number, gift: 
   const wx = new THREE.Vector3();
   for (let i = 0; i < 7; i++) {
     const lx = -0.75 + i * 0.25;
-    wx.set(lx, 1.85 + (i % 2) * 0.08, -0.3).applyEuler(new THREE.Euler(0, rot, 0)).add(new THREE.Vector3(x, 0, z));
+    wx.set(lx, 1.85 + (i % 2) * 0.08, -0.3)
+      .applyEuler(new THREE.Euler(0, rot, 0))
+      .add(new THREE.Vector3(x, 0, z));
     ctx.inst.add("bkTeaBag", m4(wx.x, wx.y, wx.z, rot));
     part(g, geo.box(0.01, 0.2, 0.01), mat("#f6f2ea"), lx, 2.1 - (i % 2) * 0.04, -0.3, { shadow: false });
   }
@@ -503,7 +645,14 @@ export function teaStall(ctx: GameCtx, x: number, z: number, rot: number, gift: 
   const sign = signPlane(SIGN_TEA, 1.3, 0.34);
   sign.position.set(0, 0.5, 0.36);
   g.add(sign);
-  ctx.physics.box(x, 0.5, z, 0.9 * Math.abs(Math.cos(rot)) + 0.35 * Math.abs(Math.sin(rot)), 0.5, 0.35 * Math.abs(Math.cos(rot)) + 0.9 * Math.abs(Math.sin(rot)));
+  ctx.physics.box(
+    x,
+    0.5,
+    z,
+    0.9 * Math.abs(Math.cos(rot)) + 0.35 * Math.abs(Math.sin(rot)),
+    0.5,
+    0.35 * Math.abs(Math.cos(rot)) + 0.9 * Math.abs(Math.sin(rot)),
+  );
   ctx.blocked.push({ x0: x - 1.2, x1: x + 1.2, z0: z - 1, z1: z + 1 });
 
   const front = new THREE.Vector3(Math.sin(rot), 0, Math.cos(rot));
@@ -540,7 +689,10 @@ export function teaStall(ctx: GameCtx, x: number, z: number, rot: number, gift: 
           .setLinvel(front.x * 1.8, 1.5, front.z * 1.8)
           .setAngvel({ x: Math.random() * 3, y: 0, z: 4 }),
       );
-      ctx.physics.world.createCollider(RAPIER.ColliderDesc.ball(0.1).setDensity(0.6).setRestitution(0.5).setFriction(0.7), body);
+      ctx.physics.world.createCollider(
+        RAPIER.ColliderDesc.ball(0.1).setDensity(0.6).setRestitution(0.5).setFriction(0.7),
+        body,
+      );
       const entry = { body, mesh };
       bags.push(entry);
       ctx.dynamics.push(entry);
@@ -554,14 +706,30 @@ export function noodleCart(ctx: GameCtx, x: number, z: number, rot: number) {
   part(g, geo.rbox(1.5, 0.85, 0.75, 0.05), mat("#e8423c"), 0, 0.75, 0);
   part(g, geo.box(1.6, 0.05, 0.85), mat("#cfd4d9"), 0, 1.2, 0);
   part(g, geo.cyl(0.25, 0.22, 0.35, 16), mat("#cfd4d9"), -0.35, 1.4, 0);
-  for (let i = 0; i < 4; i++) part(g, geo.cyl(0.08, 0.06, 0.08, 10), mat(["#ffffff", "#ffd23f", "#e8a03c", "#3fbf6a"][i]), 0.15 + i * 0.16, 1.27, 0.1);
-  for (const s of [-1, 1]) part(g, geo.cyl(0.25, 0.25, 0.05, 14), mat("#3a3a40"), s * 0.6, 0.27, 0.4, { rx: Math.PI / 2 });
+  for (let i = 0; i < 4; i++)
+    part(
+      g,
+      geo.cyl(0.08, 0.06, 0.08, 10),
+      mat(["#ffffff", "#ffd23f", "#e8a03c", "#3fbf6a"][i]),
+      0.15 + i * 0.16,
+      1.27,
+      0.1,
+    );
+  for (const s of [-1, 1])
+    part(g, geo.cyl(0.25, 0.25, 0.05, 14), mat("#3a3a40"), s * 0.6, 0.27, 0.4, { rx: Math.PI / 2 });
   part(g, geo.box(1.5, 0.05, 0.05), mat("#8e98a3"), 0, 2.1, -0.3);
   for (const s of [-1, 1]) part(g, geo.cyl(0.025, 0.025, 1.0, 6), mat("#8e98a3"), s * 0.72, 1.65, -0.3);
   const sign = signPlane(0, 1.4, 0.36);
   sign.position.set(0, 0.75, 0.38);
   g.add(sign);
-  ctx.physics.box(x, 0.7, z, 0.8 * Math.abs(Math.cos(rot)) + 0.4 * Math.abs(Math.sin(rot)), 0.7, 0.4 * Math.abs(Math.cos(rot)) + 0.8 * Math.abs(Math.sin(rot)));
+  ctx.physics.box(
+    x,
+    0.7,
+    z,
+    0.8 * Math.abs(Math.cos(rot)) + 0.4 * Math.abs(Math.sin(rot)),
+    0.7,
+    0.4 * Math.abs(Math.cos(rot)) + 0.8 * Math.abs(Math.sin(rot)),
+  );
   ctx.blocked.push({ x0: x - 1, x1: x + 1, z0: z - 1, z1: z + 1 });
   const pot = new THREE.Vector3(-0.35, 1.6, 0).applyEuler(new THREE.Euler(0, rot, 0)).add(new THREE.Vector3(x, 0, z));
   squirtTargets.push({
@@ -571,12 +739,16 @@ export function noodleCart(ctx: GameCtx, x: number, z: number, rot: number) {
       // Water on a hot pot: a big hiss of steam.
       ctx.sfx.noise(0.7, { vol: 0.12, freq: 3500, q: 0.6 });
       for (let i = 0; i < 18; i++)
-        ctx.fx.dust.spawn(pot.clone(), new THREE.Vector3((Math.random() - 0.5) * 1.6, 1.2 + Math.random() * 1.2, (Math.random() - 0.5) * 1.6), {
-          life: 1.6,
-          size: 0.16,
-          drag: 1.5,
-          color: "#ffffff",
-        });
+        ctx.fx.dust.spawn(
+          pot.clone(),
+          new THREE.Vector3((Math.random() - 0.5) * 1.6, 1.2 + Math.random() * 1.2, (Math.random() - 0.5) * 1.6),
+          {
+            life: 1.6,
+            size: 0.16,
+            drag: 1.5,
+            color: "#ffffff",
+          },
+        );
     },
   });
   let t0 = 0;
@@ -586,11 +758,15 @@ export function noodleCart(ctx: GameCtx, x: number, z: number, rot: number) {
     t0 = 0.12;
     const p = ctx.playerPos;
     if (Math.hypot(p.x - x, p.z - z) > 25) return;
-    ctx.fx.dust.spawn(pot.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.2, 0, (Math.random() - 0.5) * 0.2)), new THREE.Vector3(0.05, 0.5, 0), {
-      life: 1.4,
-      size: 0.09,
-      drag: 0.5,
-      color: "#ffffff",
-    });
+    ctx.fx.dust.spawn(
+      pot.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.2, 0, (Math.random() - 0.5) * 0.2)),
+      new THREE.Vector3(0.05, 0.5, 0),
+      {
+        life: 1.4,
+        size: 0.09,
+        drag: 0.5,
+        color: "#ffffff",
+      },
+    );
   });
 }
