@@ -15,12 +15,14 @@ const FOV: Record<PhotoView, number> = { eye: 60, selfie: 72 };
 const WALK = 0.5;
 /**
  * Selfie: how far the camera is from her face (for Momo; her head is half a meter wide), how far
- * round to her right it sits, and how far her arm may grow to hold it there. Seen from the camera
- * the arm is end-on, so the stretch doesn't show; it shrinks back as the camera goes away.
+ * round to her right it sits, and how far her arm may grow. Her hand isn't at the lens: it sits
+ * `SELFIE_HAND` in front of it and just below the bottom of the picture, so the arm reaches out of
+ * the frame like in a real selfie and never comes close enough to the lens to fill it.
  */
 const SELFIE_DIST = 0.85;
 const SELFIE_ASIDE = 0.38;
 const SELFIE_STRETCH = 4;
+const SELFIE_HAND = 0.24;
 const SELFIE_PITCH = 0.14;
 const LOOK_SPEED = 0.005;
 const PITCH_SPEED = 0.004;
@@ -34,7 +36,6 @@ const smooth = THREE.MathUtils.smoothstep;
 const ease = (x: number) => x * x * (3 - 2 * x);
 const tmp = new THREE.Vector3();
 const tmp2 = new THREE.Vector3();
-const UP = new THREE.Vector3(0, 1, 0);
 
 /**
  * The camera mode. She pulls a little camera out and holds it up to her eye: the game camera flies
@@ -66,6 +67,9 @@ export class PhotoMode {
   private reachR = new THREE.Vector3();
   private reachL = new THREE.Vector3();
   private reachSet = false;
+  /** Selfie: where the lens is (eased toward the spot the drag picks). */
+  private lens = new THREE.Vector3();
+  private lensSet = false;
   private cheerT = CHEER;
   private shotT = -1;
   private baseFov = 50;
@@ -112,6 +116,7 @@ export class PhotoMode {
     this.yaw = player.yaw;
     this.pitch = 0.02;
     this.reachSet = false;
+    this.lensSet = false;
     this.cheerT = CHEER;
     this.shotT = -1;
     this.walk = player.speedScale;
@@ -155,6 +160,7 @@ export class PhotoMode {
       this.sYaw = this.yaw;
       this.sPitch = SELFIE_PITCH;
       p.yaw = this.sYaw + SELFIE_ASIDE;
+      this.lensSet = false;
     } else {
       this.view = "eye";
       this.yaw = this.sYaw;
@@ -245,16 +251,7 @@ export class PhotoMode {
       aim.position.copy(face).addScaledVector(dir, 0.08 * this.k);
       aim.lookAt(tmp2.multiplyScalar(10).add(aim.position));
     } else {
-      // At her hand, a little above it and toward her, so the hand stays just out of the picture.
-      const hand = p.rig.hand("R", tmp2);
-      const toFace = face.clone().sub(hand).normalize();
-      aim.position
-        .copy(hand)
-        .addScaledVector(toFace, 0.05 * this.k)
-        .addScaledVector(UP, 0.07 * this.k);
-      // Aim a little above her face, so she sits low in the picture with the place behind her.
-      aim.lookAt(face.x, face.y + 0.1 * this.k, face.z);
-      aim.rotateZ(-0.06);
+      this.aimSelfie(face);
     }
     this.toQ.copy(aim.quaternion);
 
@@ -286,6 +283,7 @@ export class PhotoMode {
         m.position.add(p.rig.hand("L", tmp2)).multiplyScalar(0.5);
         m.lookAt(m.position.x + Math.sin(this.yaw), m.position.y, m.position.z + Math.cos(this.yaw));
       } else {
+        // In her hand, below the picture.
         p.rig.hand("R", m.position);
         m.lookAt(face);
       }
@@ -344,10 +342,19 @@ export class PhotoMode {
       .set(Math.sin(this.sYaw) * cp, Math.sin(this.sPitch), Math.cos(this.sYaw) * cp)
       .multiplyScalar(dist)
       .add(face);
-    this.reachR.lerp(t, this.reachSet ? r : 1);
+    this.lens.lerp(t, this.lensSet ? r : 1);
+    this.lensSet = true;
+    // Her hand: in front of the lens, just under the bottom edge of the picture and toward her
+    // side of it (her right is the picture's left), with room for the hand itself.
+    const aim = this.aimSelfie(face);
+    aim.updateMatrixWorld();
+    const d = SELFIE_HAND * k;
+    const h = d * Math.tan(THREE.MathUtils.degToRad(FOV.selfie / 2));
+    const hand = aim.localToWorld(tmp2.set(-0.75 * h * this.camera.aspect, -(h + 0.1 * k), -d));
+    this.reachR.lerp(hand, this.reachSet ? r : 1);
     this.reachSet = true;
     aimArm(rig, a.armR, "armR", this.reachR, arm);
-    rig.lookAt.copy(this.reachR);
+    rig.lookAt.copy(this.lens);
     rig.set("look", arm);
 
     const c = this.cheerT;
@@ -360,6 +367,15 @@ export class PhotoMode {
       rig.set("head.rz", rig.get("head.rz") + 0.18 * cheer);
     }
   };
+
+  /** Selfie: the stand-in camera at the lens, aimed a little above her face so she sits low in the picture with the place behind her. */
+  private aimSelfie(face: THREE.Vector3) {
+    const aim = this.aim;
+    aim.position.copy(this.lens);
+    aim.lookAt(face.x, face.y + 0.1 * this.k, face.z);
+    aim.rotateZ(-0.06);
+    return aim;
+  }
 
   private cleanup() {
     const p = this.player;

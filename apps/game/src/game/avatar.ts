@@ -75,12 +75,13 @@ export function buildAvatar(c: AvatarConfig, o: Outfit = DEFAULT_OUTFIT): Avatar
   randoseru(body, o);
 
   const bare = o.top.sleeves === "none" && o.layer.kind === "none";
+  // Arms are smoother than the rest: they stretch when she reaches, and a selfie sees them up close.
   const arms = [1, -1].map((side) => {
     const arm = group(body, side * 0.135, 0.25, 0);
     sleeve(arm, o, side);
-    if (bare) part(arm, geo.capsule(0.038, 0.2), skin, 0, -0.1, 0);
-    else part(arm, geo.capsule(0.038, 0.14), skin, 0, -0.13, 0);
-    part(arm, geo.sphere(0.048, 12, 10), skin, 0, -0.22, 0);
+    if (bare) part(arm, geo.capsule(0.038, 0.2, 8, 20), skin, 0, -0.1, 0);
+    else part(arm, geo.capsule(0.038, 0.14, 8, 20), skin, 0, -0.13, 0);
+    part(arm, geo.sphere(0.048, 20, 16), skin, 0, -0.22, 0);
     arm.rotation.z = side * 0.18;
     return arm;
   });
@@ -92,12 +93,20 @@ export function buildAvatar(c: AvatarConfig, o: Outfit = DEFAULT_OUTFIT): Avatar
   part(head, geo.sphere(H, 28, 20), skin, hc.x, hc.y, hc.z, { sz: 0.95 });
 
   const eyes = [1, -1].map((side) => {
-    const eye = part(head, geo.sphere(0.036, 12, 10), dark, side * 0.09, hc.y - 0.015, 0.232, { sy: 1.35, sz: 0.55, shadow: false });
+    const eye = part(head, geo.sphere(0.036, 12, 10), dark, side * 0.09, hc.y - 0.015, 0.232, {
+      sy: 1.35,
+      sz: 0.55,
+      shadow: false,
+    });
     part(eye, geo.sphere(0.012, 6, 6), white, 0.012, 0.014, 0.025, { shadow: false });
     return eye;
   });
   for (const side of [1, -1]) {
-    part(head, geo.sphere(0.04, 10, 8), mat("#ff9fae", { rough: 0.9 }), side * 0.155, hc.y - 0.075, 0.2, { sz: 0.35, shadow: false, ry: side * 0.6 });
+    part(head, geo.sphere(0.04, 10, 8), mat("#ff9fae", { rough: 0.9 }), side * 0.155, hc.y - 0.075, 0.2, {
+      sz: 0.35,
+      shadow: false,
+      ry: side * 0.6,
+    });
   }
   part(head, geo.torus(0.024, 0.008, Math.PI), dark, 0, hc.y - 0.095, 0.236, { rz: Math.PI, shadow: false });
 
@@ -107,12 +116,20 @@ export function buildAvatar(c: AvatarConfig, o: Outfit = DEFAULT_OUTFIT): Avatar
   for (let i = -3; i <= 3; i++) {
     const a = i * 0.27;
     const r = 0.258;
-    part(head, geo.sphere(0.06, 12, 10), hair, Math.sin(a) * r, hc.y + 0.085 - Math.abs(i) * 0.012 - (i % 2 === 0 ? 0.012 : 0), Math.cos(a) * r * 0.95, {
-      sx: 1.25,
-      sy: 0.95,
-      sz: 0.55,
-      ry: a,
-    });
+    part(
+      head,
+      geo.sphere(0.06, 12, 10),
+      hair,
+      Math.sin(a) * r,
+      hc.y + 0.085 - Math.abs(i) * 0.012 - (i % 2 === 0 ? 0.012 : 0),
+      Math.cos(a) * r * 0.95,
+      {
+        sx: 1.25,
+        sy: 0.95,
+        sz: 0.55,
+        ry: a,
+      },
+    );
   }
   const tails: THREE.Object3D[] = [];
   const tie = mat("#ffd166", { rough: 0.4 });
@@ -145,6 +162,27 @@ export function buildAvatar(c: AvatarConfig, o: Outfit = DEFAULT_OUTFIT): Avatar
   headCenter.position.copy(hc);
   head.add(headCenter);
 
-  const shoes = { meshes: feet.map((f) => f.foot), mat: feet[0].mat, sy: feet[0].sy, extras: feet.map((f) => f.extras) };
-  return { root, squash, body, head, armL: arms[0], armR: arms[1], legL: legs[0], legR: legs[1], eyes, tails, hipY: HIP_Y, height: 1.1, handY: -0.24, headCenter, shoes };
+  const shoes = {
+    meshes: feet.map((f) => f.foot),
+    mat: feet[0].mat,
+    sy: feet[0].sy,
+    extras: feet.map((f) => f.extras),
+  };
+  return {
+    root,
+    squash,
+    body,
+    head,
+    armL: arms[0],
+    armR: arms[1],
+    legL: legs[0],
+    legR: legs[1],
+    eyes,
+    tails,
+    hipY: HIP_Y,
+    height: 1.1,
+    handY: -0.24,
+    headCenter,
+    shoes,
+  };
 }
