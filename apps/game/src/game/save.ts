@@ -37,13 +37,16 @@ export function writeSave(d: SaveData) {
   }
 }
 
+/** Forget all progress: gifts, stamps, her outfit and where she was. */
+export function clearSave() {
+  try {
+    localStorage.removeItem(KEY);
+  } catch {
+    // Ignore.
+  }
+}
+
 /** `?reset` in the URL clears progress. */
 export function maybeReset() {
-  if (new URLSearchParams(location.search).has("reset")) {
-    try {
-      localStorage.removeItem(KEY);
-    } catch {
-      // Ignore.
-    }
-  }
+  if (new URLSearchParams(location.search).has("reset")) clearSave();
 }
