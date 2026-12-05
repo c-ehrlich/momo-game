@@ -21,6 +21,7 @@ export class FollowCamera {
   private want = { height: 0.95, distance: 5 };
   private focus = new THREE.Vector3();
   private lastManual = -10;
+  private staged: CameraStage | null = null;
   private tmp = new THREE.Vector3();
   private dir = new THREE.Vector3();
   /** Size of the subject relative to Momo, and the level's framing (`frame`). */
@@ -60,6 +61,14 @@ export class FollowCamera {
     this.setSubject(this.subject * 1.1);
   }
 
+  /**
+   * Frame a moment (she pets a cat): come closer, swing round to `yaw`, look at a lower point.
+   * Eased; dragging the view still works and wins. `null` goes back to following her.
+   */
+  stage(o: CameraStage | null) {
+    this.staged = o;
+  }
+
   update(dt: number, now: number, target: THREE.Vector3, vel: THREE.Vector3, look: THREE.Vector2, ray: RayFn) {
     if (look.x !== 0 || look.y !== 0) {
       this.yaw -= look.x * LOOK_SPEED;
@@ -68,7 +77,10 @@ export class FollowCamera {
     }
 
     const speed = Math.hypot(vel.x, vel.z);
-    if (speed > 0.6 && now - this.lastManual > 1.5) {
+    const st = this.staged;
+    if (st) {
+      if (st.yaw !== undefined && now - this.lastManual > 1.5) this.yaw += wrapAngle(st.yaw - this.yaw) * (1 - Math.exp(-dt * 5));
+    } else if (speed > 0.6 && now - this.lastManual > 1.5) {
       const desired = Math.atan2(-vel.x, -vel.z);
       const diff = wrapAngle(desired - this.yaw);
       // Don't spin around when walking toward the camera.
@@ -81,8 +93,8 @@ export class FollowCamera {
     this.focus.x += (target.x - this.focus.x) * kx;
     this.focus.z += (target.z - this.focus.z) * kx;
     const ks = 1 - Math.exp(-dt * 3);
-    this.height += (this.want.height - this.height) * ks;
-    this.distance += (this.want.distance - this.distance) * ks;
+    this.height += (this.want.height * (st?.height ?? 1) - this.height) * ks;
+    this.distance += (this.want.distance * (st?.zoom ?? 1) - this.distance) * ks;
     this.focus.y += (target.y + this.height - this.focus.y) * ky;
 
     this.offsetDir(this.dir);
@@ -106,6 +118,13 @@ export class FollowCamera {
     this.cam.position.copy(this.focus).addScaledVector(this.tmp, this.curDist);
     this.cam.lookAt(this.focus);
   }
+}
+
+/** See `FollowCamera.stage`. `zoom` and `height` multiply the usual distance and focus height. */
+export interface CameraStage {
+  yaw?: number;
+  zoom?: number;
+  height?: number;
 }
 
 export function wrapAngle(a: number) {

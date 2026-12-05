@@ -1,8 +1,14 @@
 import * as THREE from "three";
-import { geo, mat, part, group, damp, rand, mergeChildren } from "../engine/kit";
+import { geo, mat, part, group, damp, rand, mergeChildren, disposeTree } from "../engine/kit";
 import { wrapAngle } from "../engine/camera";
-import type { GameCtx } from "./context";
+import { Animator } from "../engine/anim/animator";
+import { Rig } from "../engine/anim/rig";
+import { Spring } from "../engine/anim/ease";
+import type { GameCtx, Interactable } from "./context";
 import type { Target } from "./items";
+import type { Player } from "./player";
+import { PET, PetScene, pickPetStyle, type Pettable } from "./anim/petting";
+import { PET_STYLES, type PetStyleId, type Spot } from "./anim/petClips";
 
 const CAT_COATS = [
   { body: "#f2a65a", accent: "#ffffff" },
@@ -10,19 +16,35 @@ const CAT_COATS = [
   { body: "#b9b4ae", accent: "#7d7772" },
 ];
 
-type CatState = "sit" | "walk" | "curious" | "petted" | "wet";
+type CatState = "sit" | "walk" | "curious" | "petted" | "wet" | "hop";
 
 /**
  * Where a cat lives. `r` = how far it wanders. `perch` = sits still at height `y` (on a wall).
  * `nap` = curls up asleep at height `y` (on a motorbike seat) and only wakes up to be petted.
- * `yaw` = which way a perched or napping cat faces.
+ * `yaw` = which way a perched or napping cat faces. `stay` = sits where it is put (dev tools).
  */
-export type CatHome = { x: number; z: number; r: number; y?: number; perch?: boolean; nap?: boolean; yaw?: number };
+export type CatHome = { x: number; z: number; r: number; y?: number; perch?: boolean; nap?: boolean; yaw?: number; stay?: boolean };
 
-/** Wandering cats that come over to say hi and can be petted. */
-export class Cat {
+const clamp01 = (v: number) => THREE.MathUtils.clamp(v, 0, 1);
+const mix = THREE.MathUtils.lerp;
+
+/**
+ * Wandering cats that come over to say hi and can be petted.
+ *
+ * Its own animation is procedural (the pose section of `update`). Petting plays a clip over that
+ * (`anim/petClips.ts`), which uses these channels on top of the joints (`body`, `head`, `leg0`–`3`,
+ * `tail0`–`4`, `ear0`, `ear1`, `eyes`), all 0..1:
+ * `happy` (eyes shut in a smile), `earsBack` (folded; negative = pricked), `tailUp` (straight up
+ * with a curl, quivering), `purr` (a fast shiver), `knead` (front paws tread; in the air when
+ * flopped) and `flop` (rolled onto its back).
+ */
+export class Cat implements Pettable {
   readonly root = new THREE.Group();
   readonly pos: THREE.Vector3;
+  readonly rig = new Rig();
+  readonly anim = new Animator(this.rig);
+  /** The petting in progress, if any (the dev panel scrubs its playhead). */
+  scene: PetScene | null = null;
   private yaw = rand(0, 6);
   private state: CatState = "sit";
   private timer = rand(1, 4);
@@ -31,10 +53,22 @@ export class Cat {
   private head: THREE.Group;
   private legs: THREE.Group[] = [];
   private tail: THREE.Group[] = [];
+  private ears: THREE.Group[] = [];
+  private eyes: THREE.Group;
+  private happyEyes: THREE.Group;
+  private spots: Record<Spot, THREE.Object3D>;
   private phase = 0;
   private sit = 1;
   private meowT = rand(4, 10);
   private interactPos = new THREE.Vector3();
+  private item: Interactable;
+  /** While petted: which way to turn, and whether to stand up for it. */
+  private faceYaw: number | null = null;
+  private standing = false;
+  /** Dips under a pat, squashes on landing. */
+  private dip = new Spring(260, 11);
+  private pets = 0;
+  private hop: { from: THREE.Vector3; to: THREE.Vector3; t: number; dur: number; then: () => void } | null = null;
 
   constructor(
     private ctx: GameCtx,
@@ -46,6 +80,7 @@ export class Cat {
     const coat = CAT_COATS[coatIdx % CAT_COATS.length];
     const fur = mat(coat.body, { rough: 0.95 });
     const accent = mat(coat.accent, { rough: 0.95 });
+    const dark = mat("#2b1d1b", { rough: 0.3 });
     this.pos = new THREE.Vector3(home.x, home.y ?? 0, home.z);
     ctx.scene.add(this.root);
 
@@ -66,10 +101,17 @@ export class Cat {
     this.head = group(this.body, 0, 0.1, 0.2);
     part(this.head, geo.sphere(0.11, 16, 12), fur, 0, 0, 0, { sx: 1.1, sy: 0.95 });
     part(this.head, geo.sphere(0.06, 10, 8), accent, 0, -0.035, 0.07, { sy: 0.7, sz: 0.6 });
+    // Ears and eyes are their own parts, so they can fold back and close.
+    this.eyes = group(this.head, 0, 0.015, 0.098);
+    this.happyEyes = group(this.head, 0, 0.008, 0.101);
     for (const s of [1, -1]) {
-      part(this.head, geo.cone(0.045, 0.09, 4), fur, s * 0.065, 0.1, -0.01, { rz: -s * 0.3, ry: Math.PI / 4 });
-      part(this.head, geo.sphere(0.018, 8, 6), mat("#2b1d1b", { rough: 0.3 }), s * 0.045, 0.015, 0.098, { sy: 1.3, shadow: false });
+      const ear = group(this.head, s * 0.065, 0.06, -0.01);
+      part(ear, geo.cone(0.045, 0.09, 4), fur, 0, 0.04, 0, { rz: -s * 0.3, ry: Math.PI / 4 });
+      this.ears.push(ear);
+      part(this.eyes, geo.sphere(0.018, 8, 6), dark, s * 0.045, 0, 0, { sy: 1.3, shadow: false });
+      part(this.happyEyes, geo.torus(0.02, 0.0065, Math.PI), dark, s * 0.045, 0, 0, { shadow: false });
     }
+    this.happyEyes.visible = false;
     part(this.head, geo.sphere(0.012, 6, 4), mat("#ff8fa3"), 0, -0.01, 0.115, { shadow: false });
     let parent: THREE.Object3D = group(this.body, 0, 0.04, -0.2);
     for (let i = 0; i < 5; i++) {
@@ -79,32 +121,83 @@ export class Cat {
       parent = seg;
     }
 
-    mergeChildren(this.head);
-    mergeChildren(this.body);
+    for (const g of [this.eyes, this.happyEyes, this.head, this.body]) mergeChildren(g);
 
-    ctx.interactables.push({
+    // Places a hand can go; each one's +Y points off the fur.
+    const spot = (on: THREE.Object3D, x: number, y: number, z: number, rx = 0) => {
+      const o = new THREE.Object3D();
+      o.position.set(x, y, z);
+      o.rotation.x = rx;
+      on.add(o);
+      return o;
+    };
+    this.spots = {
+      headTop: spot(this.head, 0, 0.1, 0.005),
+      face: spot(this.head, 0, 0, 0.06),
+      chin: spot(this.head, 0, -0.07, 0.075, 2.6),
+      neck: spot(this.body, 0, 0.1, 0.1),
+      back: spot(this.body, 0, 0.1, 0),
+      rump: spot(this.body, 0, 0.1, -0.15),
+      belly: spot(this.body, 0, -0.1, 0.02, Math.PI),
+    };
+
+    this.rig.joint("body", this.body).joint("head", this.head).joint("eyes", this.eyes);
+    this.legs.forEach((l, i) => this.rig.joint(`leg${i}`, l));
+    this.tail.forEach((s, i) => this.rig.joint(`tail${i}`, s));
+    this.ears.forEach((e, i) => this.rig.joint(`ear${i}`, e));
+
+    this.item = {
       onUse: { bread: null, squirtGun: null, snowball: null },
       pos: () => this.interactPos.copy(this.pos),
       radius: 1.0,
       icon: "🐾",
       label: "なでる",
-      enabled: () => this.state !== "petted",
+      // While she pets it the button stays: pressing again pets some more.
+      enabled: () => this.state !== "wet" && this.state !== "hop" && (this.state !== "petted" || this.scene !== null),
       act: () => this.pet(),
-    });
+    };
+    ctx.interactables.push(this.item);
   }
 
-  pet() {
+  /**
+   * She pets it (or pets it some more). `style` defaults to the game's choice; `by` to whoever the
+   * controls drive. `stage: false` leaves the camera and the sounds out of it.
+   */
+  pet(style: PetStyleId | "classic" = pickPetStyle(this.pets), by: Player | undefined = this.ctx.player?.(), stage = true) {
+    if (this.scene) return this.scene.more();
+    if (this.state === "wet" || this.state === "hop") return;
+    this.pets++;
     this.state = "petted";
-    this.timer = 2.6;
-    this.ctx.sfx.meow();
-    this.ctx.sfx.purr();
-    const p = this.ctx.playerPos;
-    this.yaw = Math.atan2(p.x - this.pos.x, p.z - this.pos.z);
+    if (style === "classic" || !by) {
+      // The old way: a wobble and a stream of hearts.
+      this.timer = 2.6;
+      this.ctx.sfx.meow();
+      this.ctx.sfx.purr();
+      const p = by?.pos ?? this.ctx.playerPos;
+      this.yaw = Math.atan2(p.x - this.pos.x, p.z - this.pos.z);
+      return;
+    }
+    const start = () => {
+      this.state = "petted";
+      this.standing = PET_STYLES[style].standing ?? false;
+      this.scene = new PetScene(this.ctx, this, by, style, { stage });
+    };
+    if (stage && PET.sound) this.ctx.sfx.tone(560, 0.16, { type: "triangle", vol: 0.07, slideTo: 940 });
+    // Up on a wall, out of her reach: it hops down to her first.
+    if (this.pos.y + 0.45 - by.pos.y > by.rig.maxReach) {
+      const dx = by.pos.x - this.pos.x;
+      const dz = by.pos.z - this.pos.z;
+      const d = Math.hypot(dx, dz) || 1;
+      const x = this.pos.x + (dx / d) * 0.45;
+      const z = this.pos.z + (dz / d) * 0.45;
+      this.hopTo(new THREE.Vector3(x, this.ctx.physics.groundY(x, z, by.pos.y + 0.6), z), start);
+    } else start();
   }
 
   /** Splashed with water or a snowball: a big cartoon shake-off. */
   drench() {
-    if (this.state === "wet") return;
+    if (this.state === "wet" || this.state === "hop") return;
+    this.endScene();
     this.state = "wet";
     this.timer = 1.6;
     const s = this.ctx.sfx;
@@ -113,12 +206,68 @@ export class Cat {
     for (let i = 0; i < 6; i++) s.noise(0.07, { vol: 0.06, freq: 1800, q: 0.8, delay: 0.3 + i * 0.09 });
   }
 
+  // --- What petting needs from it (`Pettable`) ---
+
+  spot(name: Spot, out: THREE.Vector3, normal?: THREE.Vector3) {
+    const o = this.spots[name];
+    o.getWorldPosition(out);
+    normal?.set(0, 1, 0).transformDirection(o.matrixWorld);
+    return out;
+  }
+
+  face(yaw: number) {
+    this.faceYaw = yaw;
+  }
+
+  press(strength: number) {
+    this.dip.kick(7 * strength);
+  }
+
+  /** Take it out of the world (cats the dev panel brought in). */
+  dispose() {
+    this.endScene();
+    const i = this.ctx.interactables.indexOf(this.item);
+    if (i >= 0) this.ctx.interactables.splice(i, 1);
+    this.root.removeFromParent();
+    disposeTree(this.root);
+  }
+
+  private endScene() {
+    this.scene?.stop();
+    this.scene = null;
+    this.faceYaw = null;
+    this.standing = false;
+  }
+
+  /** Jump in an arc to `to` (down from a wall and back up), then `then`. */
+  private hopTo(to: THREE.Vector3, then: () => void) {
+    const d = this.pos.distanceTo(to);
+    this.hop = { from: this.pos.clone(), to, t: 0, dur: THREE.MathUtils.clamp(0.32 + d * 0.14, 0.4, 0.75), then };
+    this.state = "hop";
+    if (Math.hypot(to.x - this.pos.x, to.z - this.pos.z) > 0.05) this.yaw = Math.atan2(to.x - this.pos.x, to.z - this.pos.z);
+    this.ctx.sfx.tone(300, 0.12, { vol: 0.05, type: "triangle", slideTo: 520 });
+  }
+
   update(dt: number, t: number) {
+    this.rig.restore();
     const player = this.ctx.playerPos;
     const toPlayer = Math.hypot(player.x - this.pos.x, player.z - this.pos.z);
     this.timer -= dt;
 
-    if (this.state === "wet") {
+    if (this.hop) {
+      const h = this.hop;
+      h.t += dt;
+      const u = Math.min(1, h.t / h.dur);
+      this.pos.lerpVectors(h.from, h.to, u);
+      this.pos.y += 4 * u * (1 - u) * (0.22 + Math.max(0, h.to.y - h.from.y) * 0.25);
+      if (u >= 1) {
+        this.hop = null;
+        this.state = "sit";
+        this.dip.kick(9);
+        this.ctx.sfx.noise(0.07, { vol: 0.05, freq: 380, filter: "lowpass" });
+        h.then();
+      }
+    } else if (this.state === "wet") {
       if (this.timer < 1.3 && Math.random() < dt * 30) {
         const a = Math.random() * Math.PI * 2;
         this.ctx.fx.sparkle.spawn(
@@ -128,6 +277,20 @@ export class Cat {
         );
       }
       if (this.timer <= 0) this.toSit();
+    } else if (this.state === "petted" && this.scene) {
+      if (this.faceYaw !== null) this.yaw += wrapAngle(this.faceYaw - this.yaw) * (1 - Math.exp(-dt * 8));
+      if (this.scene.done) {
+        const again = this.scene.again;
+        this.endScene();
+        this.toSit();
+        if (again) this.pet();
+        // A wall cat goes back up to its spot.
+        else if (this.home.perch && this.pos.distanceTo(this.target.set(this.home.x, this.home.y ?? 0, this.home.z)) > 0.1) {
+          this.hopTo(this.target.clone(), () => {
+            if (this.home.yaw !== undefined) this.yaw = this.home.yaw;
+          });
+        }
+      }
     } else if (this.state === "petted") {
       if (Math.random() < dt * 5) {
         this.ctx.fx.hearts.spawn(
@@ -151,6 +314,8 @@ export class Cat {
       // Wall cats just sit and watch the world go by.
       this.state = "sit";
       this.yaw = damp(this.yaw, Math.atan2(player.x - this.pos.x, player.z - this.pos.z) * (toPlayer < 4 ? 1 : 0), 1, dt);
+    } else if (this.home.stay) {
+      this.state = "sit";
     } else if (this.state === "sit" || this.state === "walk") {
       if (toPlayer < 4 && toPlayer > 1.2 && Math.random() < dt * 0.25) this.state = "curious";
       if (this.timer <= 0) {
@@ -181,7 +346,7 @@ export class Cat {
         this.pos.z += Math.cos(this.yaw) * speed * dt;
       }
     }
-    if (!this.home.perch) this.pos.y = damp(this.pos.y, this.ctx.physics.groundY(this.pos.x, this.pos.z, this.pos.y + 0.8), 12, dt);
+    if (!this.home.perch && !this.hop) this.pos.y = damp(this.pos.y, this.ctx.physics.groundY(this.pos.x, this.pos.z, this.pos.y + 0.8), 12, dt);
 
     if (toPlayer < 3 && this.state !== "petted" && !this.home.nap) {
       this.meowT -= dt;
@@ -191,8 +356,16 @@ export class Cat {
       }
     }
 
-    // Pose.
-    this.sit = damp(this.sit, speed > 0 ? 0 : 1, 6, dt);
+    // Its own pose, then the petting clip over it, then the clip's channels become joints.
+    this.pose(dt, t, speed);
+    this.anim.update(dt, t);
+    this.scene?.react(dt);
+    this.solve(dt, t);
+    this.scene?.aim();
+  }
+
+  private pose(dt: number, t: number, speed: number) {
+    this.sit = damp(this.sit, speed > 0 || this.standing || this.hop ? 0 : 1, 6, dt);
     this.phase += speed * dt * 16;
     this.root.position.copy(this.pos);
     this.root.rotation.y = this.yaw;
@@ -202,9 +375,16 @@ export class Cat {
       const s = Math.sin(this.phase + (i === 0 || i === 3 ? 0 : Math.PI)) * 0.6 * (1 - this.sit);
       leg.rotation.x = s + (i < 2 ? 0.45 * this.sit : -0.2 * this.sit);
     });
-    const petted = this.state === "petted";
+    // The old petting: no clip, just a wobble.
+    const petted = this.state === "petted" && !this.scene;
     this.head.rotation.x = 0.45 * this.sit + (petted ? Math.sin(t * 6) * 0.08 - 0.2 : 0);
     this.head.rotation.z = petted ? Math.sin(t * 3) * 0.2 : Math.sin(t * 0.7) * 0.08;
+    if (this.hop) {
+      // Stretched out in the air: nose up on the way up, down on the way down.
+      const u = this.hop.t / this.hop.dur;
+      this.body.rotation.x = (u - 0.45) * 1.3;
+      this.legs.forEach((leg, i) => (leg.rotation.x = i < 2 ? -0.9 + u * 0.5 : 0.9 - u * 0.5));
+    }
     if (this.state === "wet") {
       // Shake from head to tail, faster and faster, then done.
       const k = Math.max(0, this.timer - 0.2);
@@ -214,7 +394,7 @@ export class Cat {
       return;
     }
     this.body.rotation.z = 0;
-    if (this.home.nap && !petted) {
+    if (this.home.nap && this.state !== "petted") {
       // Curled up asleep: belly down, legs tucked, chin on the paws, slow breathing.
       this.body.rotation.x = 0;
       this.body.position.y = 0.11 + Math.sin(t * 1.6) * 0.006;
@@ -234,6 +414,63 @@ export class Cat {
       seg.rotation.y = Math.sin(t * 2.2 * wag - i * 0.6) * 0.25 * wag;
       seg.rotation.x = i === 0 ? -0.9 + this.sit * 0.4 : 0.2;
     });
+  }
+
+  /** Turn the clip's channels (see the class comment) into joints. */
+  private solve(dt: number, t: number) {
+    const r = this.rig;
+    const dip = this.dip.step(dt);
+    if (Math.abs(dip) > 1e-3) {
+      r.set("head.y", r.get("head.y") - 0.022 * dip);
+      r.set("head.rx", r.get("head.rx") + 0.16 * dip);
+      r.set("body.sy", r.get("body.sy") * (1 - 0.05 * dip));
+    }
+
+    const happy = clamp01(r.get("happy"));
+    this.happyEyes.visible = happy > 0.7;
+    this.eyes.visible = !this.happyEyes.visible;
+    if (happy > 0 && this.eyes.visible) r.set("eyes.sy", 1 - happy * 1.15);
+
+    const ears = THREE.MathUtils.clamp(r.get("earsBack"), -1, 1);
+    if (ears !== 0) {
+      this.ears.forEach((_, i) => {
+        r.set(`ear${i}.rx`, -0.75 * ears);
+        r.set(`ear${i}.rz`, (i === 0 ? -1 : 1) * 0.4 * Math.max(0, ears));
+      });
+    }
+
+    const flop = clamp01(r.get("flop"));
+    const knead = clamp01(r.get("knead"));
+    if (flop > 0) {
+      // On its back, belly a little toward +X (where she squats), paws in the air.
+      r.set("body.rz", r.get("body.rz") + 2.6 * flop);
+      r.set("body.rx", mix(r.get("body.rx"), 0, flop));
+      r.set("body.y", mix(r.get("body.y"), 0.115, flop));
+      r.set("head.rz", r.get("head.rz") - 1.35 * flop);
+      r.set("head.rx", mix(r.get("head.rx"), 0.15, flop));
+      this.legs.forEach((_, i) => {
+        const kick = Math.sin(t * 9 + i * 1.9) * 0.4 * knead;
+        r.set(`leg${i}.rx`, mix(r.get(`leg${i}.rx`), (i < 2 ? -0.55 : 0.55) + kick, flop));
+      });
+      r.set("tail0.rx", mix(r.get("tail0.rx"), 0.15, flop));
+    } else if (knead > 0) {
+      // Making biscuits: front paws lift in turn.
+      r.set("leg0.rx", r.get("leg0.rx") - Math.max(0, Math.sin(t * 7)) * 0.5 * knead);
+      r.set("leg1.rx", r.get("leg1.rx") - Math.max(0, Math.sin(t * 7 + Math.PI)) * 0.5 * knead);
+    }
+
+    const up = clamp01(r.get("tailUp")) * (1 - flop);
+    if (up > 0) {
+      // Straight up with a curl at the tip (a happy cat), and a quiver.
+      this.tail.forEach((_, i) => {
+        const want = i === 0 ? 1.3 - r.get("body.rx") : i === 4 ? 0.6 : i === 3 ? 0.3 : 0.05;
+        r.set(`tail${i}.rx`, mix(r.get(`tail${i}.rx`), want, up));
+        r.set(`tail${i}.ry`, mix(r.get(`tail${i}.ry`), Math.sin(t * 34 + i) * 0.03 * i, up));
+      });
+    }
+
+    const purr = clamp01(r.get("purr"));
+    if (purr > 0) r.set("body.sx", r.get("body.sx") * (1 + Math.sin(t * 52) * 0.014 * purr));
   }
 
   private toSit() {

@@ -109,7 +109,8 @@ async function main() {
     look?.dispose();
     look = new Look(loadActiveStyle(def.id, def.style));
     if (hour !== null) look.setHour(hour);
-    session = new WorldSession(def, mod, { scene, fx, sfx, hud, avatar: DEFAULT_AVATAR, progress, travel: openTravel, goTo, camera }, start);
+    session = new WorldSession(def, mod, { scene, fx, sfx, hud, avatar: DEFAULT_AVATAR, progress, travel: openTravel, goTo, camera, stageCamera: (o) => cam.stage(o) }, start);
+    cam.stage(null);
     cam.frame(session.world.camera);
     cam.setSubject(session.player.avatar.height);
     cam.yaw = session.startSpot(start).yaw;

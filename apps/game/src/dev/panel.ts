@@ -5,6 +5,7 @@ import { el, loadUi, saveJson } from "./ui";
 import { worldTab } from "./world";
 import { lookTab } from "./look";
 import { peopleTab } from "./people";
+import { animTab } from "./anim";
 
 /** One tab of the panel. Its hooks keep running while another tab shows, or the panel is closed. */
 export interface Tab {
@@ -45,9 +46,10 @@ export function createPanel(host: DevHost) {
   // People first: its face close-ups win over the orbit camera and the style comparison.
   const people = peopleTab(host);
   const look = lookTab(host);
+  const anim = animTab(host);
   const world = worldTab(host);
-  const order: Tab[] = [world, look, people];
-  const priority: Tab[] = [people, look, world];
+  const order: Tab[] = [world, look, people, anim];
+  const priority: Tab[] = [people, anim, look, world];
 
   const show = (id: string) => {
     const tab = order.find((t) => t.id === id) ?? order[0];
@@ -108,6 +110,6 @@ export function createPanel(host: DevHost) {
     },
     showTab: show,
   };
-  Object.assign(window, { __dev: { host, ui, tabs: { world, look, people }, ...api } });
+  Object.assign(window, { __dev: { host, ui, tabs: { world, look, people, anim }, ...api } });
   return api;
 }
