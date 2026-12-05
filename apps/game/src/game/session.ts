@@ -8,6 +8,7 @@ import { Player } from "./player";
 import { buildAvatar, type AvatarConfig } from "./avatar";
 import { Cat, PigeonFlock, Butterflies } from "./critters";
 import { Pickup } from "./pickups";
+import { Scent } from "./scent";
 import type { BuiltWorld, WorldDef, WorldModule } from "./worlds/types";
 import { ITEMS, NONE, type CarriedKind, type HeldItem, type ItemUse, type UseHandlers } from "./items";
 
@@ -47,6 +48,8 @@ export class WorldSession {
   /** One stable button per item, so the HUD doesn't pop every frame. */
   private itemActions = new Map<CarriedKind, Action>();
   private handPos = new THREE.Vector3();
+  /** The smell of food in her hand. */
+  readonly scent: Scent;
 
   constructor(
     readonly def: WorldDef,
@@ -108,6 +111,7 @@ export class WorldSession {
     ctx.isSeated = () => this.player.seated;
     ctx.launchPlayer = (o) => this.player.launch(o);
     ctx.playerPos.copy(start.pos);
+    this.scent = new Scent(this.root, deps.fx);
     // Let physics settle (balls, etc.) before the first frame.
     this.physics.step(1 / 60);
   }
@@ -194,6 +198,9 @@ export class WorldSession {
     this.butterflies?.update(t);
     for (const p of this.pickups) p.update(dt, t);
     for (const u of ctx.updaters) u(dt, t);
+    const h = this.heldItem;
+    this.player.hand.root.getWorldPosition(this.handPos);
+    this.scent.update(dt, t, this.handPos, h.kind === "none" ? null : ITEMS[h.kind].aroma);
   }
 
   /** The closest usable thing within reach, if any. */
