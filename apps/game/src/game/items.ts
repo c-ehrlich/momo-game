@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { geo, mat, part } from "../engine/kit";
 import type { GameCtx } from "./context";
+import type { Aroma } from "./scent";
 
 /**
  * Things she can carry in her hand. One at a time; taking something new replaces what she holds,
@@ -58,6 +59,8 @@ interface ItemBehavior<K extends CarriedKind> {
   label: string;
   /** The model in her hand (also used by the airport X-ray). Built once per world. */
   model: () => THREE.Object3D;
+  /** Food smells: a scent trail rises from it while she carries it (`scent.ts`). `null` = no smell. */
+  aroma: Aroma | null;
   use: (item: ItemOf<K>, u: ItemUse) => void;
 }
 
@@ -69,6 +72,7 @@ export const ITEMS: { [K in CarriedKind]: ItemBehavior<K> } = {
     icon: "🥐",
     label: "たべる",
     model: croissant,
+    aroma: { near: "#ffdc9a", far: "#fff8ea" },
     use: (item, u) => {
       // Chomp! Crumbs and hearts; three bites and it's gone.
       u.ctx.sfx.yum();
@@ -94,6 +98,7 @@ export const ITEMS: { [K in CarriedKind]: ItemBehavior<K> } = {
     icon: "💦",
     label: "ぴゅー",
     model: squirtGun,
+    aroma: null,
     use: (_item, u) => {
       // A stream of droplets; anything in front of her within a few meters gets wet.
       u.ctx.sfx.noise(0.35, { vol: 0.12, freq: 2200, q: 0.7, slideTo: 1200 });
@@ -112,6 +117,7 @@ export const ITEMS: { [K in CarriedKind]: ItemBehavior<K> } = {
     icon: "❄️",
     label: "なげる",
     model: snowball,
+    aroma: null,
     use: (_item, u) => {
       u.ctx.sfx.tone(300, 0.15, { vol: 0.08, slideTo: 600, type: "triangle" });
       throwSnowball(u);

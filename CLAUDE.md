@@ -15,7 +15,7 @@ This is an npm workspaces monorepo. Workspaces are `apps/*` (things that ship), 
 The game is `apps/game` (`@momo/game`). Paths below are relative to `apps/game/`.
 
 - `src/engine/`: reusable pieces (renderer, input, follow camera, physics wrapper, particles, model kit, static batching).
-- `src/game/`: the game. `context.ts` holds the shared `GameCtx`. Shared builders: `scenery.ts` (ground, `buildTerrain`, water, mountains, grass, bounds), `props.ts`, `travel.ts` (travel points and destination boards), `people.ts` (stationary shopkeepers, picture speech bubbles), `bakery.ts`. Japan-only builders: `japan.ts` (houses, block walls, pines, gutters, paddies) and `railway.ts`. Also `player.ts`, `avatar.ts`, `critters.ts`, `pickups.ts`, `items.ts`, `save.ts`, `session.ts`.
+- `src/game/`: the game. `context.ts` holds the shared `GameCtx`. Shared builders: `scenery.ts` (ground, `buildTerrain`, water, mountains, grass, bounds), `props.ts`, `travel.ts` (travel points and destination boards), `people.ts` (stationary shopkeepers, picture speech bubbles), `bakery.ts`. Japan-only builders: `japan.ts` (houses, block walls, pines, gutters, paddies) and `railway.ts`. Also `player.ts`, `avatar.ts`, `critters.ts`, `pickups.ts`, `items.ts`, `scent.ts`, `save.ts`, `session.ts`.
 - `src/game/family/`: Papa, Mama and Omi. `types.ts` (`PersonLook`, `Outfit`), `specs.ts` (the three people and their outfits), `person.ts` (`buildPerson(look, outfit)`), `knobs.ts` (every adjustable look parameter, plus variations).
 - `src/game/worlds/`: one folder per world (`japan`, `bangkok`, `vienna`, `kix`), each exporting `build(ctx): BuiltWorld`. `worlds/index.ts` is the registry (name, icon, default style, stamp, lazy loader); `worlds/types.ts` is the shared interface.
 - `src/ui/hud.ts`: DOM overlay (buttons, counters, toasts, stamp, title screen).
@@ -60,7 +60,7 @@ The family isn't in the game yet; the dev panel's People tab brings them in. Fac
 
 ## Held items
 
-`items.ts`: she carries one `HeldItem` at a time (bread, squirt gun, snowball, …) in her right hand (`ctx.held()`, `ctx.hold(item)`); travel empties her hand. `ITEMS` gives each kind a button, a model and its own use. Interactables say what they do with each item in `onUse` and targets in `onHit`; both are mapped types over every item kind, so adding a kind is a compile error until every place handles it (`null` = nothing special). Shared critters are targets (cats shake off water, pigeons fly, and pigeons follow her while she carries bread).
+`items.ts`: she carries one `HeldItem` at a time (bread, squirt gun, snowball, …) in her right hand (`ctx.held()`, `ctx.hold(item)`); travel empties her hand. `ITEMS` gives each kind a button, a model and its own use. Interactables say what they do with each item in `onUse` and targets in `onHit`; both are mapped types over every item kind, so adding a kind is a compile error until every place handles it (`null` = nothing special). Shared critters are targets (cats shake off water, pigeons fly, and pigeons follow her while she carries bread). Food has an `aroma` (two colors): while she carries it, a faint scent trail of two twisting ribbons rises from her hand and trails behind her when she walks (`scent.ts`, owned by the `WorldSession`). Keep it subtle.
 
 ## Conventions
 
