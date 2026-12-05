@@ -1,7 +1,8 @@
 import * as THREE from "three";
-import { geo, mat, part, group, damp, rand } from "../engine/kit";
+import { geo, mat, part, group, damp, rand, mergeChildren } from "../engine/kit";
 import { wrapAngle } from "../engine/camera";
 import type { GameCtx } from "./context";
+import type { Target } from "./items";
 
 const CAT_COATS = [
   { body: "#f2a65a", accent: "#ffffff" },
@@ -9,7 +10,14 @@ const CAT_COATS = [
   { body: "#b9b4ae", accent: "#7d7772" },
 ];
 
-type CatState = "sit" | "walk" | "curious" | "petted";
+type CatState = "sit" | "walk" | "curious" | "petted" | "wet";
+
+/**
+ * Where a cat lives. `r` = how far it wanders. `perch` = sits still at height `y` (on a wall).
+ * `nap` = curls up asleep at height `y` (on a motorbike seat) and only wakes up to be petted.
+ * `yaw` = which way a perched or napping cat faces.
+ */
+export type CatHome = { x: number; z: number; r: number; y?: number; perch?: boolean; nap?: boolean; yaw?: number };
 
 /** Wandering cats that come over to say hi and can be petted. */
 export class Cat {
@@ -30,9 +38,11 @@ export class Cat {
 
   constructor(
     private ctx: GameCtx,
-    private home: { x: number; z: number; r: number; y?: number; perch?: boolean },
+    private home: CatHome,
     coatIdx: number,
   ) {
+    if (home.nap) home.perch = true;
+    if (home.yaw !== undefined) this.yaw = home.yaw;
     const coat = CAT_COATS[coatIdx % CAT_COATS.length];
     const fur = mat(coat.body, { rough: 0.95 });
     const accent = mat(coat.accent, { rough: 0.95 });
@@ -69,7 +79,11 @@ export class Cat {
       parent = seg;
     }
 
+    mergeChildren(this.head);
+    mergeChildren(this.body);
+
     ctx.interactables.push({
+      onUse: { bread: null, squirtGun: null, snowball: null },
       pos: () => this.interactPos.copy(this.pos),
       radius: 1.0,
       icon: "🐾",
@@ -88,12 +102,33 @@ export class Cat {
     this.yaw = Math.atan2(p.x - this.pos.x, p.z - this.pos.z);
   }
 
+  /** Splashed with water or a snowball: a big cartoon shake-off. */
+  drench() {
+    if (this.state === "wet") return;
+    this.state = "wet";
+    this.timer = 1.6;
+    const s = this.ctx.sfx;
+    s.tone(520, 0.12, { type: "triangle", vol: 0.08, slideTo: 380 });
+    s.tone(420, 0.25, { type: "triangle", vol: 0.07, slideTo: 300, delay: 0.12 });
+    for (let i = 0; i < 6; i++) s.noise(0.07, { vol: 0.06, freq: 1800, q: 0.8, delay: 0.3 + i * 0.09 });
+  }
+
   update(dt: number, t: number) {
     const player = this.ctx.playerPos;
     const toPlayer = Math.hypot(player.x - this.pos.x, player.z - this.pos.z);
     this.timer -= dt;
 
-    if (this.state === "petted") {
+    if (this.state === "wet") {
+      if (this.timer < 1.3 && Math.random() < dt * 30) {
+        const a = Math.random() * Math.PI * 2;
+        this.ctx.fx.sparkle.spawn(
+          new THREE.Vector3(this.pos.x, this.pos.y + 0.22, this.pos.z),
+          new THREE.Vector3(Math.cos(a) * 2, 1 + Math.random(), Math.sin(a) * 2),
+          { life: 0.5, size: 0.035, grav: 8, color: "#9fdcff" },
+        );
+      }
+      if (this.timer <= 0) this.toSit();
+    } else if (this.state === "petted") {
       if (Math.random() < dt * 5) {
         this.ctx.fx.hearts.spawn(
           new THREE.Vector3(this.pos.x + rand(-0.1, 0.1), this.pos.y + 0.45, this.pos.z + rand(-0.1, 0.1)),
@@ -102,6 +137,16 @@ export class Cat {
         );
       }
       if (this.timer <= 0) this.toSit();
+    } else if (this.home.nap) {
+      this.state = "sit";
+      if (Math.random() < dt * 0.4) {
+        // Zzz: little bubbles rising.
+        this.ctx.fx.sparkle.spawn(
+          new THREE.Vector3(this.pos.x + Math.sin(this.yaw) * 0.2, this.pos.y + 0.3, this.pos.z + Math.cos(this.yaw) * 0.2),
+          new THREE.Vector3(0.1, 0.35, 0),
+          { life: 1.4, size: 0.04, color: "#ffffff" },
+        );
+      }
     } else if (this.home.perch) {
       // Wall cats just sit and watch the world go by.
       this.state = "sit";
@@ -138,7 +183,7 @@ export class Cat {
     }
     if (!this.home.perch) this.pos.y = damp(this.pos.y, this.ctx.physics.groundY(this.pos.x, this.pos.z, this.pos.y + 0.8), 12, dt);
 
-    if (toPlayer < 3 && this.state !== "petted") {
+    if (toPlayer < 3 && this.state !== "petted" && !this.home.nap) {
       this.meowT -= dt;
       if (this.meowT < 0) {
         this.ctx.sfx.meow();
@@ -160,6 +205,30 @@ export class Cat {
     const petted = this.state === "petted";
     this.head.rotation.x = 0.45 * this.sit + (petted ? Math.sin(t * 6) * 0.08 - 0.2 : 0);
     this.head.rotation.z = petted ? Math.sin(t * 3) * 0.2 : Math.sin(t * 0.7) * 0.08;
+    if (this.state === "wet") {
+      // Shake from head to tail, faster and faster, then done.
+      const k = Math.max(0, this.timer - 0.2);
+      this.body.rotation.z = Math.sin(t * 40) * 0.35 * Math.min(1, k);
+      this.head.rotation.z = Math.sin(t * 40 + 1) * 0.5 * Math.min(1, k);
+      this.body.scale.set(1.12, 0.92, 1);
+      return;
+    }
+    this.body.rotation.z = 0;
+    if (this.home.nap && !petted) {
+      // Curled up asleep: belly down, legs tucked, chin on the paws, slow breathing.
+      this.body.rotation.x = 0;
+      this.body.position.y = 0.11 + Math.sin(t * 1.6) * 0.006;
+      this.body.scale.set(1 + Math.sin(t * 1.6) * 0.02, 1, 1);
+      for (const leg of this.legs) leg.rotation.x = Math.PI / 2;
+      this.head.rotation.x = 0.35;
+      this.head.rotation.z = 0.25;
+      this.tail.forEach((seg, i) => {
+        seg.rotation.y = 0.55 + Math.sin(t * 0.8 - i) * 0.05;
+        seg.rotation.x = 0.1;
+      });
+      return;
+    }
+    this.body.scale.set(1, 1, 1);
     const wag = petted ? 3 : 1;
     this.tail.forEach((seg, i) => {
       seg.rotation.y = Math.sin(t * 2.2 * wag - i * 0.6) * 0.25 * wag;
@@ -188,6 +257,7 @@ export interface BirdStyle {
 
 export const PIGEON: BirdStyle = { body: "#8d96a8", head: "#5f6679", neck: "#6fa38c", beak: "#e8c39e", legs: "#e98b8b", scale: 1, tall: false };
 export const EGRET: BirdStyle = { body: "#fbfbf8", head: "#ffffff", neck: "#ffffff", beak: "#f2c230", legs: "#3a3632", scale: 1.6, tall: true };
+export const GULL: BirdStyle = { body: "#f4f6f8", head: "#ffffff", neck: "#ffffff", beak: "#f2b630", legs: "#f0a050", scale: 1.3, tall: false };
 
 class Pigeon {
   readonly root = new THREE.Group();
@@ -202,7 +272,7 @@ class Pigeon {
   private wings: THREE.Group[] = [];
   private flapPhase = rand(0, 6);
 
-  constructor(scene: THREE.Scene, x: number, z: number, st: BirdStyle) {
+  constructor(scene: THREE.Object3D, x: number, z: number, st: BirdStyle) {
     this.pos.set(x, 0, z);
     scene.add(this.root);
     const grey = mat(st.body, { rough: 0.9 });
@@ -225,6 +295,7 @@ class Pigeon {
       this.wings.push(w);
       part(scaled, geo.cyl(0.008, 0.008, 0.06 + leg, 4), mat(st.legs), s * 0.03, 0.03 + leg / 2, 0);
     }
+    for (const g of [this.head, bodyG, scaled]) mergeChildren(g);
   }
 
   animate(dt: number, t: number) {
@@ -248,6 +319,10 @@ class Pigeon {
 export class PigeonFlock {
   private birds: Pigeon[] = [];
   private flapCooldown = 0;
+  private scareAt: THREE.Vector3 | null = null;
+  private center: THREE.Vector3;
+  /** Water and snowballs landing in the flock's area send the nearby birds flying. */
+  readonly target: Target;
 
   constructor(
     private ctx: GameCtx,
@@ -260,6 +335,26 @@ export class PigeonFlock {
       const r = Math.sqrt(Math.random()) * area.r;
       this.birds.push(new Pigeon(ctx.scene, area.x + Math.cos(a) * r, area.z + Math.sin(a) * r, style));
     }
+    this.center = new THREE.Vector3(area.x, 0, area.z);
+    const scare = () => (this.scareAt = this.center.clone());
+    this.target = {
+      pos: () => {
+        // Follow the flock: the average of the birds on the ground.
+        let n = 0;
+        this.center.set(0, 0, 0);
+        for (const b of this.birds) if (b.state === "ground") (this.center.add(b.pos), n++);
+        if (n) this.center.multiplyScalar(1 / n);
+        else this.center.set(this.area.x, 0, this.area.z);
+        return this.center;
+      },
+      radius: area.r * 0.6,
+      onHit: { squirtGun: scare, snowball: scare },
+    };
+  }
+
+  /** Startle every bird on the ground near `at` (a tram bell, a splash). */
+  scare(at: THREE.Vector3 = this.center) {
+    this.scareAt = at.clone();
   }
 
   update(dt: number, t: number) {
@@ -269,14 +364,48 @@ export class PigeonFlock {
     this.flapCooldown -= dt;
     let scared = false;
 
+    // Holding bread: the birds forget to be scared and waddle after her in a little parade.
+    const bread = this.ctx.held().kind === "bread";
+    const scareAt = this.scareAt;
+    this.scareAt = null;
+    let rank = 0;
     for (const b of this.birds) {
       const dx = b.pos.x - p.x;
       const dz = b.pos.z - p.z;
       const d = Math.hypot(dx, dz);
       b.timer -= dt;
 
+      if (b.state === "ground" && bread && d < 10 && !scareAt) {
+        // Line up behind her, one after another.
+        const back = Math.atan2(-pv.x, -pv.z);
+        const speedNow = Math.hypot(pv.x, pv.z);
+        const spot = 0.7 + rank * 0.42;
+        const side = (rank % 2 ? 1 : -1) * 0.25;
+        const yawBack = speedNow > 0.3 ? back : Math.atan2(b.pos.x - p.x, b.pos.z - p.z);
+        const tx = p.x + Math.sin(yawBack) * spot + Math.cos(yawBack) * side;
+        const tz = p.z + Math.cos(yawBack) * spot - Math.sin(yawBack) * side;
+        rank++;
+        const ex = tx - b.pos.x;
+        const ez = tz - b.pos.z;
+        const ed = Math.hypot(ex, ez);
+        if (ed > 0.12) {
+          b.yaw = Math.atan2(ex, ez);
+          const sp = Math.min(3.5, ed * 2.2);
+          b.pos.x += (ex / ed) * sp * dt;
+          b.pos.z += (ez / ed) * sp * dt;
+          b.hop = (b.hop + dt * 5) % 1; // waddle
+        } else {
+          b.yaw = Math.atan2(p.x - b.pos.x, p.z - b.pos.z);
+          b.hop = 0;
+        }
+        b.pos.y = this.ctx.physics.groundY(b.pos.x, b.pos.z, b.pos.y + 0.5);
+        b.animate(dt, t);
+        continue;
+      }
+
       if (b.state === "ground") {
-        const threat = (d < 2.2 && pSpeed > 1.2) || d < 0.8;
+        const startled = scareAt !== null && Math.hypot(b.pos.x - scareAt.x, b.pos.z - scareAt.z) < this.area.r + 2;
+        const threat = (d < 2.2 && pSpeed > 1.2) || d < 0.8 || startled;
         if (threat) {
           b.state = "fly";
           b.timer = rand(2.5, 4.5);

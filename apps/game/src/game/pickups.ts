@@ -1,7 +1,8 @@
 import * as THREE from "three";
 import { geo, mat, part, group } from "../engine/kit";
-import type { GameCtx } from "./context";
+import type { GameCtx, GiftInfo } from "./context";
 
+/** Box colors and names for Japan's omiyage. Japan's gift ids are `gift-0` … `gift-5` (kept for old saves). */
 export const OMIYAGE = [
   { name: "おまんじゅう", box: "#ff9fae", ribbon: "#ffffff" },
   { name: "せんべい", box: "#ffd166", ribbon: "#e0526b" },
@@ -17,15 +18,25 @@ export class Pickup {
   collected = false;
   private anim = 0;
   private sparkleT = 0;
-  private base: THREE.Vector3;
+  /** Where the gift floats. Moving it moves the gift (a gift riding a baggage carousel). */
+  readonly base: THREE.Vector3;
+  /** Seconds until it can be collected (a handed-out gift pops up first). */
+  private wait = 0;
+  private grow = 1;
 
   constructor(
     private ctx: GameCtx,
     pos: THREE.Vector3,
-    readonly info: (typeof OMIYAGE)[number],
+    readonly info: Omit<GiftInfo, "id"> & { id?: string },
     private onCollect: (p: Pickup) => void,
+    o: { appear?: boolean } = {},
   ) {
     this.base = pos.clone();
+    if (o.appear) {
+      this.wait = 0.55;
+      this.grow = 0;
+      ctx.sfx.pop();
+    }
     this.root = group(ctx.scene, pos.x, pos.y, pos.z);
     const box = group(this.root, 0, 0.55, 0);
     part(box, geo.rbox(0.36, 0.3, 0.36, 0.05), mat(info.box, { rough: 0.5 }));
@@ -58,6 +69,15 @@ export class Pickup {
     const box = this.root.children[0];
     box.rotation.y = t * 1.5;
     box.position.y = 0.55 + Math.sin(t * 2.5) * 0.08;
+    this.root.position.copy(this.base);
+    if (this.grow < 1) {
+      this.grow = Math.min(1, this.grow + dt * 3.5);
+      const g = this.grow;
+      this.root.scale.setScalar(g < 0.7 ? (g / 0.7) * 1.25 : 1.25 - ((g - 0.7) / 0.3) * 0.25);
+      this.root.position.y = this.base.y + Math.sin(g * Math.PI) * 0.5;
+    }
+    this.wait -= dt;
+    if (this.wait > 0) return;
 
     this.sparkleT -= dt;
     if (this.sparkleT < 0) {

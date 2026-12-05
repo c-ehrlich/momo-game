@@ -1,4 +1,4 @@
-export type Surface = "grass" | "asphalt" | "stone" | "wood" | "paddy";
+export type Surface = "grass" | "asphalt" | "stone" | "wood" | "paddy" | "metal";
 
 type ToneOpts = {
   type?: OscillatorType;
@@ -15,6 +15,9 @@ type NoiseOpts = {
   filter?: BiquadFilterType;
   delay?: number;
   slideTo?: number;
+  /** Loop the noise buffer, for sounds longer than a second. */
+  loop?: boolean;
+  attack?: number;
 };
 
 /**
@@ -41,7 +44,13 @@ export class Sfx {
     if (this.ctx.state === "suspended") void this.ctx.resume();
   }
 
-  private tone(freq: number, dur: number, o: ToneOpts = {}) {
+  /** Seconds on the audio clock (0 before the first tap). */
+  get now() {
+    return this.ctx?.currentTime ?? 0;
+  }
+
+  /** One synthesized note. Public so world modules can make one-off sounds. */
+  tone(freq: number, dur: number, o: ToneOpts = {}) {
     const ctx = this.ctx;
     if (!ctx) return;
     const t = ctx.currentTime + (o.delay ?? 0);
@@ -59,7 +68,8 @@ export class Sfx {
     osc.stop(t + dur + 0.05);
   }
 
-  private noise(dur: number, o: NoiseOpts = {}) {
+  /** Filtered noise burst. Public so world modules can make one-off sounds. */
+  noise(dur: number, o: NoiseOpts = {}) {
     const ctx = this.ctx;
     if (!ctx) return;
     const t = ctx.currentTime + (o.delay ?? 0);
@@ -71,8 +81,12 @@ export class Sfx {
     if (o.slideTo) f.frequency.exponentialRampToValueAtTime(o.slideTo, t + dur);
     f.Q.value = o.q ?? 1;
     const g = ctx.createGain();
-    g.gain.setValueAtTime(o.vol ?? 0.2, t);
+    if (o.attack) {
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(o.vol ?? 0.2, t + o.attack);
+    } else g.gain.setValueAtTime(o.vol ?? 0.2, t);
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    src.loop = o.loop ?? false;
     src.connect(f).connect(g).connect(this.master);
     src.start(t, Math.random() * 0.5);
     src.stop(t + dur + 0.05);
@@ -92,6 +106,10 @@ export class Sfx {
         break;
       case "paddy":
         this.splash(0.5);
+        break;
+      case "metal":
+        this.tone(alt ? 520 : 470, 0.06, { vol: 0.04, type: "triangle" });
+        this.noise(0.04, { vol: 0.05, freq: 3600, q: 4 });
         break;
       default:
         this.noise(0.08, { vol: 0.08, freq: alt ? 1100 : 900, q: 0.8, filter: "lowpass" });
@@ -164,5 +182,79 @@ export class Sfx {
   }
   pop() {
     this.tone(900, 0.07, { vol: 0.1, slideTo: 1400 });
+  }
+
+  // --- Signature sounds of the other islands ---
+
+  /** One putt of a small two-stroke engine (tuk-tuk, canal boat). Call every ~0.1 s while it runs. */
+  engine(vol: number, pitch = 1) {
+    if (vol <= 0.01) return;
+    this.tone(78 * pitch, 0.07, { type: "square", vol: 0.035 * vol, slideTo: 60 * pitch });
+    this.noise(0.06, { vol: 0.08 * vol, freq: 260 * pitch, filter: "lowpass" });
+  }
+  /** Tuk-tuk horn: pip pip! */
+  horn() {
+    for (const d of [0, 0.16]) this.tone(560, 0.11, { type: "square", vol: 0.05, delay: d });
+  }
+  /** Convenience store door chime: ding-dong! */
+  dingDong() {
+    this.tone(659, 0.9, { type: "triangle", vol: 0.12 });
+    this.tone(1318, 0.5, { vol: 0.03 });
+    this.tone(523, 1.2, { type: "triangle", vol: 0.12, delay: 0.42 });
+    this.tone(1046, 0.6, { vol: 0.03, delay: 0.42 });
+  }
+  /** Tram bell: ding-ding! */
+  tramBell(vol = 1) {
+    for (const d of [0, 0.22]) {
+      [1480, 2220, 3700].forEach((f, i) => this.tone(f, 0.7 - i * 0.15, { vol: (0.07 * vol) / (i + 1), attack: 0.002, delay: d }));
+    }
+  }
+  /** Split-flap departure board: a burst of clacks. */
+  clack(vol = 1) {
+    for (let i = 0; i < 9; i++) {
+      this.noise(0.025, { vol: 0.12 * vol, freq: 2400 + Math.random() * 1600, q: 3, delay: i * 0.045 + Math.random() * 0.01 });
+      this.tone(900 + Math.random() * 300, 0.02, { vol: 0.02 * vol, delay: i * 0.045 });
+    }
+  }
+  /** Gecko call: tuk-kae, tuk-kae. */
+  gecko(vol = 1) {
+    for (let i = 0; i < 3; i++) {
+      const d = i * 0.42;
+      this.tone(1300, 0.06, { type: "square", vol: 0.025 * vol, slideTo: 900, delay: d });
+      this.tone(820, 0.12, { type: "triangle", vol: 0.05 * vol, slideTo: 560, delay: d + 0.11 });
+    }
+  }
+  /** Small dog: wan! */
+  bark() {
+    const p = 0.9 + Math.random() * 0.2;
+    this.tone(760 * p, 0.12, { type: "triangle", vol: 0.1, slideTo: 480 * p });
+    this.noise(0.08, { vol: 0.05, freq: 1200 * p, q: 1.5 });
+  }
+  /** Swan honk. */
+  honk() {
+    this.tone(420, 0.22, { type: "sawtooth", vol: 0.03, slideTo: 360 });
+    this.tone(840, 0.18, { vol: 0.02, slideTo: 700 });
+  }
+  /** Lizard tongue flick: blep. */
+  blep() {
+    this.tone(260, 0.08, { vol: 0.1, slideTo: 900 });
+  }
+  /** Jet engine spooling up and roaring away, `dur` seconds long. */
+  jet(vol: number, dur = 5) {
+    if (vol <= 0.01) return;
+    this.noise(dur, { vol: 0.16 * vol, freq: 240, slideTo: 900, filter: "lowpass", loop: true, attack: 1.2 });
+    this.tone(180, dur, { type: "sawtooth", vol: 0.012 * vol, slideTo: 420, attack: 1 });
+  }
+  /** Airport announcement chime. */
+  paChime() {
+    [523, 659, 784, 1046].forEach((f, i) => this.tone(f, 0.7, { type: "triangle", vol: 0.08, delay: i * 0.22 }));
+  }
+  /** Travel whoosh. */
+  whoosh() {
+    this.noise(0.7, { vol: 0.2, freq: 400, slideTo: 2600, q: 0.8, attack: 0.25 });
+  }
+  /** Something tasty. */
+  yum() {
+    [660, 880, 990].forEach((f, i) => this.tone(f, 0.12, { type: "triangle", vol: 0.08, delay: i * 0.09, slideTo: f * 1.2 }));
   }
 }

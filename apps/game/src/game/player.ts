@@ -3,7 +3,8 @@ import { RAPIER, type Physics } from "../engine/physics";
 import { damp } from "../engine/kit";
 import { wrapAngle } from "../engine/camera";
 import { buildAvatar, AVATAR_HIP_Y, type Avatar, type AvatarConfig } from "./avatar";
-import type { Fx } from "./context";
+import { HandSlot } from "./items";
+import type { Fx, LaunchOpts } from "./context";
 import type { Sfx, Surface } from "../engine/audio";
 
 // Movement tuning. These numbers are most of the "feel".
@@ -42,6 +43,8 @@ export type SurfaceFn = (x: number, z: number, y: number) => Surface;
 
 export class Player {
   readonly avatar: Avatar;
+  /** What she carries in her right hand. */
+  readonly hand: HandSlot;
   readonly pos = new THREE.Vector3();
   readonly vel = new THREE.Vector3();
   grounded = false;
@@ -67,6 +70,8 @@ export class Player {
   private seatBlend = 0;
   private spawn: THREE.Vector3;
   private wish = new THREE.Vector3();
+  private belt = new THREE.Vector3();
+  private carry = 0;
   private time = 0;
   /** Feet height used for drawing: eased so steps and curbs don't pop. */
   private visualY = 0;
@@ -74,15 +79,17 @@ export class Player {
 
   constructor(
     private physics: Physics,
-    scene: THREE.Scene,
+    scene: THREE.Object3D,
     config: AvatarConfig,
     spawn: THREE.Vector3,
     private fx: Fx,
     private sfx: Sfx,
     private surfaceAt: SurfaceFn,
+    private conveyor?: (x: number, y: number, z: number, out: THREE.Vector3) => boolean,
   ) {
     this.spawn = spawn.clone();
     this.avatar = buildAvatar(config);
+    this.hand = new HandSlot(this.avatar.armR);
     scene.add(this.avatar.root);
 
     const w = physics.world;
@@ -121,6 +128,17 @@ export class Player {
     this.visualY = y;
   }
 
+  /** Bounce her straight up (a fountain jet, a trampoline). */
+  launch({ vy }: LaunchOpts) {
+    this.seat = null;
+    this.vel.y = Math.max(this.vel.y, vy);
+    this.grounded = false;
+    this.coyote = 0;
+    this.mantleCd = 0.3; // full-height arc even without the jump button held
+    this.squashV -= 6;
+    this.sfx.boing();
+  }
+
   sit(seat: THREE.Vector3, yaw: number) {
     this.seat = { pos: seat.clone(), yaw };
     this.vel.set(0, 0, 0);
@@ -129,7 +147,7 @@ export class Player {
   }
 
   /** Simulate one frame. Call before physics.step(). */
-  update(dt: number, move: THREE.Vector2, jumpPressed: boolean, jumpHeld: boolean, camYaw: number, boundsRadius: number) {
+  update(dt: number, move: THREE.Vector2, jumpPressed: boolean, jumpHeld: boolean, camYaw: number, bounds: (p: THREE.Vector3) => void) {
     if (!(dt > 0)) return;
     this.time += dt;
     this.mantleCd -= dt;
@@ -211,6 +229,16 @@ export class Player {
     }
 
     const desired = { x: this.vel.x * dt, y: dy, z: this.vel.z * dt };
+    // Moving walkways and carousels carry her along while she stands on them.
+    let cx = 0;
+    let cz = 0;
+    if (this.grounded && this.conveyor?.(t.x, t.y - CENTER_Y, t.z, this.belt)) {
+      cx = this.belt.x * dt;
+      cz = this.belt.z * dt;
+    }
+    const want = Math.hypot(desired.x, desired.z);
+    desired.x += cx;
+    desired.z += cz;
     this.kcc.computeColliderMovement(this.collider, desired);
     const mv = this.kcc.computedMovement();
     this.kickThings();
@@ -222,19 +250,17 @@ export class Player {
 
     // Only replace velocity when something actually blocked us (slide along walls); otherwise keep it,
     // so tiny solver corrections don't make the speed wobble.
-    const want = Math.hypot(desired.x, desired.z);
-    const got = Math.hypot(mv.x, mv.z);
+    const got = Math.hypot(mv.x - cx, mv.z - cz);
     if (want > 1e-5 && got < want * 0.9) {
-      this.vel.x = mv.x / dt;
-      this.vel.z = mv.z / dt;
+      this.vel.x = (mv.x - cx) / dt;
+      this.vel.z = (mv.z - cz) / dt;
     }
 
     // Soft island boundary.
-    const r = Math.hypot(nx, nz);
-    if (r > boundsRadius) {
-      nx *= boundsRadius / r;
-      nz *= boundsRadius / r;
-    }
+    this.belt.set(nx, 0, nz);
+    bounds(this.belt);
+    nx = this.belt.x;
+    nz = this.belt.z;
 
     // Ground.
     const wasGrounded = this.grounded;
@@ -340,6 +366,13 @@ export class Player {
     a.armR.rotation.x = THREE.MathUtils.lerp(THREE.MathUtils.lerp(swing * 0.9, -0.4, air), -0.35, sit);
     a.armL.rotation.z = THREE.MathUtils.lerp(0.18 + run * 0.12 + air * 1.6 + (wading ? 0.5 : 0), 0.1, sit);
     a.armR.rotation.z = THREE.MathUtils.lerp(-0.18 - run * 0.12 - air * 1.6 - (wading ? 0.5 : 0), -0.1, sit);
+    // Carrying something: hold it out in front, and keep it level while the arm bobs.
+    this.carry = damp(this.carry, this.hand.current.kind === "none" ? 0 : 1, 10, dt);
+    if (this.carry > 0.001) {
+      a.armR.rotation.x = THREE.MathUtils.lerp(a.armR.rotation.x, -1.05 + swing * 0.12, this.carry);
+      a.armR.rotation.z = THREE.MathUtils.lerp(a.armR.rotation.z, -0.12, this.carry);
+    }
+    this.hand.root.rotation.set(-a.armR.rotation.x, 0, -a.armR.rotation.z);
 
     const bob = moving ? Math.abs(Math.cos(this.phase)) * (0.02 + 0.035 * run) : 0;
     this.idleT = moving || !this.grounded ? 0 : this.idleT + dt;

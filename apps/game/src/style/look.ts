@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { styleAt } from "./cycle";
-import type { Style } from "./types";
+import { needsPost, type Style } from "./types";
 
 /** Every material any Look has made, so we can tell our variants from the game's own materials. */
 const allVariants = new WeakSet<THREE.Material>();
@@ -135,6 +135,8 @@ export class Look {
     uSplotchScale: { value: 0.5 },
     uRim: { value: 0 },
     uRimColor: { value: new THREE.Color() },
+    /** 1 when the post pass runs: foliage then marks itself with alpha 0 so outlines can skip it. */
+    uFoliageMark: { value: 0 },
   };
   private variants = new Map<THREE.Material, THREE.Material>();
   private model: Style["shading"]["model"];
@@ -178,6 +180,8 @@ export class Look {
     u.uSplotchScale.value = s.detail.splotchScale;
     u.uRim.value = s.shading.rim;
     u.uRimColor.value.set(s.shading.rimColor);
+    // Without the post pass the alpha would reach the canvas and let the page show through.
+    u.uFoliageMark.value = needsPost(s) ? 1 : 0;
 
     const soft = THREE.MathUtils.clamp(s.shading.bandSoftness ?? 0, 0, 1);
     const key = `${s.shading.bands}|${s.shading.shadowFloor}|${soft}`;
@@ -306,7 +310,9 @@ export class Look {
       const prev = v.onBeforeCompile;
       v.onBeforeCompile = (shader, renderer) => {
         prev(shader, renderer);
-        shader.fragmentShader = shader.fragmentShader.replace("#include <dithering_fragment>", "#include <dithering_fragment>\ngl_FragColor.a = 0.0;");
+        shader.fragmentShader = shader.fragmentShader
+          .replace("#include <common>", "#include <common>\nuniform float uFoliageMark;")
+          .replace("#include <dithering_fragment>", "#include <dithering_fragment>\nif (uFoliageMark > 0.5) gl_FragColor.a = 0.0;");
       };
     }
     v.customProgramCacheKey = () => `look3|${foliage ? "f" : ""}|${baseKey}`;

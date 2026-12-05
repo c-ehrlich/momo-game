@@ -15,7 +15,8 @@ This is an npm workspaces monorepo. Workspaces are `apps/*` (things that ship), 
 The game is `apps/game` (`@momo/game`). Paths below are relative to `apps/game/`.
 
 - `src/engine/`: reusable pieces (renderer, input, follow camera, physics wrapper, particles, model kit, static batching).
-- `src/game/`: the game. `world.ts` lays out the island and calls builders in `scenery.ts` (ground, water, mountains, grass), `japan.ts` (houses, block walls, pines, gutters, paddies), `railway.ts` (track, crossing, train, station) and `props.ts`. Also `player.ts`, `avatar.ts`, `critters.ts`, `pickups.ts`, `save.ts`. `context.ts` holds the shared `GameCtx`.
+- `src/game/`: the game. `context.ts` holds the shared `GameCtx`. Shared builders: `scenery.ts` (ground, `buildTerrain`, water, mountains, grass, bounds), `props.ts`, `travel.ts` (travel points and destination boards), `people.ts` (stationary shopkeepers, picture speech bubbles), `bakery.ts`. Japan-only builders: `japan.ts` (houses, block walls, pines, gutters, paddies) and `railway.ts`. Also `player.ts`, `avatar.ts`, `critters.ts`, `pickups.ts`, `items.ts`, `save.ts`, `session.ts`.
+- `src/game/worlds/`: one folder per world (`japan`, `bangkok`, `vienna`, `kix`), each exporting `build(ctx): BuiltWorld`. `worlds/index.ts` is the registry (name, icon, default style, stamp, lazy loader); `worlds/types.ts` is the shared interface.
 - `src/ui/hud.ts`: DOM overlay (buttons, counters, toasts, stamp, title screen).
 - `src/style/`: the look. `types.ts` (the `Style` preset shape), `presets.ts`, `look.ts` (turns a style into material variants), `post.ts` (ink outlines and grading), `render.ts` (`StyleRenderer`), `active.ts` (which style the game uses).
 - `src/lab/` + `lab.html`: the style lab.
@@ -29,6 +30,18 @@ Builders keep creating plain `MeshStandardMaterial`s (through `mat()`). A `Look`
 `/lab.html` shows the sandbox town in 1–6 views with different presets and one shared camera: Walk mode uses the game controls and follow camera (touch joystick and jump button on iPad), Orbit mode is a free orbit camera. Clicking a view edits its preset in the side panel (Tweakpane). Double-clicking a view fills the stage with it; the Grid button, Esc or another double-click goes back. Edits persist in localStorage. "Copy JSON" exports a preset to paste into `presets.ts`. "Play with this style" makes the game on the same device use it. `?style=<id>` in the game URL picks a preset directly.
 
 Day and night: `style/cycle.ts` turns a preset into the same look at any hour (`styleAt(style, hour)`, `Look.setHour`). Each preset has `cycle.algorithm` (sine, relight, keyframes, colorScript, pages, dayForNight) , `cycle.hour` (the hour it depicts as authored) and `cycle.stretch`, which warps clock time into sun time (`sunTime`) so sunrise, sunset and golden hour last longer and midday and midnight pass faster. Cycles change light, sky, glow and grade only. Night adds moonlight from a full moon that crosses the sky (`moonPosition`), stars and a moon in the sky shader, and boosts the glow of materials marked with `glows(mat, k)` in `kit.ts` (lamps, lanterns, windows). The lab's clock slider (and ▶) sets the hour for every view; `?hour=<h>` does it in the game.
+
+## Worlds and travel
+
+- A `WorldSession` (`session.ts`) owns one loaded world: its own scene root (`ctx.scene` is a `Group`, not the `Scene`), physics world, player, critters, pickups and per-frame updaters. `dispose()` frees all of it (GPU buffers via `disposeTree`, the Rapier world, updaters), so traveling doesn't leak. Things that outlive worlds (renderer, lights, HUD, input, audio, particles, the camera) live in `main.ts`. A world must not add window listeners or timers that outlive it; put per-frame work in `ctx.updaters`.
+- `build(ctx)` returns `BuiltWorld`: `spawn`/`spawnYaw`, `arrival` (next to the travel point), `bounds`, `surfaceAt`, `gifts`, shared critter spawns (`cats`, `birds`, `butterflies`) and an optional `conveyor` (moving walkways). World-specific critters and vehicles are built by the world itself.
+- Every world has a travel point (`travelPoint` / `travelBoard` in `travel.ts`) that opens the picker (`hud.pickWorld`). `?world=<id>` opens a world directly; the save remembers the current world.
+- Gifts: floating ones have a `pos`; the rest are handed out by places or characters with `ctx.progress.giveGift(gift)`. Japan's gift ids stay `gift-0` … `gift-5` for old saves; other worlds prefix theirs (`bkk-`, `vie-`, `kix-`). Each world has one passport stamp (see the registry).
+- Style: each world has a default preset (registry `style`). `?style=` overrides it everywhere; a style sent from the lab applies to Japan only (the lab shows the Japan sandbox).
+
+## Held items
+
+`items.ts`: she carries one `HeldItem` at a time (bread, squirt gun, snowball, …) in her right hand (`ctx.held()`, `ctx.hold(item)`); travel empties her hand. `ITEMS` gives each kind a button, a model and its own use. Interactables say what they do with each item in `onUse` and targets in `onHit`; both are mapped types over every item kind, so adding a kind is a compile error until every place handles it (`null` = nothing special). Shared critters are targets (cats shake off water, pigeons fly, and pigeons follow her while she carries bread).
 
 ## Conventions
 
