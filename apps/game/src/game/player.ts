@@ -32,6 +32,7 @@ const MANTLE_MAX = 0.8; // ledges up to this far above the feet get a boost whil
 const STEP = 0.4;
 const SNAP_DOWN = 0.45; // how far down she follows the ground before she counts as falling
 const MOMO_HEIGHT = 1.1;
+const TWIRL = 0.7; // seconds she spins in new clothes
 /** Characters walk through each other (their own group is filtered out); everything else still collides. */
 const CHARACTER_GROUPS = (0x0002 << 16) | 0xfffd;
 
@@ -51,12 +52,13 @@ export interface Direction {
 }
 
 export class Player {
-  readonly avatar: Avatar;
+  /** Her model. `wear()` swaps it for one in other clothes. */
+  avatar: Avatar;
   /** What she carries in her right hand. */
   readonly hand: HandSlot;
   /** Clips (petting, waving…) play here, over the walking and standing below. */
-  readonly rig: AvatarRig;
-  readonly anim: Animator;
+  rig: AvatarRig;
+  anim: Animator;
   readonly pos = new THREE.Vector3();
   readonly vel = new THREE.Vector3();
   grounded = false;
@@ -71,7 +73,7 @@ export class Player {
   private readonly centerY: number;
   private readonly probes: [number, number][];
   private readonly stride: number;
-  private readonly eyeY: number[];
+  private eyeY: number[];
 
   private body: RAPIER.RigidBody;
   private collider: RAPIER.Collider;
@@ -92,6 +94,8 @@ export class Player {
   /** 1 while lying down (on a futon), eased. */
   private lieBlend = 0;
   private feet: Feet = "shoes";
+  /** Seconds left of the twirl she does in new clothes. */
+  private twirl = 0;
   private seatBlend = 0;
   private script: Direction | null = null;
   private scriptAge = 0;
@@ -197,11 +201,18 @@ export class Player {
    * Sit on `seat` (where her hips go), facing `yaw`. `lie` lays her on her back with her hips at
    * `seat` and her feet toward `yaw`. Her body stays where it was, so she stands up there again.
    */
-  sit(seat: THREE.Vector3, yaw: number, pose: "sit" | "lie" = "sit") {
+  sit(seat: THREE.Vector3, yaw: number, pose: "sit" | "lie" = "sit", quiet = false) {
     this.seat = { pos: seat.clone(), yaw, pose };
     this.vel.set(0, 0, 0);
     this.yaw = yaw;
-    this.sfx.sit();
+    if (!quiet) this.sfx.sit();
+  }
+
+  /** Get up from where she sits or lies (what a push on the stick does). */
+  stand() {
+    if (!this.seat) return;
+    this.seat = null;
+    this.squashV += 4;
   }
 
   /** An interaction takes over her feet (see `Direction`); `null` gives them back. Stands her up if she sat. */
@@ -233,16 +244,46 @@ export class Player {
 
   /** Shoes, socks (indoors) or garden sandals: swaps the material of her shoes. */
   setFeet(feet: Feet) {
-    const shoes = this.avatar.shoes;
-    if (!shoes || feet === this.feet) return;
+    if (feet === this.feet) return;
     this.feet = feet;
+    this.applyFeet();
+  }
+
+  private applyFeet() {
+    const shoes = this.avatar.shoes;
+    const feet = this.feet;
+    if (!shoes) return;
     const m = feet === "shoes" ? shoes.mat : feet === "socks" ? mat("#ffe3ea", { rough: 0.95 }) : mat("#a8713f", { rough: 0.7 });
     for (const s of shoes.meshes) {
       s.material = m;
       // The look adopts a new base material on its next pass; forget the old one so it does.
       delete s.userData.baseMat;
-      s.scale.y = feet === "socks" ? 0.45 : 0.6;
+      s.scale.y = feet === "socks" ? shoes.sy * 0.75 : feet === "sandals" ? Math.min(shoes.sy, 0.6) : shoes.sy;
     }
+    // Soles, straps and boot legs come off with the shoes.
+    for (const e of shoes.extras) e.visible = feet === "shoes";
+  }
+
+  /**
+   * Change clothes: swap her model for `next` (the same person, so the same size) right where she
+   * stands, keeping what she holds and whether her shoes are off. She twirls to show it off.
+   */
+  wear(next: Avatar) {
+    const old = this.avatar;
+    next.root.position.copy(old.root.position);
+    next.root.rotation.copy(old.root.rotation);
+    old.root.parent?.add(next.root);
+    next.armR.add(this.hand.root);
+    old.root.removeFromParent();
+    disposeTree(old.root);
+    this.avatar = next;
+    // Clips play on the new model's joints (changing clothes ends any that were playing).
+    this.rig = new AvatarRig(next);
+    this.anim = new Animator(this.rig);
+    this.eyeY = next.eyes.map((e) => e.scale.y);
+    this.applyFeet();
+    this.twirl = TWIRL;
+    this.squashV -= 5;
   }
 
   /** Simulate one frame. Call before physics.step(). */
@@ -469,7 +510,9 @@ export class Player {
       const target = Math.atan2(this.vel.x, this.vel.z);
       this.yaw += wrapAngle(target - this.yaw) * (1 - Math.exp(-TURN_RATE * dt));
     }
-    a.root.rotation.y = this.yaw;
+    // New clothes: one quick turn on the spot, easing out.
+    this.twirl = Math.max(0, this.twirl - dt);
+    a.root.rotation.y = this.yaw + (1 - (this.twirl / TWIRL) ** 3) * Math.PI * 2;
 
     // Walk cycle driven by distance, so feet don't skate.
     const moving = this.grounded && speed > 0.15;

@@ -8,7 +8,7 @@ import { buildShell, inRect, FLOOR, BATH, BEDROOM, DOMA, DOOR_X, ENGAWA, HOUSE, 
 import { genkan } from "./genkan";
 import { kitchen } from "./kitchen";
 import { living, CAT_SPOT } from "./living";
-import { bedroom } from "./bedroom";
+import { bedroom, BED } from "./bedroom";
 import { bath, TUB } from "./bath";
 import { garden, pondD } from "./garden";
 
@@ -16,7 +16,7 @@ import { garden, pondD } from "./garden";
  * Momo's house in Konan, entered through its front door on the bakery's street. A traditional
  * Japanese house, bigger inside than out: the genkan where shoes come off, a kitchen, a living
  * room with a kotatsu, her bedroom, the bathroom and toilet, a veranda, and a garden with a koi
- * pond. There are no ceilings: the camera looks down from above and the walls in front of it cut
+ * pond. There are no ceilings: the camera looks down from above and the walls in front of it fade
  * away (`cutaway.ts`).
  */
 export function build(ctx: GameCtx): BuiltWorld {
@@ -54,16 +54,17 @@ export function build(ctx: GameCtx): BuiltWorld {
   };
 
   return {
-    // In the living room, looking at the TV and the kotatsu.
-    spawn: new THREE.Vector3(-1.2, FLOOR, 2.4),
+    // The day starts in her bedroom: asleep on the futon, and she gets up next to it.
+    spawn: BED.stand,
     spawnYaw: 0,
+    wake: { seat: BED.seat, yaw: BED.yaw, icon: "☀️", label: "おはよう" },
     // Just inside the front door, on the doma, facing into the house.
     entries: { front: { pos: new THREE.Vector3(DOOR_X, 0, 2.45), yaw: 0 } },
     bounds: rectBounds(-7.35, 7.35, -4.85, 11.25),
     surfaceAt,
     gifts: [],
     cats: [
-      { x: CAT_SPOT.x, z: CAT_SPOT.z, y: CAT_SPOT.y, r: 0, nap: true, yaw: -Math.PI / 2 },
+      { x: CAT_SPOT.x, z: CAT_SPOT.z, y: CAT_SPOT.y, r: 0, nap: true, yaw: CAT_SPOT.yaw },
       { x: -3.5, z: 8.2, r: 2.2 },
     ],
     butterflies: [new THREE.Vector3(-3.5, 0, 7.5), new THREE.Vector3(5.5, 0, 10.2)],

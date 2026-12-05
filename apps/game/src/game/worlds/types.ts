@@ -36,6 +36,12 @@ export interface BuiltWorld {
    */
   entries?: Record<string, Spot>;
   /**
+   * A day that starts here (at the spawn: not through a door, not by travel) starts with her asleep:
+   * lying at `seat` (her hips), feet toward `yaw`. A moment after the game begins she gets up at the
+   * spawn, with a toast (`icon`, `label`).
+   */
+  wake?: { seat: THREE.Vector3; yaw: number; icon: string; label: string };
+  /**
    * How the camera frames her here. Indoors it sits higher and doesn't bump into walls; the walls
    * between it and her are cut down instead (`cutaway.ts`).
    */

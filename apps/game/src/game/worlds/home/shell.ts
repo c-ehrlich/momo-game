@@ -1,12 +1,12 @@
 import * as THREE from "three";
-import { geo, glows, mat, part, group } from "../../../engine/kit";
+import { geo, glows, mat, mergeChildren, part, group } from "../../../engine/kit";
 import type { GameCtx, Rect } from "../../context";
 import { Cutaway } from "../../cutaway";
 import { canvasTexture, floorPlane } from "./bits";
 
 /**
  * The house itself: raised floors (tatami, wood, tile), the stone doma at the entrance, walls that
- * cut away in front of the camera, shoji to the veranda (engawa) and the front door.
+ * fade away in front of the camera, shoji to the veranda (engawa) and the front door.
  *
  * Plan (meters, +x east, +z south toward the garden; the house is bigger inside than outside):
  *
@@ -31,6 +31,11 @@ export const WALL_H = 2.4;
 export const DOOR_H = 1.85;
 const T = 0.12;
 const TOP = FLOOR + WALL_H;
+/** Walls keep this much (a low base with the skirting board) when they fade, so rooms keep their outline. */
+const BASE = FLOOR + 0.22;
+/** Posts are square and stand proud of the plaster on every side, also where walls meet. */
+const POST = T + 0.05;
+const POST_TOP = TOP + 0.015;
 
 export const HOUSE: Rect = { x0: -7, x1: 7, z0: -5, z1: 3.5 };
 const ZM = -0.5;
@@ -58,7 +63,7 @@ export const inRect = (r: Rect, x: number, z: number) => x > r.x0 && x < r.x1 &&
 export interface Shell {
   /**
    * Hang something (built in world coordinates, not yet added anywhere) on the nearest wall, so
-   * it is cut away together with that wall: windows, clocks, scrolls, drawings.
+   * it fades away together with that wall: windows, clocks, scrolls, drawings.
    */
   mount(obj: THREE.Object3D, maxDist?: number): void;
 }
@@ -93,6 +98,14 @@ export function buildShell(ctx: GameCtx): Shell {
   // Genkan | living room.
   reg(wall(ctx, cut, "z", -3.5, ZM, 3.5, [[0.0, 1.4]]));
   reg(shoji(ctx, cut));
+  // All the walls' shadow casters as one mesh.
+  const casters: THREE.Object3D[] = [];
+  ctx.scene.traverse((o) => {
+    if ((o as THREE.Mesh).material === SHADOW) casters.push(o);
+  });
+  const shadows = group(ctx.scene, 0, 0, 0);
+  for (const c of casters) shadows.attach(c);
+  mergeChildren(shadows);
   const shell: Shell = {
     mount(obj, maxDist = 0.35) {
       obj.updateMatrixWorld(true);
@@ -106,8 +119,10 @@ export function buildShell(ctx: GameCtx): Shell {
           best = w;
         }
       }
-      if (best) best.g.attach(obj);
-      else {
+      if (best) {
+        best.g.attach(obj);
+        cut.touch(best.g);
+      } else {
         console.warn("home: no wall near", p);
         ctx.scene.add(obj);
       }
@@ -165,9 +180,13 @@ function floors(ctx: GameCtx) {
   for (let x = -3.3; x < 7; x += 1.75) part(s, geo.box(0.22, FLOOR, 0.22), mat("#b7afa2"), x, FLOOR / 2 - 0.02, 4.45, { shadow: false });
 }
 
+/** Casts a wall's shadow whether the wall is faded or not, so the light in a room never changes. Draws nothing. */
+const SHADOW = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
+
 /**
  * A straight wall along x (at z = `at`, from `a` to `b`) or along z (at x = `at`). `holes` are
- * doorways [from, to] along the wall; above each is a lintel. Each wall is its own cutaway piece.
+ * doorways [from, to] along the wall; above each is a lintel. The low base stays; everything above
+ * it is one piece that fades when it is in the camera's way (`Cutaway`).
  */
 function wall(
   ctx: GameCtx,
@@ -181,7 +200,9 @@ function wall(
 ) {
   const L = b - a;
   // Local frame: the wall runs along +x from its start; rotated for walls along z.
-  const g = axis === "x" ? group(ctx.scene, a, 0, at) : group(ctx.scene, at, 0, a, -Math.PI / 2);
+  const frame = () => (axis === "x" ? group(ctx.scene, a, 0, at) : group(ctx.scene, at, 0, a, -Math.PI / 2));
+  const base = frame();
+  const g = frame();
   const plaster = mat(PLASTER, { rough: 0.95 });
   const wood = mat(WOOD, { rough: 0.7 });
   const toWorld = (s: number, hx: number, y: number, hy: number) => {
@@ -199,11 +220,14 @@ function wall(
   for (const [p, q] of solid) {
     const len = q - p;
     if (len < 0.01) continue;
-    part(g, geo.box(len, TOP, T), plaster, p + len / 2, TOP / 2, 0);
-    // Skirting and the nageshi beam at door height, on both faces.
-    part(g, geo.box(len, 0.1, T + 0.02), wood, p + len / 2, FLOOR + 0.05, 0, { shadow: false });
-    part(g, geo.box(len, 0.08, T + 0.03), wood, p + len / 2, FLOOR + DOOR_H + 0.04, 0, { shadow: false });
-    toWorld(p + len / 2, len / 2, TOP / 2, TOP / 2);
+    const mid = p + len / 2;
+    part(base, geo.box(len, BASE, T), plaster, mid, BASE / 2, 0);
+    part(base, geo.box(len, 0.1, T + 0.02), wood, mid, FLOOR + 0.05, 0, { shadow: false });
+    part(g, geo.box(len, TOP - BASE, T), plaster, mid, (TOP + BASE) / 2, 0, { shadow: false });
+    part(base, geo.box(len, TOP - BASE, T), SHADOW, mid, (TOP + BASE) / 2, 0);
+    // The nageshi beam at door height, on both faces.
+    part(g, geo.box(len, 0.08, T + 0.03), wood, mid, FLOOR + DOOR_H + 0.04, 0, { shadow: false });
+    toWorld(mid, len / 2, TOP / 2, TOP / 2);
   }
   // Posts at every end and doorway side, and every couple of meters along long stretches.
   const posts = new Set<number>([0, L]);
@@ -212,13 +236,14 @@ function wall(
     posts.add(h1 - a);
   }
   for (const [p, q] of solid) for (let s = p + 1.8; s < q - 0.6; s += 1.8) posts.add(s);
-  for (const s of posts) part(g, geo.box(0.12, TOP, T + 0.04), wood, s, TOP / 2, 0, { shadow: false });
+  for (const s of posts) post(base, g, s);
   // Lintels over the doorways (a door's lintel is lower: the door is built separately).
   for (const [h0, h1] of holes) {
     const len = h1 - h0;
     const bottom = o.door ? 2.05 : FLOOR + DOOR_H;
     const mid = (h0 + h1) / 2 - a;
-    part(g, geo.box(len, TOP - bottom, T), plaster, mid, (TOP + bottom) / 2, 0);
+    part(g, geo.box(len, TOP - bottom, T), plaster, mid, (TOP + bottom) / 2, 0, { shadow: false });
+    part(base, geo.box(len, TOP - bottom, T), SHADOW, mid, (TOP + bottom) / 2, 0);
     part(g, geo.box(len, 0.08, T + 0.03), wood, mid, bottom + 0.04, 0, { shadow: false });
     toWorld(mid, len / 2, (TOP + bottom) / 2, (TOP - bottom) / 2);
   }
@@ -229,9 +254,15 @@ function wall(
     fusumaPanel(g, f0 - a + w / 2, T / 2 + 0.03, w);
   }
   const [ax, az, bx, bz] = axis === "x" ? [a, at, b, at] : [at, a, at, b];
-  // Cut down to just above the floor, so the rooms keep their outline.
-  cut.add(g, ax, az, bx, bz, (FLOOR + 0.22) / TOP);
+  cut.add(g, ax, az, bx, bz, TOP);
   return { g, ax, az, bx, bz };
+}
+
+/** A post at `s` along a wall: a stub on the wall's base and the rest on the part that fades. */
+function post(base: THREE.Object3D, g: THREE.Object3D, s: number) {
+  const wood = mat(WOOD, { rough: 0.7 });
+  part(base, geo.box(POST, BASE + 0.015, POST), wood, s, (BASE + 0.015) / 2, 0, { shadow: false });
+  part(g, geo.box(POST, POST_TOP - BASE, POST), wood, s, (POST_TOP + BASE) / 2, 0, { shadow: false });
 }
 
 /** Sliding paper-covered door with a painted wave and a round pull. Faces +z in `g`. */
@@ -255,30 +286,33 @@ function shoji(ctx: GameCtx, cut: Cutaway) {
   const bays = 6;
   const bw = (x1 - x0) / bays;
   const open = new Set([1, 2, 3, 5]);
+  const base = group(ctx.scene, x0, 0, z);
   const g = group(ctx.scene, x0, 0, z);
   const wood = mat(WOOD, { rough: 0.7 });
   const plaster = mat(PLASTER, { rough: 0.95 });
   const paper = glows(mat("#fbf6ea", { rough: 0.95, emissive: "#fff3dc", emissiveIntensity: 0.12 }), 0.8);
   const L = x1 - x0;
-  // Transom and its beam.
+  // Transom and its beam; the sill stays when the rest fades.
   const bottom = FLOOR + DOOR_H;
-  part(g, geo.box(L, TOP - bottom, T), plaster, L / 2, (TOP + bottom) / 2, 0);
+  part(g, geo.box(L, TOP - bottom, T), plaster, L / 2, (TOP + bottom) / 2, 0, { shadow: false });
+  part(base, geo.box(L, TOP - bottom, T), SHADOW, L / 2, (TOP + bottom) / 2, 0);
   part(g, geo.box(L, 0.1, T + 0.04), wood, L / 2, bottom + 0.05, 0, { shadow: false });
-  part(g, geo.box(L, 0.06, T + 0.02), wood, L / 2, FLOOR + 0.03, 0, { shadow: false });
+  part(base, geo.box(L, 0.06, T + 0.02), wood, L / 2, FLOOR + 0.03, 0, { shadow: false });
   ctx.physics.box((x0 + x1) / 2, (TOP + bottom) / 2, z, L / 2, (TOP - bottom) / 2, T / 2);
-  for (let i = 0; i <= bays; i++) part(g, geo.box(0.12, TOP, T + 0.04), wood, i * bw, TOP / 2, 0, { shadow: false });
+  for (let i = 0; i <= bays; i++) post(base, g, i * bw);
   for (let i = 0; i < bays; i++) {
     if (open.has(i)) continue;
     const cx = (i + 0.5) * bw;
+    const w = bw - POST;
     const h = DOOR_H - 0.06;
-    part(g, geo.box(bw - 0.12, h, 0.03), paper, cx, FLOOR + 0.03 + h / 2, 0, { shadow: false });
+    part(g, geo.box(w, h, 0.03), paper, cx, FLOOR + 0.03 + h / 2, 0, { shadow: false });
     // Kumiko lattice: 3 columns, 6 rows, plus a wooden kick panel at the bottom.
-    for (let c = 0; c <= 3; c++) part(g, geo.box(0.03, h, 0.05), wood, cx - (bw - 0.12) / 2 + (c * (bw - 0.12)) / 3, FLOOR + 0.03 + h / 2, 0, { shadow: false });
-    for (let r = 0; r <= 6; r++) part(g, geo.box(bw - 0.12, 0.03, 0.05), wood, cx, FLOOR + 0.3 + (r * (h - 0.27)) / 6, 0, { shadow: false });
-    part(g, geo.box(bw - 0.12, 0.27, 0.05), wood, cx, FLOOR + 0.165, 0, { shadow: false });
+    for (let c = 1; c < 3; c++) part(g, geo.box(0.03, h, 0.05), wood, cx - w / 2 + (c * w) / 3, FLOOR + 0.03 + h / 2, 0, { shadow: false });
+    for (let r = 0; r <= 6; r++) part(g, geo.box(w, 0.03, 0.05), wood, cx, FLOOR + 0.3 + (r * (h - 0.27)) / 6, 0, { shadow: false });
+    part(g, geo.box(w, 0.27, 0.055), wood, cx, FLOOR + 0.165, 0, { shadow: false });
     ctx.physics.box(x0 + cx, FLOOR + h / 2, z, bw / 2, h / 2, 0.05);
   }
-  cut.add(g, x0, z, x1, z, (FLOOR + 0.22) / TOP);
+  cut.add(g, x0, z, x1, z, TOP);
   return { g, ax: x0, az: z, bx: x1, bz: z };
 }
 

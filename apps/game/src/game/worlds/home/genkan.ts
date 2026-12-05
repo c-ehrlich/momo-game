@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { geo, mat, part, group } from "../../../engine/kit";
 import type { Feet, GameCtx } from "../../context";
 import { doorway } from "../../doors";
+import { momoOutfit } from "../../outfits";
 import { DOMA_Z, DOOR_X, FLOOR, inRect, type Shell } from "./shell";
 import { Spring, later, press } from "./bits";
 
@@ -44,35 +45,60 @@ export function genkan(ctx: GameCtx, shell: Shell, sandals: THREE.Object3D) {
   ctx.physics.cylinder(ux, 0.3, uz, 0.3, 0.12);
 
   // Everyone's shoes, toes to the door: Papa's, Mama's, Omi's.
-  const pair = (x: number, z: number, len: number, color: string, accent: string) => {
+  const pair = (x: number, z: number, len: number, shoe: THREE.Material, trim: THREE.Material) => {
     const g = group(s, x, 0, z);
     for (const sx of [-1, 1]) {
-      part(g, geo.rbox(len * 0.4, len * 0.3, len, len * 0.15), mat(color, { rough: 0.5 }), sx * len * 0.24, len * 0.15, 0);
-      part(g, geo.box(len * 0.3, 0.012, len * 0.35), mat(accent), sx * len * 0.24, len * 0.3, -len * 0.15, { shadow: false });
+      part(g, geo.rbox(len * 0.4, len * 0.3, len, len * 0.15), shoe, sx * len * 0.24, len * 0.15, 0);
+      part(g, geo.box(len * 0.3, 0.012, len * 0.35), trim, sx * len * 0.24, len * 0.3, -len * 0.15, { shadow: false });
     }
     return g;
   };
-  pair(-6.05, DOMA_Z + 0.32, 0.29, "#2f2a2a", "#5a5050");
-  pair(-5.62, DOMA_Z + 0.36, 0.25, "#d6303f", "#f4c0c0");
-  pair(-4.2, DOMA_Z + 0.34, 0.25, "#7a8f6a", "#e9e2d2");
-  // Her own shoes appear on the step stone while she's walking around in socks.
-  const mine = pair(-5.1, DOMA_Z + 0.42, 0.17, "#ffffff", "#ff9fbd");
+  const leather = (c: string) => mat(c, { rough: 0.5 });
+  pair(-6.05, DOMA_Z + 0.32, 0.29, leather("#2f2a2a"), mat("#5a5050"));
+  pair(-5.62, DOMA_Z + 0.36, 0.25, leather("#d6303f"), mat("#f4c0c0"));
+  pair(-4.2, DOMA_Z + 0.34, 0.25, leather("#7a8f6a"), mat("#e9e2d2"));
+  // Her own shoes appear on the step stone while she's walking around in socks. They are the
+  // shoes of the outfit she has on, so they get their own materials to recolor.
+  const myShoe = new THREE.MeshStandardMaterial({ roughness: 0.5 });
+  const myTrim = new THREE.MeshStandardMaterial({ roughness: 0.85 });
+  const mine = pair(-5.1, DOMA_Z + 0.42, 0.17, myShoe, myTrim);
   mine.position.y = 0.16;
   mine.userData.dynamic = true;
   mine.visible = false;
 
-  // A hook with her yellow school hat, by the step.
+  // A peg rail by the door, at her height on the wall beside the doma: her yellow school hat hangs
+  // on a peg, brim against the wall, and a skipping rope on the next one.
   const hook = new THREE.Group();
-  hook.position.set(-3.58, FLOOR + 1.35, 1.0);
+  hook.position.set(-3.56 - 0.013, 1.12, 2.5);
   hook.rotation.y = -Math.PI / 2;
-  part(hook, geo.box(0.5, 0.06, 0.03), mat("#a0673f"), 0, 0, 0, { shadow: false });
-  part(hook, geo.sphere(0.1, 14, 10), mat("#ffd23f"), 0.1, -0.12, 0.08, { sy: 0.75 });
-  part(hook, geo.cyl(0.14, 0.14, 0.012, 16), mat("#ffd23f"), 0.1, -0.16, 0.08, { rx: 0.4 });
+  const peg = mat("#a0673f", { rough: 0.5 });
+  part(hook, geo.box(0.7, 0.08, 0.026), peg, 0, 0, 0, { shadow: false });
+  for (const px of [-0.24, 0, 0.24]) {
+    part(hook, geo.cyl(0.014, 0.014, 0.1, 8), peg, px, 0, 0.06, { rx: Math.PI / 2, shadow: false });
+    part(hook, geo.sphere(0.022, 8, 6), peg, px, 0, 0.11, { shadow: false });
+  }
+  const yellow = mat("#ffd23f", { rough: 0.8 });
+  const hat = group(hook, 0, -0.07, 0.03);
+  part(hat, geo.cyl(0.17, 0.17, 0.014, 20), yellow, 0, 0, 0, { rx: Math.PI / 2 });
+  part(hat, geo.sphere(0.105, 16, 10), yellow, 0, 0, 0.012, { sz: 0.75 });
+  part(hat, geo.torus(0.104, 0.012), mat("#e58a1f"), 0, 0, 0.022, { shadow: false });
+  // A skipping rope looped over the next peg.
+  part(hook, geo.torus(0.09, 0.008, Math.PI * 1.7), mat("#ff6b8b"), 0.24, -0.1, 0.07, { rz: -Math.PI * 0.35, shadow: false });
+  for (const sx of [-1, 1]) part(hook, geo.cyl(0.013, 0.013, 0.09, 6), mat("#4fa8ff"), 0.24 + sx * 0.03, -0.23, 0.07, { rz: sx * 0.15, shadow: false });
   shell.mount(hook);
 
   // Shoes off on the floor, sandals in the garden, shoes on the doma.
   let feet: Feet = "shoes";
+  let wearing = "";
   ctx.updaters.push(() => {
+    if (ctx.outfit() !== wearing) {
+      wearing = ctx.outfit();
+      const o = momoOutfit(wearing);
+      myShoe.color.set(o.shoes.color);
+      myTrim.color.set(o.shoes.sole === o.shoes.color ? "#ff9fbd" : o.shoes.sole);
+      // Her school hat is on her head, not on its peg.
+      hat.visible = !o.extras.includes("schoolHat");
+    }
     const p = ctx.playerPos;
     const inside = inRect(INDOORS, p.x, p.z);
     const next: Feet = inside && p.y > FLOOR - 0.12 ? "socks" : inside ? "shoes" : "sandals";

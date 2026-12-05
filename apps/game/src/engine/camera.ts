@@ -22,6 +22,8 @@ export class FollowCamera {
   private focus = new THREE.Vector3();
   private lastManual = -10;
   private staged: CameraStage | null = null;
+  /** The pitch from before a stage that set its own, to tilt back to afterwards. */
+  private pitchHome: number | null = null;
   private tmp = new THREE.Vector3();
   private dir = new THREE.Vector3();
   /** Size of the subject relative to Momo, and the level's framing (`frame`). */
@@ -57,15 +59,18 @@ export class FollowCamera {
   frame(o: { distance?: number; pitch?: number; collide?: boolean } = {}) {
     this.base = o.distance ?? 5;
     this.pitch = o.pitch ?? 0.3;
+    this.pitchHome = null;
     this.collide = o.collide ?? true;
     this.setSubject(this.subject * 1.1);
   }
 
   /**
-   * Frame a moment (she pets a cat): come closer, swing round to `yaw`, look at a lower point.
-   * Eased; dragging the view still works and wins. `null` goes back to following her.
+   * Frame a moment (she pets a cat, she tries on clothes): come closer, swing round to `yaw`, tilt
+   * to `pitch`, look at a lower point. Eased; dragging the view still works and wins. `null` goes
+   * back to following her, at the pitch it had before.
    */
   stage(o: CameraStage | null) {
+    if (o?.pitch !== undefined && this.pitchHome === null) this.pitchHome = this.pitch;
     this.staged = o;
   }
 
@@ -74,13 +79,23 @@ export class FollowCamera {
       this.yaw -= look.x * LOOK_SPEED;
       this.pitch = THREE.MathUtils.clamp(this.pitch + look.y * PITCH_SPEED, MIN_PITCH, MAX_PITCH);
       this.lastManual = now;
+      this.pitchHome = null;
     }
 
     const speed = Math.hypot(vel.x, vel.z);
     const st = this.staged;
+    const ease = 1 - Math.exp(-dt * 5);
     if (st) {
-      if (st.yaw !== undefined && now - this.lastManual > 1.5) this.yaw += wrapAngle(st.yaw - this.yaw) * (1 - Math.exp(-dt * 5));
-    } else if (speed > 0.6 && now - this.lastManual > 1.5) {
+      if (now - this.lastManual > 1.5) {
+        if (st.yaw !== undefined) this.yaw += wrapAngle(st.yaw - this.yaw) * ease;
+        if (st.pitch !== undefined) this.pitch += (st.pitch - this.pitch) * ease;
+      }
+    } else if (this.pitchHome !== null) {
+      // The stage is over: tilt back to where it was.
+      this.pitch += (this.pitchHome - this.pitch) * ease;
+      if (Math.abs(this.pitchHome - this.pitch) < 0.004) this.pitchHome = null;
+    }
+    if (!st && speed > 0.6 && now - this.lastManual > 1.5) {
       const desired = Math.atan2(-vel.x, -vel.z);
       const diff = wrapAngle(desired - this.yaw);
       // Don't spin around when walking toward the camera.
@@ -123,6 +138,8 @@ export class FollowCamera {
 /** See `FollowCamera.stage`. `zoom` and `height` multiply the usual distance and focus height. */
 export interface CameraStage {
   yaw?: number;
+  /** Tilt to this pitch while it lasts. */
+  pitch?: number;
   zoom?: number;
   height?: number;
 }
