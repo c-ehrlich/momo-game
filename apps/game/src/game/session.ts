@@ -62,6 +62,11 @@ export class WorldSession {
   /** The smell of food in her hand. */
   readonly scent: Scent;
 
+  /** Seconds until she gets up, while she is still asleep from the start (`BuiltWorld.wake`). */
+  private wakeIn: number | null = null;
+  /** The title screen is gone and the game has begun (set by `main.ts`): she only wakes up then. */
+  begun = false;
+
   constructor(
     readonly def: LevelDef,
     mod: WorldModule,
@@ -127,6 +132,10 @@ export class WorldSession {
     ctx.playerPos.copy(at.pos);
     this.scent = new Scent(this.root, deps.fx);
     if (start.held && start.held.kind !== "none") this.hold(start.held);
+    if (world.wake && !start.arriving && start.entry === undefined) {
+      this.player.sit(world.wake.seat, world.wake.yaw, "lie", true);
+      this.wakeIn = 1.6;
+    }
     // Let physics settle (balls, etc.) before the first frame.
     this.physics.step(1 / 60);
   }
@@ -136,6 +145,17 @@ export class WorldSession {
     if (p === this.player) return;
     this.hold(NONE);
     this.player = p;
+  }
+
+  /** She starts the day asleep; a moment after the game begins she gets up (at once if the stick got her up). */
+  private wakeUp(dt: number) {
+    if (this.player.seated && (!this.begun || (this.wakeIn! -= dt) > 0)) return;
+    this.wakeIn = null;
+    this.player.stand();
+    const { sfx, hud } = this.deps;
+    for (const [i, f] of [523, 659, 784].entries()) sfx.tone(f, 0.22, { vol: 0.07, type: "triangle", delay: i * 0.14 });
+    const w = this.world.wake;
+    if (w) hud.toast(w.icon, w.label);
   }
 
   /** Where she starts, and the camera yaw. Unknown entries fall back to the arrival or spawn. */
@@ -206,6 +226,7 @@ export class WorldSession {
     const ctx = this.ctx;
     ctx.playerPos.copy(this.player.pos);
     ctx.camPos.copy(this.deps.camera.position);
+    if (this.wakeIn !== null) this.wakeUp(dt);
     ctx.playerVel.copy(this.player.vel);
     for (const d of ctx.dynamics) {
       const tr = d.body.translation();

@@ -176,11 +176,18 @@ export class Player {
    * Sit on `seat` (where her hips go), facing `yaw`. `lie` lays her on her back with her hips at
    * `seat` and her feet toward `yaw`. Her body stays where it was, so she stands up there again.
    */
-  sit(seat: THREE.Vector3, yaw: number, pose: "sit" | "lie" = "sit") {
+  sit(seat: THREE.Vector3, yaw: number, pose: "sit" | "lie" = "sit", quiet = false) {
     this.seat = { pos: seat.clone(), yaw, pose };
     this.vel.set(0, 0, 0);
     this.yaw = yaw;
-    this.sfx.sit();
+    if (!quiet) this.sfx.sit();
+  }
+
+  /** Get up from where she sits or lies (what a push on the stick does). */
+  stand() {
+    if (!this.seat) return;
+    this.seat = null;
+    this.squashV += 4;
   }
 
   /** Shoes, socks (indoors) or garden sandals: swaps the material of her shoes. */

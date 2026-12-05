@@ -11,7 +11,7 @@ import type { DoorTarget, GiftInfo } from "./game/context";
 import { DEFAULT_AVATAR } from "./game/avatar";
 import { loadSave, writeSave, maybeReset } from "./game/save";
 import { WorldSession, type SessionStart } from "./game/session";
-import { WORLDS, LEVELS, levelById, worldOf, DEFAULT_WORLD, type LevelDef } from "./game/worlds";
+import { WORLDS, LEVELS, levelById, worldOf, DEFAULT_LEVEL, type LevelDef } from "./game/worlds";
 import { Look } from "./style/look";
 import { StyleRenderer } from "./style/render";
 import { loadActiveStyle } from "./style/active";
@@ -100,6 +100,8 @@ async function main() {
   let look: Look;
   let session: WorldSession;
   let busy = false;
+  /** The title screen has been dismissed. */
+  let started = false;
 
   /** Build a level, put her in it and point the camera. Disposes the previous level first. */
   const enter = async (def: LevelDef, start: SessionStart = {}) => {
@@ -109,6 +111,7 @@ async function main() {
     look = new Look(loadActiveStyle(def.id, def.style));
     if (hour !== null) look.setHour(hour);
     session = new WorldSession(def, mod, { scene, fx, sfx, hud, avatar: DEFAULT_AVATAR, progress, travel: openTravel, goTo, camera }, start);
+    session.begun = started;
     cam.frame(session.world.camera);
     cam.setSubject(session.player.avatar.height);
     cam.yaw = session.startSpot(start).yaw;
@@ -218,16 +221,17 @@ async function main() {
   };
 
   // ?world=vienna (or ?world=home) opens that level; otherwise she continues where she left off.
-  const first = levelById(params.get("world")) ?? levelById(save.world) ?? levelById(DEFAULT_WORLD)!;
+  // A new game starts at home, asleep in her bedroom.
+  const first = levelById(params.get("world")) ?? levelById(save.world) ?? levelById(DEFAULT_LEVEL)!;
   await enter(first);
   Object.assign(window, { __game: debugHandles() });
   devButton(host);
 
   const castCam = (o: THREE.Vector3, d: THREE.Vector3, max: number) => session.physics.castStatic(o, d, max);
 
-  let started = false;
   void hud.waitForStart().then(() => {
     started = true;
+    session.begun = true;
     if (!busy) input.enabled = true;
   });
 

@@ -1,4 +1,4 @@
-import type { LevelDef, PlaceDef, WorldDef, WorldId } from "./types";
+import type { LevelDef, LevelId, PlaceDef, WorldDef } from "./types";
 
 export type { WorldDef, WorldId, PlaceDef, PlaceId, LevelDef, LevelId, BuiltWorld, WorldModule } from "./types";
 
@@ -74,4 +74,5 @@ export function worldOf(level: LevelDef): WorldDef {
   return worldById(p ? p.world : level.id)!;
 }
 
-export const DEFAULT_WORLD: WorldId = "japan";
+/** Where a new game starts: her bedroom. */
+export const DEFAULT_LEVEL: LevelId = "home";

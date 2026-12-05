@@ -61,13 +61,25 @@ export function genkan(ctx: GameCtx, shell: Shell, sandals: THREE.Object3D) {
   mine.userData.dynamic = true;
   mine.visible = false;
 
-  // A hook with her yellow school hat, by the step.
+  // A peg rail by the door, at her height on the wall beside the doma: her yellow school hat hangs
+  // on a peg, brim against the wall, and a skipping rope on the next one.
   const hook = new THREE.Group();
-  hook.position.set(-3.58, FLOOR + 1.35, 1.0);
+  hook.position.set(-3.56 - 0.013, 1.12, 2.5);
   hook.rotation.y = -Math.PI / 2;
-  part(hook, geo.box(0.5, 0.06, 0.03), mat("#a0673f"), 0, 0, 0, { shadow: false });
-  part(hook, geo.sphere(0.1, 14, 10), mat("#ffd23f"), 0.1, -0.12, 0.08, { sy: 0.75 });
-  part(hook, geo.cyl(0.14, 0.14, 0.012, 16), mat("#ffd23f"), 0.1, -0.16, 0.08, { rx: 0.4 });
+  const peg = mat("#a0673f", { rough: 0.5 });
+  part(hook, geo.box(0.7, 0.08, 0.026), peg, 0, 0, 0, { shadow: false });
+  for (const px of [-0.24, 0, 0.24]) {
+    part(hook, geo.cyl(0.014, 0.014, 0.1, 8), peg, px, 0, 0.06, { rx: Math.PI / 2, shadow: false });
+    part(hook, geo.sphere(0.022, 8, 6), peg, px, 0, 0.11, { shadow: false });
+  }
+  const yellow = mat("#ffd23f", { rough: 0.8 });
+  const hat = group(hook, 0, -0.07, 0.03);
+  part(hat, geo.cyl(0.17, 0.17, 0.014, 20), yellow, 0, 0, 0, { rx: Math.PI / 2 });
+  part(hat, geo.sphere(0.105, 16, 10), yellow, 0, 0, 0.012, { sz: 0.75 });
+  part(hat, geo.torus(0.104, 0.012), mat("#e58a1f"), 0, 0, 0.022, { shadow: false });
+  // A skipping rope looped over the next peg.
+  part(hook, geo.torus(0.09, 0.008, Math.PI * 1.7), mat("#ff6b8b"), 0.24, -0.1, 0.07, { rz: -Math.PI * 0.35, shadow: false });
+  for (const sx of [-1, 1]) part(hook, geo.cyl(0.013, 0.013, 0.09, 6), mat("#4fa8ff"), 0.24 + sx * 0.03, -0.23, 0.07, { rz: sx * 0.15, shadow: false });
   shell.mount(hook);
 
   // Shoes off on the floor, sandals in the garden, shoes on the doma.

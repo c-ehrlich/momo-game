@@ -5,6 +5,15 @@ import { FLOOR, DOOR_H, type Shell } from "./shell";
 import { Spring, glyphStream, later, play, press } from "./bits";
 
 const FUTON = { x: 5.0, z: -3.2 };
+/**
+ * Lying on the futon: hips at `seat`, head on the pillow, feet toward `yaw` (the folded quilt).
+ * `stand` is where she gets up in the morning, next to it.
+ */
+export const BED = {
+  seat: new THREE.Vector3(FUTON.x, FLOOR + 0.32, FUTON.z - 0.18),
+  yaw: 0,
+  stand: new THREE.Vector3(FUTON.x - 0.85, FLOOR, FUTON.z + 0.1),
+};
 
 /**
  * Her bedroom: a futon to lie down on (Zzz and a music-box lullaby), a teddy to squeeze, a closet
@@ -50,8 +59,6 @@ function futon(ctx: GameCtx) {
     part(s, geo.box(0.03, 0.5, 0.03), mat("#5e3d2a"), lx + dx, FLOOR + 0.25, lz + dz);
   ctx.physics.box(lx, FLOOR + 0.25, lz, 0.14, 0.25, 0.14);
 
-  // Lying down: hips here, head on the pillow, feet toward the folded quilt.
-  const seat = new THREE.Vector3(x, FLOOR + 0.32, z - 0.18);
   let asleep = false;
   let sleepT = 0;
   ctx.updaters.push((dt) => {
@@ -78,7 +85,7 @@ function futon(ctx: GameCtx) {
     "😴",
     "ねる",
     () => {
-      ctx.sitPlayer?.(seat, 0, "lie");
+      ctx.sitPlayer?.(BED.seat, BED.yaw, "lie");
       // Music-box lullaby (made up).
       play(
         ctx.sfx,
@@ -258,7 +265,8 @@ function desk(ctx: GameCtx, shell: Shell) {
   };
   const paper = mk();
   const paperMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.216), new THREE.MeshStandardMaterial({ map: paper.t, roughness: 0.95 }));
-  paperMesh.rotation.set(-Math.PI / 2, 0, Math.PI / 2);
+  // Flat on the desk, the right way up for her (she sits west of it, facing east).
+  paperMesh.rotation.set(-Math.PI / 2, 0, -Math.PI / 2);
   paperMesh.position.set(x - 0.04, top + 0.022, z + 0.05);
   paperMesh.userData.dynamic = true;
   s.add(paperMesh);
