@@ -9,7 +9,6 @@ export const en = {
   "ui.giftGet": "New gift!",
   "ui.stampGet": "New stamp!",
   "ui.thanks": "Thank you!",
-  "ui.goodMorning": "Good morning!",
 
   // --- Passport ---
   "passport.title": "PASSPORT",

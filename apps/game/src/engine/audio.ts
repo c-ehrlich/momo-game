@@ -140,6 +140,16 @@ export class Sfx {
     this.tone(1046, 0.5, { vol: 0.1, type: "triangle" });
     this.tone(784, 0.8, { vol: 0.1, type: "triangle", delay: 0.4 });
   }
+  /** A sleepy yawn: up, then a long slide down. */
+  yawn() {
+    this.tone(300, 0.35, { vol: 0.05, slideTo: 440, attack: 0.15 });
+    this.tone(440, 0.7, { vol: 0.05, slideTo: 250, attack: 0.05, delay: 0.33 });
+    this.tone(880, 0.6, { vol: 0.012, slideTo: 500, attack: 0.1, delay: 0.35 });
+  }
+  /** Good morning: three notes up. */
+  morning() {
+    for (const [i, f] of [523, 659, 784].entries()) this.tone(f, 0.22, { vol: 0.07, type: "triangle", delay: i * 0.14 });
+  }
   sit() {
     this.tone(330, 0.08, { vol: 0.08, slideTo: 260, type: "triangle" });
   }

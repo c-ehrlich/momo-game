@@ -335,6 +335,15 @@ export function animTab(host: DevHost): Tab {
             solo = s.player.play(c, { loops: c.loop ? 2 : 0 });
           }, "Plays over walking: try it while she runs"),
         ),
+        ...(["morning", "quick"] as const).map((kind) =>
+          button(`get up (${kind})`, false, () => {
+            // Lay her down on the floor behind where she stands, then get up: she hops back to this spot.
+            const p = s.player;
+            const back = new THREE.Vector3(-Math.sin(p.yaw), 0, -Math.cos(p.yaw)).multiplyScalar(0.6);
+            p.sit(p.pos.clone().add(back).setY(p.pos.y + 0.22), p.yaw, "lie", true);
+            p.getUp(kind === "morning");
+          }, "Out of bed: the morning wake-up, or the quick one when the stick gets her up"),
+        ),
       ),
     );
   };

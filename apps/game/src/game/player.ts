@@ -6,9 +6,10 @@ import type { Avatar } from "./avatar";
 import { HandSlot } from "./items";
 import type { Feet, Fx, LaunchOpts } from "./context";
 import type { Sfx, Surface } from "../engine/audio";
-import { Animator, type PlayOpts } from "../engine/anim/animator";
+import { Animator, type Layer, type PlayOpts } from "../engine/anim/animator";
 import type { Clip } from "../engine/anim/clip";
 import { AvatarRig } from "./anim/avatarRig";
+import { GET_UP } from "./anim/getUp";
 
 // Movement tuning. These numbers are most of the "feel".
 const RUN_SPEED = 4.3;
@@ -32,11 +33,14 @@ const MANTLE_MAX = 0.8; // ledges up to this far above the feet get a boost whil
 const STEP = 0.4;
 const SNAP_DOWN = 0.45; // how far down she follows the ground before she counts as falling
 const MOMO_HEIGHT = 1.1;
+/** Lying, her hips are this much higher than sitting on the same bed (her body is thicker than her legs). */
+const LIE_LIFT = 0.16;
 const TWIRL = 0.7; // seconds she spins in new clothes
 /** Characters walk through each other (their own group is filtered out); everything else still collides. */
 const CHARACTER_GROUPS = (0x0002 << 16) | 0xfffd;
 
 const tmpV = new THREE.Vector3();
+const tmpV2 = new THREE.Vector3();
 
 export type SurfaceFn = (x: number, z: number, y: number) => Surface;
 
@@ -98,6 +102,21 @@ export class Player {
   private seat: { pos: THREE.Vector3; yaw: number; pose: "sit" | "lie" } | null = null;
   /** 1 while lying down (on a futon), eased. */
   private lieBlend = 0;
+  /**
+   * Getting out of bed (`getUp`): the clip, where her hips lay, whether the stick moves her yet
+   * (after she lands), and what runs when it's over.
+   */
+  private rising: {
+    layer: Layer;
+    hips: THREE.Vector3;
+    yaw: number;
+    free: boolean;
+    landYaw: number;
+    walked: boolean;
+    done?: () => void;
+  } | null = null;
+  /** The camera's yaw, from the last `update`. */
+  private camYaw = 0;
   private feet: Feet = "shoes";
   /** Seconds left of the twirl she does in new clothes. */
   private twirl = 0;
@@ -194,6 +213,7 @@ export class Player {
   /** Bounce her straight up (a fountain jet, a trampoline). */
   launch({ vy }: LaunchOpts) {
     this.seat = null;
+    this.stopRising();
     this.vel.y = Math.max(this.vel.y, vy);
     this.grounded = false;
     this.coyote = 0;
@@ -207,24 +227,119 @@ export class Player {
    * `seat` and her feet toward `yaw`. Her body stays where it was, so she stands up there again.
    */
   sit(seat: THREE.Vector3, yaw: number, pose: "sit" | "lie" = "sit", quiet = false) {
+    this.stopRising();
     this.seat = { pos: seat.clone(), yaw, pose };
     this.vel.set(0, 0, 0);
     this.yaw = yaw;
     if (!quiet) this.sfx.sit();
   }
 
-  /** Get up from where she sits or lies (what a push on the stick does). */
+  /** Up at once from where she sits or lies (or from getting out of bed). */
   stand() {
+    this.stopRising();
     if (!this.seat) return;
     this.seat = null;
     this.squashV += 4;
+  }
+
+  /**
+   * Get out of bed with an animation (`GET_UP`): sit up and hop out to where her body is, beside the
+   * bed. `morning` takes its time: eyes open, a stretch and a yawn, rubbing her eyes, and a cheer
+   * to the camera at the end. Sitting, she just stands up. `done` runs once, when it ends or is cut short.
+   */
+  getUp(morning = false, done?: () => void) {
+    const s = this.seat;
+    if (this.rising || !s) return;
+    if (s.pose !== "lie") {
+      this.stand();
+      return done?.();
+    }
+    this.seat = null;
+    this.seatBlend = 0;
+    this.lieBlend = 0;
+    const layer = this.play(morning ? GET_UP.morning : GET_UP.quick, {
+      fadeIn: 0,
+      fadeOut: 0,
+      onEvent: (e) => {
+        const r = this.rising;
+        if (e.name === "cheer") this.sfx.morning();
+        else if (e.name === "yawn") this.sfx.yawn();
+        else if (e.name === "hop") {
+          this.sfx.jump();
+          this.squashV -= 5;
+        } else if (e.name === "land") {
+          this.sfx.land(0.15);
+          this.puff(4, 0.5);
+          this.squashV -= 6;
+          if (r) {
+            r.free = true;
+            r.landYaw = this.yaw;
+          }
+        }
+      },
+      onDone: () => {
+        if (this.rising?.layer !== layer) return;
+        this.rising = null;
+        done?.();
+      },
+    });
+    this.rising = { layer, hips: s.pos.clone(), yaw: s.yaw, free: false, landYaw: s.yaw, walked: false, done };
+  }
+
+  private stopRising() {
+    const r = this.rising;
+    if (!r) return;
+    this.rising = null;
+    r.layer.stop(0);
+    r.done?.();
+  }
+
+  /** While she gets out of bed: place her body from the clip's `bed.*` channels (see `GET_UP`). */
+  private risingPose() {
+    const r = this.rising;
+    if (!r) return;
+    const rig = this.rig;
+    const a = this.avatar;
+    const lie = rig.get("bed.lie");
+    const legs = rig.get("bed.legs");
+    const hop = rig.get("bed.hop");
+    // Hips: on the bed, then along the hop to over her feet.
+    const feet = this.visualPos;
+    const hips = tmpV
+      .set(r.hips.x, r.hips.y - LIE_LIFT * (1 - lie), r.hips.z)
+      .lerp(tmpV2.set(feet.x, feet.y + a.hipY, feet.z), hop);
+    a.root.position.set(hips.x, hips.y + rig.get("bed.lift") - a.hipY, hips.z);
+    a.squash.rotation.x = 0;
+    a.body.rotation.x -= (lie * Math.PI) / 2;
+    a.legL.rotation.x = THREE.MathUtils.lerp(a.legL.rotation.x, -Math.PI / 2, legs);
+    a.legR.rotation.x = THREE.MathUtils.lerp(a.legR.rotation.x, -Math.PI / 2, legs);
+    if (!r.free) {
+      // Turn toward where she hops (unless that is right where she lies).
+      const dx = feet.x - r.hips.x;
+      const dz = feet.z - r.hips.z;
+      const turn = Math.hypot(dx, dz) > 0.3 ? THREE.MathUtils.smoothstep(hop, 0, 0.6) : 0;
+      this.yaw = r.yaw + wrapAngle(Math.atan2(dx, dz) - r.yaw) * turn;
+      a.root.rotation.y = this.yaw;
+    } else if (!r.walked) {
+      // Landed: turn to face the camera, until she walks off.
+      if (Math.hypot(this.vel.x, this.vel.z) > 0.25) r.walked = true;
+      else {
+        this.yaw = r.landYaw + wrapAngle(this.camYaw - r.landYaw) * rig.get("bed.face");
+        a.root.rotation.y = this.yaw;
+      }
+    }
+    const open = THREE.MathUtils.lerp(0.1, 1, THREE.MathUtils.clamp(rig.get("bed.eyes"), 0, 1));
+    for (const e of a.eyes) e.scale.y *= open;
   }
 
   /** An interaction takes over her feet (see `Direction`); `null` gives them back. Stands her up if she sat. */
   direct(d: Direction | null) {
     this.script = d;
     this.scriptAge = 0;
-    if (d) this.seat = null;
+    if (d) {
+      this.seat = null;
+      this.stopRising();
+    }
   }
 
   get directed() {
@@ -274,6 +389,7 @@ export class Player {
    * stands, keeping what she holds and whether her shoes are off. She twirls to show it off.
    */
   wear(next: Avatar) {
+    this.stopRising();
     const old = this.avatar;
     next.root.position.copy(old.root.position);
     next.root.rotation.copy(old.root.rotation);
@@ -294,20 +410,29 @@ export class Player {
   /** Simulate one frame. Call before physics.step(). */
   update(dt: number, move: THREE.Vector2, jumpPressed: boolean, jumpHeld: boolean, camYaw: number, bounds: (p: THREE.Vector3) => void) {
     if (!(dt > 0)) return;
+    this.camYaw = camYaw;
     this.time += dt;
     this.mantleCd -= dt;
     const t = this.body.translation();
     this.surface = this.surfaceAt(t.x, t.z, t.y - this.centerY);
 
     if (this.seat) {
-      // Any push on the stick (or jump) stands her back up.
+      // Any push on the stick (or jump) stands her back up (out of bed, with a hop).
       if (move.lengthSq() > 0.06 || jumpPressed) {
-        this.seat = null;
-        this.squashV += 4;
-      } else {
+        if (this.seat.pose === "lie") this.getUp();
+        else this.stand();
+      }
+      if (this.seat) {
         this.body.setNextKinematicTranslation(t);
         return;
       }
+    }
+    const rising = this.rising;
+    if (rising && !rising.free) {
+      // She is still getting out of bed; pushing the stick hurries her along.
+      if (move.lengthSq() > 0.06 || jumpPressed) rising.layer.head.rate = 2.5;
+      this.body.setNextKinematicTranslation(t);
+      return;
     }
 
     const sc = this.script;
@@ -576,10 +701,13 @@ export class Player {
     this.blinkT -= dt;
     const blink = this.blinkT < 0.12 ? 0.1 : 1;
     if (this.blinkT < 0) this.blinkT = 2 + Math.random() * 3;
-    a.eyes.forEach((e, i) => (e.scale.y = this.eyeY[i] * blink));
+    // Lying down, her eyes close.
+    const shut = THREE.MathUtils.lerp(1, 0.1, this.lieBlend);
+    a.eyes.forEach((e, i) => (e.scale.y = this.eyeY[i] * blink * shut));
 
     // Clips go over all of the above; then what she carries is kept level.
     this.anim.update(dt, time);
+    this.risingPose();
     this.pose?.(this.rig);
     this.rig.solve();
     this.hand.root.rotation.set(-a.armR.rotation.x, 0, -a.armR.rotation.z);

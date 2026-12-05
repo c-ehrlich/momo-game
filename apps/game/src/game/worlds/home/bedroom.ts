@@ -10,12 +10,12 @@ import { t } from "../../../i18n";
 const FUTON = { x: 5.0, z: -3.2 };
 /**
  * Lying on the futon: hips at `seat`, head on the pillow, feet toward `yaw` (the folded quilt).
- * `stand` is where she gets up in the morning, next to it.
+ * `stand` is where she hops out to in the morning, next to it.
  */
 export const BED = {
   seat: new THREE.Vector3(FUTON.x, FLOOR + 0.32, FUTON.z - 0.18),
   yaw: 0,
-  stand: new THREE.Vector3(FUTON.x - 0.85, FLOOR, FUTON.z + 0.1),
+  stand: new THREE.Vector3(FUTON.x - 0.6, FLOOR, FUTON.z + 0.45),
 };
 
 /**

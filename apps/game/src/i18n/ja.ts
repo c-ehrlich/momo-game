@@ -7,7 +7,6 @@ export const ja: Catalog = {
   "ui.giftGet": "おみやげ ゲット！",
   "ui.stampGet": "スタンプ ゲット！",
   "ui.thanks": "ありがとう！",
-  "ui.goodMorning": "おはよう",
 
   "passport.title": "パスポート",
   "passport.name": "なまえ",
