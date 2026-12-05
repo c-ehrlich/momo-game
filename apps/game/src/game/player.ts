@@ -1,8 +1,8 @@
 import * as THREE from "three";
 import { RAPIER, type Physics } from "../engine/physics";
-import { damp } from "../engine/kit";
+import { damp, disposeTree } from "../engine/kit";
 import { wrapAngle } from "../engine/camera";
-import { buildAvatar, AVATAR_HIP_Y, type Avatar, type AvatarConfig } from "./avatar";
+import type { Avatar } from "./avatar";
 import { HandSlot } from "./items";
 import type { Fx, LaunchOpts } from "./context";
 import type { Sfx, Surface } from "../engine/audio";
@@ -19,7 +19,7 @@ const JUMP_VEL = Math.sqrt(2 * GRAVITY * JUMP_HEIGHT);
 const COYOTE = 0.12;
 const JUMP_BUFFER = 0.14;
 const TURN_RATE = 14;
-const STRIDE = 3.6; // leg-swing radians per meter traveled
+const STRIDE = 3.6; // leg-swing radians per meter traveled, for Momo's 0.3 m legs
 const WADE = 0.55; // speed multiplier in rice paddies
 const MANTLE_MAX = 0.8; // ledges up to this far above the feet get a boost while jumping
 
@@ -28,16 +28,9 @@ const MANTLE_MAX = 0.8; // ledges up to this far above the feet get a boost whil
 // never scrapes the ground, so it can't snag on seams between colliders.
 const STEP = 0.4;
 const SNAP_DOWN = 0.45; // how far down she follows the ground before she counts as falling
-const R = 0.2;
-const HALF = 0.22;
-const CENTER_Y = STEP + HALF + R;
-const PROBES = [
-  [0, 0],
-  [0.13, 0],
-  [-0.13, 0],
-  [0, 0.13],
-  [0, -0.13],
-];
+const MOMO_HEIGHT = 1.1;
+/** Characters walk through each other (their own group is filtered out); everything else still collides. */
+const CHARACTER_GROUPS = (0x0002 << 16) | 0xfffd;
 
 export type SurfaceFn = (x: number, z: number, y: number) => Surface;
 
@@ -50,6 +43,16 @@ export class Player {
   grounded = false;
   yaw = 0;
   surface: Surface = "grass";
+  /** Top speed multiplier (followers catch up with it). */
+  speedScale = 1;
+
+  // Capsule size, from the avatar's height (Momo: radius 0.2, top at 1.24 m).
+  private readonly r: number;
+  private readonly half: number;
+  private readonly centerY: number;
+  private readonly probes: [number, number][];
+  private readonly stride: number;
+  private readonly eyeY: number[];
 
   private body: RAPIER.RigidBody;
   private collider: RAPIER.Collider;
@@ -80,21 +83,37 @@ export class Player {
   constructor(
     private physics: Physics,
     scene: THREE.Object3D,
-    config: AvatarConfig,
+    avatar: Avatar,
     spawn: THREE.Vector3,
     private fx: Fx,
-    private sfx: Sfx,
+    /** Swappable, so characters that just follow along can be quiet. */
+    public sfx: Sfx,
     private surfaceAt: SurfaceFn,
     private conveyor?: (x: number, y: number, z: number, out: THREE.Vector3) => boolean,
   ) {
     this.spawn = spawn.clone();
-    this.avatar = buildAvatar(config);
-    this.hand = new HandSlot(this.avatar.armR);
-    scene.add(this.avatar.root);
+    this.avatar = avatar;
+    this.hand = new HandSlot(avatar.armR, avatar.handY);
+    scene.add(avatar.root);
+    const scale = avatar.height / MOMO_HEIGHT;
+    this.r = 0.2 * THREE.MathUtils.clamp(scale, 1, 1.2);
+    this.half = Math.max(0.22, (avatar.height + 0.14 - STEP - 2 * this.r) / 2);
+    this.centerY = STEP + this.half + this.r;
+    const o = 0.13 * (this.r / 0.2);
+    this.probes = [
+      [0, 0],
+      [o, 0],
+      [-o, 0],
+      [0, o],
+      [0, -o],
+    ];
+    // Longer legs swing slower for the same speed, so feet don't skate.
+    this.stride = STRIDE * Math.min(1, 0.3 / Math.max(0.3, avatar.hipY * 0.85));
+    this.eyeY = avatar.eyes.map((e) => e.scale.y);
 
     const w = physics.world;
-    this.body = w.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(spawn.x, spawn.y + CENTER_Y, spawn.z));
-    this.collider = w.createCollider(RAPIER.ColliderDesc.capsule(HALF, R), this.body);
+    this.body = w.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(spawn.x, spawn.y + this.centerY, spawn.z));
+    this.collider = w.createCollider(RAPIER.ColliderDesc.capsule(this.half, this.r).setCollisionGroups(CHARACTER_GROUPS), this.body);
     this.kcc = w.createCharacterController(0.03);
     this.kcc.setUp({ x: 0, y: 1, z: 0 });
     this.kcc.setSlideEnabled(true);
@@ -108,11 +127,20 @@ export class Player {
   /** Highest static surface under the feet within [fromY - dist, fromY], checked at a few points so edges hold. */
   private probe(x: number, z: number, fromY: number, dist: number): number | null {
     let best: number | null = null;
-    for (const [ox, oz] of PROBES) {
+    for (const [ox, oz] of this.probes) {
       const y = this.physics.castDown(x + ox, fromY, z + oz, dist);
       if (y !== null && (best === null || y > best)) best = y;
     }
     return best;
+  }
+
+  /** Remove her from the physics world and free the model (for swapping a character's look). */
+  dispose() {
+    const w = this.physics.world;
+    w.removeCharacterController(this.kcc);
+    w.removeRigidBody(this.body);
+    this.avatar.root.removeFromParent();
+    disposeTree(this.avatar.root);
   }
 
   get seated() {
@@ -120,7 +148,7 @@ export class Player {
   }
 
   teleport(x: number, y: number, z: number) {
-    const p = { x, y: y + CENTER_Y, z };
+    const p = { x, y: y + this.centerY, z };
     this.body.setTranslation(p, true);
     this.body.setNextKinematicTranslation(p);
     this.vel.set(0, 0, 0);
@@ -152,7 +180,7 @@ export class Player {
     this.time += dt;
     this.mantleCd -= dt;
     const t = this.body.translation();
-    this.surface = this.surfaceAt(t.x, t.z, t.y - CENTER_Y);
+    this.surface = this.surfaceAt(t.x, t.z, t.y - this.centerY);
 
     if (this.seat) {
       // Any push on the stick (or jump) stands her back up.
@@ -172,7 +200,7 @@ export class Player {
     const rz = -Math.sin(camYaw);
     this.wish.set(rx * move.x + fx * move.y, 0, rz * move.x + fz * move.y);
     const mag = Math.min(1, this.wish.length());
-    const top = RUN_SPEED * (this.surface === "paddy" && this.grounded ? WADE : 1);
+    const top = RUN_SPEED * this.speedScale * (this.surface === "paddy" && this.grounded ? WADE : 1);
     if (mag > 0) this.wish.multiplyScalar((top * mag) / this.wish.length());
 
     // Move horizontal velocity toward the wish velocity.
@@ -206,9 +234,9 @@ export class Player {
     // Ledge assist: if she's in the air pushing toward a ledge that's just a bit too high, lift her onto it.
     if (!this.grounded && this.mantleCd <= 0 && mag > 0.3 && this.vel.y < 4) {
       const len = Math.hypot(this.wish.x, this.wish.z);
-      const feet = t.y - CENTER_Y;
-      const px = t.x + (this.wish.x / len) * (R + 0.28);
-      const pz = t.z + (this.wish.z / len) * (R + 0.28);
+      const feet = t.y - this.centerY;
+      const px = t.x + (this.wish.x / len) * (this.r + 0.28);
+      const pz = t.z + (this.wish.z / len) * (this.r + 0.28);
       const ledge = this.physics.castDown(px, feet + MANTLE_MAX + 0.1, pz, MANTLE_MAX + 0.1);
       if (ledge !== null && ledge > feet + 0.08 && ledge < feet + MANTLE_MAX) {
         const need = ledge - feet + 0.18;
@@ -232,17 +260,17 @@ export class Player {
     // Moving walkways and carousels carry her along while she stands on them.
     let cx = 0;
     let cz = 0;
-    if (this.grounded && this.conveyor?.(t.x, t.y - CENTER_Y, t.z, this.belt)) {
+    if (this.grounded && this.conveyor?.(t.x, t.y - this.centerY, t.z, this.belt)) {
       cx = this.belt.x * dt;
       cz = this.belt.z * dt;
     }
     const want = Math.hypot(desired.x, desired.z);
     desired.x += cx;
     desired.z += cz;
-    this.kcc.computeColliderMovement(this.collider, desired);
+    this.kcc.computeColliderMovement(this.collider, desired, undefined, CHARACTER_GROUPS);
     const mv = this.kcc.computedMovement();
     this.kickThings();
-    const feet0 = t.y - CENTER_Y;
+    const feet0 = t.y - this.centerY;
     let feet = feet0 + mv.y;
     let nx = t.x + mv.x;
     let nz = t.z + mv.z;
@@ -290,7 +318,7 @@ export class Player {
       this.vel.set(0, 0, 0);
       this.grounded = false;
     }
-    this.body.setNextKinematicTranslation({ x: nx, y: feet + CENTER_Y, z: nz });
+    this.body.setNextKinematicTranslation({ x: nx, y: feet + this.centerY, z: nz });
 
     if (this.grounded && !wasGrounded && fallSpeed > 3) {
       const s = Math.min(1, fallSpeed / 14);
@@ -325,7 +353,7 @@ export class Player {
   /** Copy physics to visuals and animate. Call after physics.step(). */
   animate(dt: number, time: number) {
     const t = this.body.translation();
-    this.pos.set(t.x, t.y - CENTER_Y, t.z);
+    this.pos.set(t.x, t.y - this.centerY, t.z);
     // Ease up/down steps while walking; follow exactly in the air.
     this.visualY = this.grounded ? damp(this.visualY, this.pos.y, 20, dt) : this.pos.y;
     if (Math.abs(this.visualY - this.pos.y) > 0.6) this.visualY = this.pos.y;
@@ -333,7 +361,7 @@ export class Player {
     const a = this.avatar;
     this.seatBlend = damp(this.seatBlend, this.seat ? 1 : 0, 12, dt);
     if (this.seat) {
-      a.root.position.lerpVectors(this.visualPos, this.seat.pos.clone().setY(this.seat.pos.y - AVATAR_HIP_Y), this.seatBlend);
+      a.root.position.lerpVectors(this.visualPos, this.seat.pos.clone().setY(this.seat.pos.y - a.hipY), this.seatBlend);
     } else {
       a.root.position.copy(this.visualPos);
     }
@@ -349,7 +377,7 @@ export class Player {
     // Walk cycle driven by distance, so feet don't skate.
     const moving = this.grounded && speed > 0.15;
     const wading = this.surface === "paddy" && moving;
-    if (moving) this.phase += speed * dt * STRIDE * (wading ? 1.5 : 1);
+    if (moving) this.phase += speed * dt * this.stride * (wading ? 1.5 : 1);
     else this.phase = damp(this.phase, Math.round(this.phase / Math.PI) * Math.PI, 10, dt);
     const amp = (0.35 + 0.55 * run) * Math.min(1, speed / 0.8) * (wading ? 1.4 : 1);
     const swing = Math.sin(this.phase) * amp;
@@ -377,7 +405,7 @@ export class Player {
     const bob = moving ? Math.abs(Math.cos(this.phase)) * (0.02 + 0.035 * run) : 0;
     this.idleT = moving || !this.grounded ? 0 : this.idleT + dt;
     const breathe = Math.sin(time * 2.2) * 0.008 * (moving ? 0 : 1);
-    a.body.position.y = AVATAR_HIP_Y + bob + breathe;
+    a.body.position.y = a.hipY + bob + breathe;
     this.lean = damp(this.lean, run * 0.2, 8, dt);
     a.body.rotation.x = this.lean * (1 - sit);
     a.body.rotation.z = moving ? Math.sin(this.phase) * 0.05 * run : 0;
@@ -402,7 +430,7 @@ export class Player {
     this.blinkT -= dt;
     const blink = this.blinkT < 0.12 ? 0.1 : 1;
     if (this.blinkT < 0) this.blinkT = 2 + Math.random() * 3;
-    for (const e of a.eyes) e.scale.y = 1.35 * blink;
+    a.eyes.forEach((e, i) => (e.scale.y = this.eyeY[i] * blink));
 
     // Footsteps: a sound (depending on the ground) and dust or water every half cycle.
     const stepIdx = Math.floor(this.phase / Math.PI);

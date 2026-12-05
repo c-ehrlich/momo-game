@@ -5,7 +5,7 @@ import type { Sfx } from "../engine/audio";
 import type { Hud } from "../ui/hud";
 import type { Fx, GameCtx, GiftInfo, Interactable, Progress } from "./context";
 import { Player } from "./player";
-import type { AvatarConfig } from "./avatar";
+import { buildAvatar, type AvatarConfig } from "./avatar";
 import { Cat, PigeonFlock, Butterflies } from "./critters";
 import { Pickup } from "./pickups";
 import type { BuiltWorld, WorldDef, WorldModule } from "./worlds/types";
@@ -36,7 +36,8 @@ export class WorldSession {
   readonly physics = new Physics();
   readonly ctx: GameCtx;
   readonly world: BuiltWorld;
-  readonly player: Player;
+  /** Who the controls drive. Usually Momo; the family workshop swaps in other characters (`control`). */
+  player: Player;
   readonly pickups: Pickup[] = [];
   readonly cats: Cat[];
   private flocks: PigeonFlock[];
@@ -100,7 +101,7 @@ export class WorldSession {
     for (const f of this.flocks) ctx.targets.push(f.target);
 
     const start = arriving && world.arrival ? world.arrival : { pos: world.spawn, yaw: world.spawnYaw };
-    this.player = new Player(this.physics, this.root, deps.avatar, start.pos, deps.fx, deps.sfx, world.surfaceAt, world.conveyor);
+    this.player = new Player(this.physics, this.root, buildAvatar(deps.avatar), start.pos, deps.fx, deps.sfx, world.surfaceAt, world.conveyor);
     this.player.yaw = start.yaw + Math.PI;
     ctx.movePlayer = (x, y, z) => this.player.teleport(x, y, z);
     ctx.sitPlayer = (seat, yaw) => this.player.sit(seat, yaw);
@@ -109,6 +110,13 @@ export class WorldSession {
     ctx.playerPos.copy(start.pos);
     // Let physics settle (balls, etc.) before the first frame.
     this.physics.step(1 / 60);
+  }
+
+  /** Hand the controls (and what critters react to) to another character in this world. Empties her hand. */
+  control(p: Player) {
+    if (p === this.player) return;
+    this.hold(NONE);
+    this.player = p;
   }
 
   /** Camera yaw she starts with. */

@@ -1,0 +1,164 @@
+import type { Outfit, Person, PersonLook } from "./types";
+
+/** Defaults every outfit starts from, so each one below only says what's special about it. */
+function outfit(id: string, name: string, o: Partial<Omit<Outfit, "id" | "name" | "top">> & { top: Partial<Outfit["top"]> }): Outfit {
+  return {
+    id,
+    name,
+    top: { kind: "tee", color: "#9a9ca3", sleeves: "short", collar: "crew", print: "", hem: 0.5, flare: 0.2, ...o.top },
+    layer: o.layer ?? { kind: "none", color: "#5d7fae", inner: "#ffffff", length: 0 },
+    bottom: o.bottom ?? { kind: "none", color: "#2b2b30", length: 1 },
+    legs: o.legs ?? "",
+    shoes: o.shoes ?? { kind: "sneakers", color: "#f4f2ee", sole: "#ffffff" },
+    extras: o.extras ?? [],
+    accent: o.accent ?? "#c94f4f",
+  };
+}
+
+const DENIM_LIGHT = "#8fb0d6";
+const DENIM = "#5f7fae";
+const DENIM_DARK = "#3a4d72";
+
+const PAPA_LOOK: PersonLook = {
+  height: 1.85,
+  skin: "#f6d0bb",
+  head: { size: 1, width: 0.97, length: 1.06, jaw: 0.75, ears: true, blush: 0.6, blushColor: "#f4a6a0" },
+  eyes: { style: "sleepy", size: 0.85, spacing: 0.33, y: -0.06, tilt: -0.05, color: "#7d8a55", lashes: false, shine: true },
+  brows: { thick: 1.25, y: 0.21, tilt: -0.06, arch: 0.25, length: 1.1, color: "#3f2e24" },
+  nose: { style: "long", size: 0.85, y: -0.2 },
+  mouth: { style: "soft", width: 1.15, y: -0.44 },
+  hair: { style: "messy", color: "#4a3629", volume: 1.05, length: 0, fringe: 0.45, part: 0.6, mess: 0.85, hairline: 0.42 },
+  glasses: { style: "panto", color: "#ecc2ad", size: 1, thick: 1.1 },
+  beard: { style: "stubble", color: "#4b3b33", amount: 0.7 },
+  body: { shoulders: 0.235, hips: 0.165, waist: 0.95, legs: 0.6, build: 1.1 },
+};
+
+const MAMA_LOOK: PersonLook = {
+  height: 1.7,
+  skin: "#f5d6bd",
+  head: { size: 0.98, width: 1.02, length: 1.0, jaw: 0.4, ears: false, blush: 1, blushColor: "#f7a3a6" },
+  eyes: { style: "smile", size: 0.95, spacing: 0.34, y: -0.07, tilt: 0.08, color: "#3a2620", lashes: true, shine: true },
+  brows: { thick: 0.85, y: 0.22, tilt: -0.05, arch: 0.35, length: 1, color: "#2c1f1a" },
+  nose: { style: "dot", size: 0.9, y: -0.2 },
+  mouth: { style: "grin", width: 1.1, y: -0.42 },
+  hair: { style: "bob", color: "#2b1e19", volume: 0.9, length: 0.35, fringe: 0.55, part: -0.5, mess: 0.25, hairline: 0.4 },
+  glasses: { style: "none", color: "#2b2b30", size: 1, thick: 1 },
+  beard: { style: "none", color: "#2b1e19", amount: 0 },
+  body: { shoulders: 0.19, hips: 0.175, waist: 0.86, legs: 0.6, build: 0.95 },
+};
+
+const OMI_LOOK: PersonLook = {
+  height: 1.7,
+  skin: "#f7d4c2",
+  head: { size: 1, width: 1.02, length: 1.0, jaw: 0.45, ears: false, blush: 0.9, blushColor: "#f2a39a" },
+  eyes: { style: "iris", size: 0.9, spacing: 0.34, y: -0.07, tilt: -0.04, color: "#5b88b8", lashes: true, shine: true },
+  brows: { thick: 0.8, y: 0.22, tilt: -0.1, arch: 0.45, length: 1, color: "#a98d6a" },
+  nose: { style: "button", size: 0.9, y: -0.21 },
+  mouth: { style: "smile", width: 1.15, y: -0.42 },
+  hair: { style: "shoulder", color: "#efe1bf", volume: 1.1, length: 0.5, fringe: 0.6, part: -0.7, mess: 0.3, hairline: 0.42 },
+  glasses: { style: "none", color: "#c9a26b", size: 1, thick: 1 },
+  beard: { style: "none", color: "#efe1bf", amount: 0 },
+  body: { shoulders: 0.19, hips: 0.18, waist: 0.9, legs: 0.6, build: 0.95 },
+};
+
+export const FAMILY: Person[] = [
+  {
+    id: "papa",
+    name: "パパ",
+    icon: "👓",
+    look: PAPA_LOOK,
+    outfits: [
+      outfit("everyday", "いつも", {
+        top: { kind: "tee", color: "#9b9da3" },
+        bottom: { kind: "shorts", color: "#26262b", length: 0.45 },
+        shoes: { kind: "sneakers", color: "#f2f0ec", sole: "#ffffff" },
+      }),
+      outfit("trousers", "ズボン", {
+        top: { kind: "tee", color: "#8d8f96" },
+        bottom: { kind: "trousers", color: "#232328", length: 1 },
+        shoes: { kind: "sneakers", color: "#34343a", sole: "#f2f0ec" },
+      }),
+      outfit("bangkok", "バンコク", {
+        top: { kind: "shirt", color: "#ead9bf", collar: "camp", print: "#7c9a6a" },
+        bottom: { kind: "shorts", color: "#7b7466", length: 0.45 },
+        shoes: { kind: "sandals", color: "#4a3a2e", sole: "#3a2e25" },
+      }),
+      outfit("winter", "ふゆ", {
+        top: { kind: "sweater", color: "#7a7d84", sleeves: "long" },
+        layer: { kind: "coat", color: "#33465e", inner: "#7a7d84", length: 0.55 },
+        bottom: { kind: "trousers", color: "#232328", length: 1 },
+        shoes: { kind: "boots", color: "#5a4030", sole: "#2e231c" },
+        extras: ["scarf", "beanie"],
+        accent: "#c4553f",
+      }),
+    ],
+  },
+  {
+    id: "mama",
+    name: "ママ",
+    icon: "🧶",
+    look: MAMA_LOOK,
+    outfits: [
+      outfit("knit", "セーター", {
+        top: { kind: "sweater", color: "#f1e6d2", sleeves: "long" },
+        bottom: { kind: "jeans", color: DENIM, length: 1 },
+        shoes: { kind: "sneakers", color: "#f6f4ef", sole: "#ffffff" },
+      }),
+      outfit("denim", "ジャケット", {
+        top: { kind: "sweater", color: "#e9dcc7", sleeves: "long", collar: "turtle" },
+        layer: { kind: "denim", color: DENIM_LIGHT, inner: "#e9dcc7", length: 0 },
+        bottom: { kind: "wide", color: "#2c2c31", length: 1 },
+        shoes: { kind: "loafers", color: "#3b2c25", sole: "#2a201b" },
+      }),
+      outfit("lilac", "むらさき", {
+        top: { kind: "sweater", color: "#c9b8de", sleeves: "long" },
+        bottom: { kind: "jeans", color: DENIM_DARK, length: 1 },
+        shoes: { kind: "sneakers", color: "#f6f4ef", sole: "#ffffff" },
+        extras: ["tote"],
+        accent: "#e8dcc4",
+      }),
+      outfit("summer", "なつ", {
+        top: { kind: "tee", color: "#fbfaf6" },
+        layer: { kind: "denim", color: DENIM, inner: "#fbfaf6", length: 0 },
+        bottom: { kind: "jeans", color: DENIM_LIGHT, length: 1 },
+        shoes: { kind: "sandals", color: "#c9a27a", sole: "#a07c58" },
+      }),
+    ],
+  },
+  {
+    id: "omi",
+    name: "オミ",
+    icon: "📿",
+    look: OMI_LOOK,
+    outfits: [
+      outfit("navy", "ドレス", {
+        top: { kind: "dress", color: "#27324f", sleeves: "none", collar: "crew", hem: 0.45, flare: 0.12 },
+        legs: "",
+        shoes: { kind: "flats", color: "#d9b9a0", sole: "#b8977d" },
+        extras: ["pearls"],
+      }),
+      outfit("black", "くろ", {
+        top: { kind: "dress", color: "#26252a", sleeves: "short", collar: "boat", hem: 0.5, flare: 0.1 },
+        shoes: { kind: "flats", color: "#26252a", sole: "#1a191d" },
+        extras: ["pearls", "goldChain"],
+      }),
+      outfit("summer", "なつ", {
+        top: { kind: "dress", color: "#a9c6e4", sleeves: "short", collar: "crew", hem: 0.5, flare: 0.18 },
+        shoes: { kind: "sandals", color: "#e9dcc8", sole: "#c8b49a" },
+        extras: ["pearls", "sunHat"],
+        accent: "#f1e3c2",
+      }),
+      outfit("coat", "コート", {
+        top: { kind: "dress", color: "#27324f", sleeves: "long", collar: "crew", hem: 0.45, flare: 0.12 },
+        layer: { kind: "coat", color: "#c8a57a", inner: "#27324f", length: 0.5 },
+        shoes: { kind: "boots", color: "#3a2a22", sole: "#241a15" },
+        extras: ["pearls", "scarf"],
+        accent: "#b23a48",
+      }),
+    ],
+  },
+];
+
+export function personById(id: string) {
+  return FAMILY.find((p) => p.id === id);
+}
