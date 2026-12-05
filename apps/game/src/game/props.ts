@@ -60,12 +60,20 @@ export function shop(ctx: GameCtx, x: number, z: number, o: { w: number; d: numb
   for (let i = 0; i < n; i++) {
     part(aw, geo.rbox(w / n, 0.07, 1.0, 0.02), mat(o.stripe[i % 2]), -w / 2 + (i + 0.5) * (w / n), 0, 0);
   }
-  // Sign.
-  part(g, geo.rbox(w * 0.6, 0.62, 0.12, 0.06), mat("#ffffff"), 0, h - 0.5, fz);
-  const signMat = new THREE.MeshStandardMaterial({ map: textTexture(o.sign, { bg: "#ffffff", fg: o.stripe[0] }), roughness: 0.6 });
-  const plane = new THREE.Mesh(new THREE.PlaneGeometry(w * 0.56, 0.52), signMat);
-  plane.position.set(0, h - 0.5, fz + 0.065);
+  // Sign: a board standing on the front edge of the roof, so the awning can't hide it. It's solid
+  // (the roof is climbable) and the lettering lights up a little at night.
+  const sw = w * 0.7;
+  const sh = 0.9;
+  const sy = h + 0.4 + sh / 2;
+  const sz = d / 2 - 0.25;
+  for (const px of [-sw * 0.35, sw * 0.35]) part(g, geo.box(0.08, 0.5, 0.08), mat("#9aa6ad"), px, h + 0.25, sz);
+  part(g, geo.rbox(sw + 0.1, sh, 0.14, 0.06), mat(o.stripe[0]), 0, sy, sz);
+  const signTex = textTexture(o.sign, { bg: o.stripe[1], fg: o.stripe[0] });
+  const signMat = glows(new THREE.MeshStandardMaterial({ map: signTex, emissiveMap: signTex, emissive: "#ffffff", emissiveIntensity: 0.15, roughness: 0.6 }), 2);
+  const plane = new THREE.Mesh(new THREE.PlaneGeometry(sw - 0.1, sh - 0.16), signMat);
+  plane.position.set(0, sy, sz + 0.075);
   g.add(plane);
+  ctx.physics.box(x, h + 0.65, z + sz, sw / 2 + 0.05, 0.65, 0.07);
 
   ctx.physics.box(x, h / 2, z, w / 2, h / 2, d / 2);
   block(ctx, x, z, w, d, 0);
