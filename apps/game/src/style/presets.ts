@@ -235,6 +235,32 @@ export const PRESETS: Style[] = [
       grade: { saturation: 1.02, contrast: 1.03, warmth: -0.02, vignette: 0.12 },
     },
   }),
+  def({
+    id: "home",
+    name: "Home",
+    // Indoors, no ceilings: a high, warm sun so walls don't throw long shadows into the rooms, soft
+    // shadows, a lot of bounce light, and a cozy warm grade.
+    cycle: { algorithm: "relight", hour: 13, stretch: 0.55 },
+    shading: { model: "toon", bands: 3, shadowFloor: 0.62, bandSoftness: 0.3, rim: 0.12, rimColor: "#fff3df" },
+    palette: { saturation: 1.04, lightness: 0.03 },
+    detail: { grain: 0.03, splotch: 0.05 },
+    light: {
+      sunColor: "#fff1dc",
+      sunIntensity: 2.2,
+      sunElevation: 72,
+      sunAzimuth: 30,
+      shadowIntensity: 0.5,
+      skyColor: "#e3f0ff",
+      groundColor: "#d9b48a",
+      hemiIntensity: 1.9,
+    },
+    sky: { top: "#78c2ee", mid: "#b5e0f5", horizon: "#fdecd6", fogNear: 40, fogFar: 160 },
+    post: {
+      exposure: 1.04,
+      outline: { enabled: true, width: 1.3, color: "#3a2a24", tint: 0.45, wobble: 0.4, fadeStart: 18, fadeEnd: 60 },
+      grade: { saturation: 1.02, contrast: 1.02, warmth: 0.05, vignette: 0.14 },
+    },
+  }),
 ];
 
 export function presetById(id: string | null | undefined): Style {

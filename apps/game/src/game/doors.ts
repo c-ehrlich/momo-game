@@ -1,0 +1,28 @@
+import type * as THREE from "three";
+import type { DoorTarget, GameCtx } from "./context";
+import type { LevelId } from "./worlds/types";
+
+/**
+ * A door she can go through: walking up to it shows the action button with the door's icon and
+ * label, and pressing it takes her to a named spot (`BuiltWorld.entries`) in another level, or in
+ * this one. She keeps what she carries. The door itself is just scenery built by the world; this
+ * only adds the doorway in front of it.
+ */
+export function doorway(
+  ctx: GameCtx,
+  at: THREE.Vector3,
+  to: LevelId,
+  entry: string,
+  o: { icon?: string; label?: string; radius?: number } = {},
+) {
+  const door: DoorTarget = { to, entry, icon: o.icon ?? "🚪", label: o.label ?? "はいる" };
+  ctx.interactables.push({
+    onUse: { bread: null, squirtGun: null, snowball: null },
+    pos: () => at,
+    radius: o.radius ?? 1.1,
+    icon: door.icon,
+    label: door.label,
+    enabled: () => true,
+    act: () => ctx.goTo(door),
+  });
+}

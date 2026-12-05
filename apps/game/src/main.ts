@@ -7,11 +7,11 @@ import { FollowCamera } from "./engine/camera";
 import { Sfx } from "./engine/audio";
 import { Particles, heartGeometry } from "./engine/particles";
 import { Hud } from "./ui/hud";
-import type { GiftInfo } from "./game/context";
+import type { DoorTarget, GiftInfo } from "./game/context";
 import { DEFAULT_AVATAR } from "./game/avatar";
 import { loadSave, writeSave, maybeReset } from "./game/save";
-import { WorldSession } from "./game/session";
-import { WORLDS, worldById, DEFAULT_WORLD, type WorldDef } from "./game/worlds";
+import { WorldSession, type SessionStart } from "./game/session";
+import { WORLDS, LEVELS, levelById, worldOf, DEFAULT_WORLD, type LevelDef } from "./game/worlds";
 import { Look } from "./style/look";
 import { StyleRenderer } from "./style/render";
 import { loadActiveStyle } from "./style/active";
@@ -102,16 +102,17 @@ async function main() {
   let session: WorldSession;
   let busy = false;
 
-  /** Build a world, put her in it and point the camera. Disposes the previous world first. */
-  const enter = async (def: WorldDef, arriving: boolean) => {
+  /** Build a level, put her in it and point the camera. Disposes the previous level first. */
+  const enter = async (def: LevelDef, start: SessionStart = {}) => {
     const mod = await def.load();
     session?.dispose();
     look?.dispose();
     look = new Look(loadActiveStyle(def.id, def.style));
     if (hour !== null) look.setHour(hour);
-    session = new WorldSession(def, mod, { scene, fx, sfx, hud, avatar: DEFAULT_AVATAR, progress, travel: openTravel }, arriving);
+    session = new WorldSession(def, mod, { scene, fx, sfx, hud, avatar: DEFAULT_AVATAR, progress, travel: openTravel, goTo, camera }, start);
+    cam.frame(session.world.camera);
     cam.setSubject(session.player.avatar.height);
-    cam.yaw = session.startYaw(arriving);
+    cam.yaw = session.startSpot(start).yaw;
     cam.snap(session.player.visualPos);
     save.world = def.id;
     writeSave(save);
@@ -127,7 +128,7 @@ async function main() {
     get look() {
       return look;
     },
-    worlds: WORLDS,
+    worlds: LEVELS,
     urlHour: hour,
     canvas,
     hudRoot,
@@ -147,18 +148,18 @@ async function main() {
     },
     activeStyle: () => loadActiveStyle(session.def.id, session.def.style),
     travel: async (id: string) => {
-      const def = worldById(id);
+      const def = levelById(id);
       if (!def) throw new Error(`no world ${id}`);
       if (busy) return;
       busy = true;
-      await enter(def, true);
+      await enter(def, { arriving: true });
       busy = false;
     },
     resetProgress: async () => {
       save.gifts = [];
       save.stamps = [];
       writeSave(save);
-      await enter(session.def, false);
+      await enter(session.def);
     },
     previewPassport,
     dev: null,
@@ -168,12 +169,13 @@ async function main() {
     if (busy) return;
     busy = true;
     input.enabled = false;
-    const id = await hud.pickWorld(WORLDS.map((w) => ({ id: w.id, name: w.name, icon: w.icon, color: w.color, here: w.id === session.def.id })));
-    const def = worldById(id);
+    const here = worldOf(session.def).id;
+    const id = await hud.pickWorld(WORLDS.map((w) => ({ id: w.id, name: w.name, icon: w.icon, color: w.color, here: w.id === here })));
+    const def = levelById(id);
     if (def) {
       sfx.whoosh();
       await hud.curtain(true, def.icon, def.name);
-      await enter(def, true);
+      await enter(def, { arriving: true });
       // Render a couple of frames behind the curtain so shaders compile before she sees the world.
       await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
       await hud.curtain(false);
@@ -184,9 +186,41 @@ async function main() {
     busy = false;
   };
 
-  // ?world=vienna opens that world; otherwise she continues where she left off.
-  const first = worldById(params.get("world")) ?? worldById(save.world) ?? worldById(DEFAULT_WORLD)!;
-  await enter(first, false);
+  /**
+   * Through a door: a quick curtain, the other level (or a spot in this one), and a toast with the
+   * door's label ("ただいま", "いってきます"). She keeps what she holds.
+   */
+  const goTo = async (door: DoorTarget) => {
+    if (busy) return;
+    const def = levelById(door.to);
+    if (!def) throw new Error(`no level ${door.to}`);
+    busy = true;
+    input.enabled = false;
+    // Sliding door: a wooden rumble and a little clack.
+    sfx.noise(0.35, { vol: 0.08, freq: 500, q: 0.8, filter: "lowpass" });
+    sfx.tone(180, 0.08, { vol: 0.08, type: "triangle", delay: 0.32 });
+    const held = session.held;
+    if (def.id === session.def.id) {
+      await hud.curtain(true, door.icon, "");
+      const spot = session.startSpot({ entry: door.entry });
+      session.player.teleport(spot.pos.x, spot.pos.y, spot.pos.z);
+      session.player.yaw = spot.yaw + Math.PI;
+      cam.yaw = spot.yaw;
+      cam.snap(session.player.visualPos);
+    } else {
+      await hud.curtain(true, def.icon, def.name);
+      await enter(def, { entry: door.entry, held });
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    }
+    await hud.curtain(false);
+    hud.toast(door.icon, door.label);
+    input.enabled = started;
+    busy = false;
+  };
+
+  // ?world=vienna (or ?world=home) opens that level; otherwise she continues where she left off.
+  const first = levelById(params.get("world")) ?? levelById(save.world) ?? levelById(DEFAULT_WORLD)!;
+  await enter(first);
   Object.assign(window, { __game: debugHandles() });
   devButton(host);
 
@@ -298,9 +332,9 @@ async function main() {
       input,
       hud,
       renderer,
-      travel: (id: string) => {
-        const def = worldById(id);
-        return def ? enter(def, true) : Promise.reject(new Error(`no world ${id}`));
+      travel: (id: string, entry?: string) => {
+        const def = levelById(id);
+        return def ? enter(def, entry ? { entry } : { arriving: true }) : Promise.reject(new Error(`no world ${id}`));
       },
       openTravel,
       previewPassport,

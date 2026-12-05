@@ -1,10 +1,10 @@
 import * as THREE from "three";
 import { RAPIER, type Physics } from "../engine/physics";
-import { damp, disposeTree } from "../engine/kit";
+import { damp, disposeTree, mat } from "../engine/kit";
 import { wrapAngle } from "../engine/camera";
 import type { Avatar } from "./avatar";
 import { HandSlot } from "./items";
-import type { Fx, LaunchOpts } from "./context";
+import type { Feet, Fx, LaunchOpts } from "./context";
 import type { Sfx, Surface } from "../engine/audio";
 
 // Movement tuning. These numbers are most of the "feel".
@@ -31,6 +31,8 @@ const SNAP_DOWN = 0.45; // how far down she follows the ground before she counts
 const MOMO_HEIGHT = 1.1;
 /** Characters walk through each other (their own group is filtered out); everything else still collides. */
 const CHARACTER_GROUPS = (0x0002 << 16) | 0xfffd;
+
+const tmpV = new THREE.Vector3();
 
 export type SurfaceFn = (x: number, z: number, y: number) => Surface;
 
@@ -69,7 +71,10 @@ export class Player {
   private idleT = 0;
   private mantleCd = 0;
   private kickCd = new Map<number, number>();
-  private seat: { pos: THREE.Vector3; yaw: number } | null = null;
+  private seat: { pos: THREE.Vector3; yaw: number; pose: "sit" | "lie" } | null = null;
+  /** 1 while lying down (on a futon), eased. */
+  private lieBlend = 0;
+  private feet: Feet = "shoes";
   private seatBlend = 0;
   private spawn: THREE.Vector3;
   private wish = new THREE.Vector3();
@@ -167,11 +172,29 @@ export class Player {
     this.sfx.boing();
   }
 
-  sit(seat: THREE.Vector3, yaw: number) {
-    this.seat = { pos: seat.clone(), yaw };
+  /**
+   * Sit on `seat` (where her hips go), facing `yaw`. `lie` lays her on her back with her hips at
+   * `seat` and her feet toward `yaw`. Her body stays where it was, so she stands up there again.
+   */
+  sit(seat: THREE.Vector3, yaw: number, pose: "sit" | "lie" = "sit") {
+    this.seat = { pos: seat.clone(), yaw, pose };
     this.vel.set(0, 0, 0);
     this.yaw = yaw;
     this.sfx.sit();
+  }
+
+  /** Shoes, socks (indoors) or garden sandals: swaps the material of her shoes. */
+  setFeet(feet: Feet) {
+    const shoes = this.avatar.shoes;
+    if (!shoes || feet === this.feet) return;
+    this.feet = feet;
+    const m = feet === "shoes" ? shoes.mat : feet === "socks" ? mat("#ffe3ea", { rough: 0.95 }) : mat("#a8713f", { rough: 0.7 });
+    for (const s of shoes.meshes) {
+      s.material = m;
+      // The look adopts a new base material on its next pass; forget the old one so it does.
+      delete s.userData.baseMat;
+      s.scale.y = feet === "socks" ? 0.45 : 0.6;
+    }
   }
 
   /** Simulate one frame. Call before physics.step(). */
@@ -360,11 +383,17 @@ export class Player {
     this.visualPos.set(this.pos.x, this.visualY, this.pos.z);
     const a = this.avatar;
     this.seatBlend = damp(this.seatBlend, this.seat ? 1 : 0, 12, dt);
+    this.lieBlend = damp(this.lieBlend, this.seat?.pose === "lie" ? 1 : 0, 8, dt);
     if (this.seat) {
-      a.root.position.lerpVectors(this.visualPos, this.seat.pos.clone().setY(this.seat.pos.y - a.hipY), this.seatBlend);
+      const s = this.seat.pos;
+      // Lying: tipped back around her feet, so her feet go a hip-length ahead of the seat.
+      const lie = this.seat.pose === "lie";
+      const to = lie ? tmpV.set(s.x + Math.sin(this.seat.yaw) * a.hipY, s.y, s.z + Math.cos(this.seat.yaw) * a.hipY) : tmpV.set(s.x, s.y - a.hipY, s.z);
+      a.root.position.lerpVectors(this.visualPos, to, this.seatBlend);
     } else {
       a.root.position.copy(this.visualPos);
     }
+    a.squash.rotation.x = -this.lieBlend * Math.PI * 0.5;
 
     const speed = Math.hypot(this.vel.x, this.vel.z);
     const run = Math.min(1, speed / RUN_SPEED);
@@ -388,8 +417,10 @@ export class Player {
     const sit = this.seatBlend;
     const kick = Math.sin(time * 2.5) * 0.18;
 
-    a.legL.rotation.x = THREE.MathUtils.lerp(THREE.MathUtils.lerp(swing, -0.5 * rising - 0.1, air), -1.35 + kick, sit);
-    a.legR.rotation.x = THREE.MathUtils.lerp(THREE.MathUtils.lerp(-swing, 0.35, air), -1.35 - kick, sit);
+    // Lying down, her legs stay straight (with a lazy little kick).
+    const lie = this.lieBlend;
+    a.legL.rotation.x = THREE.MathUtils.lerp(THREE.MathUtils.lerp(THREE.MathUtils.lerp(swing, -0.5 * rising - 0.1, air), -1.35 + kick, sit), kick * 0.3, lie);
+    a.legR.rotation.x = THREE.MathUtils.lerp(THREE.MathUtils.lerp(THREE.MathUtils.lerp(-swing, 0.35, air), -1.35 - kick, sit), -kick * 0.3, lie);
     a.armL.rotation.x = THREE.MathUtils.lerp(THREE.MathUtils.lerp(-swing * 0.9, -0.4, air), -0.35, sit);
     a.armR.rotation.x = THREE.MathUtils.lerp(THREE.MathUtils.lerp(swing * 0.9, -0.4, air), -0.35, sit);
     a.armL.rotation.z = THREE.MathUtils.lerp(0.18 + run * 0.12 + air * 1.6 + (wading ? 0.5 : 0), 0.1, sit);

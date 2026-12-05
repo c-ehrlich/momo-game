@@ -3,13 +3,13 @@ import { Physics } from "../engine/physics";
 import { Instancer, bakeStatic, disposeTree } from "../engine/kit";
 import type { Sfx } from "../engine/audio";
 import type { Hud } from "../ui/hud";
-import type { Fx, GameCtx, GiftInfo, Interactable, Progress } from "./context";
+import type { DoorTarget, Fx, GameCtx, GiftInfo, Interactable, Progress } from "./context";
 import { Player } from "./player";
 import { buildAvatar, type AvatarConfig } from "./avatar";
 import { Cat, PigeonFlock, Butterflies } from "./critters";
 import { Pickup } from "./pickups";
 import { Scent } from "./scent";
-import type { BuiltWorld, WorldDef, WorldModule } from "./worlds/types";
+import type { BuiltWorld, LevelDef, Spot, WorldModule } from "./worlds/types";
 import { ITEMS, NONE, type CarriedKind, type HeldItem, type ItemUse, type UseHandlers } from "./items";
 
 /** Something the action button can show. */
@@ -24,6 +24,17 @@ export interface SessionDeps {
   /** Saved progress. `onGift` runs after a gift is collected. */
   progress: { hasGift(id: string): boolean; addGift(gift: GiftInfo): void; hasStamp(id: string): boolean; stamp(id: string, title: string, sub: string): boolean };
   travel: () => void;
+  goTo: (door: DoorTarget) => void;
+  /** The game camera: walls that cut away (`cutaway.ts`) follow where it is. */
+  camera: THREE.Camera;
+}
+
+/** How she comes into a level: at the spawn, at the travel point (`arriving`), or through a door (`entry`). */
+export interface SessionStart {
+  arriving?: boolean;
+  entry?: string;
+  /** What she carries in from the last level (doors keep it; travel empties her hand). */
+  held?: HeldItem;
 }
 
 /**
@@ -52,10 +63,10 @@ export class WorldSession {
   readonly scent: Scent;
 
   constructor(
-    readonly def: WorldDef,
+    readonly def: LevelDef,
     mod: WorldModule,
     private deps: SessionDeps,
-    arriving: boolean,
+    start: SessionStart = {},
   ) {
     this.root.name = `world:${def.id}`;
     deps.scene.add(this.root);
@@ -80,6 +91,8 @@ export class WorldSession {
       playerVel: new THREE.Vector3(),
       progress,
       travel: deps.travel,
+      goTo: deps.goTo,
+      camPos: deps.camera.position.clone(),
       held: () => this.heldItem,
       hold: (item) => this.hold(item),
       targets: [],
@@ -103,15 +116,17 @@ export class WorldSession {
     for (const c of this.cats) ctx.targets.push({ pos: () => c.pos, radius: 0.4, onHit: { squirtGun: () => c.drench(), snowball: () => c.drench() } });
     for (const f of this.flocks) ctx.targets.push(f.target);
 
-    const start = arriving && world.arrival ? world.arrival : { pos: world.spawn, yaw: world.spawnYaw };
-    this.player = new Player(this.physics, this.root, buildAvatar(deps.avatar), start.pos, deps.fx, deps.sfx, world.surfaceAt, world.conveyor);
-    this.player.yaw = start.yaw + Math.PI;
+    const at = this.startSpot(start);
+    this.player = new Player(this.physics, this.root, buildAvatar(deps.avatar), at.pos, deps.fx, deps.sfx, world.surfaceAt, world.conveyor);
+    this.player.yaw = at.yaw + Math.PI;
     ctx.movePlayer = (x, y, z) => this.player.teleport(x, y, z);
-    ctx.sitPlayer = (seat, yaw) => this.player.sit(seat, yaw);
+    ctx.sitPlayer = (seat, yaw, pose) => this.player.sit(seat, yaw, pose);
+    ctx.setFeet = (feet) => this.player.setFeet(feet);
     ctx.isSeated = () => this.player.seated;
     ctx.launchPlayer = (o) => this.player.launch(o);
-    ctx.playerPos.copy(start.pos);
+    ctx.playerPos.copy(at.pos);
     this.scent = new Scent(this.root, deps.fx);
+    if (start.held && start.held.kind !== "none") this.hold(start.held);
     // Let physics settle (balls, etc.) before the first frame.
     this.physics.step(1 / 60);
   }
@@ -123,9 +138,13 @@ export class WorldSession {
     this.player = p;
   }
 
-  /** Camera yaw she starts with. */
-  startYaw(arriving: boolean) {
-    return arriving && this.world.arrival ? this.world.arrival.yaw : this.world.spawnYaw;
+  /** Where she starts, and the camera yaw. Unknown entries fall back to the arrival or spawn. */
+  startSpot(start: SessionStart): Spot {
+    const w = this.world;
+    const door = start.entry !== undefined ? w.entries?.[start.entry] : undefined;
+    if (door) return door;
+    if (start.entry !== undefined) console.warn(`${this.def.id}: no entry "${start.entry}"`);
+    return (start.arriving || start.entry !== undefined) && w.arrival ? w.arrival : { pos: w.spawn, yaw: w.spawnYaw };
   }
 
   /** Gifts on this island she has, and how many there are. */
@@ -186,6 +205,7 @@ export class WorldSession {
   update(dt: number, t: number) {
     const ctx = this.ctx;
     ctx.playerPos.copy(this.player.pos);
+    ctx.camPos.copy(this.deps.camera.position);
     ctx.playerVel.copy(this.player.vel);
     for (const d of ctx.dynamics) {
       const tr = d.body.translation();

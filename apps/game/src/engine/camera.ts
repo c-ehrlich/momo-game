@@ -23,6 +23,10 @@ export class FollowCamera {
   private lastManual = -10;
   private tmp = new THREE.Vector3();
   private dir = new THREE.Vector3();
+  /** Size of the subject relative to Momo, and the level's framing (`frame`). */
+  private subject = 1;
+  private base = 5;
+  private collide = true;
 
   constructor(readonly cam: THREE.PerspectiveCamera) {}
 
@@ -38,9 +42,22 @@ export class FollowCamera {
    * camera further back. Eases over about a second unless `snap()` follows.
    */
   setSubject(height: number) {
-    const k = height / 1.1;
+    this.subject = height / 1.1;
+    const k = this.subject;
     this.want.height = 0.95 * k;
-    this.want.distance = 5 * k ** 0.6;
+    this.want.distance = this.base * k ** 0.6;
+  }
+
+  /**
+   * How this level frames her: `distance` behind (for Momo; taller people get more), the starting
+   * `pitch`, and whether walls pull the camera in (`collide`). Indoors the camera looks down from
+   * higher up and passes through walls, which cut themselves away (`cutaway.ts`).
+   */
+  frame(o: { distance?: number; pitch?: number; collide?: boolean } = {}) {
+    this.base = o.distance ?? 5;
+    this.pitch = o.pitch ?? 0.3;
+    this.collide = o.collide ?? true;
+    this.setSubject(this.subject * 1.1);
   }
 
   update(dt: number, now: number, target: THREE.Vector3, vel: THREE.Vector3, look: THREE.Vector2, ray: RayFn) {
@@ -69,7 +86,7 @@ export class FollowCamera {
     this.focus.y += (target.y + this.height - this.focus.y) * ky;
 
     this.offsetDir(this.dir);
-    const hit = ray(this.focus, this.dir, this.distance);
+    const hit = this.collide ? ray(this.focus, this.dir, this.distance) : null;
     const want = hit === null ? this.distance : Math.max(1.0, hit - 0.3);
     // Pull in instantly so walls never block the view, ease back out.
     this.curDist = want < this.curDist ? want : this.curDist + (want - this.curDist) * (1 - Math.exp(-dt * 3));

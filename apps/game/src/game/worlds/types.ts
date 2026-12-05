@@ -4,6 +4,13 @@ import type { SurfaceFn } from "../player";
 import type { BirdStyle, CatHome } from "../critters";
 
 export type WorldId = "japan" | "bangkok" | "vienna" | "kix";
+/** Places inside a world (houses, shops), entered through a door rather than the travel picker. */
+export type PlaceId = "home";
+/** Anything she can be in: a world (island) or a place. Each is its own scene, loaded on entry. */
+export type LevelId = WorldId | PlaceId;
+
+/** Where she appears and which way the camera looks (she faces away from it). */
+export type Spot = { pos: THREE.Vector3; yaw: number };
 
 /** Circle on the ground: where a flock or a wandering animal stays. */
 export type Area = { x: number; z: number; r: number };
@@ -22,7 +29,17 @@ export interface BuiltWorld {
   /** Camera yaw at the start (she faces the same way). */
   spawnYaw: number;
   /** Where she appears after traveling here: next to this world's travel point. Defaults to spawn. */
-  arrival?: { pos: THREE.Vector3; yaw: number };
+  arrival?: Spot;
+  /**
+   * Where she appears when she comes in through a door (see `doors.ts`), by name. A door in another
+   * level names the spot it leads to: Konan's door to her house leads to the house's "front".
+   */
+  entries?: Record<string, Spot>;
+  /**
+   * How the camera frames her here. Indoors it sits higher and doesn't bump into walls; the walls
+   * between it and her are cut down instead (`cutaway.ts`).
+   */
+  camera?: CameraFrame;
   bounds: Bounds;
   /** Ground type under a point, for footstep sounds and wading. */
   surfaceAt: SurfaceFn;
@@ -41,22 +58,44 @@ export interface BuiltWorld {
   conveyor?: (x: number, y: number, z: number, out: THREE.Vector3) => boolean;
 }
 
+/** See `FollowCamera.frame`. */
+export interface CameraFrame {
+  /** Meters behind her (Momo-sized; default 5). */
+  distance?: number;
+  /** Starting pitch in radians (default 0.3). */
+  pitch?: number;
+  /** Pull in when something is between the camera and her (default true). */
+  collide?: boolean;
+}
+
 export interface WorldModule {
   build(ctx: GameCtx): BuiltWorld;
 }
 
-/** A world's entry in the registry: cheap metadata, plus a loader for its (big) module. */
-export interface WorldDef {
-  id: WorldId;
-  /** Short kana name for the travel picker and signs. */
+/** A level's entry in the registry: cheap metadata, plus a loader for its (big) module. */
+export interface LevelDef {
+  id: LevelId;
+  /** Short kana name for the travel picker, signs and the loading curtain. */
   name: string;
-  /** Emoji for the travel picker. */
+  /** Emoji for the travel picker and the loading curtain. */
   icon: string;
-  /** Card color in the travel picker. */
-  color: string;
   /** Default style preset id. */
   style: string;
+  load: () => Promise<WorldModule>;
+}
+
+/** A world (island): a destination in the travel picker, with a passport stamp. */
+export interface WorldDef extends LevelDef {
+  id: WorldId;
+  /** Card color in the travel picker. */
+  color: string;
   /** The passport stamp of this world. */
   stamp: { id: string; title: string; sub: string };
-  load: () => Promise<WorldModule>;
+}
+
+/** A place inside a world, reached only through its doors. */
+export interface PlaceDef extends LevelDef {
+  id: PlaceId;
+  /** The world it belongs to (the travel picker shows that world as "here"). */
+  world: WorldId;
 }
