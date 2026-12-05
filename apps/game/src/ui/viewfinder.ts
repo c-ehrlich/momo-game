@@ -1,0 +1,302 @@
+import type { Sfx } from "../engine/audio";
+import type { PhotoView } from "../game/photo";
+
+export interface ViewfinderHandlers {
+  /** The 📷 button (✕ while the camera is up). */
+  toggle(): void;
+  /** The shutter. Returns whether it fired (it doesn't while the camera is still coming up). */
+  shoot(): boolean;
+  /** Eye view ⇄ selfie, called halfway through the blink. */
+  flip(): void;
+}
+
+/** Keep this many photos (from this visit; they aren't saved yet). */
+const MAX_PHOTOS = 30;
+/** Longest side of a photo, in pixels. */
+const PHOTO_SIZE = 1024;
+
+/**
+ * The camera's UI. The 📷 button in the top-right corner, and while the camera is up: a viewfinder
+ * frame over the game, the shutter, a selfie button, the flash and shutter blades, and the print
+ * that develops and flies into the roll in the top-left corner (tap it to see every photo).
+ * Photos are taken from the game canvas right after a frame is drawn (`afterRender`).
+ */
+export class Viewfinder {
+  private btn: HTMLElement;
+  private root: HTMLElement;
+  private flipBtn: HTMLElement;
+  private roll: HTMLElement;
+  private rollImg: HTMLImageElement;
+  private rollCount: HTMLElement;
+  private flash: HTMLElement;
+  private blink: HTMLElement;
+  private focus: HTMLElement;
+  private frame: HTMLElement;
+  private blades: HTMLElement[];
+  private album: HTMLElement | null = null;
+  private pending = false;
+  private open = false;
+  private flipping = false;
+  readonly photos: string[] = [];
+
+  constructor(
+    private hudRoot: HTMLElement,
+    private sfx: Sfx,
+    private on: ViewfinderHandlers,
+  ) {
+    this.btn = el("div", "cam-btn", hudRoot);
+    this.btn.textContent = "📷";
+    tap(this.btn, () => on.toggle());
+
+    const root = (this.root = el("div", "vf", hudRoot));
+    // The picture is what's inside the frame; the strip on the right holds the buttons.
+    this.frame = el("div", "vf-frame", root);
+    el("div", "vf-grid", this.frame);
+    for (const c of ["tl", "tr", "bl", "br"]) el("div", `vf-corner ${c}`, this.frame);
+    this.focus = el("div", "vf-focus", this.frame);
+    for (const c of ["tl", "tr", "bl", "br"]) el("div", `vf-corner ${c}`, this.focus);
+
+    const shutter = el("div", "vf-shutter", root);
+    el("div", "vf-shutter-in", shutter);
+    tap(shutter, () => on.shoot());
+
+    this.flipBtn = el("div", "vf-flip", root);
+    tap(this.flipBtn, () => this.flip());
+
+    this.roll = el("div", "vf-roll", root);
+    this.rollImg = el("img", "", this.roll) as HTMLImageElement;
+    this.rollCount = el("div", "vf-roll-count", this.roll);
+    tap(this.roll, () => this.showAlbum());
+
+    this.flash = el("div", "vf-flash", hudRoot);
+    this.blink = el("div", "vf-blink", hudRoot);
+    this.blades = [el("div", "vf-blade top", hudRoot), el("div", "vf-blade bottom", hudRoot)];
+
+    window.addEventListener("keydown", (e) => {
+      if (e.repeat || isTyping(e.target)) return;
+      if (e.code === "KeyC") on.toggle();
+      else if (this.open && e.code === "Escape") on.toggle();
+      else if (this.open && e.code === "KeyF") this.flip();
+    });
+  }
+
+  /** Whether the 📷 button shows (not on the title screen, during travel or the passport). */
+  setAvailable(on: boolean) {
+    this.btn.classList.toggle("show", on || this.open);
+  }
+
+  /** The camera is up (or going up): the button turns into ✕ and the rest of the HUD steps aside. */
+  setActive(on: boolean) {
+    if (this.btn.classList.contains("on") === on) return;
+    this.btn.classList.toggle("on", on);
+    this.btn.textContent = on ? "✕" : "📷";
+    this.hudRoot.classList.toggle("photo-on", on);
+    if (!on) this.closeAlbum();
+  }
+
+  /** The viewfinder shows once the camera is all the way up. */
+  setOpen(open: boolean, view: PhotoView) {
+    this.flipBtn.textContent = view === "eye" ? "🤳" : "🏞️";
+    this.root.classList.toggle("selfie", view === "selfie");
+    if (open === this.open) return;
+    this.open = open;
+    this.root.classList.toggle("show", open);
+  }
+
+  /** The shutter fired: blades, flash, and a photo of the next frame. */
+  shot() {
+    this.pending = true;
+    for (const b of this.blades) restart(b, "go");
+    restart(this.flash, "go");
+    restart(this.focus, "go");
+  }
+
+  /**
+   * Where the middle of the frame is across the canvas, from -1 (left edge) to 1 (right edge). The
+   * photo camera shifts its lens by this much, so what she aims at is in the middle of the picture.
+   */
+  frameCenter(canvas: HTMLCanvasElement) {
+    const f = this.frame.getBoundingClientRect();
+    const c = canvas.getBoundingClientRect();
+    if (!(f.width > 0 && c.width > 0)) return 0;
+    return ((f.left + f.width / 2 - c.left) / c.width) * 2 - 1;
+  }
+
+  /** Call right after the game draws a frame: the canvas still holds the picture then. Keeps what's inside the frame. */
+  afterRender(canvas: HTMLCanvasElement) {
+    if (!this.pending) return;
+    this.pending = false;
+    const f = this.frame.getBoundingClientRect();
+    const r = canvas.getBoundingClientRect();
+    const px = canvas.width / Math.max(1, r.width);
+    const sx = Math.max(0, (f.left - r.left) * px);
+    const sy = Math.max(0, (f.top - r.top) * px);
+    const sw = Math.min(canvas.width - sx, f.width * px);
+    const sh = Math.min(canvas.height - sy, f.height * px);
+    if (!(sw > 1 && sh > 1)) return;
+    const s = Math.min(1, PHOTO_SIZE / Math.max(sw, sh));
+    const c = document.createElement("canvas");
+    c.width = Math.max(1, Math.round(sw * s));
+    c.height = Math.max(1, Math.round(sh * s));
+    c.getContext("2d")!.drawImage(canvas, sx, sy, sw, sh, 0, 0, c.width, c.height);
+    c.toBlob(
+      (blob) => {
+        if (!blob) return;
+        const url = URL.createObjectURL(blob);
+        this.photos.push(url);
+        if (this.photos.length > MAX_PHOTOS) URL.revokeObjectURL(this.photos.shift()!);
+        // After the blades and the flash.
+        setTimeout(() => this.print(url, c.width / c.height), 320);
+      },
+      "image/jpeg",
+      0.88,
+    );
+  }
+
+  private flip() {
+    if (!this.open || this.flipping) return;
+    this.flipping = true;
+    restart(this.blink, "go");
+    setTimeout(() => this.on.flip(), 170);
+    setTimeout(() => (this.flipping = false), 380);
+  }
+
+  /** The print: pops up overexposed, develops, then flies into the roll. Tap it to send it sooner. */
+  private print(url: string, aspect: number) {
+    const card = el("div", "vf-print", this.hudRoot);
+    const img = el("img", "", card) as HTMLImageElement;
+    img.src = url;
+    card.style.setProperty("--aspect", String(aspect));
+    const tilt = (Math.random() - 0.5) * 8;
+    card.animate(
+      [
+        { transform: `translate(-50%, -30%) scale(0.5) rotate(${tilt + 10}deg)`, opacity: 0 },
+        { transform: `translate(-50%, -50%) scale(1.04) rotate(${tilt - 1}deg)`, opacity: 1, offset: 0.7 },
+        { transform: `translate(-50%, -50%) scale(1) rotate(${tilt}deg)`, opacity: 1 },
+      ],
+      { duration: 480, easing: "cubic-bezier(0.3, 1.4, 0.5, 1)", fill: "forwards" },
+    );
+    img.animate(
+      [
+        { filter: "brightness(2.4) saturate(0) contrast(0.5) blur(3px)" },
+        { filter: "brightness(1.3) saturate(0.5) contrast(0.85) blur(1px)", offset: 0.4 },
+        { filter: "none" },
+      ],
+      {
+        duration: 1700,
+        easing: "ease-out",
+        fill: "forwards",
+      },
+    );
+    this.sfx.twinkle(5);
+
+    let gone = false;
+    const away = () => {
+      if (gone) return;
+      gone = true;
+      const from = card.getBoundingClientRect();
+      const to = this.roll.getBoundingClientRect();
+      const rollShown = to.width > 0 && this.open;
+      const dx = to.left + to.width / 2 - (from.left + from.width / 2);
+      const dy = to.top + to.height / 2 - (from.top + from.height / 2);
+      const sc = rollShown ? to.width / card.offsetWidth : 0.2;
+      const anim = card.animate(
+        [
+          { transform: `translate(-50%, -50%) scale(1) rotate(${tilt}deg)`, opacity: 1 },
+          {
+            transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(${sc}) rotate(-12deg)`,
+            opacity: rollShown ? 1 : 0,
+          },
+        ],
+        { duration: 420, easing: "cubic-bezier(0.5, 0, 0.8, 0.6)", fill: "forwards" },
+      );
+      anim.onfinish = () => {
+        card.remove();
+        this.updateRoll(true);
+      };
+    };
+    card.addEventListener("pointerdown", (e) => {
+      e.stopPropagation();
+      away();
+    });
+    setTimeout(away, 2300);
+  }
+
+  private updateRoll(bump: boolean) {
+    const n = this.photos.length;
+    this.roll.classList.toggle("has", n > 0);
+    if (!n) return;
+    this.rollImg.src = this.photos[n - 1];
+    this.rollCount.textContent = String(n);
+    if (bump) {
+      restart(this.roll, "bump");
+      this.sfx.pop();
+    }
+  }
+
+  /** Every photo from this visit, newest first. Tap anywhere to close. */
+  private showAlbum() {
+    if (this.album || !this.photos.length) return;
+    this.sfx.pop();
+    const a = (this.album = el("div", "vf-album", this.hudRoot));
+    const grid = el("div", "vf-album-grid", a);
+    for (const url of this.photos.slice().reverse()) {
+      const card = el("div", "vf-album-print", grid);
+      const img = el("img", "", card) as HTMLImageElement;
+      img.src = url;
+      card.style.setProperty("--tilt", `${(Math.random() - 0.5) * 6}deg`);
+    }
+    const close = el("div", "picker-close", a);
+    close.textContent = "✕";
+    requestAnimationFrame(() => a.classList.add("show"));
+    a.addEventListener("pointerdown", (e) => {
+      e.stopPropagation();
+      if (e.target === a || e.target === close) this.closeAlbum();
+    });
+    a.addEventListener("wheel", (e) => e.stopPropagation());
+  }
+
+  private closeAlbum() {
+    const a = this.album;
+    if (!a) return;
+    this.album = null;
+    a.classList.remove("show");
+    setTimeout(() => a.remove(), 250);
+  }
+}
+
+function el(tag: string, cls: string, parent: HTMLElement) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  parent.append(e);
+  return e;
+}
+
+/** A button: fires on press, with the pressed look while held. Keeps the touch off the game view. */
+function tap(e: HTMLElement, cb: () => void) {
+  e.addEventListener("pointerdown", (ev) => {
+    ev.preventDefault();
+    ev.stopPropagation();
+    e.classList.add("down");
+    cb();
+  });
+  const up = (ev: PointerEvent) => {
+    ev.stopPropagation();
+    e.classList.remove("down");
+  };
+  e.addEventListener("pointerup", up);
+  e.addEventListener("pointercancel", up);
+  e.addEventListener("pointerleave", up);
+}
+
+/** Replay a one-shot CSS animation class. */
+function restart(e: HTMLElement, cls: string) {
+  e.classList.remove(cls);
+  void e.offsetWidth;
+  e.classList.add(cls);
+}
+
+function isTyping(t: EventTarget | null) {
+  const e = t as HTMLElement | null;
+  return !!e && (e.isContentEditable || e.tagName === "INPUT" || e.tagName === "TEXTAREA" || e.tagName === "SELECT");
+}

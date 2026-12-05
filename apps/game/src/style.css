@@ -582,3 +582,330 @@ body {
 .dev-btn.on {
   opacity: 1;
 }
+
+/* --- camera mode (src/ui/viewfinder.ts) --- */
+.cam-btn {
+  position: absolute;
+  top: calc(16px + var(--safe-t));
+  right: calc(54px + var(--safe-r));
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: color-mix(in srgb, var(--paper) 88%, transparent);
+  box-shadow: 0 4px 0 rgba(74, 59, 54, 0.18);
+  font-size: 32px;
+  font-weight: 900;
+  pointer-events: auto;
+  touch-action: none;
+  transform: scale(0);
+  transition: transform 0.22s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+.cam-btn.show {
+  transform: scale(1);
+}
+.cam-btn.show.down {
+  transform: translateY(3px) scale(0.92);
+}
+.cam-btn.on {
+  background: var(--paper);
+}
+/* The rest of the HUD steps aside while the camera is up. */
+#hud.photo-on .counters,
+#hud.photo-on .btn-jump,
+#hud.photo-on .btn-action,
+#hud.photo-on .toast {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s;
+}
+
+.vf {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  transform: scale(1.06);
+  transition: opacity 0.25s, transform 0.35s cubic-bezier(0.2, 1.2, 0.4, 1);
+}
+.vf.show {
+  opacity: 1;
+  transform: scale(1);
+}
+/* The picture area. Outside it the screen is dimmed, like the body of a camera. */
+.vf-frame {
+  position: absolute;
+  top: calc(20px + var(--safe-t));
+  bottom: calc(20px + var(--safe-b));
+  left: calc(20px + var(--safe-l));
+  right: calc(172px + var(--safe-r));
+  border-radius: 22px;
+  box-shadow: 0 0 0 100vmax rgba(36, 26, 38, 0.42);
+  background: radial-gradient(ellipse at center, transparent 60%, rgba(30, 20, 30, 0.22) 100%);
+}
+.vf-grid {
+  position: absolute;
+  inset: 0;
+  opacity: 0.22;
+  background:
+    linear-gradient(90deg, transparent calc(33.33% - 1px), #fff calc(33.33% - 1px), #fff calc(33.33% + 1px), transparent calc(33.33% + 1px)),
+    linear-gradient(90deg, transparent calc(66.67% - 1px), #fff calc(66.67% - 1px), #fff calc(66.67% + 1px), transparent calc(66.67% + 1px)),
+    linear-gradient(0deg, transparent calc(33.33% - 1px), #fff calc(33.33% - 1px), #fff calc(33.33% + 1px), transparent calc(33.33% + 1px)),
+    linear-gradient(0deg, transparent calc(66.67% - 1px), #fff calc(66.67% - 1px), #fff calc(66.67% + 1px), transparent calc(66.67% + 1px));
+}
+.vf-corner {
+  position: absolute;
+  width: 54px;
+  height: 54px;
+  border: 0 solid #fff;
+  filter: drop-shadow(0 2px 2px rgba(40, 30, 40, 0.35));
+}
+.vf-frame > .vf-corner.tl { top: -3px; left: -3px; }
+.vf-frame > .vf-corner.tr { top: -3px; right: -3px; }
+.vf-frame > .vf-corner.bl { bottom: -3px; left: -3px; }
+.vf-frame > .vf-corner.br { bottom: -3px; right: -3px; }
+.vf-corner.tl { top: 0; left: 0; border-top-width: 6px; border-left-width: 6px; border-top-left-radius: 24px; }
+.vf-corner.tr { top: 0; right: 0; border-top-width: 6px; border-right-width: 6px; border-top-right-radius: 24px; }
+.vf-corner.bl { bottom: 0; left: 0; border-bottom-width: 6px; border-left-width: 6px; border-bottom-left-radius: 24px; }
+.vf-corner.br { bottom: 0; right: 0; border-bottom-width: 6px; border-right-width: 6px; border-bottom-right-radius: 24px; }
+/* The focus box in the middle; it snaps tight when the shutter goes. */
+.vf-focus {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 120px;
+  height: 92px;
+  transform: translate(-50%, -50%);
+}
+.vf-focus .vf-corner {
+  width: 24px;
+  height: 24px;
+  border-width: 0;
+  opacity: 0.85;
+}
+.vf-focus .vf-corner.tl { border-top-width: 4px; border-left-width: 4px; border-top-left-radius: 8px; }
+.vf-focus .vf-corner.tr { border-top-width: 4px; border-right-width: 4px; border-top-right-radius: 8px; }
+.vf-focus .vf-corner.bl { border-bottom-width: 4px; border-left-width: 4px; border-bottom-left-radius: 8px; }
+.vf-focus .vf-corner.br { border-bottom-width: 4px; border-right-width: 4px; border-bottom-right-radius: 8px; }
+.vf-focus.go {
+  animation: vf-focus 0.5s ease-out;
+}
+@keyframes vf-focus {
+  0% { transform: translate(-50%, -50%) scale(1); }
+  30% { transform: translate(-50%, -50%) scale(0.8); filter: drop-shadow(0 0 6px #ffe680); }
+  100% { transform: translate(-50%, -50%) scale(1); }
+}
+.vf.selfie .vf-focus {
+  width: 170px;
+  height: 170px;
+  border-radius: 50%;
+}
+.vf-shutter,
+.vf-flip {
+  position: absolute;
+  pointer-events: auto;
+  touch-action: none;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.vf-shutter {
+  right: calc(28px + var(--safe-r));
+  bottom: calc(28px + var(--safe-b));
+  width: 116px;
+  height: 116px;
+  border: 7px solid #fff;
+  background: rgba(255, 255, 255, 0.18);
+  box-shadow: 0 4px 0 rgba(74, 59, 54, 0.25), inset 0 0 0 3px rgba(74, 59, 54, 0.12);
+}
+.vf-shutter-in {
+  width: 82px;
+  height: 82px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 3px 0 rgba(74, 59, 54, 0.2);
+  transition: transform 0.08s;
+}
+.vf-shutter.down .vf-shutter-in {
+  transform: scale(0.82);
+  background: #ffe3ea;
+}
+.vf-flip {
+  right: calc(47px + var(--safe-r));
+  bottom: calc(170px + var(--safe-b));
+  width: 78px;
+  height: 78px;
+  background: color-mix(in srgb, var(--paper) 88%, transparent);
+  box-shadow: 0 4px 0 rgba(74, 59, 54, 0.2);
+  font-size: 40px;
+  transition: transform 0.08s;
+}
+.vf-flip.down {
+  transform: translateY(3px) scale(0.93);
+}
+
+/* The roll: the last photo, top left. Tap it for the album. */
+.vf-roll {
+  position: absolute;
+  top: calc(104px + var(--safe-t));
+  right: calc(44px + var(--safe-r));
+  width: 84px;
+  padding: 5px 5px 14px;
+  border-radius: 6px;
+  background: #fffdf7;
+  box-shadow: 0 4px 0 rgba(74, 59, 54, 0.2);
+  transform: rotate(-6deg) scale(0);
+  pointer-events: auto;
+  touch-action: none;
+  transition: transform 0.25s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+.vf-roll.has {
+  transform: rotate(-6deg) scale(1);
+}
+.vf-roll.bump {
+  animation: vf-roll 0.45s cubic-bezier(0.3, 1.8, 0.5, 1);
+}
+@keyframes vf-roll {
+  0% { transform: rotate(-6deg) scale(1); }
+  40% { transform: rotate(-2deg) scale(1.25); }
+  100% { transform: rotate(-6deg) scale(1); }
+}
+.vf-roll img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: 2px;
+  background: #ddd;
+}
+.vf-roll-count {
+  position: absolute;
+  right: -10px;
+  top: -10px;
+  min-width: 30px;
+  height: 30px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 18px;
+  font-weight: 900;
+  line-height: 30px;
+  text-align: center;
+  box-shadow: 0 2px 0 rgba(74, 59, 54, 0.2);
+}
+
+/* Shutter: two black blades snap shut and open; then the flash. */
+.vf-blade {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 50.5%;
+  background: #1d1820;
+  pointer-events: none;
+  transform: translateY(-100%);
+}
+.vf-blade.top { top: 0; }
+.vf-blade.bottom { bottom: 0; transform: translateY(100%); }
+.vf-blade.top.go { animation: vf-blade-top 0.2s ease-in-out; }
+.vf-blade.bottom.go { animation: vf-blade-bottom 0.2s ease-in-out; }
+@keyframes vf-blade-top {
+  0%, 100% { transform: translateY(-100%); }
+  45%, 55% { transform: translateY(0); }
+}
+@keyframes vf-blade-bottom {
+  0%, 100% { transform: translateY(100%); }
+  45%, 55% { transform: translateY(0); }
+}
+.vf-flash {
+  position: absolute;
+  inset: 0;
+  background: #fff;
+  opacity: 0;
+  pointer-events: none;
+}
+.vf-flash.go {
+  animation: vf-flash 0.6s ease-out 0.1s both;
+}
+@keyframes vf-flash {
+  0% { opacity: 0; }
+  8% { opacity: 0.95; }
+  100% { opacity: 0; }
+}
+/* Flipping to a selfie and back. */
+.vf-blink {
+  position: absolute;
+  inset: 0;
+  background: #1d1820;
+  opacity: 0;
+  pointer-events: none;
+}
+.vf-blink.go {
+  animation: vf-blink 0.38s ease-in-out;
+}
+@keyframes vf-blink {
+  0%, 100% { opacity: 0; }
+  40%, 55% { opacity: 1; }
+}
+
+/* The print that develops in the middle, then flies to the roll. */
+.vf-print {
+  --aspect: 1.333;
+  position: absolute;
+  left: 50%;
+  top: 48%;
+  width: min(54vw, 64vh * var(--aspect), 560px);
+  padding: 14px 14px 48px;
+  border-radius: 8px;
+  background: #fffdf7;
+  box-shadow: 0 14px 30px rgba(40, 30, 40, 0.35);
+  transform: translate(-50%, -50%);
+  pointer-events: auto;
+  touch-action: none;
+}
+.vf-print img {
+  display: block;
+  width: 100%;
+  aspect-ratio: var(--aspect);
+  object-fit: cover;
+  border-radius: 3px;
+}
+
+.vf-album {
+  position: absolute;
+  inset: 0;
+  overflow-y: auto;
+  padding: calc(100px + var(--safe-t)) calc(24px + var(--safe-r)) calc(40px + var(--safe-b)) calc(24px + var(--safe-l));
+  background: color-mix(in srgb, #fde7cf 92%, transparent);
+  pointer-events: auto;
+  touch-action: pan-y;
+  opacity: 0;
+  transition: opacity 0.25s;
+}
+.vf-album.show {
+  opacity: 1;
+}
+.vf-album-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 26px;
+  max-width: 1100px;
+  margin: 0 auto;
+}
+.vf-album-print {
+  padding: 9px 9px 30px;
+  border-radius: 6px;
+  background: #fffdf7;
+  box-shadow: 0 6px 0 rgba(74, 59, 54, 0.15);
+  transform: rotate(var(--tilt));
+}
+.vf-album-print img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: 2px;
+}
