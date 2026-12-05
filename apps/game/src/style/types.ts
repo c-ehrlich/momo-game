@@ -1,7 +1,7 @@
 /**
  * A style preset: everything about the look that isn't geometry. The game renders with one preset;
- * the style lab (`/lab.html`) renders several side by side. Presets are plain JSON so they can be
- * tweaked in the lab, copied, and pasted back into `presets.ts`.
+ * the dev panel can render several side by side. Presets are plain JSON so they can be tweaked in
+ * the dev panel, copied, and pasted back into `presets.ts`.
  */
 export interface Style {
   id: string;

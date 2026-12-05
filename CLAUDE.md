@@ -19,27 +19,36 @@ The game is `apps/game` (`@momo/game`). Paths below are relative to `apps/game/`
 - `src/game/family/`: Papa, Mama and Omi. `types.ts` (`PersonLook`, `Outfit`), `specs.ts` (the three people and their outfits), `person.ts` (`buildPerson(look, outfit)`), `knobs.ts` (every adjustable look parameter, plus variations).
 - `src/game/worlds/`: one folder per world (`japan`, `bangkok`, `vienna`, `kix`), each exporting `build(ctx): BuiltWorld`. `worlds/index.ts` is the registry (name, icon, default style, stamp, lazy loader); `worlds/types.ts` is the shared interface.
 - `src/ui/hud.ts`: DOM overlay (buttons, counters, toasts, stamp, title screen).
-- `src/style/`: the look. `types.ts` (the `Style` preset shape), `presets.ts`, `look.ts` (turns a style into material variants), `post.ts` (ink outlines and grading), `render.ts` (`StyleRenderer`), `active.ts` (which style the game uses).
-- `src/lab/` + `lab.html`: the style lab.
-- `src/family/` + `family.html`: the family workshop.
+- `src/style/`: the look. `types.ts` (the `Style` preset shape), `presets.ts`, `library.ts` (code presets plus this browser's edits and custom presets, and which preset each world uses), `look.ts` (turns a style into material variants), `post.ts` (ink outlines and grading), `render.ts` (`StyleRenderer`), `active.ts` (which style the game uses).
+- `src/dev/`: the dev panel, inside the game (see below).
 
-## Styles and the style lab
+## Dev panel
+
+The tiny 🛠 button in the game's top-right corner opens the dev panel (`src/dev/`). It's visible in every build for now; hide it before the first real release. The panel docks on the right and the game view shrinks next to it (the renderer follows the canvas size, not the window). Everything happens in the running game: `main.ts` lends it a `DevHost` (`dev/host.ts`: current session, look, camera, travel…) and calls its `DevHooks` every frame (before and after physics, camera, render, world entered). `dev/button.ts` is the only part in the main bundle; `dev/panel.ts` and Tweakpane load on the first tap. `?dev` (or `?dev=look`, `?dev=people`) opens it at start, and it reopens after a reload if it was open. Closing it keeps its effects until reload.
+
+- World (`dev/world.ts`): travel anywhere at once, spots (start, arrival, hand-picked views, and spots you save per world), follow or orbit camera, reset gifts and stamps.
+- Look (`dev/look.ts`, editor in `dev/stylePane.ts`): the preset for this world (or every world), time of day with ▶, compare presets side by side (the game view splits into 2 or 4), and the style editor on the live game.
+- People (`dev/people.ts`, `dev/faces.ts`): play as Papa, Mama or Omi; family off, following or staying; line everyone up; edit every knob and outfit live; reference photos; face variations as split close-ups or a line-up in front of her.
+
+Panel settings, saved spots and edits are in localStorage (`momo.dev.*`, plus the older `momo.lab.styles.v1` and `momo.family.*` keys, so edits from the old pages carried over). `window.__dev` and `window.__people` expose the panel for scripts.
+
+## Styles
 
 Builders keep creating plain `MeshStandardMaterial`s (through `mat()`). A `Look` swaps each mesh's material for its own variant at render time: toon or PBR shading, palette changes (saturation, lightness, hue, per-color overrides), procedural grain and splotches in world space (no UVs or textures), and rim light. Variants copy animated properties (emissive, opacity, color) from the original every frame, so game code can keep animating its own materials. Materials with custom `onBeforeCompile` must set `customProgramCacheKey`. Mark thin plants with `userData.foliage = true` so outlines can skip them.
 
 `StyleRenderer` sets lights, sky and fog from the style. When the style needs post-processing (outlines or grading), it renders to an MSAA half-float target and runs one full-screen pass: outlines from depth and depth-derived normals, with wobble and distance fade, then grading, tone mapping and vignette or grain.
 
-`/lab.html` shows the sandbox town in 1–6 views with different presets and one shared camera: Walk mode uses the game controls and follow camera (touch joystick and jump button on iPad), Orbit mode is a free orbit camera. Clicking a view edits its preset in the side panel (Tweakpane). Double-clicking a view fills the stage with it; the Grid button, Esc or another double-click goes back. Edits persist in localStorage. "Copy JSON" exports a preset to paste into `presets.ts`. "Play with this style" makes the game on the same device use it. `?style=<id>` in the game URL picks a preset directly.
+The dev panel's Look tab edits the current world's style in place. Edits persist in this browser (`style/library.ts`) and the game uses the edited versions; "Copy JSON" exports a preset to paste into `presets.ts`. `?style=<id>` in the URL picks a preset everywhere.
 
-Day and night: `style/cycle.ts` turns a preset into the same look at any hour (`styleAt(style, hour)`, `Look.setHour`). Each preset has `cycle.algorithm` (sine, relight, keyframes, colorScript, pages, dayForNight) , `cycle.hour` (the hour it depicts as authored) and `cycle.stretch`, which warps clock time into sun time (`sunTime`) so sunrise, sunset and golden hour last longer and midday and midnight pass faster. Cycles change light, sky, glow and grade only. Night adds moonlight from a full moon that crosses the sky (`moonPosition`), stars and a moon in the sky shader, and boosts the glow of materials marked with `glows(mat, k)` in `kit.ts` (lamps, lanterns, windows). The lab's clock slider (and ▶) sets the hour for every view; `?hour=<h>` does it in the game.
+Day and night: `style/cycle.ts` turns a preset into the same look at any hour (`styleAt(style, hour)`, `Look.setHour`). Each preset has `cycle.algorithm` (sine, relight, keyframes, colorScript, pages, dayForNight) , `cycle.hour` (the hour it depicts as authored) and `cycle.stretch`, which warps clock time into sun time (`sunTime`) so sunrise, sunset and golden hour last longer and midday and midnight pass faster. Cycles change light, sky, glow and grade only. Night adds moonlight from a full moon that crosses the sky (`moonPosition`), stars and a moon in the sky shader, and boosts the glow of materials marked with `glows(mat, k)` in `kit.ts` (lamps, lanterns, windows). The Look tab's clock (and ▶) sets the hour; `?hour=<h>` does it from the URL.
 
-## Family and the family workshop
+## Family
 
 `buildPerson(look, outfit)` returns the same `Avatar` joints as Momo's `buildAvatar`, so `Player` can walk anyone around. `Avatar` carries `height`, `hipY`, `handY` and `headCenter`; `Player` sizes its capsule and stride from them, and `FollowCamera.setSubject(height)` raises and pulls back the camera for taller people. Momo is 1.1 m (the world is real scale: doors ~1.8 m, vending machines 1.85 m); Papa 1.85 m, Mama and Omi 1.7 m. Heads are the same chibi size as Momo's, so adults are about 3.3 heads tall.
 
 Faces are geometry like everything else: the head is an ellipsoid plus a jaw ellipsoid, and features are flattened shapes placed on its surface (`HeadFrame.at(u, v)`, in head radii). Hair caps and stubble are soft shells of the head that sink under the skin where their mask fades out, so edges stay smooth instead of stair-stepping along triangles; longer cuts add a curtain that thins to nothing at its open front edges. Each limb is one tapered lathe from joint to wrist or ankle, with sleeves and trouser legs lathed over it; jackets and coats are lathes left open at the front (`gap(y)`). Hats are half spheres bigger than the flattened hair under them. Sizes come from unit primitives scaled per part so variations don't fill the geometry cache. Lathe profiles must run bottom to top, or the surface renders inside out.
 
-`/family.html` has three modes. Faces: a grid of variations of one person; the first cell is the current look, the others nudge a few knobs from the enabled groups (face, hair, glasses and beard, body, colors). Clicking one makes it current (R = new variations, Z = undo). Lineup: everyone in front of the Konan vending machines, orbit camera. Walk: play as anyone; the others follow. The side panel edits every knob and the current outfit; edits persist in localStorage, and "Copy JSON" exports a person to paste into `specs.ts`. Reference photos dropped into the panel stay in that browser (never commit family photos).
+The family isn't in the game yet; the dev panel's People tab brings them in. Faces: variations of one person, where the first is the current look and the others nudge a few knobs from the enabled groups (face, hair, glasses and beard, body, colors). Split view shows them as close-ups (all standing on one spot in front of her, rendered one per view); Line up stands them in an arc facing her. Tap one to make it current (R = new variations, Z = undo). Edits persist in localStorage, and "Copy JSON" exports a person to paste into `specs.ts`. Reference photos dropped into the panel stay in that browser (never commit family photos).
 
 ## Worlds and travel
 
@@ -47,7 +56,7 @@ Faces are geometry like everything else: the head is an ellipsoid plus a jaw ell
 - `build(ctx)` returns `BuiltWorld`: `spawn`/`spawnYaw`, `arrival` (next to the travel point), `bounds`, `surfaceAt`, `gifts`, shared critter spawns (`cats`, `birds`, `butterflies`) and an optional `conveyor` (moving walkways). World-specific critters and vehicles are built by the world itself.
 - Every world has a travel point (`travelPoint` / `travelBoard` in `travel.ts`) that opens the picker (`hud.pickWorld`). `?world=<id>` opens a world directly; the save remembers the current world.
 - Gifts: floating ones have a `pos`; the rest are handed out by places or characters with `ctx.progress.giveGift(gift)`. Japan's gift ids stay `gift-0` … `gift-5` for old saves; other worlds prefix theirs (`bkk-`, `vie-`, `kix-`). Each world has one passport stamp (see the registry).
-- Style: each world has a default preset (registry `style`). `?style=` overrides it everywhere; a style sent from the lab applies to Japan only (the lab shows the Japan sandbox).
+- Style: each world has a default preset (registry `style`). The dev panel can pick another per world or for every world; `?style=` overrides both.
 
 ## Held items
 
@@ -71,7 +80,7 @@ Run from the repo root; they delegate to the game workspace.
 
 - `npm run dev`: dev server on the LAN (open `http://<mac-ip>:5173` on the iPad, same Wi-Fi).
 - `npm run typecheck` (every workspace), `npm run build` (output in `apps/game/dist`).
-- `?debug` in the URL shows fps, draw calls and triangles. `?reset` clears saved progress (localStorage key `momo.save.v1`). `window.__game` exposes the player, camera and so on for console poking and automated checks.
+- `?debug` in the URL shows fps, draw calls and triangles (so does the dev panel's header). `?reset` clears saved progress (localStorage key `momo.save.v1`). `window.__game` exposes the player, camera and so on for console poking and automated checks.
 
 ## Verifying changes
 

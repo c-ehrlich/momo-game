@@ -36,7 +36,7 @@ export class WorldSession {
   readonly physics = new Physics();
   readonly ctx: GameCtx;
   readonly world: BuiltWorld;
-  /** Who the controls drive. Usually Momo; the family workshop swaps in other characters (`control`). */
+  /** Who the controls drive. Usually Momo; the dev panel can swap in other characters (`control`). */
   player: Player;
   readonly pickups: Pickup[] = [];
   readonly cats: Cat[];

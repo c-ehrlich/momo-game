@@ -1,0 +1,167 @@
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import type { DevHost } from "./host";
+import type { Tab } from "./panel";
+import { button, el, heading, hint, loadJson, loadUi, row, saveJson } from "./ui";
+
+/** A place to jump to: her feet and facing; `cam`/`target` also aim the orbit camera. */
+type Spot = { name: string; x: number; z: number; yaw: number; y?: number; cam?: [number, number, number]; target?: [number, number, number] };
+
+/** Hand-picked views (from the old style lab) for judging styles. */
+const BUILT_IN: Record<string, Spot[]> = {
+  japan: [
+    { name: "Lane", x: -26.5, z: 0.3, yaw: -Math.PI / 2, cam: [-31.5, 2.1, 1.4], target: [-25, 0.9, 0.3] },
+    { name: "Crossing", x: 4.6, z: 3.5, yaw: Math.PI, cam: [4.5, 2.4, 9], target: [4, 1.2, -6] },
+    { name: "Paddies", x: -9, z: -15, yaw: -2.2, cam: [-5.5, 2.4, -14.3], target: [-19, 0.3, -22] },
+    { name: "Station", x: 11.5, z: -28.6, yaw: Math.PI * 0.8, cam: [7.5, 3, -23], target: [16, 1, -29] },
+    { name: "Shrine", x: 29.5, z: 3.5, yaw: Math.PI, cam: [29.5, 3.2, 0.8], target: [29.5, 2, 10] },
+    { name: "Park", x: 11, z: 8, yaw: Math.PI * 0.75, cam: [6, 4, 3.5], target: [15, 1, 12] },
+    { name: "Vending", x: 16.4, z: 1.5, yaw: Math.PI, cam: [17, 1.5, 3.2], target: [16.4, 1, -2.2] },
+  ],
+};
+
+const UI_KEY = "momo.dev.world.v1";
+const SPOTS_KEY = "momo.dev.spots.v1";
+
+export function worldTab(host: DevHost): Tab & { setCamera(mode: "follow" | "orbit"): void } {
+  const ui = loadUi(UI_KEY, { camera: "follow" as "follow" | "orbit" });
+  const saved = loadJson<Record<string, Spot[]>>(SPOTS_KEY, {});
+  const root = el("div");
+  let controls: OrbitControls | null = null;
+
+  const setCamera = (mode: "follow" | "orbit") => {
+    ui.camera = mode;
+    saveJson(UI_KEY, ui);
+    const { camera, cam, session } = host;
+    const p = session.player.visualPos;
+    if (mode === "orbit" && !controls) {
+      controls = new OrbitControls(camera, host.canvas);
+      controls.enableDamping = true;
+      controls.maxPolarAngle = Math.PI * 0.495;
+      controls.target.copy(p).setY(p.y + session.player.avatar.height * 0.75);
+      controls.update();
+    } else if (mode === "follow" && controls) {
+      // Keep looking the same way.
+      cam.yaw = Math.atan2(camera.position.x - controls.target.x, camera.position.z - controls.target.z);
+      cam.snap(p);
+      controls.dispose();
+      controls = null;
+    }
+    render();
+  };
+
+  const go = (s: Spot) => {
+    const { session } = host;
+    const y = s.y ?? session.physics.groundY(s.x, s.z);
+    session.player.teleport(s.x, y, s.z);
+    session.player.yaw = s.yaw;
+    if (controls && s.cam && s.target) {
+      host.camera.position.set(...s.cam);
+      controls.target.set(...s.target);
+      controls.update();
+    } else {
+      host.cam.yaw = s.yaw + Math.PI;
+      host.cam.snap(session.player.visualPos);
+      if (controls) {
+        controls.target.set(s.x, y + 0.8, s.z);
+        controls.update();
+      }
+    }
+  };
+
+  const render = () => {
+    const { session, worlds } = host;
+    const here = session.def.id;
+    root.replaceChildren();
+
+    root.append(heading("Travel"));
+    root.append(row(...worlds.map((w) => button(`${w.icon} ${w.name}`, w.id === here, () => void host.travel(w.id).then(render)))));
+
+    root.append(heading("Spots"));
+    const mine = (saved[here] ??= []);
+    const w = session.world;
+    root.append(
+      row(
+        button("Start", false, () => go({ name: "", x: w.spawn.x, y: w.spawn.y, z: w.spawn.z, yaw: w.spawnYaw + Math.PI })),
+        w.arrival && button("Arrival", false, () => go({ name: "", x: w.arrival!.pos.x, y: w.arrival!.pos.y, z: w.arrival!.pos.z, yaw: w.arrival!.yaw + Math.PI })),
+        ...(BUILT_IN[here] ?? []).map((s) => button(s.name, false, () => go(s))),
+      ),
+    );
+    const savedRow = row(
+      ...mine.map((s, i) => {
+        const wrap = el("span", "dev-chip");
+        const b = button(s.name, false, () => go(s));
+        const x = button("×", false, () => {
+          mine.splice(i, 1);
+          saveJson(SPOTS_KEY, saved);
+          render();
+        });
+        x.className = "x";
+        wrap.append(b, x);
+        return wrap;
+      }),
+      button("+ Save this spot", false, () => {
+        const p = session.player.pos;
+        const name = prompt("Name for this spot", `Spot ${mine.length + 1}`);
+        if (!name) return;
+        const spot: Spot = { name, x: +p.x.toFixed(2), y: +p.y.toFixed(2), z: +p.z.toFixed(2), yaw: +session.player.yaw.toFixed(3) };
+        if (controls) {
+          const c = host.camera.position;
+          const t = controls.target;
+          spot.cam = [+c.x.toFixed(2), +c.y.toFixed(2), +c.z.toFixed(2)];
+          spot.target = [+t.x.toFixed(2), +t.y.toFixed(2), +t.z.toFixed(2)];
+        }
+        mine.push(spot);
+        saveJson(SPOTS_KEY, saved);
+        render();
+      }),
+    );
+    root.append(savedRow);
+    const p = session.player.pos;
+    root.append(hint(`She is at x ${p.x.toFixed(1)}, y ${p.y.toFixed(1)}, z ${p.z.toFixed(1)}`));
+
+    root.append(heading("Camera"));
+    root.append(
+      row(
+        button("Follow", ui.camera === "follow", () => setCamera("follow"), "The game's own camera"),
+        button("Orbit", ui.camera === "orbit", () => setCamera("orbit"), "Free camera: drag to orbit, right-drag to pan, scroll to zoom. She stands still."),
+      ),
+    );
+
+    root.append(heading("Progress"));
+    root.append(
+      row(
+        button("Reset gifts & stamps", false, () => {
+          if (confirm("Forget every gift and stamp in this browser?")) void host.resetProgress().then(render);
+        }),
+      ),
+    );
+  };
+
+  return {
+    id: "world",
+    title: "World",
+    el: root,
+    setCamera,
+    ownsCamera: () => controls !== null,
+    camera: () => controls?.update(),
+    shown: render,
+    entered: () => {
+      if (controls) {
+        const p = host.session.player.visualPos;
+        controls.target.copy(p).setY(p.y + 0.8);
+        host.camera.position.set(p.x + 4, p.y + 3, p.z + 4);
+        controls.update();
+      }
+      if (root.isConnected) render();
+    },
+    // Restore the saved camera mode once the panel loads.
+    beforePhysics: (() => {
+      let first = true;
+      return () => {
+        if (!first) return;
+        first = false;
+        if (ui.camera === "orbit") setCamera("orbit");
+      };
+    })(),
+  };
+}

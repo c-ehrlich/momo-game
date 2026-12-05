@@ -144,7 +144,7 @@ export class Look {
   private rampKey = "";
   private overrides = new Map<string, THREE.Color>();
   /** Time of day, or null to show the preset exactly as authored. */
-  private hour: number | null = null;
+  private shownHour: number | null = null;
   /** The style actually rendered: `style` at the current hour. */
   current: Style;
 
@@ -156,14 +156,19 @@ export class Look {
   }
 
   /** Show this look at a time of day (0..24), or as authored (null). */
+  /** The time of day shown, or null for the preset as authored. */
+  get hour() {
+    return this.shownHour;
+  }
+
   setHour(hour: number | null) {
-    if (hour === this.hour) return;
-    this.hour = hour;
+    if (hour === this.shownHour) return;
+    this.shownHour = hour;
     this.refresh();
   }
 
   refresh() {
-    this.current = this.hour === null ? this.style : styleAt(this.style, this.hour);
+    this.current = this.shownHour === null ? this.style : styleAt(this.style, this.shownHour);
     const s = this.current;
     if (s.shading.model !== this.model) {
       for (const v of this.variants.values()) v.dispose();
