@@ -66,6 +66,11 @@ export class Player {
   surface: Surface = "grass";
   /** Top speed multiplier (followers catch up with it). */
   speedScale = 1;
+  /**
+   * Game code that poses her every frame (the camera mode holds the camera up): runs after clips,
+   * before the rig solves, so it can set rig channels (`reachR`, `look`, `smile`…) like a clip does.
+   */
+  pose: ((rig: AvatarRig) => void) | null = null;
 
   // Capsule size, from the avatar's height (Momo: radius 0.2, top at 1.24 m).
   private readonly r: number;
@@ -575,6 +580,7 @@ export class Player {
 
     // Clips go over all of the above; then what she carries is kept level.
     this.anim.update(dt, time);
+    this.pose?.(this.rig);
     this.rig.solve();
     this.hand.root.rotation.set(-a.armR.rotation.x, 0, -a.armR.rotation.z);
 

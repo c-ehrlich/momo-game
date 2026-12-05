@@ -301,4 +301,32 @@ export class Sfx {
   yum() {
     [660, 880, 990].forEach((f, i) => this.tone(f, 0.12, { type: "triangle", vol: 0.08, delay: i * 0.09, slideTo: f * 1.2 }));
   }
+
+  // --- The camera (photo mode) ---
+
+  /** Pulling the camera out: a little rising zip and a soft beep (it turns on). */
+  cameraUp() {
+    this.noise(0.18, { vol: 0.07, freq: 900, slideTo: 2200, q: 1.2 });
+    this.tone(1320, 0.08, { type: "triangle", vol: 0.07, delay: 0.2 });
+    this.tone(1760, 0.1, { type: "triangle", vol: 0.06, delay: 0.29 });
+  }
+  /** Putting it away. */
+  cameraDown() {
+    this.tone(1320, 0.07, { type: "triangle", vol: 0.06 });
+    this.tone(880, 0.1, { type: "triangle", vol: 0.06, delay: 0.08 });
+    this.noise(0.16, { vol: 0.06, freq: 2000, slideTo: 800, q: 1.2, delay: 0.1 });
+  }
+  /** Shutter: click-clack, then the little motor winding the film on. */
+  shutter() {
+    this.noise(0.03, { vol: 0.35, freq: 3800, q: 1.4, filter: "bandpass" });
+    this.tone(2400, 0.02, { type: "square", vol: 0.04 });
+    this.noise(0.04, { vol: 0.28, freq: 2600, q: 1.2, delay: 0.085 });
+    this.tone(160, 0.05, { type: "triangle", vol: 0.1, delay: 0.085, slideTo: 90 });
+    this.noise(0.4, { vol: 0.05, freq: 1400, slideTo: 1900, q: 6, delay: 0.17, attack: 0.03 });
+  }
+  /** Flipping between looking out and a selfie. */
+  flip() {
+    this.noise(0.22, { vol: 0.1, freq: 600, slideTo: 2400, q: 0.9 });
+    this.tone(700, 0.12, { vol: 0.06, slideTo: 1100, delay: 0.1 });
+  }
 }

@@ -23,6 +23,8 @@ import type { DevHost } from "./dev/host";
 import { devButton } from "./dev/button";
 import type { PassportShow, StampDef } from "./ui/passport/show";
 import { t, onLocaleChange } from "./i18n";
+import { PhotoMode } from "./game/photo";
+import { Viewfinder } from "./ui/viewfinder";
 
 async function main() {
   await RAPIER.init();
@@ -87,6 +89,7 @@ async function main() {
     const wasBusy = busy;
     busy = true;
     input.enabled = false;
+    photo.abort();
     const { PassportShow } = await import("./ui/passport/show");
     passport = new PassportShow({ renderer, sfx, hudRoot, stamps, slots: stampTotal, newIndex, outfit: session.outfit, target: hud.stampTarget });
     await passport.done;
@@ -105,6 +108,21 @@ async function main() {
   };
 
   const cam = new FollowCamera(camera);
+
+  // --- The camera mode: 📷 in the top-right corner, first person or selfie, and photos ---
+  const photo = new PhotoMode(camera, cam, scene, sfx);
+  const shoot = () => photo.shoot();
+  const viewfinder = new Viewfinder(hudRoot, sfx, {
+    toggle: () => {
+      if (photo.active) photo.close();
+      else if (photoAllowed() && !session.player.directed) photo.open(session.player);
+    },
+    shoot,
+    flip: () => photo.flip(),
+  });
+  photo.onShot = () => viewfinder.shot();
+  /** Not on the title screen, while traveling, during the passport or while the dev panel drives the camera. */
+  const photoAllowed = () => started && !busy && !passport && !(host.dev?.ownsCamera ?? false);
   let look: Look;
   let session: WorldSession;
   let busy = false;
@@ -114,6 +132,7 @@ async function main() {
   /** Build a level, put her in it and point the camera. Disposes the previous level first. */
   const enter = async (def: LevelDef, start: SessionStart = {}) => {
     const mod = await def.load();
+    photo.abort();
     session?.dispose();
     look?.dispose();
     look = new Look(loadActiveStyle(def.id, def.style));
@@ -315,23 +334,38 @@ async function main() {
     const dev = host.dev;
     // While the dev panel drives the camera (orbit, face close-ups), she stands still.
     const frozen = dev?.ownsCamera ?? false;
+    if (photo.active && !photoAllowed()) photo.abort();
+    // With the camera up, dragging aims it, the stick walks (or swings a selfie) and jump or action take a photo.
+    const shooting = photo.active;
+    if (shooting) {
+      photo.steer(dt, input.look, input.move);
+      if (presses.jump || presses.action) shoot();
+    }
+    const move = frozen ? still : shooting ? photo.move(input.move, still) : input.move;
+    const jumping = !frozen && !shooting;
 
     // input.move is zeroed until the title screen is dismissed, so she just stands there.
-    player.update(dt, frozen ? still : input.move, presses.jump && !frozen, input.jumpHeld && !frozen, cam.yaw, session.world.bounds);
+    player.update(dt, move, presses.jump && jumping, input.jumpHeld && jumping, shooting ? photo.moveYaw : cam.yaw, session.world.bounds);
     dev?.beforePhysics(dt, t);
     session.physics.step(dt);
     player.animate(dt, t);
     dev?.afterPhysics(dt, t);
     session.update(dt, t);
 
-    const it = started && !busy && !frozen ? session.nearest() : null;
-    const action = started && !busy && !frozen ? session.action(it) : null;
+    photo.update(dt);
+    const free = started && !busy && !frozen && !photo.active;
+    const it = free ? session.nearest() : null;
+    const action = free ? session.action(it) : null;
     hud.setAction(action);
     if (presses.action && action) session.press(it);
 
     if (!started) cam.yaw += dt * 0.08; // gentle idle orbit behind the title screen
     if (frozen) dev!.camera(dt, t);
-    else cam.update(dt, t, player.visualPos, player.vel, input.look, castCam);
+    else cam.update(dt, t, player.visualPos, player.vel, shooting ? still : input.look, castCam);
+    photo.place(photo.active ? viewfinder.frameCenter(canvas) : 0);
+    viewfinder.setAvailable(photoAllowed());
+    viewfinder.setActive(photo.active);
+    viewfinder.setOpen(photo.ready, photo.view);
     input.endFrame();
     fx.dust.update(dt);
     fx.sparkle.update(dt);
@@ -347,6 +381,8 @@ async function main() {
       }
       styler.render(look, camera, session.player.visualPos);
     }
+    // A photo is copied from the canvas right after the frame is drawn.
+    viewfinder.afterRender(canvas);
     if (passport) {
       passport.update(dt);
       passport.render();
@@ -388,6 +424,8 @@ async function main() {
         return session.pickups;
       },
       cam,
+      photo,
+      viewfinder,
       host,
       input,
       hud,
