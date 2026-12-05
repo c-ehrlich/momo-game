@@ -284,26 +284,11 @@ export function drawIdPage(photo: HTMLCanvasElement) {
   g.arc(hx, hy, 58, 0, Math.PI * 2);
   g.stroke();
 
-  // Signature: her name in crayon with a heart.
+  // Signature: her name in marker, written by hand.
   g.fillStyle = "rgba(150,110,110,0.8)";
   g.font = `900 26px ${FONT}`;
   g.fillText("サイン", 56, 530);
-  g.save();
-  g.translate(150, 600);
-  g.rotate(-0.12);
-  g.fillStyle = "#ff6f91";
-  g.font = `900 70px ${FONT}`;
-  g.fillText("もも", 0, 0);
-  g.restore();
-  g.fillStyle = "#ff6f91";
-  heart(g, 380, 588, 26);
-  g.strokeStyle = "#ff6f91";
-  g.lineWidth = 5;
-  g.lineCap = "round";
-  g.beginPath();
-  g.moveTo(140, 652);
-  g.bezierCurveTo(240, 630, 330, 670, 460, 640);
-  g.stroke();
+  signature(g);
 
   // Machine-readable zone.
   g.fillStyle = "rgba(255,255,255,0.6)";
@@ -316,6 +301,94 @@ export function drawIdPage(photo: HTMLCanvasElement) {
   g.fillStyle = "#ff6f91";
   heart(g, PW - 70, 778, 12);
   return c;
+}
+
+// --- Her signature ---
+
+/** も as pen strokes in a 100×100 box (y down): the long hook, then the two crossbars. */
+const MO: [number, number][][] = [
+  [
+    [46, 6],
+    [43, 30],
+    [40, 55],
+    [41, 74],
+    [48, 88],
+    [62, 92],
+    [76, 86],
+    [83, 72],
+  ],
+  [
+    [16, 30],
+    [44, 29],
+    [72, 26],
+  ],
+  [
+    [12, 55],
+    [40, 53],
+    [68, 50],
+  ],
+];
+
+/**
+ * もも as a 7-year-old writes it with a marker: each stroke wobbles a little and thins as it goes,
+ * the second も is bigger and sits higher, then a loopy underline and a heart. Seeded, so it's the
+ * same signature every time.
+ */
+function signature(g: G) {
+  const rnd = seeded(12);
+  const ink = "#e8466f";
+  g.save();
+  g.strokeStyle = g.fillStyle = ink;
+  g.lineCap = g.lineJoin = "round";
+  for (const gl of [
+    { x: 132, y: 546, s: 1.15, rot: -0.12 },
+    { x: 252, y: 540, s: 1.28, rot: 0.04 },
+  ]) {
+    const c = Math.cos(gl.rot);
+    const sn = Math.sin(gl.rot);
+    for (const stroke of MO) {
+      const pts = stroke.map(([x, y]) => {
+        const lx = (x + (rnd() - 0.5) * 6) * gl.s;
+        const ly = (y + (rnd() - 0.5) * 6) * gl.s;
+        return [gl.x + lx * c - ly * sn, gl.y + lx * sn + ly * c] as [number, number];
+      });
+      penStroke(g, pts, (t) => (8.5 - 1.5 * t) * gl.s);
+    }
+  }
+  g.lineWidth = 4.5;
+  g.beginPath();
+  g.moveTo(128, 672);
+  g.bezierCurveTo(236, 650, 346, 690, 416, 660);
+  g.bezierCurveTo(456, 644, 456, 618, 434, 624);
+  g.bezierCurveTo(414, 632, 428, 660, 466, 650);
+  g.stroke();
+  heart(g, 506, 610, 18);
+  g.restore();
+}
+
+/** A smooth stroke through `pts` (Catmull-Rom) whose width follows `width(t)`, t from 0 to 1 along it. */
+function penStroke(g: G, pts: [number, number][], width: (t: number) => number) {
+  const n = pts.length;
+  let px = pts[0][0];
+  let py = pts[0][1];
+  for (let i = 0; i < n - 1; i++) {
+    const [p0, p1, p2, p3] = [pts[Math.max(0, i - 1)], pts[i], pts[i + 1], pts[Math.min(n - 1, i + 2)]];
+    for (let k = 1; k <= 10; k++) {
+      const t = k / 10;
+      const t2 = t * t;
+      const t3 = t2 * t;
+      const cr = (a: number, b: number, c: number, d: number) => 0.5 * (2 * b + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t2 + (-a + 3 * b - 3 * c + d) * t3);
+      const x = cr(p0[0], p1[0], p2[0], p3[0]);
+      const y = cr(p0[1], p1[1], p2[1], p3[1]);
+      g.lineWidth = width((i + t) / (n - 1));
+      g.beginPath();
+      g.moveTo(px, py);
+      g.lineTo(x, y);
+      g.stroke();
+      px = x;
+      py = y;
+    }
+  }
 }
 
 // --- Stamp pages ---
