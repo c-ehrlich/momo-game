@@ -30,7 +30,8 @@ export function bakery(ctx: GameCtx, x: number, z: number) {
   // The baker stands on a step behind the counter, so their face shows above it.
   part(g, geo.box(1.0, 0.32, 0.5), mat("#9a6a44"), 0, 0.16, 0.33);
   const baker = shopkeeper(ctx, x, 0.32, z + 0.33, 0, { hat: "chef", shirt: "#ffffff", apron: "#f3d9b8", hair: "#4b3328" });
-  pictureBubble(ctx, x, 2.2, z + 1.3, ["🥐"]);
+  // Beside the baker's head, under the awning.
+  pictureBubble(ctx, x + 0.85, 1.6, z + 0.95, ["🥐"]);
 
   const at = new THREE.Vector3(x, 0, z + cz + 0.75);
   const give = () => {
