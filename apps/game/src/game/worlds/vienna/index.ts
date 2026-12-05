@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { geo, glows, mat, part, group, seeded, textTexture } from "../../../engine/kit";
 import type { Surface } from "../../../engine/audio";
-import type { GameCtx } from "../../context";
+import type { GameCtx, GiftInfo } from "../../context";
 import { bench, stampPodium } from "../../props";
 import { buildTerrain, buildWater, buildClouds, buildMountains, plantGrass, startSway, circleBounds } from "../../scenery";
 import { travelBoard } from "../../travel";
@@ -29,6 +29,7 @@ import {
 import { PigeonFlock } from "../../critters";
 import { tramLine } from "./tram";
 import { Dachshund, Swans, critterMat, flatten, snowfall } from "./critters";
+import { t } from "../../../i18n";
 
 // Layout (meters). +x = east, −z = north.
 const R = 37; // grass edge
@@ -40,13 +41,13 @@ const POND = { x: 16, z: 25, rx: 5.5, rz: 3.5, y: -0.14 };
 const FOUNTAIN = { x: 0, z: -1 };
 
 const GIFTS = {
-  pretzel: { id: "vie-pretzel", name: "プレッツェル", box: "#d9a066", ribbon: "#ffffff" },
-  sausage: { id: "vie-sausage", name: "ソーセージ", box: "#e8735a", ribbon: "#ffd166" },
-  cake: { id: "vie-cake", name: "ケーキ", box: "#ffb3c7", ribbon: "#6b3e2e" },
-  cocoa: { id: "vie-cocoa", name: "ココア", box: "#9a6a50", ribbon: "#fff4e0" },
-  maroni: { id: "vie-maroni", name: "マロン", box: "#c47a3a", ribbon: "#3fa37a" },
-  choco: { id: "vie-choco", name: "チョコ", box: "#e94b4b", ribbon: "#ffd700" },
-};
+  pretzel: { id: "vie-pretzel", name: "gift.pretzel", box: "#d9a066", ribbon: "#ffffff" },
+  sausage: { id: "vie-sausage", name: "gift.sausage", box: "#e8735a", ribbon: "#ffd166" },
+  cake: { id: "vie-cake", name: "gift.cake", box: "#ffb3c7", ribbon: "#6b3e2e" },
+  cocoa: { id: "vie-cocoa", name: "gift.cocoa", box: "#9a6a50", ribbon: "#fff4e0" },
+  maroni: { id: "vie-maroni", name: "gift.chestnuts", box: "#c47a3a", ribbon: "#3fa37a" },
+  choco: { id: "vie-choco", name: "gift.chocolate", box: "#e94b4b", ribbon: "#ffd700" },
+} satisfies Record<string, GiftInfo>;
 
 /**
  * Handles for other systems to hook into the current Vienna world (bread for the dachshunds,
@@ -125,12 +126,12 @@ export function build(ctx: GameCtx): BuiltWorld {
   fountain(ctx, FOUNTAIN.x, FOUNTAIN.z, rnd);
 
   // --- West side of the plaza: pastry shop, café, bakery ---
-  const pastryAt = facade(ctx, -21.5, -9, Math.PI / 2, { w: 8, d: 11, floors: 5, color: "#f4c2c2", shop: "pastry", sign: "ケーキ", awning: ["#d6577a", "#ffffff"] });
-  const cafeAt = facade(ctx, -21.5, -1.5, Math.PI / 2, { w: 7, d: 11, floors: 4, color: "#bfe3cf", roof: "#6a8a8a", shop: "cafe", sign: "カフェ", awning: ["#2f6b52", "#f6efe0"] });
-  const bakeryAt = facade(ctx, -21.5, 5.25, Math.PI / 2, { w: 6.5, d: 11, floors: 4, color: "#f2cf7a", shop: "bakery", sign: "パン", awning: ["#a8532c", "#f6efe0"] });
-  treatSpot(ctx, pastryAt, "🍰", "かう", GIFTS.cake);
-  treatSpot(ctx, cafeAt, "☕", "のむ", GIFTS.cocoa);
-  treatSpot(ctx, bakeryAt, "🥐", "ください", GIFTS.pretzel, 1.4, { kind: "bread", bites: 3 });
+  const pastryAt = facade(ctx, -21.5, -9, Math.PI / 2, { w: 8, d: 11, floors: 5, color: "#f4c2c2", shop: "pastry", sign: t("sign.cake"), awning: ["#d6577a", "#ffffff"] });
+  const cafeAt = facade(ctx, -21.5, -1.5, Math.PI / 2, { w: 7, d: 11, floors: 4, color: "#bfe3cf", roof: "#6a8a8a", shop: "cafe", sign: t("sign.cafe"), awning: ["#2f6b52", "#f6efe0"] });
+  const bakeryAt = facade(ctx, -21.5, 5.25, Math.PI / 2, { w: 6.5, d: 11, floors: 4, color: "#f2cf7a", shop: "bakery", sign: t("sign.bakery"), awning: ["#a8532c", "#f6efe0"] });
+  treatSpot(ctx, pastryAt, "🍰", t("act.buy"), GIFTS.cake);
+  treatSpot(ctx, cafeAt, "☕", t("act.drink"), GIFTS.cocoa);
+  treatSpot(ctx, bakeryAt, "🥐", t("act.please"), GIFTS.pretzel, 1.4, { kind: "bread", bites: 3 });
   pretzelSign(ctx, -16, 4.3, 7.4, 1.2);
   cafeTable(ctx, -13.2, -3.6, Math.PI / 2);
   cafeTable(ctx, -13.2, -0.2, Math.PI / 2);
@@ -143,11 +144,11 @@ export function build(ctx: GameCtx): BuiltWorld {
 
   // --- Treats on the plaza: Würstelstand (with barrels to climb onto its roof), hot chestnuts ---
   const wurst = wurstelstand(ctx, 11.5, 4.5, -Math.PI / 2);
-  treatSpot(ctx, wurst.at, "🌭", "かう", GIFTS.sausage);
+  treatSpot(ctx, wurst.at, "🌭", t("act.buy"), GIFTS.sausage);
   barrel(ctx, 11.9, 2.35);
   barrel(ctx, 12.9, 1.7);
   const maroniAt = maroniStand(ctx, -8.5, -9.5, Math.PI / 2);
-  treatSpot(ctx, maroniAt, "🌰", "かう", GIFTS.maroni);
+  treatSpot(ctx, maroniAt, "🌰", t("act.buy"), GIFTS.maroni);
 
   // Musical cobblestones in front of the cathedral: a waltz scale to hop along.
   pianoKeys(ctx, -5.2, -7.5);
@@ -155,14 +156,14 @@ export function build(ctx: GameCtx): BuiltWorld {
   // --- The Ring: tram line, tram stop (travel point and passport stamp) ---
   tramLine(ctx, { z: TRAM_Z, stopX: STOP_X, landHalf: Math.sqrt(R * R - TRAM_Z * TRAM_Z) });
   tramStop(ctx, STOP_X);
-  travelBoard(ctx, STOP_X + 3.8, 0, 16.7, Math.PI, { title: "じこくひょう", frame: "#c8102e", accent: "#c8102e", row: "#fbeeee" });
+  travelBoard(ctx, STOP_X + 3.8, 0, 16.7, Math.PI, { title: t("board.timetable"), frame: "#c8102e", accent: "#c8102e", row: "#fbeeee" });
   stampPodium(
     ctx,
     STOP_X - 3.6,
     0,
     16.5,
     Math.PI,
-    () => ctx.progress.stamp("vienna-tram", "ウィーン", "トラム"),
+    () => ctx.progress.stamp("vienna-tram"),
     ctx.progress.hasStamp("vienna-tram"),
     "📕",
   );
@@ -244,7 +245,7 @@ export function build(ctx: GameCtx): BuiltWorld {
       pos: () => pile,
       radius: 1.0 + 0.4 * k,
       icon: "⛄",
-      label: "ゆきだま",
+      label: t("act.snowball"),
       enabled: () => ctx.held().kind !== "snowball",
       act: make,
       onUse: { bread: null, squirtGun: null, snowball: null },

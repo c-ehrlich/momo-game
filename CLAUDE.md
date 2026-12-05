@@ -23,13 +23,14 @@ The game is `apps/game` (`@momo/game`). Paths below are relative to `apps/game/`
 - `src/ui/hud.ts`: DOM overlay (buttons, counters, toasts, travel picker, title screen).
 - `src/ui/passport/`: the stamp moment, a 3D passport drawn over the game by the game's renderer (`main.ts` calls `update`/`render` after its frame). `show.ts` (timeline: fly in, open on her ID page, turn past old stamps, rubber stamp slams the new one onto the next free page, confetti, fly into the counter), `book.ts` (cover on a hinge, sheets that bend as they turn), `pages.ts` (paper drawn on canvas, the ID photo rendered from her avatar), `stamps.ts` (each stamp's art, by stamp id; unknown ids get a plain round stamp). One page per stamp, in the order she got them. Tapping the 📕 counter opens it to look through (`newIndex` null): tap a half of the screen, swipe, ◀ ▶ or the arrow keys to turn pages, ✕ or Escape to close. Dev panel: World → ▶ Stamp plays the stamp moment without saving.
 - `src/style/`: the look. `types.ts` (the `Style` preset shape), `presets.ts`, `library.ts` (code presets plus this browser's edits and custom presets, and which preset each world uses), `look.ts` (turns a style into material variants), `post.ts` (ink outlines and grading), `render.ts` (`StyleRenderer`), `active.ts` (which style the game uses).
+- `src/i18n/`: English and Japanese text (see Text and languages).
 - `src/dev/`: the dev panel, inside the game (see below).
 
 ## Dev panel
 
 The tiny 🛠 button in the game's top-right corner opens the dev panel (`src/dev/`). It's visible in every build for now; hide it before the first real release. The panel docks on the right and the game view shrinks next to it (the renderer follows the canvas size, not the window). Everything happens in the running game: `main.ts` lends it a `DevHost` (`dev/host.ts`: current session, look, camera, travel…) and calls its `DevHooks` every frame (before and after physics, camera, render, world entered). `dev/button.ts` is the only part in the main bundle; `dev/panel.ts` and Tweakpane load on the first tap. `?dev` (or `?dev=look`, `?dev=people`, `?dev=anim`) opens it at start, and it reopens after a reload if it was open. Closing it keeps its effects until reload.
 
-- World (`dev/world.ts`): travel anywhere at once, spots (start, arrival, hand-picked views, and spots you save per world), follow or orbit camera, reset gifts and stamps.
+- World (`dev/world.ts`): language (English or にほんご), travel anywhere at once, spots (start, arrival, hand-picked views, and spots you save per world), follow or orbit camera, reset gifts and stamps.
 - Look (`dev/look.ts`, editor in `dev/stylePane.ts`): the preset for this world (or every world), time of day with ▶, compare presets side by side (the game view splits into 2 or 4), and the style editor on the live game.
 - People (`dev/people.ts`, `dev/faces.ts`): play as Papa, Mama or Omi; family off, following or staying; line everyone up; edit every knob and outfit live; reference photos; face variations as split close-ups or a line-up in front of her.
 - Anim (`dev/anim.ts`): the animation lab. Bring a cat (on the ground or on a wall), play each petting style or the old one, all four side by side, an orbiting close-up, switches for each ingredient (hand IK, look, cat acting, springs, hearts, sound, camera), a timeline (pause, slow motion, scrub, loop and event marks), every number of every style live, and which style the game uses. Settings persist in `momo.dev.anim.v1`; "Copy JSON" exports them to paste into `petClips.ts` and `petting.ts`. `window.__anim` exposes it.
@@ -74,6 +75,16 @@ The family isn't in the game yet; the dev panel's People tab brings them in. Fac
 - Gifts: floating ones have a `pos`; the rest are handed out by places or characters with `ctx.progress.giveGift(gift)`. Japan's gift ids stay `gift-0` … `gift-5` for old saves; other worlds prefix theirs (`bkk-`, `vie-`, `kix-`). Each world has one passport stamp (see the registry).
 - Style: each world has a default preset (registry `style`). The dev panel can pick another per world or for every world; `?style=` overrides both.
 
+## Text and languages
+
+The game is in English (the default) or Japanese, picked in the dev panel's World tab (saved in `momo.locale.v1`; `?lang=ja` for one visit). `src/i18n/en.ts` is the source catalog, a flat object of keys such as `act.buy` or `gift.mango`; `ja.ts` is typed against it, so a missing or extra key doesn't compile. `t("act.buy")` returns the current language's text; `{name}` placeholders become typed parameters (`t(key, { name })`); `translate(locale, key)` asks for a given language.
+
+- Builders call `t()` while they build (action labels, door labels, signs). Switching language rebuilds the current level around her (same spot, same held item), so nothing needs to listen for changes.
+- Data defined at module scope holds keys (`MsgKey`), not text, and is translated where it's shown: level names and stamps in the registry, gift names (`GiftInfo.name`), item labels (`ITEMS`). Their tables use `satisfies` so the keys are checked.
+- Signs that physically stand in Japan stay Japanese in both languages: Konan's とまれ, パンや, the station board, her もも nameplate, the airport signs, and the destination boards at Konan station and the airport (`travelBoard(..., { locale: "ja" })`, `translate("ja", ...)`). Signs elsewhere (Vienna's shop signs, Bangkok's route map) were only in Japanese so she could read them, so they follow the setting. Bangkok's Thai shop signs are part of the place and stay Thai.
+- The passport (pages and stamp art) is UI and follows the setting, except her hand-drawn もも signature, which is a drawing.
+- The dev panel itself is English. Family names and outfit names in `family/specs.ts` only show there for now, so they aren't translated yet.
+
 ## Held items
 
 `items.ts`: she carries one `HeldItem` at a time (bread, squirt gun, snowball, …) in her right hand (`ctx.held()`, `ctx.hold(item)`); travel empties her hand. `ITEMS` gives each kind a button, a model and its own use. Interactables say what they do with each item in `onUse` and targets in `onHit`; both are mapped types over every item kind, so adding a kind is a compile error until every place handles it (`null` = nothing special). Shared critters are targets (cats shake off water, pigeons fly, and pigeons follow her while she carries bread). Food has an `aroma` (two colors): while she carries it, a faint scent trail of two twisting ribbons rises from her hand and trails behind her when she walks (`scent.ts`, owned by the `WorldSession`). Keep it subtle.
@@ -83,7 +94,7 @@ The family isn't in the game yet; the dev panel's People tab brings them in. Fac
 - Units are meters; +Y is up. Models face +Z. The character is about 1.1 m tall.
 - Static world geometry is merged per material by `bakeStatic()` after `buildWorld()`. Anything that moves must set `userData.dynamic = true` or be added after baking.
 - Repeated props (trees, rocks, grass, flowers) use `Instancer` or `InstancedMesh`.
-- UI text is short hiragana/katakana only. No sentences.
+- UI text goes through `t()` (see Text and languages). Short words only, no sentences: English a 7-year-old knows, Japanese in hiragana/katakana.
 - Keep iPad performance in mind: check draw calls and triangle counts with `?debug`. Use `geo.box` instead of `geo.rbox` for thin trim and anything repeated hundreds of times (a rounded box is ~300 triangles).
 
 ## Player controller

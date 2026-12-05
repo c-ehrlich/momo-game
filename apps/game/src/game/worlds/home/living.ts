@@ -3,6 +3,7 @@ import { geo, glows, mat, part, group } from "../../../engine/kit";
 import type { GameCtx } from "../../context";
 import { FLOOR, WALL_H, type Shell } from "./shell";
 import { Spring, canvasTexture, later, play, press, type Tune } from "./bits";
+import { t } from "../../../i18n";
 
 const TV = { x: 1.0, z: -0.24 };
 const KOTATSU = { x: 1.0, z: 1.6 };
@@ -116,7 +117,7 @@ function television(ctx: GameCtx) {
     }
     tex.needsUpdate = true;
   });
-  press(ctx, new THREE.Vector3(x, FLOOR, z + 0.75), "📺", "テレビ", () => {
+  press(ctx, new THREE.Vector3(x, FLOOR, z + 0.75), "📺", t("home.tv"), () => {
     ch = ch + 1 >= channels.length ? -1 : ch + 1;
     flash = 1;
     acc = 1;
@@ -342,7 +343,7 @@ function kotatsu(ctx: GameCtx) {
     ctx,
     new THREE.Vector3(x, FLOOR, z),
     "🍊",
-    "こたつ",
+    t("home.kotatsu"),
     () => {
       if (sitting) {
         // Peel and eat a mikan.
@@ -429,7 +430,7 @@ function cuckooClock(ctx: GameCtx, shell: Shell, x: number) {
       ctx.sfx.tone(622, 0.3, { vol: 0.07, delay: 0.5 + i * 0.7 });
     }
   };
-  press(ctx, new THREE.Vector3(x, FLOOR, 0.25), "🕰️", "ぽっぽ", coo, { radius: 0.75 });
+  press(ctx, new THREE.Vector3(x, FLOOR, 0.25), "🕰️", t("home.cuckoo"), coo, { radius: 0.75 });
 }
 
 // --- Tokonoma --------------------------------------------------------------------------------------
@@ -491,7 +492,7 @@ function tokonoma(ctx: GameCtx, shell: Shell) {
     ctx,
     new THREE.Vector3(dx - 0.3, FLOOR, dz + 0.8),
     "🔴",
-    "だるま",
+    t("home.daruma"),
     () => {
       wob.kick((Math.random() < 0.5 ? -1 : 1) * (3 + Math.random() * 2));
       wob2.kick((Math.random() - 0.5) * 3);
@@ -591,7 +592,7 @@ function windChime(ctx: GameCtx, sx: number, z: number) {
     ctx,
     new THREE.Vector3(x, FLOOR, z - 0.3),
     "🎐",
-    "ちりん",
+    t("home.chime"),
     () => {
       sway.kick(3);
       ring(1.4);
@@ -631,7 +632,7 @@ function mosquitoPig(ctx: GameCtx, x: number, z: number) {
     ctx,
     new THREE.Vector3(x + 0.25, FLOOR, z - 0.35),
     "🐷",
-    "ぶー",
+    t("home.pig"),
     () => {
       boing.kick(4);
       ctx.sfx.tone(140, 0.12, { vol: 0.12, type: "sawtooth", slideTo: 110 });

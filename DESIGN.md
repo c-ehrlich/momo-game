@@ -31,7 +31,7 @@ Islands are cozy miniatures of personal places, not accurate maps. Each island i
 
 ## Rules for a 7-year-old
 
-- No reading required. Icons and pictures carry meaning. Short hiragana/katakana labels only (place names, item names, ありがとう！). No dialogue.
+- No reading required. Icons and pictures carry meaning. Short labels only (place names, item names, Thank you! / ありがとう！), in English or in hiragana/katakana. No dialogue.
 - Big touch targets. Left thumb: floating joystick. Right side: jump button, plus a context action button that appears with an icon when something is usable.
 - No fail states, no timers, nothing scary, autosave.
 

@@ -4,6 +4,7 @@ import type { Feet, GameCtx } from "../../context";
 import { doorway } from "../../doors";
 import { DOMA_Z, DOOR_X, FLOOR, inRect, type Shell } from "./shell";
 import { Spring, later, press } from "./bits";
+import { t } from "../../../i18n";
 
 /** The whole house including the engawa: inside it, up on the floor, she walks in socks. */
 const INDOORS = { x0: -7.05, x1: 7.05, z0: -5.05, z1: 4.62 };
@@ -17,8 +18,8 @@ const INDOORS = { x0: -7.05, x1: 7.05, z0: -5.05, z1: 4.62 };
 export function genkan(ctx: GameCtx, shell: Shell, sandals: THREE.Object3D) {
   const s = ctx.scene;
   // Doors: inside, back out to Konan; outside (from the garden), into the genkan.
-  doorway(ctx, new THREE.Vector3(DOOR_X, 0, 3.2), "japan", "home", { icon: "🚪", label: "いってきます", radius: 0.6 });
-  doorway(ctx, new THREE.Vector3(DOOR_X, 0, 4.15), "home", "front", { icon: "🏠", label: "ただいま", radius: 0.8 });
+  doorway(ctx, new THREE.Vector3(DOOR_X, 0, 3.2), "japan", "home", { icon: "🚪", label: t("door.out"), radius: 0.6 });
+  doorway(ctx, new THREE.Vector3(DOOR_X, 0, 4.15), "home", "front", { icon: "🏠", label: t("door.home"), radius: 0.8 });
 
   // Shoe cabinet (下駄箱) along the west wall.
   const gx = -6.72;
@@ -118,7 +119,7 @@ function manekiNeko(ctx: GameCtx, x: number, y: number, z: number) {
     ctx,
     new THREE.Vector3(x + 0.62, 0, z),
     "🐱",
-    "おいで",
+    t("home.luckyCat"),
     () => {
       fast = 2;
       jiggle.kick(3);

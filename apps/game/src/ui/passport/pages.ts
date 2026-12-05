@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { seeded, disposeTree } from "../../engine/kit";
 import { buildAvatar, DEFAULT_AVATAR } from "../../game/avatar";
 import { stampArt, stampPlacement, type StampDef } from "./stamps";
+import { t } from "../../i18n";
 
 /**
  * The passport's paper, drawn on canvas: the cover (with gold foil), the inside cover, her ID page
@@ -76,7 +77,7 @@ export function drawCover() {
     g.font = `900 64px ${FONT}`;
     g.textAlign = "center";
     g.textBaseline = "middle";
-    g.fillText("パスポート", PW / 2, 160);
+    g.fillText(t("passport.title"), PW / 2, 160, PW - 140);
     // Emblem: a globe in a ring of petals, a little plane circling it.
     const cx = PW / 2;
     const cy = 420;
@@ -106,7 +107,7 @@ export function drawCover() {
     star(g, cx - 140, cy - 120, 16);
     star(g, cx + 150, cy + 110, 12);
     g.font = `900 92px ${FONT}`;
-    g.fillText("もも", PW / 2, 650);
+    g.fillText(t("passport.her"), PW / 2, 650, PW - 140);
     // Chip symbol, like a real e-passport.
     g.lineWidth = 4;
     g.beginPath();
@@ -220,7 +221,7 @@ export function drawIdPage(photo: HTMLCanvasElement) {
   g.font = `900 40px ${FONT}`;
   g.textAlign = "left";
   g.textBaseline = "middle";
-  g.fillText("パスポート", 56, 84);
+  g.fillText(t("passport.title"), 56, 84, PW - 200);
   g.save();
   g.translate(PW - 84, 84);
   g.rotate(-0.4);
@@ -256,10 +257,10 @@ export function drawIdPage(photo: HTMLCanvasElement) {
   const fx = 356;
   g.fillStyle = "rgba(150,110,110,0.8)";
   g.font = `900 26px ${FONT}`;
-  g.fillText("なまえ", fx, 168);
+  g.fillText(t("passport.name"), fx, 168);
   g.fillStyle = "#4a3b36";
   g.font = `900 92px ${FONT}`;
-  g.fillText("もも", fx, 240);
+  g.fillText(t("passport.her"), fx, 240, PW - 50 - fx);
   g.strokeStyle = "rgba(200,150,160,0.5)";
   g.lineWidth = 3;
   g.beginPath();
@@ -287,7 +288,7 @@ export function drawIdPage(photo: HTMLCanvasElement) {
   // Signature: her name in marker, written by hand.
   g.fillStyle = "rgba(150,110,110,0.8)";
   g.font = `900 26px ${FONT}`;
-  g.fillText("サイン", 56, 530);
+  g.fillText(t("passport.signature"), 56, 530);
   signature(g);
 
   // Machine-readable zone.

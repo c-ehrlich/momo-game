@@ -4,6 +4,7 @@ import type { GameCtx } from "../../context";
 import { NONE } from "../../items";
 import { FLOOR, type Shell } from "./shell";
 import { PLAIN, Spring, canvasTexture, later, play, press, steam } from "./bits";
+import { t } from "../../../i18n";
 
 /** Top of the counter. Lower than a real one: she's 1.1 m tall and should see what's on it. */
 const CT = FLOOR + 0.75;
@@ -132,7 +133,7 @@ function fridge(ctx: GameCtx, x: number) {
       );
     }
   });
-  press(ctx, new THREE.Vector3(x, FLOOR, STAND), "🧊", "れいぞうこ", () => {
+  press(ctx, new THREE.Vector3(x, FLOOR, STAND), "🧊", t("home.fridge"), () => {
     open = !open;
     if (open) {
       ctx.sfx.noise(0.12, { vol: 0.08, freq: 900, q: 1 });
@@ -187,7 +188,7 @@ function tap(ctx: GameCtx, x: number) {
       });
     }
   });
-  press(ctx, new THREE.Vector3(x, FLOOR, STAND), "🚰", "じゃー", () => {
+  press(ctx, new THREE.Vector3(x, FLOOR, STAND), "🚰", t("home.tap"), () => {
     if (run <= 0) ctx.sfx.noise(2.6, { vol: 0.06, freq: 1800, q: 0.6, loop: true, attack: 0.08 });
     ctx.sfx.tone(300, 0.08, { vol: 0.05, type: "triangle" });
     run = 2.6;
@@ -215,7 +216,7 @@ function riceCooker(ctx: GameCtx, x: number) {
     g.scale.set(1 - pop.x * 0.5, 1 + pop.x, 1 - pop.x * 0.5);
     if (open > 0 && Math.random() < dt * 8) steam(ctx, new THREE.Vector3(x, CT + 0.25, z), 1, 0.15);
   });
-  press(ctx, new THREE.Vector3(x, FLOOR, STAND), "🍚", "ごはん", () => {
+  press(ctx, new THREE.Vector3(x, FLOOR, STAND), "🍚", t("home.rice"), () => {
     if (open > 0) return;
     // A cheerful "it's ready" tune (made up), then the lid pops.
     play(ctx.sfx, [
@@ -281,7 +282,7 @@ function kettle(ctx: GameCtx, shell: Shell, x: number) {
       });
     }
   });
-  press(ctx, new THREE.Vector3(x, FLOOR, STAND), "🫖", "おゆ", () => {
+  press(ctx, new THREE.Vector3(x, FLOOR, STAND), "🫖", t("home.kettle"), () => {
     if (now - t0 < 5.5) return;
     t0 = now;
     // Click-click-whoomp of the burner.
@@ -345,7 +346,7 @@ function toaster(ctx: GameCtx, x: number) {
     }
     if (state === "air" && resting) state = "idle";
   });
-  press(ctx, new THREE.Vector3(x, FLOOR, STAND), "🍞", "トースト", () => {
+  press(ctx, new THREE.Vector3(x, FLOOR, STAND), "🍞", t("home.toast"), () => {
     if (state !== "idle") return;
     state = "down";
     timer = 1.6;
@@ -412,7 +413,7 @@ function table(ctx: GameCtx, x: number, z: number) {
       ctx.fx.hearts.spawn(new THREE.Vector3(x, top + 0.6, z + 0.5), new THREE.Vector3(0, 0.8, 0), { life: 1.2, size: 0.12, color: "#ff7aa8" });
     }
   });
-  press(ctx, new THREE.Vector3(x, FLOOR, z + 0.95), "🪑", "すわる", sit, {
+  press(ctx, new THREE.Vector3(x, FLOOR, z + 0.95), "🪑", t("act.sit"), sit, {
     radius: 0.75,
     enabled: () => !ctx.isSeated?.(),
     onUse: {

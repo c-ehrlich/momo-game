@@ -5,6 +5,7 @@ import type { GameCtx, GiftInfo } from "../../context";
 import { stampPodium } from "../../props";
 import { DECK_TOP, PLAT, SHOP_BACK, SHOP_FRONT, STAIRS, STORE, TRACK_Z, HALL, TEMPLE, type WallSpot } from "./layout";
 import { SIGN_BTS, SIGN_STORE, bougainvillea, pottedPlant, signPlane } from "./props";
+import { t } from "../../../i18n";
 
 const glass = () => glows(mat("#9fb4c2", { rough: 0.25, emissive: "#ffd98f", emissiveIntensity: 0.04 }), 1.5);
 const TRIM = "#f6f2ea";
@@ -354,7 +355,7 @@ function bellRow(ctx: GameCtx, x: number, z: number, rnd: () => number) {
     pos: () => at,
     radius: 2.0,
     icon: "🔔",
-    label: "ならす",
+    label: t("act.ring"),
     enabled: () => true,
     act: () => {
       swing.forEach((s, i) => setTimeout(() => (s.v += 3 + rnd()), i * 90));
@@ -501,7 +502,7 @@ export function convenienceStore(ctx: GameCtx, gift: GiftInfo, geckos: WallSpot[
     pos: () => at,
     radius: 1.2,
     icon: "🍙",
-    label: "かう",
+    label: t("act.buy"),
     enabled: () => true,
     act: () => {
       if (!ctx.progress.giveGift(gift)) {

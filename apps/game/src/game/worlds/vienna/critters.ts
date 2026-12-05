@@ -5,6 +5,7 @@ import type { GameCtx } from "../../context";
 import type { Area } from "../types";
 import { NONE, type Target } from "../../items";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { t } from "../../../i18n";
 
 /**
  * Critters are built from many small parts, and each part is a draw call. Merge every mesh under
@@ -138,7 +139,7 @@ export class Dachshund {
       pos: () => this.at.copy(this.pos),
       radius: 0.9,
       icon: "🐕",
-      label: "なでる",
+      label: t("act.pet"),
       enabled: () => this.state !== "petted",
       act: () => this.pet(),
     });

@@ -9,6 +9,7 @@ import type { Target } from "./items";
 import type { Player } from "./player";
 import { PET, PetScene, pickPetStyle, type Pettable } from "./anim/petting";
 import { PET_STYLES, type PetStyleId, type Spot } from "./anim/petClips";
+import { t } from "../i18n";
 
 const CAT_COATS = [
   { body: "#f2a65a", accent: "#ffffff" },
@@ -151,7 +152,7 @@ export class Cat implements Pettable {
       pos: () => this.interactPos.copy(this.pos),
       radius: 1.0,
       icon: "🐾",
-      label: "なでる",
+      label: t("act.pet"),
       // While she pets it the button stays: pressing again pets some more.
       enabled: () => this.state !== "wet" && this.state !== "hop" && (this.state !== "petted" || this.scene !== null),
       act: () => this.pet(),

@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { geo, glows, mat, part, group } from "../engine/kit";
 import type { GameCtx } from "./context";
 import { WORLDS } from "./worlds";
+import { t, translate, locale, type Locale } from "../i18n";
 
 /**
  * Travel points: walking up to one shows the action button, and pressing it opens the travel
@@ -14,7 +15,7 @@ export function travelPoint(ctx: GameCtx, at: THREE.Vector3, radius = 1.3) {
     pos: () => at,
     radius,
     icon: "🗺️",
-    label: "でかける",
+    label: t("travel.go"),
     enabled: () => true,
     act: () => ctx.travel(),
   });
@@ -22,9 +23,11 @@ export function travelPoint(ctx: GameCtx, at: THREE.Vector3, radius = 1.3) {
 
 /**
  * A board listing every destination: one row per world with its icon and name. Drawn on a canvas,
- * so it can be any color scheme (station timetable, tram stop, route map).
+ * so it can be any color scheme (station timetable, tram stop, route map). Names are in `locale`
+ * (default: the player's language; boards in Japan pass "ja").
  */
-export function destinationsTexture(o: { title: string; bg: string; fg: string; row: string; accent: string; w?: number; h?: number }) {
+export function destinationsTexture(o: { title: string; bg: string; fg: string; row: string; accent: string; w?: number; h?: number; locale?: Locale }) {
+  const lang = o.locale ?? locale();
   const W = o.w ?? 512;
   const H = o.h ?? 640;
   const c = document.createElement("canvas");
@@ -60,7 +63,7 @@ export function destinationsTexture(o: { title: string; bg: string; fg: string; 
     g.fillStyle = o.fg;
     g.font = font(rowH * 0.36);
     g.textAlign = "left";
-    g.fillText(w.name, 14 + rowH * 1.1, y + rowH / 2 + 3);
+    g.fillText(translate(lang, w.name), 14 + rowH * 1.1, y + rowH / 2 + 3, W - 28 - rowH * 1.2);
   });
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
@@ -71,7 +74,8 @@ export function destinationsTexture(o: { title: string; bg: string; fg: string; 
 /**
  * A freestanding board on two posts, facing +z before rotation, with the travel point in front of
  * it. `y` is the floor height. Used for the Japan station timetable; other worlds can reuse it with
- * their own colors or build their own and call `travelPoint`.
+ * their own colors or build their own and call `travelPoint`. `locale` fixes the board's language
+ * (a sign in Japan stays Japanese); by default it's the player's.
  */
 export function travelBoard(
   ctx: GameCtx,
@@ -79,7 +83,7 @@ export function travelBoard(
   y: number,
   z: number,
   rot: number,
-  o: { title?: string; frame?: string; bg?: string; fg?: string; row?: string; accent?: string; w?: number; h?: number } = {},
+  o: { title?: string; frame?: string; bg?: string; fg?: string; row?: string; accent?: string; w?: number; h?: number; locale?: Locale } = {},
 ) {
   const w = o.w ?? 1.1;
   const h = o.h ?? 1.35;
@@ -88,7 +92,8 @@ export function travelBoard(
   for (const s of [-1, 1]) part(g, geo.cyl(0.04, 0.04, 1.0 + h, 8), frame, (s * w) / 2, (1.0 + h) / 2, 0);
   part(g, geo.rbox(w + 0.1, h + 0.1, 0.06, 0.02), frame, 0, 0.95 + h / 2, 0);
   const tex = destinationsTexture({
-    title: o.title ?? "じこくひょう",
+    title: o.title ?? translate(o.locale ?? locale(), "board.timetable"),
+    locale: o.locale,
     bg: o.bg ?? "#ffffff",
     fg: o.fg ?? "#2f3a45",
     row: o.row ?? "#eef2f5",

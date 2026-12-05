@@ -10,11 +10,11 @@ import { airside } from "./planes";
 import { seawall, mainland, landside, X0, X1, Z0, Z1, SEA, DECK } from "./outside";
 
 const GIFTS = {
-  shop: { id: "kix-takosen", name: "たこせん", box: "#ff8a5c", ribbon: "#ffffff" },
-  toy: { id: "kix-plane", name: "ひこうき", box: "#7ec8ff", ribbon: "#ffd166" },
-  cafe: { id: "kix-melonpan", name: "メロンパン", box: "#b8e07a", ribbon: "#e0526b" },
-  keychain: { id: "kix-keychain", name: "キーホルダー", box: "#c79bff", ribbon: "#ffffff" },
-  postcard: { id: "kix-postcard", name: "えはがき", box: "#ffd6e7", ribbon: "#3f8fd6" },
+  shop: { id: "kix-takosen", name: "gift.takosen", box: "#ff8a5c", ribbon: "#ffffff" },
+  toy: { id: "kix-plane", name: "gift.toyPlane", box: "#7ec8ff", ribbon: "#ffd166" },
+  cafe: { id: "kix-melonpan", name: "gift.melonpan", box: "#b8e07a", ribbon: "#e0526b" },
+  keychain: { id: "kix-keychain", name: "gift.keychain", box: "#c79bff", ribbon: "#ffffff" },
+  postcard: { id: "kix-postcard", name: "gift.postcard", box: "#ffd6e7", ribbon: "#3f8fd6" },
 } satisfies Record<string, GiftInfo>;
 
 const RUNWAY_Z = -29;

@@ -19,6 +19,7 @@ import type { Style } from "./style/types";
 import type { DevHost } from "./dev/host";
 import { devButton } from "./dev/button";
 import type { PassportShow, StampDef } from "./ui/passport/show";
+import { t, onLocaleChange } from "./i18n";
 
 async function main() {
   await RAPIER.init();
@@ -59,14 +60,14 @@ async function main() {
       if (!save.gifts.includes(g.id)) save.gifts.push(g.id);
       writeSave(save);
       hud.setCounts(...counts(), "gift");
-      hud.toast("おみやげ ゲット！", g.name);
+      hud.toast(t("ui.giftGet"), t(g.name));
     },
     hasStamp: (id: string) => save.stamps.includes(id),
-    stamp: (id: string, title: string, sub: string) => {
+    stamp: (id: string) => {
       if (save.stamps.includes(id)) return false;
       save.stamps.push(id);
       writeSave(save);
-      void showPassport(save.stamps.slice(), save.stamps.length - 1, { id, title, sub });
+      void showPassport(save.stamps.slice(), save.stamps.length - 1);
       return true;
     },
   };
@@ -74,9 +75,12 @@ async function main() {
   // --- The passport moment: plays over the game, then the counter goes up ---
   let passport: PassportShow | null = null;
   /** `newIndex` = which stamp is new (it gets stamped in), or null to just look through it. */
-  const showPassport = async (ids: string[], newIndex: number | null, fresh?: StampDef) => {
+  const showPassport = async (ids: string[], newIndex: number | null) => {
     if (passport) return;
-    const stamps = ids.map((id) => WORLDS.find((w) => w.stamp.id === id)?.stamp ?? (fresh?.id === id ? fresh : { id, title: id, sub: "" }));
+    const stamps = ids.map((id): StampDef => {
+      const s = WORLDS.find((w) => w.stamp.id === id)?.stamp;
+      return s ? { id, title: t(s.title), sub: t(s.sub) } : { id, title: id, sub: "" };
+    });
     const wasBusy = busy;
     busy = true;
     input.enabled = false;
@@ -171,17 +175,17 @@ async function main() {
     busy = true;
     input.enabled = false;
     const here = worldOf(session.def).id;
-    const id = await hud.pickWorld(WORLDS.map((w) => ({ id: w.id, name: w.name, icon: w.icon, color: w.color, here: w.id === here })));
+    const id = await hud.pickWorld(WORLDS.map((w) => ({ id: w.id, name: t(w.name), icon: w.icon, color: w.color, here: w.id === here })));
     const def = levelById(id);
     if (def) {
       sfx.whoosh();
-      await hud.curtain(true, def.icon, def.name);
+      await hud.curtain(true, def.icon, t(def.name));
       await enter(def, { arriving: true });
       // Render a couple of frames behind the curtain so shaders compile before she sees the world.
       await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
       await hud.curtain(false);
       sfx.chime();
-      hud.toast(def.icon, def.name);
+      hud.toast(def.icon, t(def.name));
     }
     input.enabled = started;
     busy = false;
@@ -209,7 +213,7 @@ async function main() {
       cam.yaw = spot.yaw;
       cam.snap(session.player.visualPos);
     } else {
-      await hud.curtain(true, def.icon, def.name);
+      await hud.curtain(true, def.icon, t(def.name));
       await enter(def, { entry: door.entry, held });
       await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
     }
@@ -218,6 +222,20 @@ async function main() {
     input.enabled = started;
     busy = false;
   };
+
+  // A new language: rebuild the level around her, so its labels and signs are built in it.
+  onLocaleChange(async () => {
+    while (busy) await new Promise((r) => setTimeout(r, 100));
+    busy = true;
+    const p = session.player;
+    const yaw = p.yaw;
+    const camYaw = cam.yaw;
+    await enter(session.def, { at: { pos: p.pos.clone(), yaw: camYaw }, held: session.held });
+    session.player.yaw = yaw;
+    cam.yaw = camYaw;
+    cam.snap(session.player.visualPos);
+    busy = false;
+  });
 
   // ?world=vienna (or ?world=home) opens that level; otherwise she continues where she left off.
   const first = levelById(params.get("world")) ?? levelById(save.world) ?? levelById(DEFAULT_WORLD)!;

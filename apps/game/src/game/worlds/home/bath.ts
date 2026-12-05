@@ -3,6 +3,7 @@ import { geo, mat, part, group } from "../../../engine/kit";
 import type { GameCtx } from "../../context";
 import { FLOOR, type Shell } from "./shell";
 import { Spring, bubbles, canvasTexture, later, press, steam } from "./bits";
+import { t } from "../../../i18n";
 
 /** The deep wooden tub (ofuro) in the bathroom's north-west corner. */
 export const TUB = { x0: -1.94, x1: -0.4, z0: -4.94, z1: -3.6, rim: FLOOR + 0.55, water: FLOOR + 0.42 };
@@ -37,23 +38,23 @@ function tub(ctx: GameCtx) {
   const w = x1 - x0;
   const d = z1 - z0;
   const hinoki = mat("#ecc994", { rough: 0.6 });
-  const t = 0.08;
+  const wall = 0.08;
   const h = rim - FLOOR;
   for (const [px, pz, hx, hz] of [
-    [cx, z0 + t / 2, w / 2, t / 2],
-    [cx, z1 - t / 2, w / 2, t / 2],
-    [x0 + t / 2, cz, t / 2, d / 2],
-    [x1 - t / 2, cz, t / 2, d / 2],
+    [cx, z0 + wall / 2, w / 2, wall / 2],
+    [cx, z1 - wall / 2, w / 2, wall / 2],
+    [x0 + wall / 2, cz, wall / 2, d / 2],
+    [x1 - wall / 2, cz, wall / 2, d / 2],
   ]) {
     part(s, geo.box(hx * 2, h, hz * 2), hinoki, px, FLOOR + h / 2, pz);
     ctx.physics.box(px, FLOOR + h / 2, pz, hx, h / 2, hz);
   }
-  part(s, geo.box(w + 0.04, 0.04, t + 0.04), mat("#d9b27a", { rough: 0.5 }), cx, rim, z1 - t / 2, { shadow: false });
+  part(s, geo.box(w + 0.04, 0.04, wall + 0.04), mat("#d9b27a", { rough: 0.5 }), cx, rim, z1 - wall / 2, { shadow: false });
   // Bands around the tub.
   part(s, geo.box(w + 0.01, 0.03, 0.005), mat("#9a6a44"), cx, FLOOR + 0.12, z1 + 0.002, { shadow: false });
   part(s, geo.box(w + 0.01, 0.03, 0.005), mat("#9a6a44"), cx, FLOOR + 0.42, z1 + 0.002, { shadow: false });
   const waterMat = new THREE.MeshStandardMaterial({ color: "#8fdcea", roughness: 0.08, transparent: true, opacity: 0.62 });
-  const surf = new THREE.Mesh(new THREE.PlaneGeometry(w - 2 * t, d - 2 * t), waterMat);
+  const surf = new THREE.Mesh(new THREE.PlaneGeometry(w - 2 * wall, d - 2 * wall), waterMat);
   surf.rotation.x = -Math.PI / 2;
   surf.position.set(cx, water, cz);
   surf.userData.dynamic = true;
@@ -100,7 +101,7 @@ function tub(ctx: GameCtx) {
     ctx,
     new THREE.Vector3(cx, FLOOR, z1 + 0.45),
     "🛁",
-    "おふろ",
+    t("home.bath"),
     () => {
       if (inTub) {
         splash(16);
@@ -157,7 +158,7 @@ function shower(ctx: GameCtx, shell: Shell, x: number) {
     ctx,
     new THREE.Vector3(x, FLOOR, -3.75),
     "🚿",
-    "シャワー",
+    t("home.shower"),
     () => {
       if (run <= 0) ctx.sfx.noise(2.8, { vol: 0.07, freq: 2600, q: 0.5, loop: true, attack: 0.1 });
       run = 2.8;
@@ -191,7 +192,7 @@ function sink(ctx: GameCtx, shell: Shell) {
     ctx,
     new THREE.Vector3(x + 0.62, FLOOR, z),
     "🫧",
-    "あわあわ",
+    t("home.bubbles"),
     () => {
       bubbles(ctx, new THREE.Vector3(x + 0.02, FLOOR + 0.75, z), 14);
       for (let i = 0; i < 5; i++) ctx.sfx.tone(600 + Math.random() * 500, 0.06, { vol: 0.04, type: "sine", delay: i * 0.08, slideTo: 1400 });
@@ -225,7 +226,7 @@ function washer(ctx: GameCtx, x: number, z: number) {
     ctx,
     new THREE.Vector3(x - 0.62, FLOOR, z),
     "🌀",
-    "ぐるぐる",
+    t("home.washer"),
     () => {
       if (run > 0) return;
       run = 4;
@@ -300,7 +301,7 @@ function toilet(ctx: GameCtx, shell: Shell, x: number) {
     ctx,
     new THREE.Vector3(x, FLOOR, z + 0.65),
     "🚽",
-    "ながす",
+    t("home.flush"),
     () => {
       if (swirl > 0) return;
       swirl = 1.8;

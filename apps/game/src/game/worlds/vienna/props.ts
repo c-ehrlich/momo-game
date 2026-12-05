@@ -4,6 +4,7 @@ import type { GameCtx, GiftInfo } from "../../context";
 import type { HeldItem } from "../../items";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { hipRoof } from "../../japan";
+import { t } from "../../../i18n";
 
 /** Building blocks for the Vienna island: pastel facades, the cathedral, a baroque church, the Riesenrad. */
 
@@ -341,7 +342,7 @@ export function cafeTable(ctx: GameCtx, x: number, z: number, rot: number) {
       pos: () => at,
       radius: 0.8,
       icon: "🪑",
-      label: "すわる",
+      label: t("act.sit"),
       enabled: () => !ctx.isSeated?.(),
       act: () => ctx.sitPlayer?.(seat, yaw),
     });
@@ -484,7 +485,7 @@ export function fountain(ctx: GameCtx, x: number, z: number, rnd: () => number) 
     pos: () => coinAt,
     radius: 1.3,
     icon: "🪙",
-    label: "なげる",
+    label: t("act.toss"),
     enabled: () => busy <= 0,
     act: () => {
       busy = 1.4;
@@ -941,7 +942,7 @@ export function ringBell(ctx: GameCtx, x: number, z: number, onRing: () => void)
     pos: () => at,
     radius: 1.2,
     icon: "🔔",
-    label: "ならす",
+    label: t("act.ring"),
     enabled: () => true,
     act: () => {
       swingV += 7;
