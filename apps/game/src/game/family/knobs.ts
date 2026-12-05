@@ -3,7 +3,7 @@ import { seeded } from "../../engine/kit";
 import type { PersonLook } from "./types";
 
 /**
- * Every adjustable part of a `PersonLook`, described once. The family workshop builds its editing
+ * Every adjustable part of a `PersonLook`, described once. The dev panel builds its editing
  * panel from these and makes variations by nudging a few of them at random.
  */
 

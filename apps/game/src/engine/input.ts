@@ -7,7 +7,7 @@ const DEAD_ZONE = 0.12;
  * Touch: floating joystick on the left part of the screen, drag anywhere else to turn the camera.
  * Desktop: WASD / arrows to move (Shift to walk), Space to jump, E / Enter to act, drag to look.
  */
-/** Don't steal keys while someone types into a text field (the style lab has some). */
+/** Don't steal keys while someone types into a text field (the dev panel has some). */
 function isTyping(t: EventTarget | null) {
   const el = t as HTMLElement | null;
   return !!el && (el.isContentEditable || el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT");

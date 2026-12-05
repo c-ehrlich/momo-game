@@ -15,6 +15,9 @@ import { WORLDS, worldById, DEFAULT_WORLD, type WorldDef } from "./game/worlds";
 import { Look } from "./style/look";
 import { StyleRenderer } from "./style/render";
 import { loadActiveStyle } from "./style/active";
+import type { Style } from "./style/types";
+import type { DevHost } from "./dev/host";
+import { devButton } from "./dev/button";
 
 async function main() {
   await RAPIER.init();
@@ -78,14 +81,60 @@ async function main() {
     const mod = await def.load();
     session?.dispose();
     look?.dispose();
-    look = new Look(loadActiveStyle(def.style, def.id === "japan"));
+    look = new Look(loadActiveStyle(def.id, def.style));
     if (hour !== null) look.setHour(hour);
     session = new WorldSession(def, mod, { scene, fx, sfx, hud, avatar: DEFAULT_AVATAR, progress, travel: openTravel }, arriving);
+    cam.setSubject(session.player.avatar.height);
     cam.yaw = session.startYaw(arriving);
     cam.snap(session.player.visualPos);
     save.world = def.id;
     writeSave(save);
     hud.setCounts(...counts());
+    host.dev?.entered();
+  };
+
+  // --- What the dev panel (the tiny button in the corner) can reach ---
+  const host: DevHost = {
+    get session() {
+      return session;
+    },
+    get look() {
+      return look;
+    },
+    worlds: WORLDS,
+    urlHour: hour,
+    canvas,
+    hudRoot,
+    camera,
+    cam,
+    input,
+    hud,
+    sfx,
+    fx,
+    renderer,
+    styler,
+    setStyle: (style: Style) => {
+      const h = look.hour;
+      look.dispose();
+      look = new Look(style);
+      look.setHour(h);
+    },
+    activeStyle: () => loadActiveStyle(session.def.id, session.def.style),
+    travel: async (id: string) => {
+      const def = worldById(id);
+      if (!def) throw new Error(`no world ${id}`);
+      if (busy) return;
+      busy = true;
+      await enter(def, true);
+      busy = false;
+    },
+    resetProgress: async () => {
+      save.gifts = [];
+      save.stamps = [];
+      writeSave(save);
+      await enter(session.def, false);
+    },
+    dev: null,
   };
 
   const openTravel = async () => {
@@ -112,6 +161,7 @@ async function main() {
   const first = worldById(params.get("world")) ?? worldById(save.world) ?? worldById(DEFAULT_WORLD)!;
   await enter(first, false);
   Object.assign(window, { __game: debugHandles() });
+  devButton(host);
 
   const castCam = (o: THREE.Vector3, d: THREE.Vector3, max: number) => session.physics.castStatic(o, d, max);
 
@@ -122,6 +172,7 @@ async function main() {
   });
 
   const timer = new THREE.Timer();
+  const still = new THREE.Vector2();
   let fpsT = 0;
   let frames = 0;
   const tick = (now: number) => {
@@ -136,27 +187,41 @@ async function main() {
     const t = timer.getElapsed();
     const presses = input.consume();
     const player = session.player;
+    const dev = host.dev;
+    // While the dev panel drives the camera (orbit, face close-ups), she stands still.
+    const frozen = dev?.ownsCamera ?? false;
 
     // input.move is zeroed until the title screen is dismissed, so she just stands there.
-    player.update(dt, input.move, presses.jump, input.jumpHeld, cam.yaw, session.world.bounds);
+    player.update(dt, frozen ? still : input.move, presses.jump && !frozen, input.jumpHeld && !frozen, cam.yaw, session.world.bounds);
+    dev?.beforePhysics(dt, t);
     session.physics.step(dt);
     player.animate(dt, t);
+    dev?.afterPhysics(dt, t);
     session.update(dt, t);
 
-    const it = started && !busy ? session.nearest() : null;
-    const action = started && !busy ? session.action(it) : null;
+    const it = started && !busy && !frozen ? session.nearest() : null;
+    const action = started && !busy && !frozen ? session.action(it) : null;
     hud.setAction(action);
     if (presses.action && action) session.press(it);
 
     if (!started) cam.yaw += dt * 0.08; // gentle idle orbit behind the title screen
-    cam.update(dt, t, player.visualPos, player.vel, input.look, castCam);
+    if (frozen) dev!.camera(dt, t);
+    else cam.update(dt, t, player.visualPos, player.vel, input.look, castCam);
     input.endFrame();
     fx.dust.update(dt);
     fx.sparkle.update(dt);
     fx.hearts.update(dt);
 
     renderer.info.reset();
-    styler.render(look, camera, player.visualPos);
+    if (!dev?.render(look)) {
+      // Split views change the aspect; put it back for the whole canvas.
+      const aspect = canvas.clientWidth / Math.max(1, canvas.clientHeight);
+      if (Math.abs(camera.aspect - aspect) > 1e-4) {
+        camera.aspect = aspect;
+        camera.updateProjectionMatrix();
+      }
+      styler.render(look, camera, session.player.visualPos);
+    }
 
     frames++;
     fpsT += dt;
@@ -194,6 +259,7 @@ async function main() {
         return session.pickups;
       },
       cam,
+      host,
       input,
       hud,
       renderer,

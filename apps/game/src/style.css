@@ -263,7 +263,7 @@ body {
 
 .debug {
   position: absolute;
-  right: calc(10px + var(--safe-r));
+  right: calc(42px + var(--safe-r));
   top: calc(10px + var(--safe-t));
   font: 12px ui-monospace, monospace;
   color: #234;
@@ -395,4 +395,28 @@ body {
 .curtain-name {
   font-size: 44px;
   font-weight: 900;
+}
+
+/* --- dev tools button (tiny, top right; the panel itself loads on the first tap) --- */
+.dev-btn {
+  position: absolute;
+  top: calc(8px + var(--safe-t));
+  right: calc(8px + var(--safe-r));
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: rgba(40, 36, 46, 0.45);
+  color: #fff;
+  font: 13px/26px system-ui, sans-serif;
+  text-align: center;
+  pointer-events: auto;
+  cursor: pointer;
+  opacity: 0.7;
+  z-index: 10;
+}
+.dev-btn:hover,
+.dev-btn.on {
+  opacity: 1;
 }

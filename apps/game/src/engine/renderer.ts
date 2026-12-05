@@ -13,7 +13,7 @@ export interface Env {
   follow: (focus: THREE.Vector3, camera?: THREE.Camera) => void;
 }
 
-export function createRenderer(canvas: HTMLCanvasElement, opts: { resize?: boolean } = {}) {
+export function createRenderer(canvas: HTMLCanvasElement) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -51,17 +51,16 @@ export function createRenderer(canvas: HTMLCanvasElement, opts: { resize?: boole
   const sky = createSky(horizon);
   scene.add(sky);
 
+  // Follow the canvas, not the window: the dev panel narrows it.
   const resize = () => {
-    const w = window.innerWidth;
-    const h = window.innerHeight;
+    const w = canvas.clientWidth || window.innerWidth;
+    const h = canvas.clientHeight || window.innerHeight;
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
   };
-  if (opts.resize !== false) {
-    window.addEventListener("resize", resize);
-    resize();
-  }
+  new ResizeObserver(resize).observe(canvas);
+  resize();
 
   const sunDir = new THREE.Vector3(0.55, 1, 0.4).normalize();
   const follow = (focus: THREE.Vector3, cam: THREE.Camera = camera) => {

@@ -14,6 +14,7 @@ export class Hud {
   private stampInk: HTMLElement;
   private current: { icon: string; label: string } | null = null;
   private debugEl: HTMLElement | null = null;
+  private startNow: (() => void) | null = null;
 
   constructor(
     private root: HTMLElement,
@@ -168,15 +169,22 @@ export class Hud {
     this.root.append(start);
     return new Promise((resolve) => {
       const go = () => {
+        this.startNow = null;
         this.sfx.unlock();
         start.classList.add("hide");
         setTimeout(() => start.remove(), 600);
         window.removeEventListener("keydown", go);
         resolve();
       };
+      this.startNow = go;
       start.addEventListener("pointerdown", go, { once: true });
       window.addEventListener("keydown", go);
     });
+  }
+
+  /** Dismiss the title screen as if tapped (the dev panel does this when it opens). */
+  skipStart() {
+    this.startNow?.();
   }
 }
 

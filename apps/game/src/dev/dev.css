@@ -1,0 +1,261 @@
+/* The dev panel: docked on the right; the game canvas and HUD shrink next to it. */
+:root {
+  --dev-w: 300px;
+  --dev-bg: #24222a;
+  --dev-panel: #2e2b35;
+  --dev-line: #3d3946;
+  --dev-text: #ece7f2;
+  --dev-muted: #a39cae;
+  --dev-accent: #ffcf5c;
+}
+
+/* A canvas doesn't stretch between left and right like a div, so give it the width. */
+body.dev-open #game {
+  width: calc(100% - var(--dev-w));
+}
+body.dev-open #hud {
+  right: var(--dev-w);
+}
+
+.dev-panel {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: var(--dev-w);
+  display: none;
+  flex-direction: column;
+  background: var(--dev-bg);
+  color: var(--dev-text);
+  font: 12px/1.4 system-ui, -apple-system, sans-serif;
+  border-left: 1px solid var(--dev-line);
+  z-index: 20;
+  user-select: auto;
+  -webkit-user-select: auto;
+  touch-action: auto;
+}
+body.dev-open .dev-panel {
+  display: flex;
+}
+.dev-panel * {
+  user-select: auto;
+  -webkit-user-select: auto;
+}
+.dev-head {
+  padding: calc(8px + var(--safe-t)) 8px 6px;
+  border-bottom: 1px solid var(--dev-line);
+}
+.dev-tabs {
+  display: flex;
+  gap: 4px;
+}
+.dev-stats {
+  display: block;
+  margin-top: 5px;
+  color: var(--dev-muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.dev-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 2px 8px calc(16px + var(--safe-b));
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+}
+.dev-panel button,
+.dev-panel select {
+  background: var(--dev-panel);
+  color: var(--dev-text);
+  border: 1px solid var(--dev-line);
+  border-radius: 6px;
+  padding: 4px 8px;
+  font: inherit;
+  cursor: pointer;
+}
+.dev-panel button.on {
+  border-color: var(--dev-accent);
+  color: var(--dev-accent);
+}
+.dev-panel select {
+  max-width: 100%;
+}
+.dev-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 5px 0;
+  align-items: center;
+}
+.dev-row select {
+  flex: 1;
+}
+.dev-h {
+  margin: 14px 0 2px;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--dev-muted);
+}
+.dev-hint {
+  color: var(--dev-muted);
+  font-size: 11px;
+  margin: 4px 0;
+}
+.dev-chip {
+  display: inline-flex;
+}
+.dev-chip button:first-child {
+  border-radius: 6px 0 0 6px;
+}
+.dev-chip button.x {
+  border-radius: 0 6px 6px 0;
+  border-left: none;
+  padding: 4px 6px;
+  color: var(--dev-muted);
+}
+.dev-clock {
+  font-variant-numeric: tabular-nums;
+  min-width: 110px;
+}
+.dev-hour {
+  width: 100%;
+  accent-color: var(--dev-accent);
+}
+.dev-hour.off {
+  opacity: 0.45;
+}
+.dev-pane {
+  margin-top: 6px;
+}
+.dev-list {
+  margin: 4px 0;
+}
+.dev-list-row {
+  display: flex;
+  gap: 8px;
+  padding: 3px 0;
+  border-bottom: 1px solid var(--dev-line);
+}
+.dev-list-row b {
+  min-width: 14px;
+  color: var(--dev-accent);
+}
+.dev-refs {
+  border: 1px dashed var(--dev-line);
+  border-radius: 8px;
+  padding: 6px;
+}
+.dev-refs.over {
+  border-color: var(--dev-accent);
+}
+.dev-refs .thumbs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.dev-refs .thumb {
+  position: relative;
+}
+.dev-refs .thumb img {
+  height: 64px;
+  border-radius: 6px;
+  display: block;
+  cursor: zoom-in;
+}
+.dev-refs .thumb button {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  padding: 0 5px;
+  line-height: 16px;
+  background: rgba(20, 18, 26, 0.75);
+}
+.dev-toast {
+  position: fixed;
+  right: calc(var(--dev-w) / 2);
+  bottom: 20px;
+  transform: translateX(50%);
+  background: var(--dev-accent);
+  color: #222;
+  padding: 6px 12px;
+  border-radius: 8px;
+  font: 600 12px system-ui, sans-serif;
+  z-index: 30;
+}
+
+/* On the game: split-view labels, line-up badges, the reference photo. */
+.dev-cells {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  font: 12px/1.3 system-ui, -apple-system, sans-serif;
+}
+.dev-cell {
+  position: absolute;
+  border: 1px solid rgba(0, 0, 0, 0.35);
+}
+.dev-cell.current {
+  border: 3px solid var(--dev-accent);
+}
+.dev-label,
+.dev-label-row {
+  position: absolute;
+  left: 6px;
+  bottom: 6px;
+  max-width: calc(100% - 12px);
+}
+.dev-label {
+  color: #fff;
+  background: rgba(20, 18, 26, 0.72);
+  padding: 2px 7px;
+  border-radius: 5px;
+}
+.dev-cell.current .dev-label {
+  color: var(--dev-accent);
+  font-weight: 600;
+}
+.dev-label-row {
+  display: flex;
+  gap: 4px;
+  pointer-events: auto;
+}
+.dev-label-row select,
+.dev-label-row button {
+  background: rgba(20, 18, 26, 0.8);
+  color: #fff;
+  border: 1px solid #555;
+  border-radius: 5px;
+  padding: 3px 6px;
+  font: inherit;
+}
+.dev-badge {
+  position: absolute;
+  left: 0;
+  top: 0;
+  min-width: 22px;
+  padding: 1px 6px;
+  text-align: center;
+  border-radius: 5px;
+  background: rgba(20, 18, 26, 0.78);
+  color: #fff;
+  font-weight: 700;
+  font-size: 14px;
+}
+.dev-badge.current {
+  background: var(--dev-accent);
+  color: #3a2a00;
+}
+.dev-refview {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  max-height: 42%;
+  max-width: 32%;
+  border-radius: 10px;
+  border: 2px solid var(--dev-accent);
+  cursor: zoom-out;
+  pointer-events: auto;
+}

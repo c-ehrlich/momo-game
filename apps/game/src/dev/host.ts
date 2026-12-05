@@ -1,0 +1,56 @@
+import type * as THREE from "three";
+import type { Input } from "../engine/input";
+import type { FollowCamera } from "../engine/camera";
+import type { Sfx } from "../engine/audio";
+import type { Hud } from "../ui/hud";
+import type { Fx } from "../game/context";
+import type { WorldSession } from "../game/session";
+import type { WorldDef } from "../game/worlds";
+import type { Look } from "../style/look";
+import type { StyleRenderer } from "../style/render";
+import type { Style } from "../style/types";
+
+/** What the game (`main.ts`) lends the dev panel. Getters always return the current world's objects. */
+export interface DevHost {
+  readonly session: WorldSession;
+  readonly look: Look;
+  readonly worlds: WorldDef[];
+  /** `?hour=` from the URL, or null. */
+  readonly urlHour: number | null;
+  canvas: HTMLCanvasElement;
+  /** The HUD's root element. It covers exactly the canvas, so overlays drawn on the game go here. */
+  hudRoot: HTMLElement;
+  camera: THREE.PerspectiveCamera;
+  cam: FollowCamera;
+  input: Input;
+  hud: Hud;
+  sfx: Sfx;
+  fx: Fx;
+  renderer: THREE.WebGLRenderer;
+  styler: StyleRenderer;
+  /** Swap the current world's look for one with this style. */
+  setStyle(style: Style): void;
+  /** The style this world would use now (URL, dev choice, world default). */
+  activeStyle(): Style;
+  /** Go to a world right away (no picker). */
+  travel(id: string): Promise<void>;
+  /** Forget every gift and stamp, and reload the current world. */
+  resetProgress(): Promise<void>;
+  /** The game calls these every frame while the dev panel is loaded. */
+  dev: DevHooks | null;
+}
+
+export interface DevHooks {
+  /** True while the panel moves the camera itself (orbit camera, face close-ups). Her controls pause. */
+  readonly ownsCamera: boolean;
+  /** After the controlled character's `update()`, before the physics step. */
+  beforePhysics(dt: number, t: number): void;
+  /** After the physics step and her `animate()`. */
+  afterPhysics(dt: number, t: number): void;
+  /** Called instead of the follow camera while `ownsCamera`. */
+  camera(dt: number, t: number): void;
+  /** Return true if the panel drew the frame itself (split views). */
+  render(look: Look): boolean;
+  /** A world was (re)built: everything the panel put in the old one is gone. */
+  entered(): void;
+}

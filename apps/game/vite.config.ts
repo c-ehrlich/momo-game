@@ -7,7 +7,7 @@ export default defineConfig({
     target: "es2022",
     chunkSizeWarningLimit: 6000,
     rollupOptions: {
-      input: { main: resolve(import.meta.dirname, "index.html"), lab: resolve(import.meta.dirname, "lab.html"), family: resolve(import.meta.dirname, "family.html") },
+      input: { main: resolve(import.meta.dirname, "index.html") },
     },
   },
 });
