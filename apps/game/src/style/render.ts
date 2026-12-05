@@ -50,6 +50,11 @@ export class StyleRenderer {
     su.top.value.set(s.sky.top);
     su.mid.value.set(s.sky.mid);
     su.horizon.value.set(s.sky.horizon);
+    su.lightDir.value.copy(this.env.sunDir);
+    su.glowColor.value.set(s.light.sunColor);
+    su.glow.value = s.sky.sunGlow;
+    su.stars.value = s.sky.stars;
+    su.moon.value = s.sky.moon;
     (scene.background as THREE.Color).set(s.sky.horizon);
     fog.color.set(s.sky.horizon);
     fog.near = s.sky.fogNear;
@@ -64,7 +69,7 @@ export class StyleRenderer {
    */
   render(look: Look, camera: THREE.PerspectiveCamera, focus: THREE.Vector3, rect: Rect | null = null, view = 0) {
     const r = this.renderer;
-    const s = look.style;
+    const s = look.current;
     this.applyEnv(s);
     this.env.follow(focus, camera);
     look.apply(this.env.scene);

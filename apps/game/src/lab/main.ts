@@ -21,6 +21,7 @@ import { StyleRenderer, type Rect } from "../style/render";
 import { PRESETS, CLASSIC, mergeStyle } from "../style/presets";
 import { saveActiveStyle } from "../style/active";
 import type { Style } from "../style/types";
+import { formatHour } from "../style/cycle";
 import { buildPane, paletteFromScene, type PaletteEntry } from "./pane";
 
 /**
@@ -45,7 +46,19 @@ const SPOTS: Spot[] = [
 
 const LAYOUTS: Record<number, [number, number]> = { 1: [1, 1], 2: [2, 1], 4: [2, 2], 6: [3, 2] };
 
-type Ui = { layout: number; views: string[]; spot: string; focus: number; mode: "walk" | "orbit" };
+type Ui = {
+  layout: number;
+  views: string[];
+  spot: string;
+  focus: number;
+  mode: "walk" | "orbit";
+  /** Time of day for every view, or null to show each preset as authored. */
+  hour: number | null;
+  play: boolean;
+};
+
+/** Game hours per real second while the clock plays. */
+const CLOCK_SPEED = 0.5;
 
 function loadJson<T>(key: string, fallback: T): T {
   try {
@@ -151,11 +164,14 @@ async function main() {
     spot: "Lane",
     focus: 1,
     mode: "walk",
+    hour: null,
+    play: false,
   };
   const ui: Ui = { ...defaults, ...loadJson<Partial<Ui>>(UI_KEY, {}) };
   while (ui.views.length < 6) ui.views.push(CLASSIC.id);
   ui.views = ui.views.map((id, i) => (library.has(id) ? id : (defaults.views[i] ?? CLASSIC.id)));
   const saveUi = () => saveJson(UI_KEY, ui);
+  window.addEventListener("pagehide", saveUi);
   /** The view shown alone after a double-click, or null for the grid. */
   let solo: number | null = null;
 
@@ -235,6 +251,12 @@ async function main() {
 
   // --- Top bar ---
   let fpsEl: HTMLElement;
+  let clockEl: HTMLElement;
+  let hourEl: HTMLInputElement;
+  const showClock = () => {
+    clockEl.textContent = ui.hour === null ? "🕐 as authored" : `🕐 ${formatHour(ui.hour)}`;
+    hourEl.classList.toggle("off", ui.hour === null);
+  };
   const renderBar = () => {
     bar.replaceChildren();
     const add = (el: HTMLElement) => (bar.append(el), el);
@@ -255,6 +277,37 @@ async function main() {
     for (const n of [1, 2, 4, 6]) btn(`${n}`, solo === null && ui.layout === n, () => ((solo = null), (ui.layout = n), (ui.focus = Math.min(ui.focus, n - 1)), saveUi(), layout()));
     add(Object.assign(document.createElement("span"), { className: "sep" }));
     for (const s of SPOTS) btn(s.name, ui.spot === s.name, () => goSpot(s.name));
+    add(Object.assign(document.createElement("span"), { className: "sep" }));
+    // Clock: a time of day for every view. "As authored" shows each preset at its own hour.
+    clockEl = btn("", ui.hour !== null, () => {
+      ui.hour = ui.hour === null ? 12 : null;
+      ui.play = false;
+      saveUi();
+      renderBar();
+    });
+    clockEl.classList.add("clock");
+    clockEl.title = "Click to switch between a time of day and each preset as authored";
+    hourEl = document.createElement("input");
+    hourEl.type = "range";
+    hourEl.className = "hour";
+    hourEl.min = "0";
+    hourEl.max = "24";
+    hourEl.step = "0.05";
+    hourEl.value = String(ui.hour ?? 12);
+    hourEl.oninput = () => {
+      ui.hour = Number(hourEl.value) % 24;
+      clockEl.classList.add("on");
+      showClock();
+      saveUi();
+    };
+    add(hourEl);
+    btn(ui.play ? "⏸" : "▶", ui.play, () => {
+      ui.play = !ui.play;
+      if (ui.play && ui.hour === null) ui.hour = 12;
+      saveUi();
+      renderBar();
+    }).title = "Play the day (a day takes 48 seconds)";
+    showClock();
     add(Object.assign(document.createElement("span"), { className: "sep" }));
     btn(side.classList.contains("hidden") ? "Show panel" : "Hide panel", false, () => {
       side.classList.toggle("hidden");
@@ -447,6 +500,11 @@ async function main() {
     const t = timer.getElapsed();
     const walk = ui.mode === "walk";
     const presses = input.consume();
+    if (ui.play && ui.hour !== null) {
+      ui.hour = (ui.hour + dt * CLOCK_SPEED) % 24;
+      hourEl.value = String(ui.hour);
+      showClock();
+    }
     if (dt > 0) {
       if (walk) player.update(dt, input.move, presses.jump, input.jumpHeld, follow.yaw, BOUNDS_R);
       else player.update(dt, zero, false, false, 0, BOUNDS_R);
@@ -481,7 +539,9 @@ async function main() {
     cells.forEach((c) => {
       renderer.info.reset();
       const t0 = performance.now();
-      styler.render(lookFor(ui.views[c.view]), camera, focusPt, c.rect, c.view);
+      const look = lookFor(ui.views[c.view]);
+      look.setHour(ui.hour);
+      styler.render(look, camera, focusPt, c.rect, c.view);
       const ms = performance.now() - t0;
       const info = renderer.info.render;
       if (frames % 15 === 0) c.stats.textContent = `${info.calls} calls · ${Math.round(info.triangles / 1000)}k tris · ${ms.toFixed(1)} ms cpu`;

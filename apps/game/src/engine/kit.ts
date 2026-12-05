@@ -20,6 +20,12 @@ export function mat(color: THREE.ColorRepresentation, o: { rough?: number; emiss
   return m;
 }
 
+/** Mark a material as a light source: at night its glow goes up by `k` (see Style.light.lamps). */
+export function glows<M extends THREE.Material>(m: M, k: number) {
+  m.userData.lamp = k;
+  return m;
+}
+
 const geoCache = new Map<string, THREE.BufferGeometry>();
 function cached<T extends THREE.BufferGeometry>(key: string, make: () => T): T {
   let g = geoCache.get(key);

@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { geo, mat, part, group, m4 } from "../engine/kit";
+import { geo, glows, mat, part, group, m4 } from "../engine/kit";
 import { roofTiles, concreteBlocks, worldUVBox } from "../engine/textures";
 import type { GameCtx, Rect } from "./context";
 
@@ -75,7 +75,7 @@ function roof(parent: THREE.Object3D, w: number, d: number, h: number, y: number
 function lattice(parent: THREE.Object3D, x: number, y: number, z: number, w: number, h: number, cols: number, rows: number, fill = "#efe6cf", ry = 0) {
   const g = group(parent, x, y, z, ry);
   part(g, geo.rbox(w + 0.12, h + 0.12, 0.08, 0.02), mat(WOOD), 0, 0, 0);
-  part(g, geo.rbox(w, h, 0.1, 0.02), mat(fill, { emissive: "#fff7e6", emissiveIntensity: 0.15 }), 0, 0, 0.01, { shadow: false });
+  part(g, geo.rbox(w, h, 0.1, 0.02), glows(mat(fill, { emissive: "#ffefd2", emissiveIntensity: 0.15 }), 0.9), 0, 0, 0.01, { shadow: false });
   for (let i = 1; i < cols; i++) part(g, geo.box(0.03, h, 0.12), mat(WOOD), -w / 2 + (i * w) / cols, 0, 0.02, { shadow: false });
   for (let j = 1; j < rows; j++) part(g, geo.box(w, 0.03, 0.12), mat(WOOD), 0, -h / 2 + (j * h) / rows, 0.02, { shadow: false });
 }
@@ -160,7 +160,7 @@ export function gatePost(ctx: GameCtx, x: number, z: number, light: boolean) {
   const g = group(ctx.scene, x, 0, z);
   part(g, geo.rbox(0.38, 1.3, 0.38, 0.04), mat("#bdb6aa"), 0, 0.65, 0);
   part(g, geo.rbox(0.46, 0.08, 0.46, 0.03), mat("#a59e92"), 0, 1.34, 0);
-  if (light) part(g, geo.sphere(0.13, 14, 10), mat("#ffffff", { emissive: "#fff3d6", emissiveIntensity: 0.4 }), 0, 1.5, 0);
+  if (light) part(g, geo.sphere(0.13, 14, 10), glows(mat("#ffffff", { emissive: "#fff3d6", emissiveIntensity: 0.4 }), 2.5), 0, 1.5, 0);
   ctx.physics.box(x, 0.68, z, 0.2, 0.68, 0.2);
 }
 
@@ -171,7 +171,7 @@ export function lantern(ctx: GameCtx, x: number, y: number, z: number, s = 1) {
   const grey = mat("#c9c2b7");
   part(l, geo.cyl(0.25, 0.3, 0.2, 8), grey, 0, 0.1, 0);
   part(l, geo.cyl(0.1, 0.12, 0.7, 8), grey, 0, 0.55, 0);
-  part(l, geo.rbox(0.42, 0.34, 0.42, 0.04), mat("#efe8da", { emissive: "#ffe6a8", emissiveIntensity: 0.3 }), 0, 1.07, 0);
+  part(l, geo.rbox(0.42, 0.34, 0.42, 0.04), glows(mat("#efe8da", { emissive: "#ffe6a8", emissiveIntensity: 0.3 }), 1.8), 0, 1.07, 0);
   part(l, geo.cone(0.42, 0.3, 4), grey, 0, 1.39, 0, { ry: Math.PI / 4 });
   part(l, geo.sphere(0.07, 8, 6), grey, 0, 1.58, 0);
   ctx.physics.cylinder(x, y + 0.7 * s, z, 0.7 * s, 0.28 * s);

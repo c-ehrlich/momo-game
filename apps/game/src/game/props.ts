@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { RAPIER } from "../engine/physics";
-import { geo, mat, part, group, m4, textTexture } from "../engine/kit";
+import { geo, glows, mat, part, group, m4, textTexture } from "../engine/kit";
 import type { GameCtx } from "./context";
 import { hazardStripes } from "../engine/textures";
 import { lantern } from "./japan";
@@ -46,7 +46,7 @@ export function shop(ctx: GameCtx, x: number, z: number, o: { w: number; d: numb
   ctx.physics.box(x + w / 2 - 1.0, h + 0.35, z - d / 2 + 0.8, 0.5, 0.35, 0.35);
 
   const fz = d / 2 + 0.03;
-  part(g, geo.rbox(w * 0.82, 1.9, 0.1, 0.05), mat("#cdeaf2", { rough: 0.2, emissive: "#e8f8ff", emissiveIntensity: 0.35 }), 0, 1.05, fz);
+  part(g, geo.rbox(w * 0.82, 1.9, 0.1, 0.05), glows(mat("#cdeaf2", { rough: 0.2, emissive: "#e8f8ff", emissiveIntensity: 0.35 }), 1.2), 0, 1.05, fz);
   part(g, geo.rbox(0.06, 1.9, 0.14, 0.02), mat("#9aa6ad"), 0, 1.05, fz);
   // Shelves visible through the glass.
   for (let i = 0; i < 3; i++) {
@@ -103,7 +103,7 @@ export function bench(ctx: GameCtx, x: number, z: number, rot: number, y = 0) {
 export function lamp(ctx: GameCtx, x: number, z: number) {
   const g = group(ctx.scene, x, 0, z);
   part(g, geo.cyl(0.05, 0.07, 3.2, 10), mat("#5d6470"), 0, 1.6, 0);
-  part(g, geo.sphere(0.2, 14, 10), mat("#fff1c9", { emissive: "#ffe2a0", emissiveIntensity: 0.6 }), 0, 3.3, 0);
+  part(g, geo.sphere(0.2, 14, 10), glows(mat("#fff1c9", { emissive: "#ffe2a0", emissiveIntensity: 0.6 }), 3.5), 0, 3.3, 0);
   ctx.physics.cylinder(x, 1.6, z, 1.6, 0.08);
 }
 
@@ -198,7 +198,7 @@ const DRINKS = ["#ff6b6b", "#ffd166", "#4ecdc4", "#a0e57c", "#7aa6ff", "#ff9fd2"
 export function vendingMachine(ctx: GameCtx, x: number, z: number, rot: number, color: string) {
   const g = group(ctx.scene, x, 0, z, rot);
   part(g, geo.rbox(0.95, 1.85, 0.75, 0.08), mat(color, { rough: 0.45 }), 0, 0.93, 0);
-  part(g, geo.rbox(0.8, 0.8, 0.06, 0.04), mat("#f4fbff", { emissive: "#eaf6ff", emissiveIntensity: 0.6 }), 0, 1.35, 0.37);
+  part(g, geo.rbox(0.8, 0.8, 0.06, 0.04), glows(mat("#f4fbff", { emissive: "#eaf6ff", emissiveIntensity: 0.6 }), 1.4), 0, 1.35, 0.37);
   for (let r = 0; r < 3; r++) {
     for (let c = 0; c < 5; c++) {
       part(g, geo.rbox(0.1, 0.18, 0.06, 0.03), mat(DRINKS[(r * 5 + c) % DRINKS.length], { rough: 0.4 }), -0.28 + c * 0.14, 1.1 + r * 0.24, 0.41, {

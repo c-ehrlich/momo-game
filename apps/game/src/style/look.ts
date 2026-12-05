@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { styleAt } from "./cycle";
 import type { Style } from "./types";
 
 /** Every material any Look has made, so we can tell our variants from the game's own materials. */
@@ -140,14 +141,28 @@ export class Look {
   private ramp: THREE.DataTexture | null = null;
   private rampKey = "";
   private overrides = new Map<string, THREE.Color>();
+  /** Time of day, or null to show the preset exactly as authored. */
+  private hour: number | null = null;
+  /** The style actually rendered: `style` at the current hour. */
+  current: Style;
 
+  /** `style` is the authored preset (the lab edits it in place; call `refresh()` after). */
   constructor(public style: Style) {
+    this.current = style;
     this.model = style.shading.model;
     this.refresh();
   }
 
+  /** Show this look at a time of day (0..24), or as authored (null). */
+  setHour(hour: number | null) {
+    if (hour === this.hour) return;
+    this.hour = hour;
+    this.refresh();
+  }
+
   refresh() {
-    const s = this.style;
+    this.current = this.hour === null ? this.style : styleAt(this.style, this.hour);
+    const s = this.current;
     if (s.shading.model !== this.model) {
       for (const v of this.variants.values()) v.dispose();
       this.variants.clear();
@@ -222,10 +237,17 @@ export class Look {
     const over = this.overrides.size ? this.overrides.get(base.color.getHexString()) : undefined;
     m.color.copy(over ?? base.color);
     m.emissive.copy(base.emissive);
-    m.emissiveIntensity = base.emissiveIntensity;
+    // Lamps and lit windows glow brighter at night; clouds dim.
+    const lamp = base.userData.lamp as number | undefined;
+    m.emissiveIntensity = lamp
+      ? base.emissiveIntensity + lamp * this.current.light.lamps
+      : base.userData.cloud
+        ? base.emissiveIntensity * this.current.sky.cloudLight
+        : base.emissiveIntensity;
+    if (base.userData.cloud) m.color.copy(base.color).multiplyScalar(0.35 + 0.65 * this.current.sky.cloudLight);
     m.opacity = base.opacity;
     m.visible = base.visible;
-    if (m.isMeshStandardMaterial) m.roughness = THREE.MathUtils.clamp(base.roughness * this.style.shading.roughness, 0.05, 1);
+    if (m.isMeshStandardMaterial) m.roughness = THREE.MathUtils.clamp(base.roughness * this.current.shading.roughness, 0.05, 1);
   }
 
   private make(base: Std): THREE.Material {
