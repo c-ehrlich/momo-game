@@ -14,7 +14,8 @@
     "typecheck": "npm run typecheck --workspaces --if-present",
     "lint": "oxlint --type-aware",
     "format": "oxfmt",
-    "format:check": "oxfmt --check"
+    "format:check": "oxfmt --check",
+    "prepare": "git config core.hooksPath .githooks || true"
   },
   "devDependencies": {
     "oxfmt": "^0.81.0",
