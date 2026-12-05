@@ -5,7 +5,7 @@ export const DEV_OPEN_KEY = "momo.dev.open";
 
 /**
  * The tiny button in the game's top-right corner. The panel (and Tweakpane) load on the first tap,
- * so the game itself stays small. `?dev` (or `?dev=look`, `?dev=people`) opens it at start.
+ * so the game itself stays small. `?dev` (or `?dev=look`, `?dev=people`, `?dev=anim`) opens it at start.
  * TODO before the first real release: hide this.
  */
 export function devButton(host: DevHost) {

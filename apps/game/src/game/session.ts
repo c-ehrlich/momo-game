@@ -2,11 +2,12 @@ import * as THREE from "three";
 import { Physics } from "../engine/physics";
 import { Instancer, bakeStatic, disposeTree } from "../engine/kit";
 import type { Sfx } from "../engine/audio";
+import type { CameraStage } from "../engine/camera";
 import type { Hud } from "../ui/hud";
 import type { DoorTarget, Fx, GameCtx, GiftInfo, Interactable, Progress } from "./context";
 import { Player } from "./player";
 import { buildAvatar, type AvatarConfig } from "./avatar";
-import { Cat, PigeonFlock, Butterflies } from "./critters";
+import { Cat, PigeonFlock, Butterflies, type CatHome } from "./critters";
 import { Pickup } from "./pickups";
 import { Scent } from "./scent";
 import type { BuiltWorld, LevelDef, Spot, WorldModule } from "./worlds/types";
@@ -27,6 +28,8 @@ export interface SessionDeps {
   goTo: (door: DoorTarget) => void;
   /** The game camera: walls that cut away (`cutaway.ts`) follow where it is. */
   camera: THREE.Camera;
+  /** Frame an interaction (`FollowCamera.stage`). */
+  stageCamera: (o: CameraStage | null) => void;
 }
 
 /** How she comes into a level: at the spawn, at the travel point (`arriving`), or through a door (`entry`). */
@@ -51,7 +54,7 @@ export class WorldSession {
   /** Who the controls drive. Usually Momo; the dev panel can swap in other characters (`control`). */
   player: Player;
   readonly pickups: Pickup[] = [];
-  readonly cats: Cat[];
+  cats: Cat[];
   private flocks: PigeonFlock[];
   private butterflies: Butterflies | null;
   private disposed = false;
@@ -124,6 +127,8 @@ export class WorldSession {
     ctx.setFeet = (feet) => this.player.setFeet(feet);
     ctx.isSeated = () => this.player.seated;
     ctx.launchPlayer = (o) => this.player.launch(o);
+    ctx.player = () => this.player;
+    ctx.stageCamera = deps.stageCamera;
     ctx.playerPos.copy(at.pos);
     this.scent = new Scent(this.root, deps.fx);
     if (start.held && start.held.kind !== "none") this.hold(start.held);
@@ -136,6 +141,18 @@ export class WorldSession {
     if (p === this.player) return;
     this.hold(NONE);
     this.player = p;
+  }
+
+  /** One more cat (the dev panel's animation lab brings its own). */
+  addCat(home: CatHome, coat = this.cats.length) {
+    const c = new Cat(this.ctx, home, coat);
+    this.cats.push(c);
+    return c;
+  }
+
+  removeCat(c: Cat) {
+    this.cats = this.cats.filter((x) => x !== c);
+    c.dispose();
   }
 
   /** Where she starts, and the camera yaw. Unknown entries fall back to the arrival or spawn. */
