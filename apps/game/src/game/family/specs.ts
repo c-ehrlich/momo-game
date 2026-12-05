@@ -1,7 +1,7 @@
 import type { Outfit, Person, PersonLook } from "./types";
 
 /** Defaults every outfit starts from, so each one below only says what's special about it. */
-function outfit(id: string, name: string, o: Partial<Omit<Outfit, "id" | "name" | "top">> & { top: Partial<Outfit["top"]> }): Outfit {
+export function outfit(id: string, name: string, o: Partial<Omit<Outfit, "id" | "name" | "top">> & { top: Partial<Outfit["top"]> }): Outfit {
   return {
     id,
     name,

@@ -5,6 +5,9 @@ const PITCH_SPEED = 0.004;
 const MIN_PITCH = 0.06;
 const MAX_PITCH = 1.1;
 
+/** A view of her to hold: where the camera sits around her, how far, and how high above her feet it looks. */
+export type StagedView = { yaw: number; pitch: number; distance: number; height: number };
+
 export type RayFn = (origin: THREE.Vector3, dir: THREE.Vector3, maxDist: number) => number | null;
 
 /**
@@ -27,6 +30,9 @@ export class FollowCamera {
   private subject = 1;
   private base = 5;
   private collide = true;
+  /** A held view of her (`stage`), and where the camera eases back to afterwards. */
+  private staged: StagedView | null = null;
+  private back: { yaw: number; pitch: number } | null = null;
 
   constructor(readonly cam: THREE.PerspectiveCamera) {}
 
@@ -60,15 +66,37 @@ export class FollowCamera {
     this.setSubject(this.subject * 1.1);
   }
 
+  /**
+   * Hold a set view of her (the outfit picker looks at her from the front): the camera eases round
+   * to it and ignores dragging. `stage(null)` lets go, and it eases back to where it was.
+   */
+  stage(view: StagedView | null) {
+    if (view && !this.staged) this.back = { yaw: this.yaw, pitch: this.pitch };
+    this.staged = view;
+  }
+
   update(dt: number, now: number, target: THREE.Vector3, vel: THREE.Vector3, look: THREE.Vector2, ray: RayFn) {
-    if (look.x !== 0 || look.y !== 0) {
+    const st = this.staged;
+    const speed = Math.hypot(vel.x, vel.z);
+    const ease = 1 - Math.exp(-dt * 5);
+    if (st) {
+      this.yaw += wrapAngle(st.yaw - this.yaw) * ease;
+      this.pitch += (st.pitch - this.pitch) * ease;
+    } else if (look.x !== 0 || look.y !== 0) {
       this.yaw -= look.x * LOOK_SPEED;
       this.pitch = THREE.MathUtils.clamp(this.pitch + look.y * PITCH_SPEED, MIN_PITCH, MAX_PITCH);
       this.lastManual = now;
+      this.back = null;
+    } else if (this.back) {
+      // Back from a staged view, unless she is already off somewhere.
+      const dy = wrapAngle(this.back.yaw - this.yaw);
+      const dp = this.back.pitch - this.pitch;
+      this.yaw += dy * ease;
+      this.pitch += dp * ease;
+      if (speed > 0.6 || Math.abs(dy) + Math.abs(dp) < 0.01) this.back = null;
     }
 
-    const speed = Math.hypot(vel.x, vel.z);
-    if (speed > 0.6 && now - this.lastManual > 1.5) {
+    if (!st && speed > 0.6 && now - this.lastManual > 1.5) {
       const desired = Math.atan2(-vel.x, -vel.z);
       const diff = wrapAngle(desired - this.yaw);
       // Don't spin around when walking toward the camera.
@@ -80,9 +108,9 @@ export class FollowCamera {
     const ky = 1 - Math.exp(-dt * 5);
     this.focus.x += (target.x - this.focus.x) * kx;
     this.focus.z += (target.z - this.focus.z) * kx;
-    const ks = 1 - Math.exp(-dt * 3);
-    this.height += (this.want.height - this.height) * ks;
-    this.distance += (this.want.distance - this.distance) * ks;
+    const ks = st || this.back ? ease : 1 - Math.exp(-dt * 3);
+    this.height += ((st?.height ?? this.want.height) - this.height) * ks;
+    this.distance += ((st?.distance ?? this.want.distance) - this.distance) * ks;
     this.focus.y += (target.y + this.height - this.focus.y) * ky;
 
     this.offsetDir(this.dir);

@@ -133,6 +133,69 @@ export class Hud {
     });
   }
 
+  /**
+   * The outfit picker: a tray along the bottom with one card per outfit (a picture of her wearing
+   * it, and its name). Tapping a card calls `onPick` at once, so she sees it on herself above the
+   * tray, and can try the next one. Resolves when she taps ✓.
+   */
+  pickOutfit(items: { id: string; name: string; picture: HTMLCanvasElement }[], current: string, onPick: (id: string) => void): Promise<void> {
+    this.sfx.pop();
+    const wrap = el("div", "closet");
+    const tray = el("div", "closet-tray");
+    const cards = el("div", "closet-cards");
+    const ok = el("div", "closet-ok");
+    ok.textContent = "✓";
+    tray.append(cards, ok);
+    wrap.append(tray);
+    this.root.append(wrap);
+    // The jump button and the joystick make room for the tray.
+    this.root.classList.add("dressing");
+    requestAnimationFrame(() => wrap.classList.add("show"));
+    return new Promise((resolve) => {
+      const byId = new Map<string, HTMLElement>();
+      const pick = (id: string) => {
+        if (id === current) return;
+        current = id;
+        for (const [k, c] of byId) c.classList.toggle("on", k === id);
+        onPick(id);
+      };
+      const done = () => {
+        wrap.classList.remove("show");
+        this.root.classList.remove("dressing");
+        window.removeEventListener("keydown", onKey);
+        setTimeout(() => wrap.remove(), 300);
+        this.sfx.pop();
+        resolve();
+      };
+      const onKey = (e: KeyboardEvent) => {
+        if (e.code === "Escape") done();
+        const n = Number(e.key);
+        if (n >= 1 && n <= items.length) pick(items[n - 1].id);
+      };
+      window.addEventListener("keydown", onKey);
+      for (const it of items) {
+        const card = el("div", it.id === current ? "closet-card on" : "closet-card");
+        card.dataset.outfit = it.id;
+        const name = el("div", "closet-name");
+        name.textContent = it.name;
+        card.append(it.picture, name);
+        card.addEventListener("pointerdown", (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          pick(it.id);
+        });
+        byId.set(it.id, card);
+        cards.append(card);
+      }
+      ok.addEventListener("pointerdown", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        ok.classList.add("down");
+        done();
+      });
+    });
+  }
+
   /** Full-screen curtain while a world loads: shows the destination's icon and name. */
   curtain(show: boolean, icon = "", name = ""): Promise<void> {
     let c = this.root.querySelector<HTMLElement>(".curtain");

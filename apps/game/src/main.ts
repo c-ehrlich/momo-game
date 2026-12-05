@@ -9,6 +9,8 @@ import { Particles, heartGeometry } from "./engine/particles";
 import { Hud } from "./ui/hud";
 import type { DoorTarget, GiftInfo } from "./game/context";
 import { DEFAULT_AVATAR } from "./game/avatar";
+import { MOMO_OUTFITS, momoOutfit } from "./game/outfits";
+import { outfitCard } from "./ui/snapshot";
 import { loadSave, writeSave, maybeReset } from "./game/save";
 import { WorldSession, type SessionStart } from "./game/session";
 import { WORLDS, LEVELS, levelById, worldOf, DEFAULT_LEVEL, type LevelDef } from "./game/worlds";
@@ -80,7 +82,7 @@ async function main() {
     busy = true;
     input.enabled = false;
     const { PassportShow } = await import("./ui/passport/show");
-    passport = new PassportShow({ renderer, sfx, hudRoot, stamps, slots: stampTotal, newIndex, target: hud.stampTarget });
+    passport = new PassportShow({ renderer, sfx, hudRoot, stamps, slots: stampTotal, newIndex, outfit: session.outfit, target: hud.stampTarget });
     await passport.done;
     passport.dispose();
     passport = null;
@@ -110,7 +112,7 @@ async function main() {
     look?.dispose();
     look = new Look(loadActiveStyle(def.id, def.style));
     if (hour !== null) look.setHour(hour);
-    session = new WorldSession(def, mod, { scene, fx, sfx, hud, avatar: DEFAULT_AVATAR, progress, travel: openTravel, goTo, camera }, start);
+    session = new WorldSession(def, mod, { scene, fx, sfx, hud, avatar: DEFAULT_AVATAR, outfit: momoOutfit(save.outfit), dressUp, progress, travel: openTravel, goTo, camera }, start);
     session.begun = started;
     cam.frame(session.world.camera);
     cam.setSubject(session.player.avatar.height);
@@ -163,6 +165,7 @@ async function main() {
       writeSave(save);
       await enter(session.def);
     },
+    wear: (id: string) => wear(id),
     previewPassport,
     dev: null,
   };
@@ -216,6 +219,33 @@ async function main() {
     }
     await hud.curtain(false);
     hud.toast(door.icon, door.label);
+    input.enabled = started;
+    busy = false;
+  };
+
+  /** Momo changes into this outfit, and the save remembers it. */
+  const wear = (id: string) => {
+    const o = momoOutfit(id);
+    session.wear(o);
+    save.outfit = o.id;
+    writeSave(save);
+  };
+
+  /**
+   * Her closet: she turns to face `yaw`, the camera comes round to her front, and a tray of outfits
+   * slides up. Each one she taps is on her at once; ✓ closes it.
+   */
+  const dressUp = async (yaw?: number) => {
+    if (busy) return;
+    busy = true;
+    input.enabled = false;
+    const p = session.momo;
+    if (yaw !== undefined) p.yaw = yaw;
+    // Low and close, looking a little below her middle so she stands clear above the tray.
+    cam.stage({ yaw: p.yaw, pitch: 0.2, distance: 3.0, height: 0.3 });
+    const items = MOMO_OUTFITS.map((o) => ({ id: o.id, name: o.name, picture: outfitCard(renderer, DEFAULT_AVATAR, o) }));
+    await hud.pickOutfit(items, session.outfit.id, wear);
+    cam.stage(null);
     input.enabled = started;
     busy = false;
   };
@@ -336,6 +366,8 @@ async function main() {
         return def ? enter(def, entry ? { entry } : { arriving: true }) : Promise.reject(new Error(`no world ${id}`));
       },
       openTravel,
+      wear,
+      dressUp,
       previewPassport,
       progress: () => ({ gifts: save.gifts.length, stamps: save.stamps.length, world: session.def.id }),
     };

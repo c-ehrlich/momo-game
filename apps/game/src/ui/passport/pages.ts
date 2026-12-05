@@ -1,6 +1,8 @@
 import * as THREE from "three";
-import { seeded, disposeTree } from "../../engine/kit";
-import { buildAvatar, DEFAULT_AVATAR } from "../../game/avatar";
+import { seeded } from "../../engine/kit";
+import { DEFAULT_AVATAR } from "../../game/avatar";
+import type { Outfit } from "../../game/family/types";
+import { studioShot } from "../snapshot";
 import { stampArt, stampPlacement, type StampDef } from "./stamps";
 
 /**
@@ -360,66 +362,22 @@ export function drawStampOn(g: G, d: StampDef) {
 
 // --- Photo ---
 
-let portrait: HTMLCanvasElement | null = null;
+const portraits = new Map<string, HTMLCanvasElement>();
 
 /**
- * A passport photo of her avatar, rendered once with the game's renderer and read back into a
- * canvas so it can be drawn onto the page.
+ * A passport photo of her avatar in what she is wearing now, rendered with the game's renderer
+ * (once per outfit) and read back into a canvas so it can be drawn onto the page.
  */
-export function renderPortrait(renderer: THREE.WebGLRenderer): HTMLCanvasElement {
-  if (portrait) return portrait;
+export function renderPortrait(renderer: THREE.WebGLRenderer, outfit: Outfit): HTMLCanvasElement {
+  const done = portraits.get(outfit.id);
+  if (done) return done;
   const W = 432;
   const H = 528;
-  const scene = new THREE.Scene();
-  const av = buildAvatar(DEFAULT_AVATAR);
-  scene.add(av.root);
-  av.head.rotation.set(0.04, 0.12, -0.08); // a little head tilt: cheese!
-  scene.add(new THREE.HemisphereLight("#ffffff", "#f3d2c0", 1.6));
-  const key = new THREE.DirectionalLight("#fff4e8", 1.5);
-  key.position.set(-1.2, 1.8, 2.5);
-  scene.add(key);
-  const fill = new THREE.DirectionalLight("#dceeff", 0.5);
-  fill.position.set(2, 0.5, 1);
-  scene.add(fill);
   const cam = new THREE.PerspectiveCamera(26, W / H, 0.1, 10);
   cam.position.set(0.32, 0.86, 1.9);
   cam.lookAt(0, 0.78, 0);
-
-  const rt = new THREE.WebGLRenderTarget(W, H, { samples: 4 });
-  const prevTarget = renderer.getRenderTarget();
-  const prevColor = renderer.getClearColor(new THREE.Color());
-  const prevAlpha = renderer.getClearAlpha();
-  renderer.setRenderTarget(rt);
-  renderer.setClearColor(0x000000, 0);
-  renderer.clear();
-  renderer.render(scene, cam);
-  const px = new Uint8Array(W * H * 4);
-  renderer.readRenderTargetPixels(rt, 0, 0, W, H, px);
-  renderer.setRenderTarget(prevTarget);
-  renderer.setClearColor(prevColor, prevAlpha);
-  rt.dispose();
-  disposeTree(av.root);
-
-  // Linear → sRGB with a soft shoulder (render targets skip tone mapping), flipped right side up.
-  const lut = new Uint8ClampedArray(256);
-  for (let i = 0; i < 256; i++) {
-    let v = i / 255;
-    v = v < 0.8 ? v : 0.8 + 0.2 * (1 - Math.exp(-(v - 0.8) / 0.2));
-    lut[i] = Math.round(255 * (v <= 0.0031308 ? 12.92 * v : 1.055 * Math.pow(v, 1 / 2.4) - 0.055));
-  }
-  const img = new ImageData(W, H);
-  for (let y = 0; y < H; y++) {
-    for (let x = 0; x < W; x++) {
-      const s = ((H - 1 - y) * W + x) * 4;
-      const d = (y * W + x) * 4;
-      img.data[d] = lut[px[s]];
-      img.data[d + 1] = lut[px[s + 1]];
-      img.data[d + 2] = lut[px[s + 2]];
-      img.data[d + 3] = px[s + 3];
-    }
-  }
-  const raw = canvas(W, H);
-  raw.g.putImageData(img, 0, 0);
+  // A little head tilt: cheese!
+  const raw = studioShot(renderer, DEFAULT_AVATAR, outfit, cam, W, H, (av) => av.head.rotation.set(0.04, 0.12, -0.08));
   // Soft blue backdrop, like a photo booth.
   const out = canvas(W, H);
   const bg = out.g.createLinearGradient(0, 0, 0, H);
@@ -431,9 +389,9 @@ export function renderPortrait(renderer: THREE.WebGLRenderer): HTMLCanvasElement
   out.g.beginPath();
   out.g.arc(W * 0.5, H * 0.42, W * 0.42, 0, Math.PI * 2);
   out.g.fill();
-  out.g.drawImage(raw.c, 0, 0);
-  portrait = out.c;
-  return portrait;
+  out.g.drawImage(raw, 0, 0);
+  portraits.set(outfit.id, out.c);
+  return out.c;
 }
 
 // --- Little drawings ---

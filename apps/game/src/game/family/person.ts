@@ -672,13 +672,13 @@ export function buildPerson(L: PersonLook, o: Outfit): PersonModel {
 
   // --- Body (everything above the hips): torso, arms, head ---
   const body = group(squash, 0, hipY, 0);
-  const dress = o.top.kind === "dress";
+  const dress = o.top.kind === "dress" || o.top.kind === "yukata";
   const topProfile = torsoProfile(sw, wa, hw, nr, T, 0.006, dress ? 0.02 : -0.045, knit);
   lathe(body, topProfile, topM, depth);
 
   // Necklines.
   if (o.top.collar === "turtle") part(body, geo.cyl(1, 1, 1, 18), topM, 0, T * 1.03 + 0.03 * k, 0, { sx: nr * 1.3, sy: 0.08 * k, sz: nr * 1.25 });
-  else if (o.top.collar === "crew" && o.top.kind !== "dress") part(body, geo.torus(1, 0.12), mat(shade(o.top.color, 0.88), { rough: 0.9 }), 0, T * 1.01, 0, { rx: Math.PI / 2, sx: nr * 1.45, sy: nr * 1.3, sz: nr * 1.2 });
+  else if (o.top.collar === "crew" && !dress) part(body, geo.torus(1, 0.12), mat(shade(o.top.color, 0.88), { rough: 0.9 }), 0, T * 1.01, 0, { rx: Math.PI / 2, sx: nr * 1.45, sy: nr * 1.3, sz: nr * 1.2 });
   else if (o.top.collar === "camp") {
     for (const side of [1, -1]) {
       const fr = onSurface(topProfile, depth, side * 0.38, T * 0.9, 0.006);

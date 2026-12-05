@@ -95,6 +95,13 @@ export interface GameCtx {
   travel: () => void;
   /** Go through a door: to a spot in another level (or in this one). She keeps what she holds. */
   goTo: (door: DoorTarget) => void;
+  /** What Momo is wearing: the id of one of `MOMO_OUTFITS`. */
+  outfit: () => string;
+  /**
+   * Open the outfit picker (her closet does). She turns to face `yaw`, the camera comes round to
+   * her front, and each outfit she taps is on her at once. Resolves when she closes it.
+   */
+  dressUp: (yaw?: number) => Promise<void>;
   /** Where the camera was last frame (for walls that cut away in front of it). */
   camPos: THREE.Vector3;
   /** Set once the player exists. */

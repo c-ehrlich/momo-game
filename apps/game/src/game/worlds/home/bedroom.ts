@@ -2,6 +2,8 @@ import * as THREE from "three";
 import { geo, glows, mat, part, group } from "../../../engine/kit";
 import type { GameCtx } from "../../context";
 import { FLOOR, DOOR_H, type Shell } from "./shell";
+import { MOMO_OUTFITS } from "../../outfits";
+import { hanger, hangingClothes } from "../../clothes";
 import { Spring, glyphStream, later, play, press } from "./bits";
 
 const FUTON = { x: 5.0, z: -3.2 };
@@ -16,8 +18,8 @@ export const BED = {
 };
 
 /**
- * Her bedroom: a futon to lie down on (Zzz and a music-box lullaby), a teddy to squeeze, a closet
- * (oshiire) with a surprise inside, a desk where she draws pictures that get pinned on the wall,
+ * Her bedroom: a futon to lie down on (Zzz and a music-box lullaby), a teddy to squeeze, the closet
+ * (oshiire) where she changes her outfit, a desk where she draws pictures that get pinned on the wall,
  * and a toy xylophone that plays a little tune one note per tap.
  */
 export function bedroom(ctx: GameCtx, shell: Shell) {
@@ -150,9 +152,13 @@ function teddy(ctx: GameCtx, x: number, z: number) {
   );
 }
 
+/** In front of the closet's open half: where she stands to change, facing the room. */
+const MIRROR = new THREE.Vector3(3.72, FLOOR, -3.42);
+
 /**
- * The oshiire: two sliding fusuma in the west wall. One slides open over the other, showing the
- * futons stacked on the upper shelf, the toy chest below, and a bunny that pops up: ばあ!
+ * The oshiire, her closet: two sliding fusuma in the west wall. Pressing slides one open over the
+ * other and opens the outfit picker (`ctx.dressUp`): her outfits hang on two rails inside, and the
+ * hanger of the one she is wearing is bare. A bunny on the shelf pops up to watch: ばあ!
  */
 function closet(ctx: GameCtx) {
   const s = ctx.scene;
@@ -161,15 +167,29 @@ function closet(ctx: GameCtx) {
   const z1 = -2.95;
   const mid = (z0 + z1) / 2;
   const pw = (z1 - z0) / 2;
-  // Inside: middle shelf, futons on it, a toy chest below (it also keeps her out).
+  // Inside: a shelf halfway up. Behind the fusuma that stays shut, futons on it and the toy chest below.
   part(s, geo.box(1.25, 0.05, z1 - z0), mat("#c9a77c"), 2.25, FLOOR + 0.82, mid);
   const cols = ["#ffd6e7", "#cfe9df", "#fff1c9", "#d8e4ff"];
-  for (let i = 0; i < 4; i++) part(s, geo.rbox(1.0, 0.13, 0.9, 0.05), mat(cols[i], { rough: 0.95 }), 2.2, FLOOR + 0.92 + i * 0.14, mid + 0.35);
-  part(s, geo.rbox(1.15, 0.7, 1.7, 0.04), mat("#e8b04f"), 2.22, FLOOR + 0.35, mid);
-  part(s, geo.rbox(1.17, 0.08, 1.72, 0.03), mat("#d4573d"), 2.22, FLOOR + 0.66, mid);
-  ctx.physics.box(2.22, FLOOR + 0.6, mid, 0.62, 0.6, 0.88);
-  // The bunny peeks out from the upper shelf.
-  const bunny = group(s, 2.6, FLOOR + 0.85, mid - 0.45, Math.PI / 2);
+  for (let i = 0; i < 4; i++) part(s, geo.rbox(1.0, 0.13, 0.8, 0.05), mat(cols[i], { rough: 0.95 }), 2.2, FLOOR + 0.92 + i * 0.14, mid - pw / 2);
+  part(s, geo.rbox(1.15, 0.7, 0.8, 0.04), mat("#e8b04f"), 2.22, FLOOR + 0.35, mid - pw / 2);
+  part(s, geo.rbox(1.17, 0.08, 0.82, 0.03), mat("#d4573d"), 2.22, FLOOR + 0.66, mid - pw / 2);
+  // Behind the one that opens: her clothes on two rails, above and below the shelf.
+  const cloth = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
+  const railX = 2.5;
+  const rails = [FLOOR + 1.74, FLOOR + 0.775];
+  for (const y of rails) part(s, geo.cyl(0.012, 0.012, pw, 8), mat("#b9bcc4", { rough: 0.3 }), railX, y, mid + pw / 2, { rx: Math.PI / 2, shadow: false });
+  const hung = MOMO_OUTFITS.map((o, i) => {
+    const g = group(s, railX + (i % 2) * 0.05, rails[i < 4 ? 0 : 1], mid + 0.13 + (i % 4) * 0.225, Math.PI / 2 - 0.3);
+    g.scale.setScalar(0.85);
+    hanger(g);
+    const clothes = hangingClothes(o, cloth);
+    clothes.userData.dynamic = true;
+    g.add(clothes);
+    return { id: o.id, clothes, swing: new Spring(ctx, 60, 4) };
+  });
+  // The bunny sits on the shelf under them.
+  const bunny = group(s, 2.76, FLOOR + 0.845, z1 - 0.2, Math.PI / 2);
+  bunny.scale.setScalar(0.8);
   bunny.userData.dynamic = true;
   const white = mat("#ffffff", { rough: 1 });
   part(bunny, geo.sphere(0.11, 12, 10), white, 0, 0.1, 0);
@@ -180,11 +200,12 @@ function closet(ctx: GameCtx) {
     part(bunny, geo.sphere(0.013, 6, 4), mat("#2b1d1b"), sx * 0.035, 0.28, 0.095, { shadow: false });
   }
   part(bunny, geo.sphere(0.012, 6, 4), mat("#ff8fab"), 0, 0.25, 0.105, { shadow: false });
-  // Fusuma: the front one (south) stays, the back one slides behind it.
+  // Fusuma: the north one stays, the south one slides in front of it.
   const panels = [z0 + pw / 2, z1 - pw / 2].map((pz, i) => {
     const g = group(s, fx + (i === 0 ? 0.02 : 0.05), 0, pz, Math.PI / 2);
     g.userData.dynamic = true;
-    const h = DOOR_H - 0.02;
+    // Up to the lintel, so there is no gap to see her clothes through from above.
+    const h = DOOR_H + 0.02;
     part(g, geo.box(pw, h, 0.03), mat("#f4ecd8", { rough: 0.95 }), 0, FLOOR + h / 2, 0, { shadow: false });
     part(g, geo.box(pw, 0.35, 0.035), mat("#f1c3d4", { rough: 0.95 }), 0, FLOOR + 0.3, 0, { shadow: false });
     for (let k = 0; k < 3; k++) part(g, geo.sphere(0.06, 10, 6), mat("#ffffff"), -0.25 + k * 0.25, FLOOR + 1.3 + (k % 2) * 0.12, 0.01, { sz: 0.2, shadow: false });
@@ -193,32 +214,55 @@ function closet(ctx: GameCtx) {
     return g;
   });
   ctx.physics.box(fx, FLOOR + DOOR_H / 2, mid, 0.04, DOOR_H / 2, pw);
+
   let open = false;
   let k = 0;
+  /** Seconds left of her little walk to the spot in front of the closet. */
+  let walk = 0;
+  const from = new THREE.Vector3();
+  let worn = ctx.outfit();
   const pop = new Spring(ctx, 90, 5);
+  const slide = () => ctx.sfx.noise(0.3, { vol: 0.06, freq: 700, q: 0.7, filter: "lowpass" });
   ctx.updaters.push((dt) => {
     k += ((open ? 1 : 0) - k) * (1 - Math.exp(-dt * 8));
-    panels[0].position.z = z0 + pw / 2 + k * pw;
-    bunny.position.y = FLOOR + 0.85 + Math.max(0, pop.x) * 0.25 + k * 0.02;
+    panels[1].position.z = z1 - pw / 2 - k * pw;
+    bunny.position.y = FLOOR + 0.845 + Math.max(0, pop.x) * 0.2;
     bunny.rotation.z = pop.x * 0.3;
+    if (walk > 0) {
+      walk = Math.max(0, walk - dt);
+      const p = from.clone().lerp(MIRROR, 1 - (walk / 0.3) ** 2);
+      ctx.movePlayer?.(p.x, p.y, p.z);
+    }
+    // What she wears is off its hanger. Clothes sway when they are taken down or hung back.
+    const now = ctx.outfit();
+    for (const h of hung) {
+      if (now !== worn && (h.id === now || h.id === worn)) h.swing.kick(h.id === now ? 2.5 : -2.5);
+      h.clothes.visible = h.id !== now;
+      h.clothes.rotation.z = h.swing.x * 0.25;
+    }
+    worn = now;
   });
   press(
     ctx,
-    new THREE.Vector3(3.55, FLOOR, -4.0),
-    "👐",
-    "あける",
+    new THREE.Vector3(3.6, FLOOR, -3.42),
+    "👗",
+    "きがえ",
     () => {
-      open = !open;
-      ctx.sfx.noise(0.3, { vol: 0.06, freq: 700, q: 0.7, filter: "lowpass" });
-      if (open)
-        later(ctx, 0.35, () => {
-          pop.kick(4);
-          ctx.sfx.boing();
-          ctx.sfx.tone(1046, 0.15, { vol: 0.06, type: "triangle", delay: 0.05 });
-          ctx.sfx.tone(1318, 0.25, { vol: 0.06, type: "triangle", delay: 0.15 });
-        });
+      open = true;
+      slide();
+      later(ctx, 0.35, () => {
+        pop.kick(4);
+        ctx.sfx.boing();
+      });
+      from.copy(ctx.playerPos);
+      walk = 0.3;
+      // She turns her back to the closet, and the camera comes round to look at her.
+      void ctx.dressUp(Math.PI / 2).then(() => {
+        open = false;
+        slide();
+      });
     },
-    { radius: 0.8 },
+    { radius: 0.9 },
   );
 }
 

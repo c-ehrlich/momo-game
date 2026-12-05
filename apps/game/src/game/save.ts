@@ -7,6 +7,8 @@ export interface SaveData {
   stamps: string[];
   /** The world she was in last. */
   world?: string;
+  /** What she is wearing: an id from `MOMO_OUTFITS` (saves from before her closet have none). */
+  outfit?: string;
 }
 
 export function loadSave(): SaveData {
@@ -18,6 +20,7 @@ export function loadSave(): SaveData {
         gifts: Array.isArray(d.gifts) ? d.gifts : [],
         stamps: Array.isArray(d.stamps) ? d.stamps : [],
         world: typeof d.world === "string" ? d.world : undefined,
+        outfit: typeof d.outfit === "string" ? d.outfit : undefined,
       };
     }
   } catch {

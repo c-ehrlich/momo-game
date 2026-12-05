@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { geo, mat, part, group } from "../../../engine/kit";
 import type { Feet, GameCtx } from "../../context";
 import { doorway } from "../../doors";
+import { momoOutfit } from "../../outfits";
 import { DOMA_Z, DOOR_X, FLOOR, inRect, type Shell } from "./shell";
 import { Spring, later, press } from "./bits";
 
@@ -44,19 +45,23 @@ export function genkan(ctx: GameCtx, shell: Shell, sandals: THREE.Object3D) {
   ctx.physics.cylinder(ux, 0.3, uz, 0.3, 0.12);
 
   // Everyone's shoes, toes to the door: Papa's, Mama's, Omi's.
-  const pair = (x: number, z: number, len: number, color: string, accent: string) => {
+  const pair = (x: number, z: number, len: number, shoe: THREE.Material, trim: THREE.Material) => {
     const g = group(s, x, 0, z);
     for (const sx of [-1, 1]) {
-      part(g, geo.rbox(len * 0.4, len * 0.3, len, len * 0.15), mat(color, { rough: 0.5 }), sx * len * 0.24, len * 0.15, 0);
-      part(g, geo.box(len * 0.3, 0.012, len * 0.35), mat(accent), sx * len * 0.24, len * 0.3, -len * 0.15, { shadow: false });
+      part(g, geo.rbox(len * 0.4, len * 0.3, len, len * 0.15), shoe, sx * len * 0.24, len * 0.15, 0);
+      part(g, geo.box(len * 0.3, 0.012, len * 0.35), trim, sx * len * 0.24, len * 0.3, -len * 0.15, { shadow: false });
     }
     return g;
   };
-  pair(-6.05, DOMA_Z + 0.32, 0.29, "#2f2a2a", "#5a5050");
-  pair(-5.62, DOMA_Z + 0.36, 0.25, "#d6303f", "#f4c0c0");
-  pair(-4.2, DOMA_Z + 0.34, 0.25, "#7a8f6a", "#e9e2d2");
-  // Her own shoes appear on the step stone while she's walking around in socks.
-  const mine = pair(-5.1, DOMA_Z + 0.42, 0.17, "#ffffff", "#ff9fbd");
+  const leather = (c: string) => mat(c, { rough: 0.5 });
+  pair(-6.05, DOMA_Z + 0.32, 0.29, leather("#2f2a2a"), mat("#5a5050"));
+  pair(-5.62, DOMA_Z + 0.36, 0.25, leather("#d6303f"), mat("#f4c0c0"));
+  pair(-4.2, DOMA_Z + 0.34, 0.25, leather("#7a8f6a"), mat("#e9e2d2"));
+  // Her own shoes appear on the step stone while she's walking around in socks. They are the
+  // shoes of the outfit she has on, so they get their own materials to recolor.
+  const myShoe = new THREE.MeshStandardMaterial({ roughness: 0.5 });
+  const myTrim = new THREE.MeshStandardMaterial({ roughness: 0.85 });
+  const mine = pair(-5.1, DOMA_Z + 0.42, 0.17, myShoe, myTrim);
   mine.position.y = 0.16;
   mine.userData.dynamic = true;
   mine.visible = false;
@@ -84,7 +89,16 @@ export function genkan(ctx: GameCtx, shell: Shell, sandals: THREE.Object3D) {
 
   // Shoes off on the floor, sandals in the garden, shoes on the doma.
   let feet: Feet = "shoes";
+  let wearing = "";
   ctx.updaters.push(() => {
+    if (ctx.outfit() !== wearing) {
+      wearing = ctx.outfit();
+      const o = momoOutfit(wearing);
+      myShoe.color.set(o.shoes.color);
+      myTrim.color.set(o.shoes.sole === o.shoes.color ? "#ff9fbd" : o.shoes.sole);
+      // Her school hat is on her head, not on its peg.
+      hat.visible = !o.extras.includes("schoolHat");
+    }
     const p = ctx.playerPos;
     const inside = inRect(INDOORS, p.x, p.z);
     const next: Feet = inside && p.y > FLOOR - 0.12 ? "socks" : inside ? "shoes" : "sandals";

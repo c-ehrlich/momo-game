@@ -60,13 +60,18 @@ export interface PersonLook {
   };
 }
 
-export type TopKind = "tee" | "sweater" | "shirt" | "dress";
+/** A yukata is a long wrapped dress with a sash (the accent color). */
+export type TopKind = "tee" | "sweater" | "shirt" | "dress" | "yukata";
 export type LayerKind = "denim" | "coat" | "cardigan";
 export type BottomKind = "none" | "shorts" | "trousers" | "jeans" | "wide";
 export type ShoeKind = "sneakers" | "flats" | "sandals" | "boots" | "loafers";
-export type Extra = "pearls" | "goldChain" | "scarf" | "sunHat" | "beanie" | "cap" | "tote";
+/** `randoseru` and `schoolHat` are Momo's (her school bag and yellow hat); grown-ups don't wear them. */
+export type Extra = "pearls" | "goldChain" | "scarf" | "sunHat" | "beanie" | "cap" | "tote" | "randoseru" | "schoolHat";
 
-/** A whole outfit. Pieces are separate so mix and match can come later. */
+/**
+ * A whole outfit. Pieces are separate so mix and match can come later. Grown-ups are dressed by
+ * `buildPerson`, Momo by `game/clothes.ts` (the same pieces, drawn chunkier for her small body).
+ */
 export interface Outfit {
   id: string;
   name: string;

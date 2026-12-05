@@ -9,6 +9,7 @@ import { buildAvatar, type AvatarConfig } from "./avatar";
 import { Cat, PigeonFlock, Butterflies } from "./critters";
 import { Pickup } from "./pickups";
 import { Scent } from "./scent";
+import type { Outfit } from "./family/types";
 import type { BuiltWorld, LevelDef, Spot, WorldModule } from "./worlds/types";
 import { ITEMS, NONE, type CarriedKind, type HeldItem, type ItemUse, type UseHandlers } from "./items";
 
@@ -21,6 +22,10 @@ export interface SessionDeps {
   sfx: Sfx;
   hud: Hud;
   avatar: AvatarConfig;
+  /** What Momo wears when she comes in. */
+  outfit: Outfit;
+  /** Opens the outfit picker (`GameCtx.dressUp`). */
+  dressUp: (yaw?: number) => Promise<void>;
   /** Saved progress. `onGift` runs after a gift is collected. */
   progress: { hasGift(id: string): boolean; addGift(gift: GiftInfo): void; hasStamp(id: string): boolean; stamp(id: string, title: string, sub: string): boolean };
   travel: () => void;
@@ -50,6 +55,10 @@ export class WorldSession {
   readonly world: BuiltWorld;
   /** Who the controls drive. Usually Momo; the dev panel can swap in other characters (`control`). */
   player: Player;
+  /** Momo herself, whoever the controls drive. */
+  readonly momo: Player;
+  /** What Momo is wearing (`wear` changes it). */
+  outfit: Outfit;
   readonly pickups: Pickup[] = [];
   readonly cats: Cat[];
   private flocks: PigeonFlock[];
@@ -74,6 +83,7 @@ export class WorldSession {
     start: SessionStart = {},
   ) {
     this.root.name = `world:${def.id}`;
+    this.outfit = deps.outfit;
     deps.scene.add(this.root);
     const progress: Progress = {
       hasGift: (id) => deps.progress.hasGift(id),
@@ -97,6 +107,8 @@ export class WorldSession {
       progress,
       travel: deps.travel,
       goTo: deps.goTo,
+      outfit: () => this.outfit.id,
+      dressUp: deps.dressUp,
       camPos: deps.camera.position.clone(),
       held: () => this.heldItem,
       hold: (item) => this.hold(item),
@@ -122,7 +134,7 @@ export class WorldSession {
     for (const f of this.flocks) ctx.targets.push(f.target);
 
     const at = this.startSpot(start);
-    this.player = new Player(this.physics, this.root, buildAvatar(deps.avatar), at.pos, deps.fx, deps.sfx, world.surfaceAt, world.conveyor);
+    this.momo = this.player = new Player(this.physics, this.root, buildAvatar(deps.avatar, this.outfit), at.pos, deps.fx, deps.sfx, world.surfaceAt, world.conveyor);
     this.player.yaw = at.yaw + Math.PI;
     ctx.movePlayer = (x, y, z) => this.player.teleport(x, y, z);
     ctx.sitPlayer = (seat, yaw, pose) => this.player.sit(seat, yaw, pose);
@@ -145,6 +157,28 @@ export class WorldSession {
     if (p === this.player) return;
     this.hold(NONE);
     this.player = p;
+  }
+
+  /** Momo changes into `outfit` on the spot, with a twirl and a puff of sparkles. */
+  wear(outfit: Outfit) {
+    if (outfit.id === this.outfit.id) return;
+    this.outfit = outfit;
+    const p = this.momo;
+    p.wear(buildAvatar(this.deps.avatar, outfit));
+    const { fx, sfx } = this.deps;
+    const cols = [outfit.top.color, outfit.layer.kind === "none" ? outfit.accent : outfit.layer.color, "#fff2a0"];
+    for (let i = 0; i < 18; i++) {
+      const a = (i / 18) * Math.PI * 2;
+      fx.sparkle.spawn(
+        new THREE.Vector3(p.pos.x + Math.cos(a) * 0.25, p.pos.y + 0.25 + Math.random() * 0.6, p.pos.z + Math.sin(a) * 0.25),
+        new THREE.Vector3(Math.cos(a) * 1.3, 0.8 + Math.random() * 1.2, Math.sin(a) * 1.3),
+        { life: 0.7, size: 0.05 + Math.random() * 0.04, grav: 3, drag: 2.5, color: cols[i % cols.length] },
+      );
+    }
+    // Swish, then two notes up.
+    sfx.noise(0.25, { vol: 0.06, freq: 2400, q: 0.8 });
+    sfx.tone(784, 0.14, { vol: 0.07, type: "triangle", delay: 0.06 });
+    sfx.tone(1175, 0.22, { vol: 0.07, type: "triangle", delay: 0.16 });
   }
 
   /** She starts the day asleep; a moment after the game begins she gets up (at once if the stick got her up). */
