@@ -9,6 +9,7 @@ import { drawCover, drawIdPage, drawInsideCover, drawStampOn, drawStampPage, ren
 import { stampArt, stampInk, stampPlacement, type StampDef } from "./stamps";
 
 export type { StampDef } from "./stamps";
+import { t } from "../../i18n";
 
 export interface PassportShowOpts {
   renderer: THREE.WebGLRenderer;
@@ -187,7 +188,7 @@ export class PassportShow {
       const ink = stampInk(this.newStamp.id);
       this.banner = document.createElement("div");
       this.banner.className = "passport-banner";
-      const main = [..."スタンプ ゲット！"].map((ch, i) => `<span style="--i:${i}">${ch === " " ? "&nbsp;" : ch}</span>`).join("");
+      const main = [...t("ui.stampGet")].map((ch, i) => `<span style="--i:${i}">${ch === " " ? "&nbsp;" : ch}</span>`).join("");
       this.banner.innerHTML = `<div class="pb-main">${main}</div><div class="pb-sub" style="--ink:${ink}">${this.newStamp.title} ${this.newStamp.sub}</div>`;
       o.hudRoot.append(this.banner);
       this.veil.addEventListener("pointerdown", (e) => {

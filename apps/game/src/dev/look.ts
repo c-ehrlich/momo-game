@@ -5,6 +5,7 @@ import { formatHour } from "../style/cycle";
 import type { Style } from "../style/types";
 import type { Rect } from "../style/render";
 import type { DevHost } from "./host";
+import { t } from "../i18n";
 import type { Tab } from "./panel";
 import { buildPane, paletteFromScene, type PaletteEntry } from "./stylePane";
 import { button, copyText, el, heading, hint, loadUi, row, saveJson, toast } from "./ui";
@@ -80,7 +81,7 @@ export function lookTab(host: DevHost): Tab {
     const cur = host.look.style;
     controls.replaceChildren();
 
-    controls.append(heading(`Style · ${def.icon} ${def.name}`));
+    controls.append(heading(`Style · ${def.icon} ${t(def.name)}`));
     const sel = el("select");
     sel.add(new Option(`World default (${styleLibrary.get(def.style).name})`, ""));
     for (const s of styleLibrary.list()) sel.add(new Option(s.name, s.id, false, styleLibrary.choice[def.id] === s.id));

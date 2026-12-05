@@ -4,13 +4,13 @@ import type { GameCtx, GiftInfo } from "./context";
 
 /** Box colors and names for Japan's omiyage. Japan's gift ids are `gift-0` … `gift-5` (kept for old saves). */
 export const OMIYAGE = [
-  { name: "おまんじゅう", box: "#ff9fae", ribbon: "#ffffff" },
-  { name: "せんべい", box: "#ffd166", ribbon: "#e0526b" },
-  { name: "おちゃ", box: "#8fd3a0", ribbon: "#ffffff" },
-  { name: "クッキー", box: "#7aa6ff", ribbon: "#ffd166" },
-  { name: "マンゴー", box: "#ffb347", ribbon: "#3fa37a" },
-  { name: "だんご", box: "#f6c6d8", ribbon: "#8fd3a0" },
-];
+  { name: "gift.manju", box: "#ff9fae", ribbon: "#ffffff" },
+  { name: "gift.senbei", box: "#ffd166", ribbon: "#e0526b" },
+  { name: "gift.tea", box: "#8fd3a0", ribbon: "#ffffff" },
+  { name: "gift.cookies", box: "#7aa6ff", ribbon: "#ffd166" },
+  { name: "gift.mango", box: "#ffb347", ribbon: "#3fa37a" },
+  { name: "gift.dango", box: "#f6c6d8", ribbon: "#8fd3a0" },
+] satisfies Omit<GiftInfo, "id">[];
 
 /** A floating gift box that is collected by walking into it. */
 export class Pickup {

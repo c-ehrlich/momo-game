@@ -4,7 +4,7 @@ import { wrapAngle } from "../engine/camera";
 import type { Sfx } from "../engine/audio";
 import { Player } from "../game/player";
 import { FAMILY } from "../game/family/specs";
-import { MOMO_OUTFITS } from "../game/outfits";
+import { MOMO_OUTFITS, outfitName } from "../game/outfits";
 import { buildPerson } from "../game/family/person";
 import { KNOBS, knobHost } from "../game/family/knobs";
 import type { Extra, Outfit, Person, PersonLook } from "../game/family/types";
@@ -259,7 +259,7 @@ export function peopleTab(host: DevHost): Tab {
       heading("Momo wears"),
       row(
         ...MOMO_OUTFITS.map((o) =>
-          button(o.name, host.session.outfit.id === o.id, () => {
+          button(outfitName(o), host.session.outfit.id === o.id, () => {
             host.wear(o.id);
             render();
           }),

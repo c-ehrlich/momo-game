@@ -7,6 +7,7 @@ import { travelPoint } from "../../travel";
 import { WORLDS } from "../index";
 import { airliner, bakeLocal } from "./planes";
 import { heldModel, type CarriedKind, type HeldItem, type ItemKind } from "../../items";
+import { t, translate } from "../../../i18n";
 
 /** The terminal hall: x ∈ [-HX, HX], z ∈ [HZ0, HZ1]. The airside (planes) is toward −z. */
 export const HX = 30;
@@ -693,7 +694,7 @@ function boardTexture() {
     g.fillStyle = "#ffffff";
     g.font = font(62);
     g.textAlign = "left";
-    g.fillText(w.name, 160, y + RH / 2 + 4);
+    g.fillText(translate("ja", w.name), 160, y + RH / 2 + 4);
     g.fillStyle = "#ffd166";
     g.font = font(58);
     g.textAlign = "right";
@@ -784,12 +785,12 @@ function counter(ctx: GameCtx, at: THREE.Vector3, icon: string, gift: GiftInfo, 
     pos: () => at,
     radius: 1.3,
     icon,
-    label: "かう",
+    label: t("act.buy"),
     enabled: () => true,
     act: () => {
       if (!ctx.progress.giveGift(gift)) {
         ctx.sfx.yum();
-        ctx.hud.toast("ありがとう！");
+        ctx.hud.toast(t("ui.thanks"));
       }
       for (let i = 0; i < 10; i++) {
         ctx.fx.sparkle.spawn(fxAt, new THREE.Vector3((Math.random() - 0.5) * 2, 1 + Math.random() * 1.5, (Math.random() - 0.5) * 2), {
@@ -893,7 +894,7 @@ function cafe(ctx: GameCtx, x: number, z: number, gift: GiftInfo) {
         pos: () => seat,
         radius: 0.9,
         icon: "🪑",
-        label: "すわる",
+        label: t("act.sit"),
         enabled: () => !ctx.isSeated?.(),
         act: () => ctx.sitPlayer?.(seat, rot),
       });
@@ -937,7 +938,7 @@ function passportControl(ctx: GameCtx, z: number) {
     FLOOR,
     z + 1.4,
     0,
-    () => ctx.progress.stamp("kix-airport", "かんさい", "くうこう"),
+    () => ctx.progress.stamp("kix-airport"),
     ctx.progress.hasStamp("kix-airport"),
     "🛂",
   );
@@ -957,7 +958,7 @@ function seats(ctx: GameCtx, x0: number, x1: number, z: number) {
         pos: () => seat,
         radius: 0.9,
         icon: "🪑",
-        label: "すわる",
+        label: t("act.sit"),
         enabled: () => !ctx.isSeated?.(),
         act: () => ctx.sitPlayer?.(seat, Math.PI),
       });

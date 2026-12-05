@@ -3,6 +3,7 @@ import { geo, mat, part, group } from "../../../engine/kit";
 import type { GameCtx } from "../../context";
 import { ITEMS } from "../../items";
 import { pictureBubble } from "../../people";
+import { t } from "../../../i18n";
 
 /**
  * A Songkran toy stand: a tub of colourful water guns. Taking one puts a squirt gun in her hand;
@@ -56,7 +57,7 @@ export function waterGunStand(ctx: GameCtx, x: number, z: number, rot: number) {
     pos: () => at,
     radius: 1.3,
     icon: "💦",
-    label: "もらう",
+    label: t("act.take"),
     enabled: () => ctx.held().kind !== "squirtGun",
     act: take,
     onUse: { bread: null, squirtGun: null, snowball: null },

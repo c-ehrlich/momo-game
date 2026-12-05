@@ -1,5 +1,6 @@
 import type { Input } from "../engine/input";
 import type { Sfx } from "../engine/audio";
+import { t, onLocaleChange } from "../i18n";
 
 /** DOM overlay: counters, buttons, toasts, the travel picker and the start screen. */
 export class Hud {
@@ -126,7 +127,7 @@ export class Hud {
         const card = el("div", it.here ? "picker-card here" : "picker-card");
         card.style.setProperty("--card", it.color);
         card.dataset.world = it.id;
-        card.innerHTML = `<div class="picker-icon">${it.icon}</div><div class="picker-name">${it.name}</div>${it.here ? `<div class="picker-here">いま</div>` : ""}`;
+        card.innerHTML = `<div class="picker-icon">${it.icon}</div><div class="picker-name">${it.name}</div>${it.here ? `<div class="picker-here">${t("ui.here")}</div>` : ""}`;
         if (!it.here) {
           card.addEventListener("pointerdown", (e) => {
             e.preventDefault();
@@ -231,11 +232,15 @@ export class Hud {
   /** Shows the title screen. Resolves on the first tap, which also unlocks audio on iOS. */
   waitForStart(): Promise<void> {
     const start = el("div", "start");
-    start.innerHTML = `<p>タップして スタート</p>`;
+    const tap = el("p", "");
+    tap.textContent = t("ui.tapToStart");
+    const stop = onLocaleChange(() => (tap.textContent = t("ui.tapToStart")));
+    start.append(tap);
     this.root.append(start);
     return new Promise((resolve) => {
       const go = () => {
         this.startNow = null;
+        stop();
         this.sfx.unlock();
         start.classList.add("hide");
         setTimeout(() => start.remove(), 600);

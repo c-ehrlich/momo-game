@@ -12,6 +12,7 @@ import { Pickup } from "./pickups";
 import { Scent } from "./scent";
 import type { Outfit } from "./family/types";
 import type { BuiltWorld, LevelDef, Spot, WorldModule } from "./worlds/types";
+import { t } from "../i18n";
 import { ITEMS, NONE, type CarriedKind, type HeldItem, type ItemUse, type UseHandlers } from "./items";
 
 /** Something the action button can show. */
@@ -28,7 +29,7 @@ export interface SessionDeps {
   /** Opens the outfit picker (`GameCtx.dressUp`). */
   dressUp: (mark?: Direction) => Promise<void>;
   /** Saved progress. `onGift` runs after a gift is collected. */
-  progress: { hasGift(id: string): boolean; addGift(gift: GiftInfo): void; hasStamp(id: string): boolean; stamp(id: string, title: string, sub: string): boolean };
+  progress: { hasGift(id: string): boolean; addGift(gift: GiftInfo): void; hasStamp(id: string): boolean; stamp(id: string): boolean };
   travel: () => void;
   goTo: (door: DoorTarget) => void;
   /** The game camera: walls that cut away (`cutaway.ts`) follow where it is. */
@@ -41,6 +42,8 @@ export interface SessionDeps {
 export interface SessionStart {
   arriving?: boolean;
   entry?: string;
+  /** Right here (the level is rebuilt around her, e.g. after a language change). Wins over the others. */
+  at?: Spot;
   /** What she carries in from the last level (doors keep it; travel empties her hand). */
   held?: HeldItem;
 }
@@ -92,7 +95,7 @@ export class WorldSession {
       hasGift: (id) => deps.progress.hasGift(id),
       giveGift: (gift) => this.giveGift(gift),
       hasStamp: (id) => deps.progress.hasStamp(id),
-      stamp: (id, title, sub) => deps.progress.stamp(id, title, sub),
+      stamp: (id) => deps.progress.stamp(id),
     };
     const ctx: GameCtx = {
       scene: this.root,
@@ -149,7 +152,7 @@ export class WorldSession {
     ctx.playerPos.copy(at.pos);
     this.scent = new Scent(this.root, deps.fx);
     if (start.held && start.held.kind !== "none") this.hold(start.held);
-    if (world.wake && !start.arriving && start.entry === undefined) {
+    if (world.wake && !start.arriving && start.entry === undefined && !start.at) {
       this.player.sit(world.wake.seat, world.wake.yaw, "lie", true);
       this.wakeIn = 1.6;
     }
@@ -211,6 +214,7 @@ export class WorldSession {
 
   /** Where she starts, and the camera yaw. Unknown entries fall back to the arrival or spawn. */
   startSpot(start: SessionStart): Spot {
+    if (start.at) return start.at;
     const w = this.world;
     const door = start.entry !== undefined ? w.entries?.[start.entry] : undefined;
     if (door) return door;
@@ -251,7 +255,7 @@ export class WorldSession {
     if (h.kind === "none") return null;
     let a = this.itemActions.get(h.kind);
     if (!a) {
-      a = { icon: ITEMS[h.kind].icon, label: ITEMS[h.kind].label };
+      a = { icon: ITEMS[h.kind].icon, label: t(ITEMS[h.kind].label) };
       this.itemActions.set(h.kind, a);
     }
     return a;

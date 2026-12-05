@@ -1,5 +1,6 @@
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import type { DevHost } from "./host";
+import { LOCALES, locale, setLocale, t, type Locale } from "../i18n";
 import type { Tab } from "./panel";
 import { button, el, heading, hint, loadJson, loadUi, row, saveJson } from "./ui";
 
@@ -73,8 +74,11 @@ export function worldTab(host: DevHost): Tab & { setCamera(mode: "follow" | "orb
     const here = session.def.id;
     root.replaceChildren();
 
+    root.append(heading("Language"));
+    root.append(row(...(Object.keys(LOCALES) as Locale[]).map((l) => button(LOCALES[l], l === locale(), () => setLocale(l)))));
+
     root.append(heading("Travel"));
-    root.append(row(...worlds.map((w) => button(`${w.icon} ${w.name}`, w.id === here, () => void host.travel(w.id).then(render)))));
+    root.append(row(...worlds.map((w) => button(`${w.icon} ${t(w.name)}`, w.id === here, () => void host.travel(w.id).then(render)))));
 
     root.append(heading("Spots"));
     const mine = (saved[here] ??= []);

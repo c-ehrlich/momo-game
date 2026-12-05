@@ -8,6 +8,7 @@ import { rock, tree } from "../../props";
 import { buildTerrain } from "../../scenery";
 import { PLAIN, later, press } from "./bits";
 import { DOOR_X } from "./shell";
+import { t } from "../../../i18n";
 
 /** The koi pond: an oval hollow in the ground, water a little below the rim. */
 export const POND = { x: 3.6, z: 8.3, rx: 1.9, rz: 1.3, depth: 0.45, water: -0.12 };
@@ -224,7 +225,7 @@ function koiPond(ctx: GameCtx) {
     ctx,
     at,
     "🐟",
-    "こい",
+    t("home.koi"),
     () => {
       // Clap clap!
       ctx.sfx.noise(0.05, { vol: 0.14, freq: 1800, q: 0.8 });
@@ -326,7 +327,7 @@ function shishiOdoshi(ctx: GameCtx, x: number, z: number) {
     ctx,
     new THREE.Vector3(x + 0.1, 0, z + 0.7),
     "🎋",
-    "カコン",
+    t("home.bamboo"),
     () => {
       if (pouring <= 0) fill = 1;
     },
@@ -368,7 +369,7 @@ function fence(ctx: GameCtx, rnd: () => number) {
   part(g, geo.rbox(1.8, 0.12, 0.7, 0.04), mat("#565d68", { rough: 0.5 }), 0, 2.15, 0);
   part(g, geo.box(1.5, 0.08, 0.12), mat("#6b4a33"), 0, 2.02, 0);
   ctx.physics.box(DOOR_X, 1.0, z1, 0.68, 1.0, 0.08);
-  doorway(ctx, new THREE.Vector3(DOOR_X, 0, z1 - 0.55), "japan", "home", { icon: "🚪", label: "いってきます", radius: 0.75 });
+  doorway(ctx, new THREE.Vector3(DOOR_X, 0, z1 - 0.55), "japan", "home", { icon: "🚪", label: t("door.out"), radius: 0.75 });
 }
 
 /** A Japanese maple with red and orange leaves. */

@@ -25,6 +25,7 @@ import {
   BOUNDS_R,
   type FlowerSpot,
 } from "../../scenery";
+import { t } from "../../../i18n";
 
 // Layout (meters). +x = east, −z = north.
 const LANE_HALF = 2.3; // narrow village lane along x, like the street in Konan
@@ -158,7 +159,7 @@ export function build(ctx: GameCtx): BuiltWorld {
   minka(ctx, home.x, home.z, { w: home.w, d: home.d, rot: 0, twoStory: true });
   const homeDoor = new THREE.Vector3(home.x - home.w * 0.22, 0, home.z + home.d / 2 + 0.05);
   homeSigns(ctx, homeDoor, 26.0, -WALL_Z);
-  doorway(ctx, new THREE.Vector3(homeDoor.x, 0, homeDoor.z + 0.65), "home", "front", { icon: "🏠", label: "ただいま", radius: 1.2 });
+  doorway(ctx, new THREE.Vector3(homeDoor.x, 0, homeDoor.z + 0.65), "home", "front", { icon: "🏠", label: t("door.home"), radius: 1.2 });
   blockWall(ctx, 22.5, -WALL_Z, 25.8, -WALL_Z);
   blockWall(ctx, 29.4, -WALL_Z, 35, -WALL_Z);
   gatePost(ctx, 26.0, -WALL_Z, true);
@@ -204,12 +205,12 @@ export function build(ctx: GameCtx): BuiltWorld {
     crossX: CROSS_X,
     landHalf: Math.sqrt(ISLAND_R * ISLAND_R - RAIL_Z * RAIL_Z) - 0.5,
     platform: { x0: 10.5, x1: 22.5 },
-    onStamp: () => ctx.progress.stamp("konan-station", "こなん", "えき"),
+    onStamp: () => ctx.progress.stamp("konan-station"),
     stamped: ctx.progress.hasStamp("konan-station"),
   });
   // Timetable on the platform: the travel point to the other islands.
   const PLATFORM_Z = RAIL_Z + 2.65;
-  travelBoard(ctx, 14.7, 0.9, PLATFORM_Z + 0.95, Math.PI);
+  travelBoard(ctx, 14.7, 0.9, PLATFORM_Z + 0.95, Math.PI, { locale: "ja" });
 
   // --- Utility poles and wires everywhere, as in every Japanese town ---
   utilityPoles(ctx, [

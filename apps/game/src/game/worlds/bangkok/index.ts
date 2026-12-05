@@ -4,7 +4,7 @@ import { RAPIER } from "../../../engine/physics";
 import { bakeStatic, geo, glows, mat, part, group, m4, seeded } from "../../../engine/kit";
 import { worldUVBox } from "../../../engine/textures";
 import type { Surface } from "../../../engine/audio";
-import type { GameCtx, Rect } from "../../context";
+import type { GameCtx, GiftInfo, Rect } from "../../context";
 import { buildTerrain, buildWater, buildClouds, circleBounds, plantGrass, startSway, isBlocked } from "../../scenery";
 import { tree } from "../../props";
 import { travelBoard } from "../../travel";
@@ -32,17 +32,18 @@ import { shophouse, temple, convenienceStore, skytrainLine } from "./buildings";
 import { tukTuks, parkedTukTuk, skytrain, canalBoat } from "./vehicles";
 import { soiCat, monitorLizard, geckos } from "./critters";
 import { squirtTargets } from "./squirt";
+import { t } from "../../../i18n";
 
 export { squirtTargets } from "./squirt";
 
 const GIFTS = {
-  mango: { id: "bkk-mango", name: "マンゴーライス", box: "#ffc23a", ribbon: "#3fa37a" },
-  tea: { id: "bkk-tea", name: "タイティー", box: "#f08a2c", ribbon: "#ffffff" },
-  snack: { id: "bkk-snack", name: "おかし", box: "#2fbf8f", ribbon: "#ff7a1a" },
-  elephant: { id: "bkk-elephant", name: "ぞうさん", box: "#a8c8f0", ribbon: "#f2c23a" },
-  train: { id: "bkk-train", name: "でんしゃ", box: "#2bb673", ribbon: "#1f5fbf" },
-  garland: { id: "bkk-garland", name: "はなかざり", box: "#ff8fb8", ribbon: "#ffffff" },
-};
+  mango: { id: "bkk-mango", name: "gift.mangoRice", box: "#ffc23a", ribbon: "#3fa37a" },
+  tea: { id: "bkk-tea", name: "gift.thaiTea", box: "#f08a2c", ribbon: "#ffffff" },
+  snack: { id: "bkk-snack", name: "gift.snacks", box: "#2fbf8f", ribbon: "#ff7a1a" },
+  elephant: { id: "bkk-elephant", name: "gift.elephant", box: "#a8c8f0", ribbon: "#f2c23a" },
+  train: { id: "bkk-train", name: "gift.toyTrain", box: "#2bb673", ribbon: "#1f5fbf" },
+  garland: { id: "bkk-garland", name: "gift.garland", box: "#ff8fb8", ribbon: "#ffffff" },
+} satisfies Record<string, GiftInfo>;
 
 const COATS = [
   { body: "#f2a65a", accent: "#ffffff" },
@@ -195,14 +196,14 @@ export function build(ctx: GameCtx): BuiltWorld {
   skytrainLine(
     ctx,
     R + 2,
-    () => ctx.progress.stamp("bangkok-skytrain", "バンコク", "でんしゃ"),
+    () => ctx.progress.stamp("bangkok-skytrain"),
     ctx.progress.hasStamp("bangkok-skytrain"),
     platformGift,
   );
   skytrain(ctx);
   // Route map at the foot of the stairs: the travel point.
   travelBoard(ctx, STAIRS.x1 + 1.9, 0, STAIRS.z1 + 2.2, -Math.PI / 2, {
-    title: "でんしゃ",
+    title: t("board.skytrain"),
     frame: "#1f5fbf",
     accent: "#2bb673",
     row: "#eef6ff",
@@ -619,7 +620,7 @@ function spiritHouse(ctx: GameCtx, x: number, z: number) {
     pos: () => at,
     radius: 1.3,
     icon: "🙏",
-    label: "おまいり",
+    label: t("act.pray"),
     enabled: () => cd <= 0,
     act: () => {
       cd = 2;
@@ -668,7 +669,7 @@ function fruitStall(ctx: GameCtx, x: number, z: number, rot: number, rnd: () => 
     pos: () => at,
     radius: 1.2,
     icon: "🍉",
-    label: "かう",
+    label: t("act.buy"),
     enabled: () => true,
     act: () => {
       ctx.sfx.yum();

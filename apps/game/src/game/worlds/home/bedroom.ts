@@ -5,6 +5,7 @@ import { FLOOR, DOOR_H, type Shell } from "./shell";
 import { MOMO_OUTFITS } from "../../outfits";
 import { hanger, hangingClothes } from "../../clothes";
 import { Spring, glyphStream, later, play, press } from "./bits";
+import { t } from "../../../i18n";
 
 const FUTON = { x: 5.0, z: -3.2 };
 /**
@@ -85,7 +86,7 @@ function futon(ctx: GameCtx) {
     ctx,
     new THREE.Vector3(x, FLOOR, z + 0.75),
     "😴",
-    "ねる",
+    t("home.sleep"),
     () => {
       ctx.sitPlayer?.(BED.seat, BED.yaw, "lie");
       // Music-box lullaby (made up).
@@ -136,7 +137,7 @@ function teddy(ctx: GameCtx, x: number, z: number) {
     ctx,
     new THREE.Vector3(x, FLOOR, z + 0.6),
     "🧸",
-    "ぎゅっ",
+    t("home.hug"),
     () => {
       squish.kick(3.5);
       ctx.sfx.tone(900, 0.12, { vol: 0.07, slideTo: 1300, type: "sine" });
@@ -238,7 +239,7 @@ function closet(ctx: GameCtx) {
     ctx,
     new THREE.Vector3(3.6, FLOOR, -3.42),
     "👗",
-    "きがえ",
+    t("home.change"),
     () => {
       open = true;
       slide();
@@ -357,7 +358,7 @@ function desk(ctx: GameCtx, shell: Shell) {
     ctx,
     new THREE.Vector3(x - 0.62, FLOOR, z),
     "🖍️",
-    "おえかき",
+    t("home.draw"),
     () => {
       if (strokes) return;
       let k = Math.floor(Math.random() * DOODLES.length);
@@ -509,7 +510,7 @@ function xylophone(ctx: GameCtx, x: number, z: number) {
     ctx,
     new THREE.Vector3(x, FLOOR, z + 0.45),
     "🎵",
-    "ポロン",
+    t("home.xylophone"),
     () => {
       const n = tune[i];
       i = (i + 1) % tune.length;

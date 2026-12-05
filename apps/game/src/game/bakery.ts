@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { geo, mat, part, group } from "../engine/kit";
 import type { GameCtx } from "./context";
 import { shopkeeper, pictureBubble } from "./people";
+import { t } from "../i18n";
 
 /**
  * A bakery counter in front of a shop window: a baker behind it, bread on trays, and a picture
@@ -44,7 +45,7 @@ export function bakery(ctx: GameCtx, x: number, z: number) {
     pos: () => at,
     radius: 1.4,
     icon: "🥐",
-    label: "ください",
+    label: t("act.please"),
     enabled: () => true,
     act: give,
     onUse: { bread: give, squirtGun: null, snowball: null },

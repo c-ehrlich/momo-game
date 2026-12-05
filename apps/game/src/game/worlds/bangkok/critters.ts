@@ -5,6 +5,7 @@ import { wrapAngle } from "../../../engine/camera";
 import type { GameCtx } from "../../context";
 import { CANAL_S, LIZARD_Z, WATER_Y, bakeModel, type WallSpot } from "./layout";
 import { squirtTargets } from "./squirt";
+import { t } from "../../../i18n";
 
 const hearts = (ctx: GameCtx, p: THREE.Vector3, color = "#ff7a9c", n = 1) => {
   for (let i = 0; i < n; i++)
@@ -61,7 +62,7 @@ export function soiCat(ctx: GameCtx, x: number, y: number, z: number, yaw: numbe
     pos: () => at,
     radius: 0.85,
     icon: "🐾",
-    label: "なでる",
+    label: t("act.pet"),
     enabled: () => pet <= 0,
     act: () => {
       pet = 2.6;
@@ -73,7 +74,7 @@ export function soiCat(ctx: GameCtx, x: number, y: number, z: number, yaw: numbe
     pos: () => horn,
     radius: 0.7,
     icon: "📯",
-    label: "ブッブー",
+    label: t("act.honk"),
     enabled: () => true,
     act: () => {
       ctx.sfx.tone(820, 0.12, { type: "square", vol: 0.05 });
@@ -206,7 +207,7 @@ export function monitorLizard(ctx: GameCtx, boat: THREE.Vector3) {
     pos: () => at.set(pos.x, pos.y + 0.2, pos.z),
     radius: 1.6,
     icon: "🦎",
-    label: "なでる",
+    label: t("act.pet"),
     enabled: () => happy <= 0,
     act: () => {
       happy = 3;

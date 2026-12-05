@@ -32,9 +32,9 @@ export function stampInk(id: string) {
 
 const cache = new Map<string, HTMLCanvasElement>();
 
-/** The stamp as a transparent 512×512 canvas (cached). */
+/** The stamp as a transparent 512×512 canvas (cached per stamp and wording, so a language change redraws it). */
 export function stampArt(d: StampDef): HTMLCanvasElement {
-  let c = cache.get(d.id);
+  let c = cache.get(`${d.id}|${d.title}|${d.sub}`);
   if (c) return c;
   c = document.createElement("canvas");
   c.width = c.height = S;
@@ -44,7 +44,7 @@ export function stampArt(d: StampDef): HTMLCanvasElement {
   g.lineCap = g.lineJoin = "round";
   art.draw(g, d);
   inkify(g, hash(d.id));
-  cache.set(d.id, c);
+  cache.set(`${d.id}|${d.title}|${d.sub}`, c);
   return c;
 }
 
@@ -57,16 +57,30 @@ function ring(g: G, r: number, w: number) {
   g.stroke();
 }
 
-/** Text along a circle, upright: on the top arc (reading left to right) or the bottom arc. */
+/**
+ * Text along a circle, upright: on the top arc (reading left to right) or the bottom arc. Each
+ * letter takes its own width (kana are square, Latin letters narrower), and long words shrink to
+ * fit about a third of the ring.
+ */
 function arcText(g: G, text: string, r: number, size: number, top: boolean) {
   g.save();
+  const chars = [...text.toLocaleUpperCase()];
   g.font = `900 ${size}px ${FONT}`;
+  const widths = () => chars.map((ch) => g.measureText(ch).width + size * 0.08);
+  let w = widths();
+  const total = w.reduce((a, b) => a + b, 0) / r;
+  if (total > 2.2) {
+    size *= 2.2 / total;
+    g.font = `900 ${size}px ${FONT}`;
+    w = widths();
+  }
   g.textAlign = "center";
   g.textBaseline = "middle";
-  const chars = [...text];
-  const step = (size * 1.08) / r;
+  const span = w.reduce((a, b) => a + b, 0) / r;
+  let along = -span / 2;
   chars.forEach((ch, i) => {
-    const off = (i - (chars.length - 1) / 2) * step;
+    const off = along + w[i] / r / 2;
+    along += w[i] / r;
     const a = top ? -Math.PI / 2 + off : Math.PI / 2 - off;
     g.save();
     g.translate(C + Math.cos(a) * r, C + Math.sin(a) * r);
@@ -318,9 +332,9 @@ function kix(g: G, d: StampDef) {
   g.font = `900 60px ${FONT}`;
   g.textAlign = "center";
   g.textBaseline = "middle";
-  g.fillText(d.title, C, C - 112);
+  g.fillText(d.title.toLocaleUpperCase(), C, C - 112, 400);
   g.font = `900 46px ${FONT}`;
-  g.fillText(d.sub, C, C + 122);
+  g.fillText(d.sub.toLocaleUpperCase(), C, C + 122, 380);
   for (const x of [C - 170, C + 170]) star(g, x, C - 112, 14);
   // The plane, seen from above, climbing to the right.
   g.save();
@@ -378,9 +392,9 @@ function plain(g: G, d: StampDef) {
   g.font = `900 72px ${FONT}`;
   g.textAlign = "center";
   g.textBaseline = "middle";
-  g.fillText(d.title, C, C - 22, 360);
+  g.fillText(d.title.toLocaleUpperCase(), C, C - 22, 360);
   g.font = `900 48px ${FONT}`;
-  g.fillText(d.sub, C, C + 54, 300);
+  g.fillText(d.sub.toLocaleUpperCase(), C, C + 54, 300);
   for (const x of [C - 60, C, C + 60]) star(g, x, C + 120, 14);
   star(g, C, C - 120, 18);
 }

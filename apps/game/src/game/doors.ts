@@ -1,6 +1,7 @@
 import type * as THREE from "three";
 import type { DoorTarget, GameCtx } from "./context";
 import type { LevelId } from "./worlds/types";
+import { t } from "../i18n";
 
 /**
  * A door she can go through: walking up to it shows the action button with the door's icon and
@@ -15,7 +16,7 @@ export function doorway(
   entry: string,
   o: { icon?: string; label?: string; radius?: number } = {},
 ) {
-  const door: DoorTarget = { to, entry, icon: o.icon ?? "🚪", label: o.label ?? "はいる" };
+  const door: DoorTarget = { to, entry, icon: o.icon ?? "🚪", label: o.label ?? t("door.enter") };
   ctx.interactables.push({
     onUse: { bread: null, squirtGun: null, snowball: null },
     pos: () => at,

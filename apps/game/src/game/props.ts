@@ -4,6 +4,7 @@ import { geo, glows, mat, part, group, m4, textTexture } from "../engine/kit";
 import type { GameCtx } from "./context";
 import { hazardStripes } from "../engine/textures";
 import { lantern } from "./japan";
+import { t } from "../i18n";
 
 /** Register a footprint (local w×d, rotated by multiples of 90°) so grass isn't planted there. */
 function block(ctx: GameCtx, x: number, z: number, w: number, d: number, rot: number, pad = 0.4) {
@@ -103,7 +104,7 @@ export function bench(ctx: GameCtx, x: number, z: number, rot: number, y = 0) {
     pos: () => at,
     radius: 1.1,
     icon: "🪑",
-    label: "すわる",
+    label: t("act.sit"),
     enabled: () => !ctx.isSeated?.(),
     act: () => ctx.sitPlayer?.(seat, rot),
   });
@@ -228,7 +229,7 @@ export function vendingMachine(ctx: GameCtx, x: number, z: number, rot: number, 
     pos: () => at,
     radius: 1.1,
     icon: "🥤",
-    label: "かう",
+    label: t("act.buy"),
     enabled: () => true,
     act: () => {
       ctx.sfx.clunk();
@@ -372,7 +373,7 @@ export function shrine(ctx: GameCtx, cx: number, cz: number, rnd: () => number) 
     pos: () => bellAt,
     radius: 1.3,
     icon: "🔔",
-    label: "ならす",
+    label: t("act.ring"),
     enabled: () => true,
     act: () => {
       swingV += 4;
@@ -411,7 +412,7 @@ export function stampPodium(ctx: GameCtx, px: number, py: number, pz: number, ro
     pos: () => at,
     radius: 1.1,
     icon,
-    label: "スタンプ",
+    label: t("act.stamp"),
     enabled: () => !done,
     act: () => {
       bounce = 1;

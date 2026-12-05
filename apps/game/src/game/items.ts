@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { geo, mat, part } from "../engine/kit";
 import type { GameCtx } from "./context";
 import type { Aroma } from "./scent";
+import type { MsgKey } from "../i18n";
 
 /**
  * Things she can carry in her hand. One at a time; taking something new replaces what she holds,
@@ -54,9 +55,9 @@ export interface ItemUse {
 }
 
 interface ItemBehavior<K extends CarriedKind> {
-  /** Action button icon and label when there's nothing to use nearby. */
+  /** Action button icon and label (a message key) when there's nothing to use nearby. */
   icon: string;
-  label: string;
+  label: MsgKey;
   /** The model in her hand (also used by the airport X-ray). Built once per world. */
   model: () => THREE.Object3D;
   /** Food smells: a scent trail rises from it while she carries it (`scent.ts`). `null` = no smell. */
@@ -70,7 +71,7 @@ const tmp = new THREE.Vector3();
 export const ITEMS: { [K in CarriedKind]: ItemBehavior<K> } = {
   bread: {
     icon: "🥐",
-    label: "たべる",
+    label: "item.eat",
     model: croissant,
     aroma: { near: "#ffdc9a", far: "#fff8ea" },
     use: (item, u) => {
@@ -96,7 +97,7 @@ export const ITEMS: { [K in CarriedKind]: ItemBehavior<K> } = {
   },
   squirtGun: {
     icon: "💦",
-    label: "ぴゅー",
+    label: "item.squirt",
     model: squirtGun,
     aroma: null,
     use: (_item, u) => {
@@ -115,7 +116,7 @@ export const ITEMS: { [K in CarriedKind]: ItemBehavior<K> } = {
   },
   snowball: {
     icon: "❄️",
-    label: "なげる",
+    label: "item.throw",
     model: snowball,
     aroma: null,
     use: (_item, u) => {

@@ -2,6 +2,7 @@ import type * as THREE from "three";
 import type { GameCtx, GiftInfo } from "../context";
 import type { SurfaceFn } from "../player";
 import type { BirdStyle, CatHome } from "../critters";
+import type { MsgKey } from "../../i18n";
 
 export type WorldId = "japan" | "bangkok" | "vienna" | "kix";
 /** Places inside a world (houses, shops), entered through a door rather than the travel picker. */
@@ -81,8 +82,8 @@ export interface WorldModule {
 /** A level's entry in the registry: cheap metadata, plus a loader for its (big) module. */
 export interface LevelDef {
   id: LevelId;
-  /** Short kana name for the travel picker, signs and the loading curtain. */
-  name: string;
+  /** Short name for the travel picker, signs and the loading curtain (a message key: `t(def.name)`). */
+  name: MsgKey;
   /** Emoji for the travel picker and the loading curtain. */
   icon: string;
   /** Default style preset id. */
@@ -95,8 +96,8 @@ export interface WorldDef extends LevelDef {
   id: WorldId;
   /** Card color in the travel picker. */
   color: string;
-  /** The passport stamp of this world. */
-  stamp: { id: string; title: string; sub: string };
+  /** The passport stamp of this world (`title` and `sub` are message keys). */
+  stamp: { id: string; title: MsgKey; sub: MsgKey };
 }
 
 /** A place inside a world, reached only through its doors. */

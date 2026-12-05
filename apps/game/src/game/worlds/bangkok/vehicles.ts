@@ -4,6 +4,7 @@ import { geo, glows, mat, part, group, damp } from "../../../engine/kit";
 import { wrapAngle } from "../../../engine/camera";
 import type { GameCtx } from "../../context";
 import { BOAT_Z, DECK_TOP, PIER, PLAT, TRACK_Z, WATER_Y, bakeModel } from "./layout";
+import { t } from "../../../i18n";
 
 const BLUE = "#2f6fd6";
 const YELLOW = "#ffd23f";
@@ -69,7 +70,7 @@ export function parkedTukTuk(ctx: GameCtx, x: number, z: number, rot: number) {
     pos: () => at,
     radius: 1.3,
     icon: "🛺",
-    label: "のる",
+    label: t("act.ride"),
     enabled: () => !ctx.isSeated?.(),
     act: () => {
       ctx.sitPlayer?.(seat, rot);

@@ -5,6 +5,7 @@ import { geo, glows, mat, part, group, m4 } from "../../../engine/kit";
 import type { GameCtx, GiftInfo } from "../../context";
 import { m4yx } from "./layout";
 import { squirtTargets } from "./squirt";
+import { t } from "../../../i18n";
 
 /** Instanced kinds used by the Bangkok props. Call once per build, before any prop. */
 export function defineInstances(ctx: GameCtx) {
@@ -174,7 +175,7 @@ export function foodTable(ctx: GameCtx, x: number, z: number, rnd: () => number,
         pos: () => seat,
         radius: 0.7,
         icon: "🪑",
-        label: "すわる",
+        label: t("act.sit"),
         enabled: () => !ctx.isSeated?.(),
         act: () => ctx.sitPlayer?.(seat, yaw),
       });
@@ -474,7 +475,7 @@ export function mangoCart(ctx: GameCtx, x: number, z: number, rot: number, gift:
   ctx.physics.box(x, 0.7, z, 0.85 * Math.abs(Math.cos(rot)) + 0.45 * Math.abs(Math.sin(rot)), 0.7, 0.45 * Math.abs(Math.cos(rot)) + 0.85 * Math.abs(Math.sin(rot)));
   ctx.blocked.push({ x0: x - 1.2, x1: x + 1.2, z0: z - 1.2, z1: z + 1.2 });
   const at = new THREE.Vector3(x + Math.sin(rot) * 1.0, 0, z + Math.cos(rot) * 1.0);
-  ctx.interactables.push({ pos: () => at, radius: 1.2, icon: "🥭", label: "かう", enabled: () => true, act: () => treat(ctx, gift, at, "#ffb02e"), onUse: { bread: null, squirtGun: null, snowball: null } });
+  ctx.interactables.push({ pos: () => at, radius: 1.2, icon: "🥭", label: t("act.buy"), enabled: () => true, act: () => treat(ctx, gift, at, "#ffb02e"), onUse: { bread: null, squirtGun: null, snowball: null } });
 }
 
 /**
@@ -515,7 +516,7 @@ export function teaStall(ctx: GameCtx, x: number, z: number, rot: number, gift: 
     pos: () => at,
     radius: 1.1,
     icon: "🧋",
-    label: "かう",
+    label: t("act.buy"),
     enabled: () => true,
     act: () => {
       ctx.sfx.pop();
