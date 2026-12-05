@@ -1,0 +1,445 @@
+import * as THREE from "three";
+import { RAPIER } from "../../../engine/physics";
+import { damp, geo, mat, part } from "../../../engine/kit";
+import type { Surface } from "../../../engine/audio";
+import type { GameCtx } from "../../context";
+import { rectBounds } from "../../scenery";
+import { travelBoard } from "../../travel";
+import type { BuiltWorld } from "../types";
+import {
+  BOAT_LANE,
+  BOUNDS,
+  BOXES,
+  CANAL,
+  DECK_Y,
+  LANDING,
+  LANES,
+  PLATFORM,
+  POIS,
+  PORCH,
+  RAMPS,
+  SLAB,
+  SPAWN,
+  LAND_Y,
+  TRACKS,
+  WATER_DECK,
+  WATER_Y,
+  ZEBRA,
+  GATE,
+  UP_STAIRS,
+  type Box,
+  type Cat,
+  type Poi,
+  type Ramp,
+} from "./plan";
+
+/**
+ * Bangkok block: a grey-box layout spike for a new Bangkok level. One dense 50 × 50 m block built
+ * around a walk and three views: a Skytrain station landing over the road, the street with its food
+ * carts, and a khlong behind the shophouses with a footbridge and a timber house on posts. Plain
+ * boxes in a few flat colors by category, with a numbered label for each item of the brief (see
+ * `plan.ts`). The art kit replaces all of it later; only the layout and the colliders matter here.
+ */
+
+/** Flat colors by category. */
+const COLORS: Record<Cat, string> = {
+  edge: "#6e5d4b",
+  road: "#7d7f84",
+  ground: "#d3cab8",
+  raised: "#e8a23e",
+  rail: "#f2c47e",
+  building: "#a9b8c6",
+  backdrop: "#8394a7",
+  prop: "#b48fd2",
+  water: "#3f8f86",
+};
+const VEHICLE = "#e2463f";
+const MARKER = "#ff3fb4";
+
+/** Rail colliders reach this high above the floor so she can't jump over them. */
+const RAIL_H = 1.9;
+
+export function build(ctx: GameCtx): BuiltWorld {
+  const { scene, physics } = ctx;
+  const unit = geo.box(1, 1, 1);
+  const mats = Object.fromEntries(
+    Object.entries(COLORS).map(([k, c]) => [
+      k,
+      k === "water"
+        ? new THREE.MeshStandardMaterial({ color: c, roughness: 0.2, transparent: true, opacity: 0.85 })
+        : mat(c, { rough: 0.9 }),
+    ]),
+  ) as Record<Cat, THREE.MeshStandardMaterial>;
+  const flat = new Set<Cat>(["road", "ground", "edge", "water"]);
+
+  const addBox = (b: Box) => {
+    const w = b.x1 - b.x0;
+    const h = b.y1 - b.y0;
+    const d = b.z1 - b.z0;
+    const cx = (b.x0 + b.x1) / 2;
+    const cz = (b.z0 + b.z1) / 2;
+    if (b.cat === "rail") seeThroughRail(b);
+    else part(scene, unit, mats[b.cat], cx, (b.y0 + b.y1) / 2, cz, { sx: w, sy: h, sz: d, shadow: !flat.has(b.cat) });
+    if (b.solid === false) return;
+    if (b.cat === "rail") physics.box(cx, b.y0 + RAIL_H / 2, cz, w / 2, RAIL_H / 2, d / 2);
+    else physics.box(cx, (b.y0 + b.y1) / 2, cz, w / 2, h / 2, d / 2);
+  };
+  /** Rails are drawn as a top bar on posts, so she can see down through them. */
+  const seeThroughRail = (b: Box) => {
+    const m = mats.rail;
+    const alongX = b.x1 - b.x0 >= b.z1 - b.z0;
+    const len = alongX ? b.x1 - b.x0 : b.z1 - b.z0;
+    const t = 0.07;
+    const cx = (b.x0 + b.x1) / 2;
+    const cz = (b.z0 + b.z1) / 2;
+    part(scene, unit, m, cx, b.y1 - t / 2, cz, { sx: alongX ? len : t, sy: t, sz: alongX ? t : len });
+    const n = Math.max(1, Math.round(len / 1.4));
+    for (let i = 0; i <= n; i++) {
+      const k = i / n;
+      const x = alongX ? b.x0 + 0.03 + k * (len - 0.06) : cx;
+      const z = alongX ? cz : b.z0 + 0.03 + k * (len - 0.06);
+      part(scene, unit, m, x, (b.y0 + b.y1) / 2, z, { sx: 0.05, sy: b.y1 - b.y0, sz: 0.05 });
+    }
+  };
+  for (const b of BOXES) addBox(b);
+  for (const r of RAMPS) addRamp(ctx, r, unit, mats[r.cat]);
+
+  // Ticket gates: one collider across the visual gate boxes, so she can't squeeze through.
+  physics.box(
+    (GATE.x0 + GATE.x1) / 2,
+    LAND_Y + 0.95,
+    (UP_STAIRS.z0 + LANDING.z1) / 2,
+    0.3,
+    0.95,
+    (LANDING.z1 - UP_STAIRS.z0) / 2,
+  );
+
+  // Route map on the landing: the travel point, so she can leave.
+  travelBoard(ctx, 26.6, LAND_Y, LANDING.z0 + 0.45, 0, { title: "BTS", accent: "#1f5fbf" });
+
+  labels(ctx);
+  hazeCards(ctx);
+  vehicles(ctx);
+  train(ctx);
+  boat(ctx);
+
+  const surfaceAt = (x: number, z: number, y: number): Surface => {
+    if (z > CANAL.z0 && z < CANAL.z1 && y < WATER_Y + 0.1) return "paddy";
+    if (x > PORCH.x0 - 1 && x < PORCH.x1 && z > WATER_DECK.z0 - 0.4 && z < PORCH.z1 && y > WATER_DECK.y - 0.1)
+      return "wood";
+    if (y > 1) return "metal";
+    if (z > 8 && z < 18 && y < 0.1) return "asphalt";
+    return "stone";
+  };
+
+  return {
+    spawn: new THREE.Vector3(SPAWN.x, SPAWN.y, SPAWN.z),
+    // Facing east, over the rail: the zebra crossing, the soi mouth and the road under the viaduct.
+    spawnYaw: -Math.PI / 2,
+    arrival: { pos: new THREE.Vector3(26.6, SPAWN.y, LANDING.z0 + 1.6), yaw: -Math.PI / 2 },
+    bounds: rectBounds(BOUNDS.x0, BOUNDS.x1, BOUNDS.z0, BOUNDS.z1),
+    surfaceAt,
+    gifts: [],
+  };
+}
+
+/** A sloped slab (see `Ramp`), mesh and collider. Rails get a collider RAIL_H above the floor. */
+function addRamp(ctx: GameCtx, r: Ramp, unit: THREE.BufferGeometry, m: THREE.Material) {
+  const alongZ = r.axis === "z";
+  const run = alongZ ? r.z1 - r.z0 : r.x1 - r.x0;
+  const dy = r.yB - r.yA;
+  const len = Math.hypot(run, dy);
+  const a = Math.atan2(dy, run);
+  const euler = alongZ ? new THREE.Euler(-a, 0, 0) : new THREE.Euler(0, 0, a);
+  const up = new THREE.Vector3(0, 1, 0).applyEuler(euler);
+  const size = alongZ ? new THREE.Vector3(r.x1 - r.x0, r.thick, len) : new THREE.Vector3(len, r.thick, r.z1 - r.z0);
+  const mid = new THREE.Vector3((r.x0 + r.x1) / 2, (r.yA + r.yB) / 2, (r.z0 + r.z1) / 2);
+  const center = mid.clone().addScaledVector(up, -r.thick / 2);
+  const mesh = part(ctx.scene, unit, m, center.x, center.y, center.z, {
+    rx: euler.x,
+    rz: euler.z,
+    sx: size.x,
+    sy: size.y,
+    sz: size.z,
+    shadow: r.cat !== "ground",
+  });
+  mesh.receiveShadow = true;
+  if (r.solid === false) return;
+  // Rails are solid parapets `thick` high; the collider reaches RAIL_H above the floor.
+  const lift = r.cat === "rail" ? RAIL_H - r.thick : 0;
+  const c = center.clone().addScaledVector(up, lift / 2);
+  const half = size.clone().multiplyScalar(0.5);
+  if (lift) half.y += lift / 2;
+  const q = new THREE.Quaternion().setFromEuler(euler);
+  const body = ctx.physics.world.createRigidBody(
+    RAPIER.RigidBodyDesc.fixed().setTranslation(c.x, c.y, c.z).setRotation({ x: q.x, y: q.y, z: q.z, w: q.w }),
+  );
+  ctx.physics.world.createCollider(RAPIER.ColliderDesc.cuboid(half.x, half.y, half.z), body);
+}
+
+/** Canvas label "12 Storm drain" on a marker-colored tag. Dev only, so no translation. */
+function labelSprite(p: Poi) {
+  const c = document.createElement("canvas");
+  c.width = 320;
+  c.height = 72;
+  const g = c.getContext("2d")!;
+  g.fillStyle = MARKER;
+  g.beginPath();
+  g.roundRect(2, 2, 316, 68, 18);
+  g.fill();
+  g.fillStyle = "#ffffff";
+  g.beginPath();
+  g.arc(38, 36, 26, 0, Math.PI * 2);
+  g.fill();
+  g.fillStyle = MARKER;
+  g.font = "900 30px sans-serif";
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  g.fillText(String(p.n), 38, 38);
+  g.fillStyle = "#ffffff";
+  g.font = "800 30px sans-serif";
+  g.textAlign = "left";
+  g.fillText(p.name, 74, 38, 236);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  // Constant size on screen (about 5% of its height), so near labels don't fill the view.
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, fog: false, sizeAttenuation: false }));
+  s.scale.set(0.2, 0.045, 1);
+  s.renderOrder = 3;
+  s.userData.dynamic = true;
+  return s;
+}
+
+/** One floating label with a short stalk per item of the brief (moving ones ride their mover). */
+const moverLabels = new Map<number, THREE.Sprite>();
+function labels(ctx: GameCtx) {
+  moverLabels.clear();
+  const stalk = mat(MARKER, { rough: 0.6 });
+  for (const p of POIS) {
+    const s = labelSprite(p);
+    if (p.moving) {
+      moverLabels.set(p.n, s);
+      continue;
+    }
+    s.position.set(p.x, p.y, p.z);
+    ctx.scene.add(s);
+    part(ctx.scene, geo.box(0.06, 1.2, 0.06), stalk, p.x, p.y - 0.85, p.z, { shadow: false });
+  }
+}
+
+/**
+ * Where the road, viaduct and canal leave the slab: a card in the fog color, opaque at the bottom
+ * and fading out above, so vehicles drive into haze instead of off a cliff.
+ */
+function hazeCards(ctx: GameCtx) {
+  const c = document.createElement("canvas");
+  c.width = 4;
+  c.height = 256;
+  const g = c.getContext("2d")!;
+  const grad = g.createLinearGradient(0, 256, 0, 0);
+  grad.addColorStop(0, "rgba(255,255,255,1)");
+  grad.addColorStop(0.42, "rgba(255,255,255,1)");
+  grad.addColorStop(0.85, "rgba(255,255,255,0)");
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 4, 256);
+  const tex = new THREE.CanvasTexture(c);
+  const m = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, fog: false });
+  const H = 30;
+  const W = SLAB.z1 - SLAB.z0 + 2;
+  for (const [x, ry] of [
+    [SLAB.x0 + 0.5, Math.PI / 2],
+    [SLAB.x1 - 0.5, -Math.PI / 2],
+  ]) {
+    const card = new THREE.Mesh(new THREE.PlaneGeometry(W, H), m);
+    card.position.set(x, -3.6 + H / 2, (SLAB.z0 + SLAB.z1) / 2);
+    card.rotation.y = ry;
+    card.renderOrder = 2;
+    ctx.scene.add(card);
+  }
+  ctx.updaters.push(() => {
+    const fog = (ctx.scene.parent as THREE.Scene | null)?.fog as THREE.Fog | null | undefined;
+    if (fog) m.color.copy(fog.color);
+  });
+}
+
+function moverGroup(
+  ctx: GameCtx,
+  parts: [number, number, number, number, number, number][],
+  label?: number,
+  labelY = 2.6,
+) {
+  const group = new THREE.Group();
+  group.userData.dynamic = true;
+  const m = mat(VEHICLE, { rough: 0.7 });
+  for (const [w, h, d, x, y, z] of parts) part(group, geo.box(w, h, d), m, x, y, z);
+  const s = label !== undefined ? moverLabels.get(label) : undefined;
+  if (s) {
+    s.position.set(0, labelY, 0);
+    group.add(s);
+  }
+  ctx.scene.add(group);
+  return group;
+}
+
+/**
+ * Road traffic: a bus, two taxis and a tuk-tuk looping along the road and out of the block at both
+ * ends. Each stops for her when she's in its lane ahead or on the zebra crossing, and keeps a gap.
+ */
+function vehicles(ctx: GameCtx) {
+  const X0 = SLAB.x0 - 3;
+  const X1 = SLAB.x1 + 3;
+  const LOOP = X1 - X0;
+  type Car = {
+    group: THREE.Group;
+    body: RAPIER.RigidBody;
+    dir: 1 | -1;
+    lane: number;
+    s: number;
+    v: number;
+    vmax: number;
+    half: [number, number];
+  };
+  const make = (
+    dir: 1 | -1,
+    s: number,
+    vmax: number,
+    len: number,
+    wid: number,
+    hgt: number,
+    label: number,
+    cabin: boolean,
+  ): Car => {
+    const parts: [number, number, number, number, number, number][] = cabin
+      ? [
+          [wid, hgt * 0.5, len, 0, 0.25 + hgt * 0.25, 0],
+          [wid * 0.9, hgt * 0.45, len * 0.5, 0, 0.25 + hgt * 0.72, -len * 0.05],
+        ]
+      : [[wid, hgt, len, 0, 0.25 + hgt / 2, 0]];
+    const group = moverGroup(ctx, parts, label, hgt + 1.1);
+    group.rotation.y = dir > 0 ? Math.PI / 2 : -Math.PI / 2;
+    const body = ctx.physics.world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased());
+    const q = new THREE.Quaternion().setFromEuler(group.rotation);
+    body.setRotation({ x: q.x, y: q.y, z: q.z, w: q.w }, false);
+    ctx.physics.world.createCollider(
+      RAPIER.ColliderDesc.cuboid(wid / 2, (hgt + 0.25) / 2, len / 2).setTranslation(0, (hgt + 0.25) / 2, 0),
+      body,
+    );
+    return { group, body, dir, lane: dir > 0 ? LANES.east : LANES.west, s, v: vmax, vmax, half: [len / 2, wid / 2] };
+  };
+  const cars: Car[] = [
+    make(-1, 30, 5, 11, 2.5, 3.0, 10, false), // city bus (#10), on the side under the landing
+    make(-1, 0, 7, 4.4, 1.8, 1.4, 8, true), // taxi (#8)
+    make(1, 10, 5.5, 2.8, 1.4, 1.6, 9, false), // tuk-tuk (#9)
+    make(1, 50, 7, 4.4, 1.8, 1.4, -1, true), // another taxi
+  ];
+  const xOf = (c: Car) => (c.dir > 0 ? X0 + c.s : X1 - c.s);
+  ctx.updaters.push((dt) => {
+    const p = ctx.playerPos;
+    const onZebra = p.x > ZEBRA.x0 - 0.5 && p.x < ZEBRA.x1 + 0.5 && p.z > 7.5 && p.z < 18.5 && p.y < 1;
+    for (const c of cars) {
+      const x = xOf(c);
+      const ahead = (p.x - x) * c.dir;
+      const inLane = Math.abs(p.z - c.lane) < c.half[1] + 0.9 && p.y < 3;
+      let want = c.vmax;
+      if (inLane && ahead > 0 && ahead < c.half[0] + 3.5) want = 0;
+      // Stop before the crossing while she's on it.
+      const toZebra = (c.dir > 0 ? ZEBRA.x0 - x : x - ZEBRA.x1) - c.half[0];
+      if (onZebra && toZebra > 0 && toZebra < 6) want = 0;
+      for (const o of cars) {
+        if (o === c || o.dir !== c.dir) continue;
+        const gap = (((o.s - c.s) % LOOP) + LOOP) % LOOP;
+        if (gap < o.half[0] + c.half[0] + 3) want = 0;
+      }
+      c.v = damp(c.v, want, want < c.v ? 6 : 1.2, dt);
+      c.s = (c.s + c.v * dt) % LOOP;
+      const nx = xOf(c);
+      c.group.position.set(nx, 0, c.lane);
+      c.body.setNextKinematicTranslation({ x: nx, y: 0, z: c.lane });
+    }
+  });
+}
+
+/**
+ * The Skytrain: three cars on the viaduct, one every 20 s. Eastbound trains (north track) stop at
+ * the platform for a few seconds; westbound ones (south track, nearest the canal) glide through.
+ */
+function train(ctx: GameCtx) {
+  const CAR = 10;
+  const parts: [number, number, number, number, number, number][] = [-1, 0, 1].map((i) => [
+    CAR,
+    3.3,
+    2.9,
+    i * (CAR + 0.6),
+    DECK_Y + 0.3 + 1.65,
+    0,
+  ]);
+  const group = moverGroup(ctx, parts, 1, DECK_Y + 5.2);
+  group.name = "bts-train";
+  const stopX = (PLATFORM.x0 + PLATFORM.x1) / 2;
+  let t = 3;
+  ctx.updaters.push((dt) => {
+    t = (t + dt) % 40;
+    const east = t < 20;
+    const k = t % 20;
+    let x: number | null = null;
+    if (east) {
+      if (k < 7) x = stopX - 60 * (1 - k / 7) ** 2;
+      else if (k < 11) x = stopX;
+      else if (k < 18) x = stopX + 70 * ((k - 11) / 7) ** 2;
+    } else if (k < 13) x = SLAB.x1 + 20 - 11 * k;
+    group.visible = x !== null;
+    group.position.set(x ?? 0, 0, east ? TRACKS.east : TRACKS.west);
+  });
+}
+
+/** The commuter boat: putters east along the canal, stops at the timber house's water deck. */
+function boat(ctx: GameCtx) {
+  const W = WATER_Y;
+  const group = moverGroup(
+    ctx,
+    [
+      [9, 0.6, 2.2, 0, W + 0.1, 0],
+      [7.6, 0.1, 2.0, -0.3, W + 1.45, 0],
+      [0.1, 1.0, 0.1, -3.8, W + 0.9, 0.9],
+      [0.1, 1.0, 0.1, -3.8, W + 0.9, -0.9],
+      [0.1, 1.0, 0.1, 3.2, W + 0.9, 0.9],
+      [0.1, 1.0, 0.1, 3.2, W + 0.9, -0.9],
+    ],
+    21,
+    W + 2.6,
+  );
+  group.rotation.y = Math.PI / 2;
+  const body = ctx.physics.world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased());
+  const q = new THREE.Quaternion().setFromEuler(group.rotation);
+  body.setRotation({ x: q.x, y: q.y, z: q.z, w: q.w }, false);
+  ctx.physics.world.createCollider(RAPIER.ColliderDesc.cuboid(1.1, 0.5, 4.5).setTranslation(0, W + 0.1, 0), body);
+  const X0 = SLAB.x0 - 6;
+  const X1 = SLAB.x1 + 6;
+  const stopX = (WATER_DECK.x0 + WATER_DECK.x1) / 2 + 0.5;
+  let x = 10;
+  let v = 3;
+  let wait = 0;
+  let stopped = false;
+  ctx.updaters.push((dt) => {
+    const p = ctx.playerPos;
+    let want = 3;
+    if (Math.abs(p.z - BOAT_LANE) < 2 && p.y < W + 0.6 && p.x - x > 0 && p.x - x < 8) want = 0;
+    if (!stopped && x < stopX && stopX - x < 6) want = Math.min(want, 0.4 + (stopX - x) * 0.5);
+    if (!stopped && x >= stopX) {
+      stopped = true;
+      wait = 4;
+    }
+    if (wait > 0) {
+      wait -= dt;
+      want = 0;
+    }
+    v = damp(v, want, want < v ? 4 : 1, dt);
+    x += v * dt;
+    if (x > X1) {
+      x = X0;
+      stopped = false;
+    }
+    group.position.set(x, Math.sin(x * 1.3) * 0.03, BOAT_LANE);
+    body.setNextKinematicTranslation({ x, y: 0, z: BOAT_LANE });
+  });
+}

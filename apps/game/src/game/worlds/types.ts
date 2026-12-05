@@ -5,8 +5,11 @@ import type { BirdStyle, CatHome } from "../critters";
 import type { MsgKey } from "../../i18n";
 
 export type WorldId = "japan" | "bangkok" | "vienna" | "kix";
-/** Places inside a world (houses, shops), entered through a door rather than the travel picker. */
-export type PlaceId = "home";
+/**
+ * Places inside a world (houses, shops), entered through a door rather than the travel picker.
+ * `bangkok-block` is a grey-box layout spike, reached only from the dev panel or `?world=`.
+ */
+export type PlaceId = "home" | "bangkok-block";
 /** Anything she can be in: a world (island) or a place. Each is its own scene, loaded on entry. */
 export type LevelId = WorldId | PlaceId;
 

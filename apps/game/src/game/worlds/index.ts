@@ -55,6 +55,16 @@ export const PLACES: PlaceDef[] = [
     world: "japan",
     load: () => import("./home"),
   },
+  // Grey-box layout spike for a new Bangkok (plain boxes, no art yet). Only the dev panel's Travel
+  // row and `?world=bangkok-block` lead here; the old Bangkok stays as it is for comparison.
+  {
+    id: "bangkok-block",
+    name: "level.bangkokBlock",
+    icon: "🚝",
+    style: "bangkok",
+    world: "bangkok",
+    load: () => import("./bangkok-block"),
+  },
 ];
 
 /** Every level: worlds first, then places. */
