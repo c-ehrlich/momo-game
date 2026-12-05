@@ -66,7 +66,8 @@ export function shopkeeper(
 
 /**
  * A floating picture speech bubble: `[ 🥐 ]` for what someone offers, or `[ A ] → [ B ]` for a trade.
- * A sprite, so it always faces the camera; it bobs gently.
+ * A sprite, so it always faces the camera; it bobs gently. It writes depth (alpha-tested, so the
+ * clear corners don't) so the ink-outline pass sees a flat card instead of the edges behind it.
  */
 export function pictureBubble(ctx: GameCtx, x: number, y: number, z: number, items: string[]) {
   const W = items.length > 1 ? 512 : 256;
@@ -101,7 +102,7 @@ export function pictureBubble(ctx: GameCtx, x: number, y: number, z: number, ite
   } else g.fillText(items[0], W / 2, cy);
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
-  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthWrite: false }));
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, alphaTest: 0.5 }));
   const s = 0.75;
   sprite.scale.set((s * W) / H, s, 1);
   sprite.position.set(x, y, z);
