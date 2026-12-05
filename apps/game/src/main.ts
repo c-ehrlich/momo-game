@@ -9,9 +9,12 @@ import { Particles, heartGeometry } from "./engine/particles";
 import { Hud } from "./ui/hud";
 import type { DoorTarget, GiftInfo } from "./game/context";
 import { DEFAULT_AVATAR } from "./game/avatar";
+import { MOMO_OUTFITS, momoOutfit, outfitName } from "./game/outfits";
+import { outfitCard } from "./ui/snapshot";
 import { loadSave, writeSave, maybeReset } from "./game/save";
 import { WorldSession, type SessionStart } from "./game/session";
-import { WORLDS, LEVELS, levelById, worldOf, DEFAULT_WORLD, type LevelDef } from "./game/worlds";
+import type { Direction } from "./game/player";
+import { WORLDS, LEVELS, levelById, worldOf, DEFAULT_LEVEL, type LevelDef } from "./game/worlds";
 import { Look } from "./style/look";
 import { StyleRenderer } from "./style/render";
 import { loadActiveStyle } from "./style/active";
@@ -85,7 +88,7 @@ async function main() {
     busy = true;
     input.enabled = false;
     const { PassportShow } = await import("./ui/passport/show");
-    passport = new PassportShow({ renderer, sfx, hudRoot, stamps, slots: stampTotal, newIndex, target: hud.stampTarget });
+    passport = new PassportShow({ renderer, sfx, hudRoot, stamps, slots: stampTotal, newIndex, outfit: session.outfit, target: hud.stampTarget });
     await passport.done;
     passport.dispose();
     passport = null;
@@ -105,6 +108,8 @@ async function main() {
   let look: Look;
   let session: WorldSession;
   let busy = false;
+  /** The title screen has been dismissed. */
+  let started = false;
 
   /** Build a level, put her in it and point the camera. Disposes the previous level first. */
   const enter = async (def: LevelDef, start: SessionStart = {}) => {
@@ -113,7 +118,13 @@ async function main() {
     look?.dispose();
     look = new Look(loadActiveStyle(def.id, def.style));
     if (hour !== null) look.setHour(hour);
-    session = new WorldSession(def, mod, { scene, fx, sfx, hud, avatar: DEFAULT_AVATAR, progress, travel: openTravel, goTo, camera, stageCamera: (o) => cam.stage(o) }, start);
+    session = new WorldSession(
+      def,
+      mod,
+      { scene, fx, sfx, hud, avatar: DEFAULT_AVATAR, outfit: momoOutfit(save.outfit), dressUp, progress, travel: openTravel, goTo, camera, stageCamera: (o) => cam.stage(o) },
+      start,
+    );
+    session.begun = started;
     cam.stage(null);
     cam.frame(session.world.camera);
     cam.setSubject(session.player.avatar.height);
@@ -166,6 +177,7 @@ async function main() {
       writeSave(save);
       await enter(session.def);
     },
+    wear: (id: string) => wear(id),
     previewPassport,
     dev: null,
   };
@@ -237,21 +249,50 @@ async function main() {
     busy = false;
   });
 
+  /** Momo changes into this outfit, and the save remembers it. */
+  const wear = (id: string) => {
+    const o = momoOutfit(id);
+    session.wear(o);
+    save.outfit = o.id;
+    writeSave(save);
+  };
+
+  /**
+   * Her closet: she steps onto `mark`, the camera comes round to her front, and a tray of outfits
+   * slides up. Each one she taps is on her at once; ✓ closes it.
+   */
+  const dressUp = async (mark?: Direction) => {
+    if (busy) return;
+    busy = true;
+    input.enabled = false;
+    const p = session.momo;
+    if (mark) p.direct(mark);
+    // Low and close (3 m), looking a little below her middle so she stands clear above the tray.
+    cam.stage({ yaw: mark?.yaw ?? p.yaw, pitch: 0.2, zoom: 3 / (session.world.camera?.distance ?? 5), height: 0.32 });
+    const items = MOMO_OUTFITS.map((o) => ({ id: o.id, name: outfitName(o), picture: outfitCard(renderer, DEFAULT_AVATAR, o) }));
+    await hud.pickOutfit(items, session.outfit.id, wear);
+    p.direct(null);
+    cam.stage(null);
+    input.enabled = started;
+    busy = false;
+  };
+
   // ?world=vienna (or ?world=home) opens that level; otherwise she continues where she left off.
-  const first = levelById(params.get("world")) ?? levelById(save.world) ?? levelById(DEFAULT_WORLD)!;
+  // A new game starts at home, asleep in her bedroom.
+  const first = levelById(params.get("world")) ?? levelById(save.world) ?? levelById(DEFAULT_LEVEL)!;
   await enter(first);
   Object.assign(window, { __game: debugHandles() });
   devButton(host);
 
   const castCam = (o: THREE.Vector3, d: THREE.Vector3, max: number) => session.physics.castStatic(o, d, max);
 
-  let started = false;
   // Tapping the stamp counter opens her passport to look through.
   hud.onStampTap(() => {
     if (started && !busy) void showPassport(save.stamps.slice(), null);
   });
   void hud.waitForStart().then(() => {
     started = true;
+    session.begun = true;
     if (!busy) input.enabled = true;
   });
 
@@ -356,6 +397,8 @@ async function main() {
         return def ? enter(def, entry ? { entry } : { arriving: true }) : Promise.reject(new Error(`no world ${id}`));
       },
       openTravel,
+      wear,
+      dressUp,
       previewPassport,
       progress: () => ({ gifts: save.gifts.length, stamps: save.stamps.length, world: session.def.id }),
     };

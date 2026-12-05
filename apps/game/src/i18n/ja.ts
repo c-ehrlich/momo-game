@@ -7,6 +7,7 @@ export const ja: Catalog = {
   "ui.giftGet": "おみやげ ゲット！",
   "ui.stampGet": "スタンプ ゲット！",
   "ui.thanks": "ありがとう！",
+  "ui.goodMorning": "おはよう",
 
   "passport.title": "パスポート",
   "passport.name": "なまえ",
@@ -73,10 +74,19 @@ export const ja: Catalog = {
   "home.bamboo": "カコン",
   "home.sleep": "ねる",
   "home.hug": "ぎゅっ",
-  "home.open": "あける",
+  "home.change": "きがえ",
   "home.draw": "おえかき",
   "home.xylophone": "ポロン",
   "home.luckyCat": "おいで",
+
+  "outfit.everyday": "いつも",
+  "outfit.summer": "なつ",
+  "outfit.play": "あそび",
+  "outfit.school": "がっこう",
+  "outfit.rain": "あめ",
+  "outfit.winter": "ふゆ",
+  "outfit.yukata": "ゆかた",
+  "outfit.pajamas": "パジャマ",
 
   "sign.cake": "ケーキ",
   "sign.cafe": "カフェ",

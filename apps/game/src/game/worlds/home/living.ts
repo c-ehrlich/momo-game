@@ -7,8 +7,9 @@ import { t } from "../../../i18n";
 
 const TV = { x: 1.0, z: -0.24 };
 const KOTATSU = { x: 1.0, z: 1.6 };
-/** Where the napping cat curls up (on the kotatsu's east cushion). */
-export const CAT_SPOT = { x: KOTATSU.x + 0.8, z: KOTATSU.z, y: FLOOR + 0.09 };
+/** The east cushion, clear of the quilt: the napping cat curls up on it, lying along the kotatsu. */
+const CAT_CUSHION = 1.05;
+export const CAT_SPOT = { x: KOTATSU.x + CAT_CUSHION, z: KOTATSU.z, y: FLOOR + 0.09, yaw: 0 };
 
 /**
  * The living room: a kotatsu (sit with your legs under the warm quilt, eat mikan), a TV with
@@ -25,9 +26,14 @@ export function living(ctx: GameCtx, shell: Shell) {
   // A big potted plant in the corner.
   const pot = group(ctx.scene, 6.55, FLOOR, 3.05);
   part(pot, geo.cyl(0.2, 0.15, 0.36, 14), mat("#d9825b"), 0, 0.18, 0);
+  part(pot, geo.cyl(0.18, 0.18, 0.02, 14), mat("#5a3d2b", { rough: 1 }), 0, 0.35, 0, { shadow: false });
+  // A trunk, and a stalk out to each leaf.
+  part(pot, geo.cyl(0.03, 0.045, 0.62, 8), mat("#7a5a3c", { rough: 0.9 }), 0, 0.66, 0);
   for (let i = 0; i < 7; i++) {
     const a = (i / 7) * Math.PI * 2;
-    part(pot, geo.sphere(0.2, 10, 6), mat(i % 2 ? "#4f9a58" : "#5fae62"), Math.cos(a) * 0.2, 0.62 + (i % 3) * 0.12, Math.sin(a) * 0.2, { sy: 0.35, ry: -a, rz: 0.5 });
+    const ly = 0.62 + (i % 3) * 0.12;
+    part(pot, geo.sphere(0.2, 10, 6), mat(i % 2 ? "#4f9a58" : "#5fae62"), Math.cos(a) * 0.2, ly, Math.sin(a) * 0.2, { sy: 0.35, ry: -a, rz: 0.5 });
+    part(pot, geo.cyl(0.012, 0.012, 0.2, 5), mat("#4a8a4f"), Math.cos(a) * 0.08, ly - 0.05, Math.sin(a) * 0.08, { ry: -a, rz: -1.0, shadow: false });
   }
   ctx.physics.cylinder(6.55, FLOOR + 0.3, 3.05, 0.3, 0.22);
 }
@@ -293,7 +299,7 @@ function kotatsu(ctx: GameCtx) {
   for (const [dx, dz] of [
     [-0.82, 0],
     [0, 0.82],
-    [0.8, 0],
+    [CAT_CUSHION, 0],
   ])
     part(s, geo.rbox(0.55, 0.08, 0.55, 0.04), mat("#7a5aa8", { rough: 0.95 }), x + dx, FLOOR + 0.04, z + dz);
   // Mikan in a little basket.

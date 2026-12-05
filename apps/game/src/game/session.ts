@@ -5,11 +5,12 @@ import type { Sfx } from "../engine/audio";
 import type { CameraStage } from "../engine/camera";
 import type { Hud } from "../ui/hud";
 import type { DoorTarget, Fx, GameCtx, GiftInfo, Interactable, Progress } from "./context";
-import { Player } from "./player";
+import { Player, type Direction } from "./player";
 import { buildAvatar, type AvatarConfig } from "./avatar";
 import { Cat, PigeonFlock, Butterflies, type CatHome } from "./critters";
 import { Pickup } from "./pickups";
 import { Scent } from "./scent";
+import type { Outfit } from "./family/types";
 import type { BuiltWorld, LevelDef, Spot, WorldModule } from "./worlds/types";
 import { t } from "../i18n";
 import { ITEMS, NONE, type CarriedKind, type HeldItem, type ItemUse, type UseHandlers } from "./items";
@@ -23,6 +24,10 @@ export interface SessionDeps {
   sfx: Sfx;
   hud: Hud;
   avatar: AvatarConfig;
+  /** What Momo wears when she comes in. */
+  outfit: Outfit;
+  /** Opens the outfit picker (`GameCtx.dressUp`). */
+  dressUp: (mark?: Direction) => Promise<void>;
   /** Saved progress. `onGift` runs after a gift is collected. */
   progress: { hasGift(id: string): boolean; addGift(gift: GiftInfo): void; hasStamp(id: string): boolean; stamp(id: string): boolean };
   travel: () => void;
@@ -56,6 +61,10 @@ export class WorldSession {
   readonly world: BuiltWorld;
   /** Who the controls drive. Usually Momo; the dev panel can swap in other characters (`control`). */
   player: Player;
+  /** Momo herself, whoever the controls drive. */
+  readonly momo: Player;
+  /** What Momo is wearing (`wear` changes it). */
+  outfit: Outfit;
   readonly pickups: Pickup[] = [];
   cats: Cat[];
   private flocks: PigeonFlock[];
@@ -68,6 +77,11 @@ export class WorldSession {
   /** The smell of food in her hand. */
   readonly scent: Scent;
 
+  /** Seconds until she gets up, while she is still asleep from the start (`BuiltWorld.wake`). */
+  private wakeIn: number | null = null;
+  /** The title screen is gone and the game has begun (set by `main.ts`): she only wakes up then. */
+  begun = false;
+
   constructor(
     readonly def: LevelDef,
     mod: WorldModule,
@@ -75,6 +89,7 @@ export class WorldSession {
     start: SessionStart = {},
   ) {
     this.root.name = `world:${def.id}`;
+    this.outfit = deps.outfit;
     deps.scene.add(this.root);
     const progress: Progress = {
       hasGift: (id) => deps.progress.hasGift(id),
@@ -98,6 +113,8 @@ export class WorldSession {
       progress,
       travel: deps.travel,
       goTo: deps.goTo,
+      outfit: () => this.outfit.id,
+      dressUp: deps.dressUp,
       camPos: deps.camera.position.clone(),
       held: () => this.heldItem,
       hold: (item) => this.hold(item),
@@ -123,7 +140,7 @@ export class WorldSession {
     for (const f of this.flocks) ctx.targets.push(f.target);
 
     const at = this.startSpot(start);
-    this.player = new Player(this.physics, this.root, buildAvatar(deps.avatar), at.pos, deps.fx, deps.sfx, world.surfaceAt, world.conveyor);
+    this.momo = this.player = new Player(this.physics, this.root, buildAvatar(deps.avatar, this.outfit), at.pos, deps.fx, deps.sfx, world.surfaceAt, world.conveyor);
     this.player.yaw = at.yaw + Math.PI;
     ctx.movePlayer = (x, y, z) => this.player.teleport(x, y, z);
     ctx.sitPlayer = (seat, yaw, pose) => this.player.sit(seat, yaw, pose);
@@ -135,6 +152,10 @@ export class WorldSession {
     ctx.playerPos.copy(at.pos);
     this.scent = new Scent(this.root, deps.fx);
     if (start.held && start.held.kind !== "none") this.hold(start.held);
+    if (world.wake && !start.arriving && start.entry === undefined && !start.at) {
+      this.player.sit(world.wake.seat, world.wake.yaw, "lie", true);
+      this.wakeIn = 1.6;
+    }
     // Let physics settle (balls, etc.) before the first frame.
     this.physics.step(1 / 60);
   }
@@ -144,6 +165,39 @@ export class WorldSession {
     if (p === this.player) return;
     this.hold(NONE);
     this.player = p;
+  }
+
+  /** Momo changes into `outfit` on the spot, with a twirl and a puff of sparkles. */
+  wear(outfit: Outfit) {
+    if (outfit.id === this.outfit.id) return;
+    this.outfit = outfit;
+    const p = this.momo;
+    p.wear(buildAvatar(this.deps.avatar, outfit));
+    const { fx, sfx } = this.deps;
+    const cols = [outfit.top.color, outfit.layer.kind === "none" ? outfit.accent : outfit.layer.color, "#fff2a0"];
+    for (let i = 0; i < 18; i++) {
+      const a = (i / 18) * Math.PI * 2;
+      fx.sparkle.spawn(
+        new THREE.Vector3(p.pos.x + Math.cos(a) * 0.25, p.pos.y + 0.25 + Math.random() * 0.6, p.pos.z + Math.sin(a) * 0.25),
+        new THREE.Vector3(Math.cos(a) * 1.3, 0.8 + Math.random() * 1.2, Math.sin(a) * 1.3),
+        { life: 0.7, size: 0.05 + Math.random() * 0.04, grav: 3, drag: 2.5, color: cols[i % cols.length] },
+      );
+    }
+    // Swish, then two notes up.
+    sfx.noise(0.25, { vol: 0.06, freq: 2400, q: 0.8 });
+    sfx.tone(784, 0.14, { vol: 0.07, type: "triangle", delay: 0.06 });
+    sfx.tone(1175, 0.22, { vol: 0.07, type: "triangle", delay: 0.16 });
+  }
+
+  /** She starts the day asleep; a moment after the game begins she gets up (at once if the stick got her up). */
+  private wakeUp(dt: number) {
+    if (this.player.seated && (!this.begun || (this.wakeIn! -= dt) > 0)) return;
+    this.wakeIn = null;
+    this.player.stand();
+    const { sfx, hud } = this.deps;
+    for (const [i, f] of [523, 659, 784].entries()) sfx.tone(f, 0.22, { vol: 0.07, type: "triangle", delay: i * 0.14 });
+    const w = this.world.wake;
+    if (w) hud.toast(w.icon, w.label);
   }
 
   /** One more cat (the dev panel's animation lab brings its own). */
@@ -227,6 +281,7 @@ export class WorldSession {
     const ctx = this.ctx;
     ctx.playerPos.copy(this.player.pos);
     ctx.camPos.copy(this.deps.camera.position);
+    if (this.wakeIn !== null) this.wakeUp(dt);
     ctx.playerVel.copy(this.player.vel);
     for (const d of ctx.dynamics) {
       const tr = d.body.translation();

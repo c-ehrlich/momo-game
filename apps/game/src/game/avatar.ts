@@ -1,26 +1,22 @@
 import * as THREE from "three";
 import { geo, mat, part, group, mergeChildren } from "../engine/kit";
+import type { Outfit } from "./family/types";
+import { DEFAULT_OUTFIT } from "./outfits";
+import { HIP_Y, hats, randoseru, shoe, sleeve, torso, trouserLeg } from "./clothes";
 
 export type HairStyle = "pigtails" | "bob" | "ponytail";
 
+/** Who she is. What she wears is an `Outfit` (`outfits.ts`). */
 export interface AvatarConfig {
   skin: string;
   hair: string;
   hairStyle: HairStyle;
-  dress: string;
-  shoes: string;
-  bag: string;
-  hat: "none" | "schoolHat";
 }
 
 export const DEFAULT_AVATAR: AvatarConfig = {
   skin: "#ffd8c0",
   hair: "#4b2f27",
   hairStyle: "pigtails",
-  dress: "#ff8fa3",
-  shoes: "#ffffff",
-  bag: "#e0465c",
-  hat: "none",
 };
 
 /** Joints the player controller animates. The model faces +Z. */
@@ -45,47 +41,45 @@ export interface Avatar {
   handY: number;
   /** Sits at the middle of the head (for cameras that frame the face). */
   headCenter: THREE.Object3D;
-  /** Her shoe meshes and their material, so she can take them off indoors (`Player.setFeet`). */
-  shoes?: { meshes: THREE.Mesh[]; mat: THREE.Material };
+  /**
+   * Her feet, so she can take her shoes off indoors (`Player.setFeet`): the meshes that turn into
+   * socks, their material and height (y scale) with shoes on, and the parts that come off with the
+   * shoes (soles, straps, boot legs).
+   */
+  shoes?: { meshes: THREE.Mesh[]; mat: THREE.Material; sy: number; extras: THREE.Object3D[] };
 }
 
-const HIP_Y = 0.3;
-
-export function buildAvatar(c: AvatarConfig): Avatar {
+/** Momo, wearing `o` (her clothes are built by `clothes.ts`). */
+export function buildAvatar(c: AvatarConfig, o: Outfit = DEFAULT_OUTFIT): Avatar {
   const root = new THREE.Group();
   const squash = group(root);
 
   const skin = mat(c.skin, { rough: 0.7 });
   const hair = mat(c.hair, { rough: 0.6 });
-  const dress = mat(c.dress);
-  const shoe = mat(c.shoes, { rough: 0.5 });
   const dark = mat("#2b1d1b", { rough: 0.3 });
   const white = mat("#ffffff", { rough: 0.3 });
 
-  // Legs pivot at the hips.
-  const shoeMeshes: THREE.Mesh[] = [];
-  const legs = [0.075, -0.075].map((x) => {
+  // Legs pivot at the hips. Bare, or in tights.
+  const legSkin = o.legs ? mat(o.legs, { rough: 0.8 }) : skin;
+  const feet = [0.075, -0.075].map((x) => {
     const leg = group(squash, x, HIP_Y, 0);
-    part(leg, geo.capsule(0.052, 0.16), skin, 0, -0.14, 0);
-    shoeMeshes.push(part(leg, geo.sphere(0.075, 14, 10), shoe, 0, -0.27, 0.025, { sx: 0.85, sy: 0.6, sz: 1.15 }));
-    return leg;
+    part(leg, geo.capsule(0.052, 0.16), legSkin, 0, -0.14, 0);
+    trouserLeg(leg, o);
+    return { leg, ...shoe(leg, o, legSkin) };
   });
+  const legs = feet.map((f) => f.leg);
 
   // Everything above the hips leans and bobs together.
   const body = group(squash, 0, HIP_Y, 0);
-  part(body, geo.cyl(0.115, 0.215, 0.34, 20), dress, 0, 0.11, 0);
-  part(body, geo.torus(0.212, 0.022), mat("#ffffff"), 0, -0.055, 0, { rx: Math.PI / 2 });
-  part(body, geo.sphere(0.12, 16, 12), dress, 0, 0.27, 0, { sy: 0.7 });
+  torso(body, o);
+  randoseru(body, o);
 
-  const bag = group(body, 0, 0.17, -0.17);
-  part(bag, geo.rbox(0.24, 0.27, 0.13, 0.05), mat(c.bag, { rough: 0.45 }));
-  part(bag, geo.rbox(0.25, 0.15, 0.03, 0.02), mat(new THREE.Color(c.bag).multiplyScalar(0.8), { rough: 0.45 }), 0, 0.06, -0.065);
-  part(bag, geo.sphere(0.022, 8, 6), mat("#f6d26b", { rough: 0.3 }), 0, -0.01, -0.085);
-
+  const bare = o.top.sleeves === "none" && o.layer.kind === "none";
   const arms = [1, -1].map((side) => {
     const arm = group(body, side * 0.135, 0.25, 0);
-    part(arm, geo.capsule(0.042, 0.16), dress, 0, -0.05, 0, { sy: 0.6 });
-    part(arm, geo.capsule(0.038, 0.14), skin, 0, -0.13, 0);
+    sleeve(arm, o, side);
+    if (bare) part(arm, geo.capsule(0.038, 0.2), skin, 0, -0.1, 0);
+    else part(arm, geo.capsule(0.038, 0.14), skin, 0, -0.13, 0);
     part(arm, geo.sphere(0.048, 12, 10), skin, 0, -0.22, 0);
     arm.rotation.z = side * 0.18;
     return arm;
@@ -138,13 +132,11 @@ export function buildAvatar(c: AvatarConfig): Avatar {
     part(head, geo.sphere(H + 0.045, 24, 16), hair, hc.x, hc.y - 0.02, hc.z - 0.05, { sx: 1.05, sy: 0.92, sz: 0.9 });
   }
 
-  if (c.hat === "schoolHat") {
-    part(head, geo.sphere(H + 0.04, 24, 12), mat("#ffd23f"), hc.x, hc.y + 0.06, hc.z, { sy: 0.75 });
-    part(head, geo.cyl(H + 0.1, H + 0.1, 0.02, 24), mat("#ffd23f"), hc.x, hc.y + 0.02, hc.z + 0.02, { rx: 0.15 });
-  }
+  hats(head, hc, o);
 
   // Fewer draw calls: each joint keeps moving, but its parts are merged per material.
-  const keep = new Set<THREE.Object3D>(eyes);
+  // Her feet stay their own meshes: they change when she takes her shoes off.
+  const keep = new Set<THREE.Object3D>([...eyes, ...feet.map((f) => f.foot)]);
   root.traverse((o) => {
     if (o.children.length > 1) mergeChildren(o, keep);
   });
@@ -153,7 +145,6 @@ export function buildAvatar(c: AvatarConfig): Avatar {
   headCenter.position.copy(hc);
   head.add(headCenter);
 
-  // Each leg's shoe is its only mesh in that material, so merging left it alone.
-  const shoes = { meshes: shoeMeshes.filter((m) => m.parent), mat: shoe };
+  const shoes = { meshes: feet.map((f) => f.foot), mat: feet[0].mat, sy: feet[0].sy, extras: feet.map((f) => f.extras) };
   return { root, squash, body, head, armL: arms[0], armR: arms[1], legL: legs[0], legR: legs[1], eyes, tails, hipY: HIP_Y, height: 1.1, handY: -0.24, headCenter, shoes };
 }

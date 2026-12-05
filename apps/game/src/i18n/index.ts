@@ -71,6 +71,11 @@ export function onLocaleChange(f: (l: Locale) => void) {
   return () => void listeners.delete(f);
 }
 
+/** Whether a string is a message key (for data that holds either a key or plain text). */
+export function isMsgKey(s: string): s is MsgKey {
+  return s in en;
+}
+
 /** A message in a given language (falls back to English, then to the key). */
 export function translate<K extends MsgKey>(l: Locale, key: K, ...args: Args<K>): string {
   const s = CATALOGS[l][key] ?? en[key] ?? key;

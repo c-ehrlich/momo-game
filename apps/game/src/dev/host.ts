@@ -37,6 +37,8 @@ export interface DevHost {
   travel(id: string): Promise<void>;
   /** Forget every gift and stamp, and reload the current world. */
   resetProgress(): Promise<void>;
+  /** Momo changes into this outfit (an id from `MOMO_OUTFITS`), as her closet does; the save remembers it. */
+  wear(id: string): void;
   /** Play the passport stamp moment with her next stamp, without saving it. */
   previewPassport(): void;
   /** The game calls these every frame while the dev panel is loaded. */

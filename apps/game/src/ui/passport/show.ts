@@ -3,6 +3,7 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { geo, mat } from "../../engine/kit";
 import { Particles } from "../../engine/particles";
 import type { Sfx } from "../../engine/audio";
+import type { Outfit } from "../../game/family/types";
 import { Book, W, H } from "./book";
 import { drawCover, drawIdPage, drawInsideCover, drawStampOn, drawStampPage, renderPortrait, SLOT } from "./pages";
 import { stampArt, stampInk, stampPlacement, type StampDef } from "./stamps";
@@ -21,6 +22,8 @@ export interface PassportShowOpts {
   slots: number;
   /** Which of `stamps` is the new one; null = she opened it to look (from the counter) and pages through it herself. */
   newIndex: number | null;
+  /** What she is wearing: her ID photo shows it. */
+  outfit: Outfit;
   /** Where the passport flies at the end (the stamp counter). */
   target: () => HTMLElement | null;
 }
@@ -139,7 +142,7 @@ export class PassportShow {
       const slot = p - 1;
       const c =
         p === 0
-          ? drawIdPage(renderPortrait(r))
+          ? drawIdPage(renderPortrait(r, o.outfit))
           : drawStampPage(p, slot < o.stamps.length && slot !== o.newIndex ? o.stamps[slot] : null, slot < Math.max(o.slots, o.stamps.length));
       this.pageCanvases[p] = c;
       pages.push(tex(c));

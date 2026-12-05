@@ -9,6 +9,7 @@ export const en = {
   "ui.giftGet": "New gift!",
   "ui.stampGet": "New stamp!",
   "ui.thanks": "Thank you!",
+  "ui.goodMorning": "Good morning!",
 
   // --- Passport ---
   "passport.title": "PASSPORT",
@@ -82,10 +83,20 @@ export const en = {
   "home.bamboo": "Clonk!",
   "home.sleep": "Sleep",
   "home.hug": "Hug",
-  "home.open": "Open",
+  "home.change": "Dress up",
   "home.draw": "Draw",
   "home.xylophone": "Plink!",
   "home.luckyCat": "Come here!",
+
+  // --- Momo's closet ---
+  "outfit.everyday": "Everyday",
+  "outfit.summer": "Summer",
+  "outfit.play": "Play",
+  "outfit.school": "School",
+  "outfit.rain": "Rain",
+  "outfit.winter": "Winter",
+  "outfit.yukata": "Yukata",
+  "outfit.pajamas": "Pajamas",
 
   // --- Shop signs outside Japan (signs in Japan stay Japanese) ---
   "sign.cake": "Cakes",

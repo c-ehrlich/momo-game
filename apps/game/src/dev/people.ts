@@ -4,6 +4,7 @@ import { wrapAngle } from "../engine/camera";
 import type { Sfx } from "../engine/audio";
 import { Player } from "../game/player";
 import { FAMILY } from "../game/family/specs";
+import { MOMO_OUTFITS, outfitName } from "../game/outfits";
 import { buildPerson } from "../game/family/person";
 import { KNOBS, knobHost } from "../game/family/knobs";
 import type { Extra, Outfit, Person, PersonLook } from "../game/family/types";
@@ -51,7 +52,7 @@ function assignLook(dst: PersonLook, src: PersonLook) {
 }
 
 /**
- * People: play as Papa, Mama or Omi in the real world, bring the family along, and edit them live
+ * People: play as Papa, Mama or Omi in the real world, dress Momo, bring the family along, and edit them live
  * (every knob, outfits, reference photos, face variations). Edits save in this browser; "Copy JSON"
  * exports a person to paste into `game/family/specs.ts`.
  */
@@ -255,6 +256,15 @@ export function peopleTab(host: DevHost): Tab {
     controls.replaceChildren(
       heading("Play as"),
       row(...(["momo", "papa", "mama", "omi"] as Who[]).map((w) => button(NAMES[w], ui.playAs === w, () => setPlayAs(w)))),
+      heading("Momo wears"),
+      row(
+        ...MOMO_OUTFITS.map((o) =>
+          button(outfitName(o), host.session.outfit.id === o.id, () => {
+            host.wear(o.id);
+            render();
+          }),
+        ),
+      ),
       heading("Family"),
       row(
         button("Off", ui.family === "off", () => setFamily("off"), "Only whoever she plays"),
@@ -406,7 +416,7 @@ export function peopleTab(host: DevHost): Tab {
     const of = pane.addFolder({ title: `Outfit: ${o.name}`, expanded: false });
     const changed = onLook(id);
     const opt = (xs: string[]) => ({ options: Object.fromEntries(xs.map((x) => [x, x])) });
-    of.addBinding(o.top, "kind", { ...opt(["tee", "sweater", "shirt", "dress"]), label: "top" }).on("change", changed);
+    of.addBinding(o.top, "kind", { ...opt(["tee", "sweater", "shirt", "dress", "yukata"]), label: "top" }).on("change", changed);
     of.addBinding(o.top, "color", { label: "top color" }).on("change", changed);
     of.addBinding(o.top, "sleeves", opt(["none", "short", "long"])).on("change", changed);
     of.addBinding(o.top, "collar", opt(["crew", "turtle", "camp", "boat"])).on("change", changed);
