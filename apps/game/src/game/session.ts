@@ -79,6 +79,7 @@ export class WorldSession {
 
   /** Seconds until she gets up, while she is still asleep from the start (`BuiltWorld.wake`). */
   private wakeIn: number | null = null;
+  private wakeStaged = false;
   /** The title screen is gone and the game has begun (set by `main.ts`): she only wakes up then. */
   begun = false;
 
@@ -154,7 +155,7 @@ export class WorldSession {
     if (start.held && start.held.kind !== "none") this.hold(start.held);
     if (world.wake && !start.arriving && start.entry === undefined && !start.at) {
       this.player.sit(world.wake.seat, world.wake.yaw, "lie", true);
-      this.wakeIn = 1.6;
+      this.wakeIn = 1.0;
     }
     // Let physics settle (balls, etc.) before the first frame.
     this.physics.step(1 / 60);
@@ -189,15 +190,18 @@ export class WorldSession {
     sfx.tone(1175, 0.22, { vol: 0.07, type: "triangle", delay: 0.16 });
   }
 
-  /** She starts the day asleep; a moment after the game begins she gets up (at once if the stick got her up). */
+  /** She starts the day asleep; a moment after the game begins she wakes up and gets out of bed (sooner if the stick got her up). */
   private wakeUp(dt: number) {
+    // Close up on her while she sleeps and wakes (from the first frame: `main.ts` resets the camera after building).
+    if (!this.wakeStaged) {
+      this.wakeStaged = true;
+      this.deps.stageCamera({ zoom: 0.6 });
+    }
     if (this.player.seated && (!this.begun || (this.wakeIn! -= dt) > 0)) return;
     this.wakeIn = null;
-    this.player.stand();
-    const { sfx, hud } = this.deps;
-    for (const [i, f] of [523, 659, 784].entries()) sfx.tone(f, 0.22, { vol: 0.07, type: "triangle", delay: i * 0.14 });
-    const w = this.world.wake;
-    if (w) hud.toast(w.icon, w.label);
+    const unstage = () => this.deps.stageCamera(null);
+    if (this.player.seated) this.player.getUp(true, unstage);
+    else unstage();
   }
 
   /** One more cat (the dev panel's animation lab brings its own). */

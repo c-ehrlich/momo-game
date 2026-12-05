@@ -11,7 +11,6 @@ import { living, CAT_SPOT } from "./living";
 import { bedroom, BED } from "./bedroom";
 import { bath, TUB } from "./bath";
 import { garden, pondD } from "./garden";
-import { t } from "../../../i18n";
 
 /**
  * Momo's house in Konan, entered through its front door on the bakery's street. A traditional
@@ -58,7 +57,7 @@ export function build(ctx: GameCtx): BuiltWorld {
     // The day starts in her bedroom: asleep on the futon, and she gets up next to it.
     spawn: BED.stand,
     spawnYaw: 0,
-    wake: { seat: BED.seat, yaw: BED.yaw, icon: "☀️", label: t("ui.goodMorning") },
+    wake: { seat: BED.seat, yaw: BED.yaw },
     // Just inside the front door, on the doma, facing into the house.
     entries: { front: { pos: new THREE.Vector3(DOOR_X, 0, 2.45), yaw: 0 } },
     bounds: rectBounds(-7.35, 7.35, -4.85, 11.25),
