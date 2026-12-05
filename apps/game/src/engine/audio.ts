@@ -169,9 +169,49 @@ export class Sfx {
     [1320, 1980, 2970, 3960].forEach((f, i) => this.tone(f, 1.6 - i * 0.3, { vol: 0.08 / (i + 1), attack: 0.002 }));
     this.tone(1340, 1.2, { vol: 0.03, delay: 0.25 });
   }
+  /** The rubber stamp hitting the passport: KA-CHUNK! */
   stamp() {
-    this.noise(0.18, { vol: 0.35, freq: 280, filter: "lowpass" });
-    this.tone(140, 0.2, { vol: 0.2, slideTo: 60 });
+    this.noise(0.04, { vol: 0.3, freq: 2600, q: 1.2 });
+    this.noise(0.3, { vol: 0.45, freq: 320, filter: "lowpass" });
+    this.tone(150, 0.32, { vol: 0.28, slideTo: 45 });
+    this.tone(90, 0.18, { vol: 0.15, type: "triangle", slideTo: 50, delay: 0.02 });
+  }
+
+  // --- The passport ---
+
+  /** A page turning: a papery swish. */
+  pageFlip() {
+    this.noise(0.32, { vol: 0.14, freq: 2400, slideTo: 700, q: 0.6, attack: 0.06 });
+    this.noise(0.08, { vol: 0.08, freq: 500, filter: "lowpass", delay: 0.26 });
+  }
+  /** The cover swinging open. */
+  bookOpen() {
+    this.noise(0.4, { vol: 0.12, freq: 900, slideTo: 300, q: 0.5, attack: 0.08 });
+    this.tone(523, 0.18, { type: "triangle", vol: 0.07, slideTo: 784 });
+    this.noise(0.1, { vol: 0.12, freq: 260, filter: "lowpass", delay: 0.42 });
+  }
+  /** The stamp winding up before it comes down: wheee… */
+  windup() {
+    this.tone(260, 0.45, { type: "triangle", vol: 0.08, slideTo: 900, attack: 0.05 });
+    this.tone(390, 0.45, { vol: 0.04, slideTo: 1350, attack: 0.05 });
+  }
+  /** One sparkly note; `step` climbs a pentatonic scale, so a row of them plays a little tune. */
+  twinkle(step = 0) {
+    const scale = [0, 2, 4, 7, 9];
+    const semis = scale[step % 5] + 12 * Math.floor(step / 5);
+    const f = 880 * Math.pow(2, semis / 12);
+    this.tone(f, 0.35, { type: "triangle", vol: 0.08, attack: 0.003 });
+    this.tone(f * 2, 0.25, { vol: 0.025, attack: 0.003, delay: 0.03 });
+  }
+  /** Ta-da! After a new stamp. */
+  fanfare() {
+    [523, 659, 784].forEach((f, i) => this.tone(f, 0.16, { type: "square", vol: 0.04, delay: i * 0.1 }));
+    [523, 659, 784].forEach((f, i) => this.tone(f, 0.16, { type: "triangle", vol: 0.08, delay: i * 0.1 }));
+    for (const f of [1046, 1318, 1568]) {
+      this.tone(f, 0.9, { type: "triangle", vol: 0.07, delay: 0.32 });
+      this.tone(f * 1.003, 0.9, { type: "square", vol: 0.015, delay: 0.32 });
+    }
+    [2093, 2637, 3136, 4186].forEach((f, i) => this.tone(f, 0.25, { vol: 0.025, delay: 0.42 + i * 0.07 }));
   }
   clunk() {
     this.noise(0.14, { vol: 0.25, freq: 700, filter: "lowpass" });

@@ -36,6 +36,8 @@ export interface DevHost {
   travel(id: string): Promise<void>;
   /** Forget every gift and stamp, and reload the current world. */
   resetProgress(): Promise<void>;
+  /** Play the passport stamp moment with her next stamp, without saving it. */
+  previewPassport(): void;
   /** The game calls these every frame while the dev panel is loaded. */
   dev: DevHooks | null;
 }

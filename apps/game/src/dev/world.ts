@@ -130,6 +130,7 @@ export function worldTab(host: DevHost): Tab & { setCamera(mode: "follow" | "orb
     root.append(heading("Progress"));
     root.append(
       row(
+        button("▶ Stamp", false, () => host.previewPassport(), "Play the passport moment with her next stamp (not saved)"),
         button("Reset gifts & stamps", false, () => {
           if (confirm("Forget every gift and stamp in this browser?")) void host.resetProgress().then(render);
         }),

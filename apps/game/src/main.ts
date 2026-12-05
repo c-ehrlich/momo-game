@@ -18,6 +18,7 @@ import { loadActiveStyle } from "./style/active";
 import type { Style } from "./style/types";
 import type { DevHost } from "./dev/host";
 import { devButton } from "./dev/button";
+import type { PassportShow, StampDef } from "./ui/passport/show";
 
 async function main() {
   await RAPIER.init();
@@ -65,10 +66,34 @@ async function main() {
       if (save.stamps.includes(id)) return false;
       save.stamps.push(id);
       writeSave(save);
-      hud.stamp(title, sub);
-      setTimeout(() => hud.setCounts(...counts(), "stamp"), 800);
+      void showPassport(save.stamps.slice(), save.stamps.length - 1, { id, title, sub });
       return true;
     },
+  };
+
+  // --- The passport moment: plays over the game, then the counter goes up ---
+  let passport: PassportShow | null = null;
+  const showPassport = async (ids: string[], newIndex: number, fresh?: StampDef) => {
+    if (passport) return;
+    const stamps = ids.map((id) => WORLDS.find((w) => w.stamp.id === id)?.stamp ?? (fresh?.id === id ? fresh : { id, title: id, sub: "" }));
+    const wasBusy = busy;
+    busy = true;
+    input.enabled = false;
+    const { PassportShow } = await import("./ui/passport/show");
+    passport = new PassportShow({ renderer, sfx, hudRoot, stamps, slots: stampTotal, newIndex, target: hud.stampTarget });
+    await passport.done;
+    passport.dispose();
+    passport = null;
+    hud.setCounts(...counts(), "stamp");
+    busy = wasBusy;
+    input.enabled = started && !busy;
+  };
+  /** Dev: play the passport with the next stamp she doesn't have (or her last one again), without saving it. */
+  const previewPassport = () => {
+    const next = WORLDS.find((w) => !save.stamps.includes(w.stamp.id));
+    const ids = next ? [...save.stamps, next.stamp.id] : save.stamps.slice();
+    if (ids.length === 0) return;
+    void showPassport(ids, ids.length - 1);
   };
 
   const cam = new FollowCamera(camera);
@@ -134,6 +159,7 @@ async function main() {
       writeSave(save);
       await enter(session.def, false);
     },
+    previewPassport,
     dev: null,
   };
 
@@ -222,6 +248,10 @@ async function main() {
       }
       styler.render(look, camera, session.player.visualPos);
     }
+    if (passport) {
+      passport.update(dt);
+      passport.render();
+    }
 
     frames++;
     fpsT += dt;
@@ -268,6 +298,7 @@ async function main() {
         return def ? enter(def, true) : Promise.reject(new Error(`no world ${id}`));
       },
       openTravel,
+      previewPassport,
       progress: () => ({ gifts: save.gifts.length, stamps: save.stamps.length, world: session.def.id }),
     };
   }
