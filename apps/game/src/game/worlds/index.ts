@@ -12,7 +12,7 @@ export const WORLDS: WorldDef[] = [
     name: "こなん",
     icon: "🌾",
     color: "#9fd88a",
-    style: "classic",
+    style: "evening-walk",
     stamp: { id: "konan-station", title: "こなん", sub: "えき" },
     load: () => import("./japan"),
   },
