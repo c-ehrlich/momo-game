@@ -177,52 +177,75 @@ body {
   opacity: 0.45;
 }
 
-/* --- passport stamp --- */
-.stamp-page {
+/* --- passport (the stamp moment, src/ui/passport) --- */
+.passport-veil {
   position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 300px;
-  height: 220px;
-  margin: -110px 0 0 -150px;
-  border-radius: 18px;
-  background: #fdf3df;
-  box-shadow: 0 8px 0 rgba(74, 59, 54, 0.2);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  opacity: 0;
-  transform: scale(0.6) rotate(-4deg);
-  transition: opacity 0.2s, transform 0.3s cubic-bezier(0.3, 1.6, 0.5, 1);
+  inset: 0;
+  pointer-events: auto;
 }
-.stamp-page.show {
-  opacity: 1;
-  transform: scale(1) rotate(-2deg);
-}
-.stamp-ink {
-  width: 150px;
-  height: 150px;
-  border-radius: 50%;
-  border: 8px solid #e0526b;
-  color: #e0526b;
-  font-weight: 900;
-  font-size: 30px;
+.passport-banner {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(3% + var(--safe-t));
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  line-height: 1.1;
+  gap: 2px;
+  pointer-events: none;
   opacity: 0;
-  transform: scale(2.2) rotate(18deg);
+  transition: opacity 0.3s, transform 0.3s;
 }
-.stamp-ink small {
-  font-size: 16px;
+.passport-banner.show {
+  opacity: 1;
 }
-.stamp-page.slam .stamp-ink {
-  animation: slam 0.35s cubic-bezier(0.5, 0, 0.8, 0.4) forwards;
+.passport-banner.hide {
+  opacity: 0;
+  transform: translateY(-20px) scale(0.9);
 }
-@keyframes slam {
-  to { opacity: 0.92; transform: scale(1) rotate(-12deg); }
+.pb-main {
+  font-weight: 900;
+  font-size: clamp(30px, 6.5vmin, 60px);
+  color: #fff;
+  letter-spacing: 0.02em;
+  text-shadow:
+    0 4px 0 #e0526b,
+    0 0 3px #e0526b,
+    0 8px 16px rgba(74, 59, 54, 0.35);
+}
+.pb-main span {
+  display: inline-block;
+  opacity: 0;
+  transform: translateY(30px) scale(0.3);
+}
+.passport-banner.show .pb-main span {
+  animation:
+    pb-pop 0.45s cubic-bezier(0.3, 1.8, 0.5, 1) forwards,
+    pb-wave 1.6s ease-in-out 0.6s infinite;
+  animation-delay: calc(var(--i) * 0.05s), calc(0.7s + var(--i) * 0.08s);
+}
+.pb-sub {
+  font-weight: 900;
+  font-size: clamp(18px, 3.6vmin, 30px);
+  color: var(--ink);
+  background: #fffaf0;
+  border: 4px solid var(--ink);
+  border-radius: 999px;
+  padding: 2px 18px;
+  transform: scale(0) rotate(-8deg);
+}
+.passport-banner.show .pb-sub {
+  animation: pb-badge 0.5s cubic-bezier(0.3, 1.8, 0.5, 1) 0.45s forwards;
+}
+@keyframes pb-pop {
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes pb-wave {
+  0%, 100% { opacity: 1; transform: translateY(0) scale(1); }
+  50% { opacity: 1; transform: translateY(-6px) scale(1.06); }
+}
+@keyframes pb-badge {
+  to { transform: scale(1) rotate(-3deg); }
 }
 
 /* --- start screen --- */

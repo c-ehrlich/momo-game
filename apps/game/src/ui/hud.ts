@@ -1,7 +1,7 @@
 import type { Input } from "../engine/input";
 import type { Sfx } from "../engine/audio";
 
-/** DOM overlay: counters, buttons, toasts, the passport stamp and the start screen. */
+/** DOM overlay: counters, buttons, toasts, the travel picker and the start screen. */
 export class Hud {
   private giftPill: HTMLElement;
   private stampPill: HTMLElement;
@@ -10,8 +10,6 @@ export class Hud {
   private actionBtn: HTMLElement;
   private actionIcon: HTMLElement;
   private actionLabel: HTMLElement;
-  private stampPage: HTMLElement;
-  private stampInk: HTMLElement;
   private current: { icon: string; label: string } | null = null;
   private debugEl: HTMLElement | null = null;
   private startNow: (() => void) | null = null;
@@ -40,11 +38,7 @@ export class Hud {
       if (down) input.pressAction();
     });
 
-    this.stampPage = el("div", "stamp-page");
-    this.stampInk = el("div", "stamp-ink");
-    this.stampPage.append(this.stampInk);
-
-    root.append(counters, this.toastEl, jump, this.actionBtn, this.stampPage);
+    root.append(counters, this.toastEl, jump, this.actionBtn);
     if (new URLSearchParams(location.search).has("debug")) {
       this.debugEl = el("div", "debug");
       root.append(this.debugEl);
@@ -82,16 +76,8 @@ export class Hud {
     }
   }
 
-  stamp(title: string, sub: string) {
-    this.stampInk.innerHTML = `${title}<small>${sub}</small>`;
-    this.stampPage.classList.remove("slam");
-    this.stampPage.classList.add("show");
-    setTimeout(() => {
-      this.stampPage.classList.add("slam");
-      setTimeout(() => this.sfx.stamp(), 300);
-    }, 450);
-    setTimeout(() => this.stampPage.classList.remove("show"), 2600);
-  }
+  /** The stamp counter (the passport flies into it after a new stamp). */
+  stampTarget = () => this.stampPill;
 
   /**
    * The travel picker: one big card per destination (icon + short name). Resolves with the chosen
