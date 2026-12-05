@@ -21,7 +21,7 @@ function cobbles() {
   g.fillStyle = "#a69c8e";
   g.fillRect(0, 0, S, S);
   let seed = 7;
-  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const rows = 10;
   const rh = S / rows;
   for (let r = 0; r < rows; r++) {
@@ -61,10 +61,18 @@ export function cobbleMat(color = "#ffffff") {
  * Flat cobbled area: the part of a circle of radius `r` between z0 and z1 (or a rectangle when
  * `x0`/`x1` are given), laid just above the ground.
  */
-export function cobbleArea(ctx: GameCtx, o: { z0: number; z1: number; r?: number; x0?: number; x1?: number; color?: string; y?: number }) {
+export function cobbleArea(
+  ctx: GameCtx,
+  o: { z0: number; z1: number; r?: number; x0?: number; x1?: number; color?: string; y?: number },
+) {
   const pts: THREE.Vector2[] = [];
   if (o.x0 !== undefined && o.x1 !== undefined) {
-    pts.push(new THREE.Vector2(o.x0, -o.z0), new THREE.Vector2(o.x1, -o.z0), new THREE.Vector2(o.x1, -o.z1), new THREE.Vector2(o.x0, -o.z1));
+    pts.push(
+      new THREE.Vector2(o.x0, -o.z0),
+      new THREE.Vector2(o.x1, -o.z0),
+      new THREE.Vector2(o.x1, -o.z1),
+      new THREE.Vector2(o.x0, -o.z1),
+    );
   } else {
     const r = o.r ?? 30;
     const n = 40;
@@ -120,7 +128,17 @@ export function facade(
   cx: number,
   cz: number,
   rot: number,
-  o: { w: number; d: number; floors: number; color: string; roof?: string; shop?: ShopKind; sign?: string; awning?: [string, string]; cupola?: boolean },
+  o: {
+    w: number;
+    d: number;
+    floors: number;
+    color: string;
+    roof?: string;
+    shop?: ShopKind;
+    sign?: string;
+    awning?: [string, string];
+    cupola?: boolean;
+  },
 ) {
   const { w, d, floors } = o;
   const G = 4.2;
@@ -138,7 +156,8 @@ export function facade(
     part(g, geo.box(w + 0.3, f === floors - 1 ? 0.45 : 0.2, d + 0.3), trim, 0, y - (f === floors - 1 ? 0.0 : 0.05), 0);
   }
   // Pilasters on the corners.
-  for (const s of [-1, 1]) part(g, geo.box(0.4, H - G, 0.12), trim, s * (w / 2 - 0.2), G + (H - G) / 2, d / 2 + 0.04, { shadow: false });
+  for (const s of [-1, 1])
+    part(g, geo.box(0.4, H - G, 0.12), trim, s * (w / 2 - 0.2), G + (H - G) / 2, d / 2 + 0.04, { shadow: false });
   // Roof.
   const { geom } = hipRoof(w + 0.5, d + 0.5, 2.6);
   part(g, geom, mat(o.roof ?? "#b8644e", { rough: 0.7 }), 0, H + 0.2, 0);
@@ -146,7 +165,14 @@ export function facade(
   if (o.cupola) {
     const cy = H + 2.4;
     part(g, geo.cyl(1.3, 1.4, 1.4, 12), trim, 0, cy + 0.7, d * 0.12);
-    part(g, new THREE.SphereGeometry(1.45, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), mat("#79c2a6", { rough: 0.6 }), 0, cy + 1.4, d * 0.12);
+    part(
+      g,
+      new THREE.SphereGeometry(1.45, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2),
+      mat("#79c2a6", { rough: 0.6 }),
+      0,
+      cy + 1.4,
+      d * 0.12,
+    );
     part(g, geo.cyl(0.25, 0.3, 0.9, 8), trim, 0, cy + 3.1, d * 0.12);
     part(g, geo.sphere(0.22, 10, 8), mat("#e8c050", { rough: 0.3 }), 0, cy + 3.75, d * 0.12);
   }
@@ -184,7 +210,14 @@ export function facade(
   const shopKind = o.shop ?? "door";
   if (shopKind === "door" || shopKind === "plain") {
     part(g, geo.rbox(1.6, 2.8, 0.14, 0.05), mat("#5a3c2c"), 0, 1.4 + 0.3, fz);
-    part(g, new THREE.CylinderGeometry(0.8, 0.8, 0.14, 16, 1, false, 0, Math.PI).rotateZ(Math.PI / 2).rotateY(Math.PI / 2), mat("#5a3c2c"), 0, 3.1, fz);
+    part(
+      g,
+      new THREE.CylinderGeometry(0.8, 0.8, 0.14, 16, 1, false, 0, Math.PI).rotateZ(Math.PI / 2).rotateY(Math.PI / 2),
+      mat("#5a3c2c"),
+      0,
+      3.1,
+      fz,
+    );
     part(g, geo.box(2.2, 0.25, 0.25), trim, 0, 3.95, fz + 0.05);
     for (const s of [-1, 1]) {
       part(g, geo.box(1.2, 1.9, 0.1), winLit(), s * w * 0.3, 2.0, fz);
@@ -195,23 +228,57 @@ export function facade(
     // Big shop window lit from inside, door to one side, striped awning and a sign.
     const sw = w * 0.56;
     part(g, geo.box(sw + 0.3, 2.5, 0.12), mat("#3d2a22"), -w * 0.12, 1.85, fz);
-    part(g, geo.box(sw, 2.2, 0.1), glows(mat("#ffe8bf", { emissive: "#ffd79a", emissiveIntensity: 0.25 }), 1.4), -w * 0.12, 1.85, fz + 0.02, { shadow: false });
+    part(
+      g,
+      geo.box(sw, 2.2, 0.1),
+      glows(mat("#ffe8bf", { emissive: "#ffd79a", emissiveIntensity: 0.25 }), 1.4),
+      -w * 0.12,
+      1.85,
+      fz + 0.02,
+      { shadow: false },
+    );
     part(g, geo.box(sw + 0.1, 0.18, 0.5), mat("#3d2a22"), -w * 0.12, 0.7, fz + 0.25);
     part(g, geo.rbox(1.3, 2.6, 0.14, 0.04), mat("#3d2a22"), w * 0.33, 1.6, fz);
-    part(g, geo.box(0.9, 1.4, 0.1), glows(mat("#ffe8bf", { emissive: "#ffd79a", emissiveIntensity: 0.25 }), 1.4), w * 0.33, 1.95, fz + 0.03, { shadow: false });
+    part(
+      g,
+      geo.box(0.9, 1.4, 0.1),
+      glows(mat("#ffe8bf", { emissive: "#ffd79a", emissiveIntensity: 0.25 }), 1.4),
+      w * 0.33,
+      1.95,
+      fz + 0.03,
+      { shadow: false },
+    );
     const aw = group(g, -w * 0.12, 3.25, fz + 0.55);
     aw.rotation.x = 0.4;
     const stripes = 8;
-    for (let i = 0; i < stripes; i++) part(aw, geo.box((sw + 0.4) / stripes, 0.06, 1.1), mat(i % 2 ? aw2 : aw1), -(sw + 0.4) / 2 + ((i + 0.5) * (sw + 0.4)) / stripes, 0, 0);
+    for (let i = 0; i < stripes; i++)
+      part(
+        aw,
+        geo.box((sw + 0.4) / stripes, 0.06, 1.1),
+        mat(i % 2 ? aw2 : aw1),
+        -(sw + 0.4) / 2 + ((i + 0.5) * (sw + 0.4)) / stripes,
+        0,
+        0,
+      );
     if (o.sign) {
       part(g, geo.rbox(sw * 0.8, 0.6, 0.1, 0.04), mat(aw1), -w * 0.12, 3.85, fz + 0.03);
-      const plane = new THREE.Mesh(new THREE.PlaneGeometry(sw * 0.74, 0.5), new THREE.MeshStandardMaterial({ map: textTexture(o.sign, { bg: aw1, fg: "#ffffff" }), roughness: 0.6 }));
+      const plane = new THREE.Mesh(
+        new THREE.PlaneGeometry(sw * 0.74, 0.5),
+        new THREE.MeshStandardMaterial({ map: textTexture(o.sign, { bg: aw1, fg: "#ffffff" }), roughness: 0.6 }),
+      );
       plane.position.set(-w * 0.12, 3.85, fz + 0.09);
       g.add(plane);
     }
     displayGoods(g, shopKind, -w * 0.12, fz - 0.35, sw);
   }
-  ctx.physics.box(cx, H / 2, cz, (Math.abs(Math.cos(rot)) * w + Math.abs(Math.sin(rot)) * d) / 2, H / 2, (Math.abs(Math.sin(rot)) * w + Math.abs(Math.cos(rot)) * d) / 2);
+  ctx.physics.box(
+    cx,
+    H / 2,
+    cz,
+    (Math.abs(Math.cos(rot)) * w + Math.abs(Math.sin(rot)) * d) / 2,
+    H / 2,
+    (Math.abs(Math.sin(rot)) * w + Math.abs(Math.cos(rot)) * d) / 2,
+  );
   const [ax, az] = toWorld(cx, cz, rot, -w * 0.12, d / 2 + 1.0);
   return new THREE.Vector3(ax, 0, az);
 }
@@ -230,7 +297,8 @@ function displayGoods(g: THREE.Object3D, kind: ShopKind, x: number, z: number, w
         part(g, geo.cyl(0.2, 0.2, 0.22, 14), mat(c), px, y + 0.11, z, { shadow: false });
         part(g, geo.sphere(0.05, 8, 6), mat("#e8344a", { rough: 0.3 }), px, y + 0.25, z, { shadow: false });
       } else if (kind === "bakery") {
-        if ((i + row) % 2) part(g, geo.torus(0.13, 0.05), mat("#b8743a"), px, y + 0.08, z, { rx: Math.PI / 2, shadow: false });
+        if ((i + row) % 2)
+          part(g, geo.torus(0.13, 0.05), mat("#b8743a"), px, y + 0.08, z, { rx: Math.PI / 2, shadow: false });
         else part(g, geo.capsule(0.1, 0.22), mat("#d9a25e"), px, y + 0.1, z, { rz: Math.PI / 2, shadow: false });
       } else {
         part(g, geo.cyl(0.08, 0.06, 0.12, 10), mat("#ffffff"), px, y + 0.06, z, { shadow: false });
@@ -244,7 +312,15 @@ function displayGoods(g: THREE.Object3D, kind: ShopKind, x: number, z: number, w
  * A place that hands out a treat: the first time a gift, after that just a happy yum. With `hold`,
  * it also puts something in her hand every time (the bakery hands her bread).
  */
-export function treatSpot(ctx: GameCtx, at: THREE.Vector3, icon: string, label: string, gift: GiftInfo, radius = 1.4, hold?: HeldItem) {
+export function treatSpot(
+  ctx: GameCtx,
+  at: THREE.Vector3,
+  icon: string,
+  label: string,
+  gift: GiftInfo,
+  radius = 1.4,
+  hold?: HeldItem,
+) {
   ctx.interactables.push({
     onUse: { bread: null, squirtGun: null, snowball: null },
     pos: () => at,
@@ -258,7 +334,11 @@ export function treatSpot(ctx: GameCtx, at: THREE.Vector3, icon: string, label: 
         ctx.sfx.yum();
         for (let i = 0; i < 5; i++) {
           ctx.fx.hearts.spawn(
-            new THREE.Vector3(ctx.playerPos.x + (Math.random() - 0.5) * 0.3, ctx.playerPos.y + 1.2, ctx.playerPos.z + (Math.random() - 0.5) * 0.3),
+            new THREE.Vector3(
+              ctx.playerPos.x + (Math.random() - 0.5) * 0.3,
+              ctx.playerPos.y + 1.2,
+              ctx.playerPos.z + (Math.random() - 0.5) * 0.3,
+            ),
             new THREE.Vector3((Math.random() - 0.5) * 0.4, 1.0, (Math.random() - 0.5) * 0.4),
             { life: 1.0, size: 0.1, color: "#ff8fa3" },
           );
@@ -302,7 +382,11 @@ export function chestnut(ctx: GameCtx, x: number, z: number, s: number, rnd: () 
   for (let i = 0; i < 5; i++) {
     const a = (i / 5) * Math.PI * 2 + rnd();
     const bs = (0.75 + rnd() * 0.3) * s;
-    ctx.inst.add("canopy", m4(x + Math.cos(a) * 1.0 * s, (2.5 + rnd() * 0.9) * s, z + Math.sin(a) * 1.0 * s, 0, bs), pal[Math.floor(rnd() * pal.length)]);
+    ctx.inst.add(
+      "canopy",
+      m4(x + Math.cos(a) * 1.0 * s, (2.5 + rnd() * 0.9) * s, z + Math.sin(a) * 1.0 * s, 0, bs),
+      pal[Math.floor(rnd() * pal.length)],
+    );
   }
   ctx.physics.cylinder(x, 1.0 * s, z, 1.0 * s, 0.2 * s);
   ctx.blocked.push({ x0: x - 0.5, x1: x + 0.5, z0: z - 0.5, z1: z + 0.5 });
@@ -359,19 +443,51 @@ export function wurstelstand(ctx: GameCtx, x: number, z: number, rot: number) {
   part(g, geo.rbox(W, H, D, 0.08), mat("#fbf3e4"), 0, H / 2, 0);
   part(g, geo.box(W + 0.05, 0.9, D + 0.05), mat("#c8102e"), 0, 0.45, 0);
   part(g, geo.box(W + 0.5, 0.14, D + 0.5), mat("#c8102e"), 0, H + 0.07, 0);
-  part(g, geo.box(W * 0.7, 1.0, 0.1), glows(mat("#ffe2a8", { emissive: "#ffcf80", emissiveIntensity: 0.35 }), 1.6), 0, 1.6, D / 2 + 0.01, { shadow: false });
+  part(
+    g,
+    geo.box(W * 0.7, 1.0, 0.1),
+    glows(mat("#ffe2a8", { emissive: "#ffcf80", emissiveIntensity: 0.35 }), 1.6),
+    0,
+    1.6,
+    D / 2 + 0.01,
+    { shadow: false },
+  );
   part(g, geo.box(W * 0.8, 0.08, 0.5), mat("#d9d2c6"), 0, 1.05, D / 2 + 0.25);
   const aw = group(g, 0, 2.25, D / 2 + 0.35);
   aw.rotation.x = 0.45;
-  for (let i = 0; i < 6; i++) part(aw, geo.box((W + 0.2) / 6, 0.05, 0.8), mat(i % 2 ? "#ffffff" : "#c8102e"), -(W + 0.2) / 2 + ((i + 0.5) * (W + 0.2)) / 6, 0, 0);
+  for (let i = 0; i < 6; i++)
+    part(
+      aw,
+      geo.box((W + 0.2) / 6, 0.05, 0.8),
+      mat(i % 2 ? "#ffffff" : "#c8102e"),
+      -(W + 0.2) / 2 + ((i + 0.5) * (W + 0.2)) / 6,
+      0,
+      0,
+    );
   // Mustard bottle and bread rolls on the counter, the big sausage sign on the roof.
   part(g, geo.cyl(0.06, 0.06, 0.25, 8), mat("#f2c230"), -0.8, 1.22, D / 2 + 0.25, { shadow: false });
-  for (let i = 0; i < 3; i++) part(g, geo.capsule(0.07, 0.18), mat("#d9a25e"), 0.3 + i * 0.25, 1.15, D / 2 + 0.25, { rz: Math.PI / 2, shadow: false });
+  for (let i = 0; i < 3; i++)
+    part(g, geo.capsule(0.07, 0.18), mat("#d9a25e"), 0.3 + i * 0.25, 1.15, D / 2 + 0.25, {
+      rz: Math.PI / 2,
+      shadow: false,
+    });
   part(g, geo.capsule(0.28, 1.6), mat("#c4583a", { rough: 0.5 }), 0, H + 0.6, 0, { rz: Math.PI / 2 });
   // Mustard squiggle on top.
-  for (let i = 0; i < 7; i++) part(g, geo.capsule(0.05, 0.2), mat("#f2c230"), -0.72 + i * 0.24, H + 0.87, 0, { rz: Math.PI / 2, ry: i % 2 ? 0.7 : -0.7, shadow: false });
+  for (let i = 0; i < 7; i++)
+    part(g, geo.capsule(0.05, 0.2), mat("#f2c230"), -0.72 + i * 0.24, H + 0.87, 0, {
+      rz: Math.PI / 2,
+      ry: i % 2 ? 0.7 : -0.7,
+      shadow: false,
+    });
   for (const s of [-0.6, 0.6]) part(g, geo.cyl(0.05, 0.05, 0.4, 6), mat("#c8102e"), s, H + 0.25, 0);
-  ctx.physics.box(x, H / 2, z, (Math.abs(Math.cos(rot)) * W + Math.abs(Math.sin(rot)) * D) / 2, H / 2, (Math.abs(Math.sin(rot)) * W + Math.abs(Math.cos(rot)) * D) / 2);
+  ctx.physics.box(
+    x,
+    H / 2,
+    z,
+    (Math.abs(Math.cos(rot)) * W + Math.abs(Math.sin(rot)) * D) / 2,
+    H / 2,
+    (Math.abs(Math.sin(rot)) * W + Math.abs(Math.cos(rot)) * D) / 2,
+  );
   ctx.blocked.push({ x0: x - 2.4, x1: x + 2.4, z0: z - 2.4, z1: z + 2.4 });
   const [ax, az] = toWorld(x, z, rot, 0, D / 2 + 1.1);
   return { at: new THREE.Vector3(ax, 0, az), roofY: H + 0.14 };
@@ -389,11 +505,23 @@ export function barrel(ctx: GameCtx, x: number, z: number) {
 export function maroniStand(ctx: GameCtx, x: number, z: number, rot: number) {
   const g = group(ctx.scene, x, 0, z, rot);
   part(g, geo.rbox(1.6, 0.9, 0.9, 0.05), mat("#7a4a2e"), 0, 0.65, 0);
-  for (const s of [-0.6, 0.6]) part(g, geo.cyl(0.25, 0.25, 0.08, 14), mat("#3a3a40"), s, 0.25, 0.46, { rx: Math.PI / 2 });
+  for (const s of [-0.6, 0.6])
+    part(g, geo.cyl(0.25, 0.25, 0.08, 14), mat("#3a3a40"), s, 0.25, 0.46, { rx: Math.PI / 2 });
   part(g, geo.cyl(0.38, 0.38, 0.6, 14), mat("#2b2b30", { rough: 0.5 }), -0.2, 1.4, 0, { rz: Math.PI / 2 });
-  part(g, geo.cyl(0.25, 0.32, 0.12, 14), glows(mat("#ff8a3c", { emissive: "#ff6a20", emissiveIntensity: 0.6 }), 1.5), 0.13, 1.4, 0, { rz: Math.PI / 2, shadow: false });
+  part(
+    g,
+    geo.cyl(0.25, 0.32, 0.12, 14),
+    glows(mat("#ff8a3c", { emissive: "#ff6a20", emissiveIntensity: 0.6 }), 1.5),
+    0.13,
+    1.4,
+    0,
+    { rz: Math.PI / 2, shadow: false },
+  );
   part(g, geo.cyl(0.07, 0.07, 1.0, 8), mat("#2b2b30"), -0.3, 2.1, 0);
-  for (let i = 0; i < 6; i++) part(g, geo.sphere(0.06, 8, 6), mat("#7a3f1e"), 0.35 + (i % 3) * 0.13, 1.14, -0.15 + Math.floor(i / 3) * 0.15, { shadow: false });
+  for (let i = 0; i < 6; i++)
+    part(g, geo.sphere(0.06, 8, 6), mat("#7a3f1e"), 0.35 + (i % 3) * 0.13, 1.14, -0.15 + Math.floor(i / 3) * 0.15, {
+      shadow: false,
+    });
   // Little roof.
   for (const s of [-0.7, 0.7]) part(g, geo.cyl(0.03, 0.03, 1.5, 6), mat("#5a3a26"), s, 1.85, -0.35);
   part(g, geo.box(1.9, 0.08, 1.3), mat("#c8102e"), 0, 2.6, 0, { rx: -0.15 });
@@ -405,12 +533,16 @@ export function maroniStand(ctx: GameCtx, x: number, z: number, rot: number) {
     t0 -= dt;
     if (t0 < 0) {
       t0 = 0.35;
-      ctx.fx.dust.spawn(new THREE.Vector3(sx, 2.65, sz), new THREE.Vector3((Math.random() - 0.5) * 0.2, 0.7, (Math.random() - 0.5) * 0.2), {
-        life: 1.6,
-        size: 0.12,
-        drag: 0.6,
-        color: "#d8d4d0",
-      });
+      ctx.fx.dust.spawn(
+        new THREE.Vector3(sx, 2.65, sz),
+        new THREE.Vector3((Math.random() - 0.5) * 0.2, 0.7, (Math.random() - 0.5) * 0.2),
+        {
+          life: 1.6,
+          size: 0.12,
+          drag: 0.6,
+          color: "#d8d4d0",
+        },
+      );
     }
   });
   const [ax, az] = toWorld(x, z, rot, 0, 1.1);
@@ -423,7 +555,10 @@ export function fountain(ctx: GameCtx, x: number, z: number, rnd: () => number) 
   const stone = mat("#d8cdb8");
   part(ctx.scene, geo.torus(R, 0.28), stone, x, 0.45, z, { rx: Math.PI / 2 });
   part(ctx.scene, geo.cyl(R + 0.25, R + 0.3, 0.45, 32), stone, x, 0.22, z);
-  const water = new THREE.Mesh(new THREE.CircleGeometry(R - 0.1, 32), new THREE.MeshStandardMaterial({ color: "#7cc6e0", roughness: 0.15, transparent: true, opacity: 0.85 }));
+  const water = new THREE.Mesh(
+    new THREE.CircleGeometry(R - 0.1, 32),
+    new THREE.MeshStandardMaterial({ color: "#7cc6e0", roughness: 0.15, transparent: true, opacity: 0.85 }),
+  );
   water.rotation.x = -Math.PI / 2;
   water.position.set(x, 0.5, z);
   ctx.scene.add(water);
@@ -439,13 +574,23 @@ export function fountain(ctx: GameCtx, x: number, z: number, rnd: () => number) 
   // A gilded figure on top.
   part(ctx.scene, geo.cone(0.35, 1.0, 10), mat("#e8c050", { rough: 0.3 }), x, 3.5, z);
   part(ctx.scene, geo.sphere(0.2, 12, 8), mat("#e8c050", { rough: 0.3 }), x, 4.15, z);
-  for (const s of [-1, 1]) part(ctx.scene, geo.sphere(0.25, 10, 6), mat("#f2dc8a", { rough: 0.3 }), x + s * 0.32, 3.75, z - 0.08, { sx: 0.5, sy: 1.4, sz: 0.25, rz: s * 0.4 });
+  for (const s of [-1, 1])
+    part(ctx.scene, geo.sphere(0.25, 10, 6), mat("#f2dc8a", { rough: 0.3 }), x + s * 0.32, 3.75, z - 0.08, {
+      sx: 0.5,
+      sy: 1.4,
+      sz: 0.25,
+      rz: s * 0.4,
+    });
   ctx.physics.cylinder(x, 1.5, z, 1.5, 0.5);
   ctx.blocked.push({ x0: x - R - 0.5, x1: x + R + 0.5, z0: z - R - 0.5, z1: z + R + 0.5 });
   // Dancing water jets around the column (one instanced mesh, heights pulse in turn).
   const JETS = 6;
   const jetGeo = new THREE.CylinderGeometry(0.06, 0.13, 1, 8, 1, true).translate(0, 0.5, 0);
-  const jets = new THREE.InstancedMesh(jetGeo, new THREE.MeshStandardMaterial({ color: "#cfefff", roughness: 0.1, transparent: true, opacity: 0.7 }), JETS);
+  const jets = new THREE.InstancedMesh(
+    jetGeo,
+    new THREE.MeshStandardMaterial({ color: "#cfefff", roughness: 0.1, transparent: true, opacity: 0.7 }),
+    JETS,
+  );
   jets.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   jets.userData.dynamic = true;
   jets.frustumCulled = false;
@@ -466,12 +611,16 @@ export function fountain(ctx: GameCtx, x: number, z: number, rnd: () => number) 
         ctx.launchPlayer?.({ vy: 10.5 });
         ctx.sfx.splash(1.2);
         for (let k = 0; k < 16; k++) {
-          ctx.fx.sparkle.spawn(new THREE.Vector3(jx, 0.7, jz), new THREE.Vector3((Math.random() - 0.5) * 2.5, 2 + Math.random() * 3, (Math.random() - 0.5) * 2.5), {
-            life: 0.7,
-            size: 0.05,
-            grav: 9,
-            color: "#bfe8ff",
-          });
+          ctx.fx.sparkle.spawn(
+            new THREE.Vector3(jx, 0.7, jz),
+            new THREE.Vector3((Math.random() - 0.5) * 2.5, 2 + Math.random() * 3, (Math.random() - 0.5) * 2.5),
+            {
+              life: 0.7,
+              size: 0.05,
+              grav: 9,
+              color: "#bfe8ff",
+            },
+          );
         }
       }
     }
@@ -497,23 +646,31 @@ export function fountain(ctx: GameCtx, x: number, z: number, rnd: () => number) 
       setTimeout(() => {
         ctx.sfx.splash(0.7);
         for (let i = 0; i < 10; i++)
-          ctx.fx.sparkle.spawn(new THREE.Vector3(x + 0.9, 0.55, z + 0.9), new THREE.Vector3((rnd() - 0.5) * 2, 1 + rnd() * 1.5, (rnd() - 0.5) * 2), {
-            life: 0.7,
-            size: 0.07,
-            grav: 6,
-            color: "#d8f2ff",
-          });
+          ctx.fx.sparkle.spawn(
+            new THREE.Vector3(x + 0.9, 0.55, z + 0.9),
+            new THREE.Vector3((rnd() - 0.5) * 2, 1 + rnd() * 1.5, (rnd() - 0.5) * 2),
+            {
+              life: 0.7,
+              size: 0.07,
+              grav: 6,
+              color: "#d8f2ff",
+            },
+          );
       }, 650);
       setTimeout(() => {
         // Burp!
         ctx.sfx.tone(150, 0.32, { type: "sawtooth", vol: 0.05, slideTo: 95 });
         ctx.sfx.tone(300, 0.25, { vol: 0.04, slideTo: 180 });
         for (let i = 0; i < 6; i++)
-          ctx.fx.sparkle.spawn(new THREE.Vector3(x + (rnd() - 0.5), 0.55, z + (rnd() - 0.5)), new THREE.Vector3(0, 0.8 + rnd() * 0.6, 0), {
-            life: 1.4,
-            size: 0.14,
-            color: i % 2 ? "#ffffff" : "#ffe680",
-          });
+          ctx.fx.sparkle.spawn(
+            new THREE.Vector3(x + (rnd() - 0.5), 0.55, z + (rnd() - 0.5)),
+            new THREE.Vector3(0, 0.8 + rnd() * 0.6, 0),
+            {
+              life: 1.4,
+              size: 0.14,
+              color: i % 2 ? "#ffffff" : "#ffe680",
+            },
+          );
       }, 1100);
     },
   });
@@ -525,12 +682,16 @@ export function fountain(ctx: GameCtx, x: number, z: number, rnd: () => number) 
     while (t0 < 0) {
       t0 += 0.05;
       const a = rnd() * Math.PI * 2;
-      ctx.fx.sparkle.spawn(new THREE.Vector3(x + Math.cos(a) * 0.5, 2.3, z + Math.sin(a) * 0.5), new THREE.Vector3(Math.cos(a) * 1.2, 1.6, Math.sin(a) * 1.2), {
-        life: 0.8,
-        size: 0.05,
-        grav: 6,
-        color: "#d8f2ff",
-      });
+      ctx.fx.sparkle.spawn(
+        new THREE.Vector3(x + Math.cos(a) * 0.5, 2.3, z + Math.sin(a) * 0.5),
+        new THREE.Vector3(Math.cos(a) * 1.2, 1.6, Math.sin(a) * 1.2),
+        {
+          life: 0.8,
+          size: 0.05,
+          grav: 6,
+          color: "#d8f2ff",
+        },
+      );
     }
   });
   return { r: R };
@@ -553,7 +714,8 @@ function diamondTiles() {
     for (let i = -1; i <= n; i++) {
       const cx = i * cell + (j % 2 ? cell / 2 : 0);
       const cy = (j * cell) / 2;
-      const band = (((Math.floor(j / 2) + Math.abs(((i % 4) + 4) % 4 - 2)) % cols.length) + cols.length) % cols.length;
+      const band =
+        (((Math.floor(j / 2) + Math.abs((((i % 4) + 4) % 4) - 2)) % cols.length) + cols.length) % cols.length;
       g.fillStyle = cols[band];
       g.beginPath();
       g.moveTo(cx, cy - cell / 2);
@@ -581,14 +743,32 @@ function gableRoofGeo(len: number, w: number, h: number) {
   const slope = Math.hypot(hw, h);
   const pos: number[] = [];
   const uv: number[] = [];
-  const quad = (a: number[], b: number[], c: number[], d: number[], ua: number[], ub: number[], uc: number[], ud: number[]) => {
+  const quad = (
+    a: number[],
+    b: number[],
+    c: number[],
+    d: number[],
+    ua: number[],
+    ub: number[],
+    uc: number[],
+    ud: number[],
+  ) => {
     pos.push(...a, ...b, ...c, ...a, ...c, ...d);
     uv.push(...ua, ...ub, ...uc, ...ua, ...uc, ...ud);
   };
   const U = 4;
   // South slope (+z) and north slope (−z).
   quad([-hl, 0, hw], [hl, 0, hw], [hl, h, 0], [-hl, h, 0], [0, 0], [len / U, 0], [len / U, slope / U], [0, slope / U]);
-  quad([hl, 0, -hw], [-hl, 0, -hw], [-hl, h, 0], [hl, h, 0], [0, 0], [len / U, 0], [len / U, slope / U], [0, slope / U]);
+  quad(
+    [hl, 0, -hw],
+    [-hl, 0, -hw],
+    [-hl, h, 0],
+    [hl, h, 0],
+    [0, 0],
+    [len / U, 0],
+    [len / U, slope / U],
+    [0, slope / U],
+  );
   const g = new THREE.BufferGeometry();
   g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
@@ -620,8 +800,18 @@ export function cathedral(ctx: GameCtx, cx: number, cz: number) {
   part(g, geo.box(L + 0.4, 0.6, W + 0.4), dark, 0, 0.3, 0);
   part(g, geo.box(L + 0.3, 0.35, W + 0.3), dark, 0, H, 0);
   // Buttresses and tall pointed windows down both sides.
-  ctx.inst.define("vStained", geo.box(1.1, 4.2, 0.12), glows(mat("#3b5a9a", { rough: 0.3, emissive: "#ffb070", emissiveIntensity: 0.05 }), 1.4), false);
-  ctx.inst.define("vStainedTop", geo.cone(0.55, 1.0, 4), glows(mat("#9a3b4a", { rough: 0.3, emissive: "#ffb070", emissiveIntensity: 0.05 }), 1.4), false);
+  ctx.inst.define(
+    "vStained",
+    geo.box(1.1, 4.2, 0.12),
+    glows(mat("#3b5a9a", { rough: 0.3, emissive: "#ffb070", emissiveIntensity: 0.05 }), 1.4),
+    false,
+  );
+  ctx.inst.define(
+    "vStainedTop",
+    geo.cone(0.55, 1.0, 4),
+    glows(mat("#9a3b4a", { rough: 0.3, emissive: "#ffb070", emissiveIntensity: 0.05 }), 1.4),
+    false,
+  );
   for (let i = 0; i <= 8; i++) {
     const x = -L / 2 + (i * L) / 8;
     for (const s of [-1, 1]) {
@@ -638,13 +828,24 @@ export function cathedral(ctx: GameCtx, cx: number, cz: number) {
   const RH = 12.5;
   const roofM = new THREE.MeshStandardMaterial({ map: diamondTiles(), roughness: 0.45 });
   part(g, gableRoofGeo(L + 0.8, W + 1.2, RH), roofM, 0, H + 0.15, 0);
-  for (const s of [-1, 1]) part(g, gableEnd(W + 0.6, RH - 0.3), stone, s * (L / 2 + 0.1) - (s > 0 ? 0.6 : 0), H + 0.15, 0, { ry: Math.PI / 2 });
+  for (const s of [-1, 1])
+    part(g, gableEnd(W + 0.6, RH - 0.3), stone, s * (L / 2 + 0.1) - (s > 0 ? 0.6 : 0), H + 0.15, 0, {
+      ry: Math.PI / 2,
+    });
   part(g, geo.box(L + 0.6, 0.25, 0.3), mat("#e8c050", { rough: 0.3 }), 0, H + 0.15 + RH, 0);
   // West portal with a big rose window.
   part(g, geo.box(1.0, 9, W * 0.6), dark, -L / 2 - 0.4, 4.5, 0);
   part(g, geo.rbox(0.3, 4, 2.6, 0.1), mat("#4a3528"), -L / 2 - 0.95, 2.0, 0);
   part(g, geo.cone(1.3, 1.6, 4), mat("#4a3528"), -L / 2 - 0.95, 4.75, 0, { ry: Math.PI / 4, sz: 0.2 });
-  part(g, geo.cyl(1.4, 1.4, 0.2, 16), glows(mat("#9a3b4a", { rough: 0.3, emissive: "#ffb070", emissiveIntensity: 0.05 }), 1.4), -L / 2 - 0.95, 7.4, 0, { rz: Math.PI / 2 });
+  part(
+    g,
+    geo.cyl(1.4, 1.4, 0.2, 16),
+    glows(mat("#9a3b4a", { rough: 0.3, emissive: "#ffb070", emissiveIntensity: 0.05 }), 1.4),
+    -L / 2 - 0.95,
+    7.4,
+    0,
+    { rz: Math.PI / 2 },
+  );
   ctx.physics.box(cx, H / 2, cz, L / 2 + 1, H / 2, W / 2 + 1);
 
   // Tall south tower with a spire: square base, octagonal stage, then a needle spire with pinnacles.
@@ -664,7 +865,14 @@ export function cathedral(ctx: GameCtx, cx: number, cz: number) {
   for (const s of [-1, 1]) {
     part(t, geo.box(1.4, 6, 0.1), mat("#3a3a48"), 0, 14, s * 3.02);
     part(t, geo.box(0.1, 6, 1.4), mat("#3a3a48"), s * 3.02, 14, 0);
-    part(t, geo.box(1.0, 3.5, 0.1), glows(mat("#3b5a9a", { rough: 0.3, emissive: "#ffb070", emissiveIntensity: 0.05 }), 1.4), 0, 6, s * 3.02);
+    part(
+      t,
+      geo.box(1.0, 3.5, 0.1),
+      glows(mat("#3b5a9a", { rough: 0.3, emissive: "#ffb070", emissiveIntensity: 0.05 }), 1.4),
+      0,
+      6,
+      s * 3.02,
+    );
   }
   part(t, geo.cyl(2.4, 2.8, 9, 8), stone, 0, 24.5, 0, { ry: Math.PI / 8 });
   part(t, geo.cone(2.4, 20, 8), dark, 0, 39, 0, { ry: Math.PI / 8 });
@@ -682,7 +890,15 @@ export function cathedral(ctx: GameCtx, cx: number, cz: number) {
   part(n, geo.box(5.4, 17, 5.4), stone, 0, 8.5, 0);
   for (const s of [-1, 1]) part(n, geo.box(1.2, 4, 0.1), mat("#3a3a48"), 0, 12, s * 2.72);
   part(n, geo.cyl(2.0, 2.2, 2.5, 8), stone, 0, 18.2, 0);
-  part(n, new THREE.SphereGeometry(2.2, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), mat("#6fb89c", { rough: 0.6 }), 0, 19.4, 0, { sy: 1.2 });
+  part(
+    n,
+    new THREE.SphereGeometry(2.2, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2),
+    mat("#6fb89c", { rough: 0.6 }),
+    0,
+    19.4,
+    0,
+    { sy: 1.2 },
+  );
   part(n, geo.cyl(0.35, 0.4, 1.2, 8), stone, 0, 22.6, 0);
   part(n, geo.sphere(0.45, 10, 8), mat("#6fb89c", { rough: 0.6 }), 0, 23.4, 0);
   part(n, geo.cyl(0.04, 0.04, 1.2, 6), mat("#e8c050", { rough: 0.3 }), 0, 24.3, 0);
@@ -727,10 +943,20 @@ export function baroqueChurch(ctx: GameCtx, cx: number, cz: number, rot: number)
   part(g, geo.cyl(3.7, 3.9, 3.6, 24), cream, 0, H + 2.2, -0.5);
   for (let i = 0; i < 12; i++) {
     const a = (i / 12) * Math.PI * 2;
-    part(g, geo.box(0.9, 1.7, 0.1), glows(mat("#a9c3d6", { rough: 0.25, emissive: "#ffcf7a", emissiveIntensity: 0.02 }), 1.7), Math.cos(a) * 3.85, H + 2.3, -0.5 + Math.sin(a) * 3.85, { ry: -a + Math.PI / 2, shadow: false });
+    part(
+      g,
+      geo.box(0.9, 1.7, 0.1),
+      glows(mat("#a9c3d6", { rough: 0.25, emissive: "#ffcf7a", emissiveIntensity: 0.02 }), 1.7),
+      Math.cos(a) * 3.85,
+      H + 2.3,
+      -0.5 + Math.sin(a) * 3.85,
+      { ry: -a + Math.PI / 2, shadow: false },
+    );
   }
   part(g, geo.box(8.2, 0.3, 8.2), white, 0, H + 4.1, -0.5, { sx: 1, sz: 1 });
-  part(g, new THREE.SphereGeometry(4.0, 28, 14, 0, Math.PI * 2, 0, Math.PI / 2), copper, 0, H + 4.2, -0.5, { sy: 1.35 });
+  part(g, new THREE.SphereGeometry(4.0, 28, 14, 0, Math.PI * 2, 0, Math.PI / 2), copper, 0, H + 4.2, -0.5, {
+    sy: 1.35,
+  });
   for (let i = 0; i < 8; i++) {
     const a = (i / 8) * Math.PI * 2;
     part(g, geo.torus(4.0, 0.08, Math.PI / 2), mat("#5fa88c"), 0, H + 4.2, -0.5, { ry: a, sy: 1.35, shadow: false });
@@ -744,7 +970,8 @@ export function baroqueChurch(ctx: GameCtx, cx: number, cz: number, rot: number)
     const x = s * (W / 2 + 1.6);
     part(g, geo.box(1.8, 1.0, 1.8), white, x, 0.5, D / 2 + 1.2);
     part(g, geo.cyl(0.75, 0.8, 13, 16), cream, x, 7.5, D / 2 + 1.2);
-    for (let k = 0; k < 5; k++) part(g, geo.torus(0.8, 0.07), white, x, 2.5 + k * 2.4, D / 2 + 1.2, { rx: Math.PI / 2, shadow: false });
+    for (let k = 0; k < 5; k++)
+      part(g, geo.torus(0.8, 0.07), white, x, 2.5 + k * 2.4, D / 2 + 1.2, { rx: Math.PI / 2, shadow: false });
     part(g, geo.box(1.6, 0.4, 1.6), white, x, 14.2, D / 2 + 1.2);
     part(g, geo.cone(0.5, 1.6, 8), gold, x, 15.2, D / 2 + 1.2);
     const [wx, wz] = toWorld(cx, cz, rot, x, D / 2 + 1.2);
@@ -762,11 +989,18 @@ export function baroqueChurch(ctx: GameCtx, cx: number, cz: number, rot: number)
     win(lx, 4.2, -D / 2 - 0.05, Math.PI);
   }
   for (const s of [-1, 1]) {
-    win(s * (W / 2 + 3.05), 3.6, -1.6, s * Math.PI / 2);
-    win(s * (W / 2 + 3.05), 3.6, 0.8, s * Math.PI / 2);
+    win(s * (W / 2 + 3.05), 3.6, -1.6, (s * Math.PI) / 2);
+    win(s * (W / 2 + 3.05), 3.6, 0.8, (s * Math.PI) / 2);
     win(s * (W / 2 + 1.4), 3.6, -3.55, Math.PI);
   }
-  ctx.physics.box(cx, H / 2, cz, (Math.abs(Math.cos(rot)) * (W + 6) + Math.abs(Math.sin(rot)) * D) / 2, H / 2, (Math.abs(Math.sin(rot)) * (W + 6) + Math.abs(Math.cos(rot)) * D) / 2);
+  ctx.physics.box(
+    cx,
+    H / 2,
+    cz,
+    (Math.abs(Math.cos(rot)) * (W + 6) + Math.abs(Math.sin(rot)) * D) / 2,
+    H / 2,
+    (Math.abs(Math.sin(rot)) * (W + 6) + Math.abs(Math.cos(rot)) * D) / 2,
+  );
   const [px, pz] = toWorld(cx, cz, rot, 0, D / 2 + 1.5);
   ctx.physics.box(px, 0.22, pz, W * 0.31, 0.22, 1.7, rot);
   ctx.blocked.push({ x0: cx - W / 2 - 3.5, x1: cx + W / 2 + 3.5, z0: cz - D / 2 - 1, z1: cz + D / 2 + 3.5 });
@@ -871,8 +1105,18 @@ export function pretzelSign(ctx: GameCtx, x: number, y: number, z: number, out: 
   const g = group(ctx.scene, x + out, y, z);
   // A big loop on the bottom, two crossed arms making the two little holes.
   part(g, geo.torus(0.42, 0.11), dough, 0, -0.05, 0, { sy: 0.85 });
-  for (const s of [-1, 1]) part(g, geo.torus(0.2, 0.09, Math.PI * 1.4), dough, s * 0.18, 0.08, 0, { rz: s > 0 ? -0.3 : Math.PI + 0.3 });
-  for (let i = 0; i < 8; i++) part(g, geo.sphere(0.025, 5, 4), mat("#ffffff", { rough: 0.6 }), Math.cos(i) * 0.38, Math.sin(i * 1.7) * 0.32 - 0.05, 0.1, { shadow: false });
+  for (const s of [-1, 1])
+    part(g, geo.torus(0.2, 0.09, Math.PI * 1.4), dough, s * 0.18, 0.08, 0, { rz: s > 0 ? -0.3 : Math.PI + 0.3 });
+  for (let i = 0; i < 8; i++)
+    part(
+      g,
+      geo.sphere(0.025, 5, 4),
+      mat("#ffffff", { rough: 0.6 }),
+      Math.cos(i) * 0.38,
+      Math.sin(i * 1.7) * 0.32 - 0.05,
+      0.1,
+      { shadow: false },
+    );
 }
 
 const WALTZ = [262, 294, 330, 349, 392, 440, 494, 523];
@@ -905,7 +1149,11 @@ export function pianoKeys(ctx: GameCtx, x0: number, z: number, keyW = 1.3, depth
       ctx.sfx.tone(f, 0.45, { type: "triangle", vol: 0.12 });
       ctx.sfx.tone(f * 2, 0.25, { vol: 0.03 });
       press[on] = 1;
-      ctx.fx.sparkle.spawn(new THREE.Vector3(x0 + (on + 0.5) * keyW, 0.3, z), new THREE.Vector3(0, 1.4, 0), { life: 0.6, size: 0.09, color: KEY_COLORS[on] });
+      ctx.fx.sparkle.spawn(new THREE.Vector3(x0 + (on + 0.5) * keyW, 0.3, z), new THREE.Vector3(0, 1.4, 0), {
+        life: 0.6,
+        size: 0.09,
+        color: KEY_COLORS[on],
+      });
     }
     current = on;
     for (let i = 0; i < n; i++) {
@@ -948,12 +1196,16 @@ export function ringBell(ctx: GameCtx, x: number, z: number, onRing: () => void)
       swingV += 7;
       ctx.sfx.tramBell(1);
       for (let i = 0; i < 8; i++)
-        ctx.fx.sparkle.spawn(new THREE.Vector3(x + 0.42, 1.7, z), new THREE.Vector3((Math.random() - 0.5) * 2, 1 + Math.random(), (Math.random() - 0.5) * 2), {
-          life: 0.8,
-          size: 0.08,
-          drag: 2,
-          color: "#ffe680",
-        });
+        ctx.fx.sparkle.spawn(
+          new THREE.Vector3(x + 0.42, 1.7, z),
+          new THREE.Vector3((Math.random() - 0.5) * 2, 1 + Math.random(), (Math.random() - 0.5) * 2),
+          {
+            life: 0.8,
+            size: 0.08,
+            drag: 2,
+            color: "#ffe680",
+          },
+        );
       onRing();
     },
   });
@@ -965,6 +1217,11 @@ export function snowPile(ctx: GameCtx, x: number, z: number, s: number, rnd: () 
   for (let i = 0; i < 4; i++) {
     const a = rnd() * Math.PI * 2;
     const r = i === 0 ? 0 : 0.35 * s;
-    part(ctx.scene, geo.sphere(0.5, 12, 8), snow, x + Math.cos(a) * r, 0, z + Math.sin(a) * r, { sx: s * (1 - i * 0.12), sy: s * 0.5, sz: s * (0.9 - i * 0.1), shadow: false });
+    part(ctx.scene, geo.sphere(0.5, 12, 8), snow, x + Math.cos(a) * r, 0, z + Math.sin(a) * r, {
+      sx: s * (1 - i * 0.12),
+      sy: s * 0.5,
+      sz: s * (0.9 - i * 0.1),
+      shadow: false,
+    });
   }
 }

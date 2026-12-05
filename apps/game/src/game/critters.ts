@@ -24,7 +24,16 @@ type CatState = "sit" | "walk" | "curious" | "petted" | "wet" | "hop";
  * `nap` = curls up asleep at height `y` (on a motorbike seat) and only wakes up to be petted.
  * `yaw` = which way a perched or napping cat faces. `stay` = sits where it is put (dev tools).
  */
-export type CatHome = { x: number; z: number; r: number; y?: number; perch?: boolean; nap?: boolean; yaw?: number; stay?: boolean };
+export type CatHome = {
+  x: number;
+  z: number;
+  r: number;
+  y?: number;
+  perch?: boolean;
+  nap?: boolean;
+  yaw?: number;
+  stay?: boolean;
+};
 
 const clamp01 = (v: number) => THREE.MathUtils.clamp(v, 0, 1);
 const mix = THREE.MathUtils.lerp;
@@ -164,7 +173,11 @@ export class Cat implements Pettable {
    * She pets it (or pets it some more). `style` defaults to the game's choice; `by` to whoever the
    * controls drive. `stage: false` leaves the camera and the sounds out of it.
    */
-  pet(style: PetStyleId | "classic" = pickPetStyle(this.pets), by: Player | undefined = this.ctx.player?.(), stage = true) {
+  pet(
+    style: PetStyleId | "classic" = pickPetStyle(this.pets),
+    by: Player | undefined = this.ctx.player?.(),
+    stage = true,
+  ) {
     if (this.scene) return this.scene.more();
     if (this.state === "wet" || this.state === "hop") return;
     this.pets++;
@@ -245,7 +258,8 @@ export class Cat implements Pettable {
     const d = this.pos.distanceTo(to);
     this.hop = { from: this.pos.clone(), to, t: 0, dur: THREE.MathUtils.clamp(0.32 + d * 0.14, 0.4, 0.75), then };
     this.state = "hop";
-    if (Math.hypot(to.x - this.pos.x, to.z - this.pos.z) > 0.05) this.yaw = Math.atan2(to.x - this.pos.x, to.z - this.pos.z);
+    if (Math.hypot(to.x - this.pos.x, to.z - this.pos.z) > 0.05)
+      this.yaw = Math.atan2(to.x - this.pos.x, to.z - this.pos.z);
     this.ctx.sfx.tone(300, 0.12, { vol: 0.05, type: "triangle", slideTo: 520 });
   }
 
@@ -286,7 +300,10 @@ export class Cat implements Pettable {
         this.toSit();
         if (again) this.pet();
         // A wall cat goes back up to its spot.
-        else if (this.home.perch && this.pos.distanceTo(this.target.set(this.home.x, this.home.y ?? 0, this.home.z)) > 0.1) {
+        else if (
+          this.home.perch &&
+          this.pos.distanceTo(this.target.set(this.home.x, this.home.y ?? 0, this.home.z)) > 0.1
+        ) {
           this.hopTo(this.target.clone(), () => {
             if (this.home.yaw !== undefined) this.yaw = this.home.yaw;
           });
@@ -306,7 +323,11 @@ export class Cat implements Pettable {
       if (Math.random() < dt * 0.4) {
         // Zzz: little bubbles rising.
         this.ctx.fx.sparkle.spawn(
-          new THREE.Vector3(this.pos.x + Math.sin(this.yaw) * 0.2, this.pos.y + 0.3, this.pos.z + Math.cos(this.yaw) * 0.2),
+          new THREE.Vector3(
+            this.pos.x + Math.sin(this.yaw) * 0.2,
+            this.pos.y + 0.3,
+            this.pos.z + Math.cos(this.yaw) * 0.2,
+          ),
           new THREE.Vector3(0.1, 0.35, 0),
           { life: 1.4, size: 0.04, color: "#ffffff" },
         );
@@ -314,7 +335,12 @@ export class Cat implements Pettable {
     } else if (this.home.perch) {
       // Wall cats just sit and watch the world go by.
       this.state = "sit";
-      this.yaw = damp(this.yaw, Math.atan2(player.x - this.pos.x, player.z - this.pos.z) * (toPlayer < 4 ? 1 : 0), 1, dt);
+      this.yaw = damp(
+        this.yaw,
+        Math.atan2(player.x - this.pos.x, player.z - this.pos.z) * (toPlayer < 4 ? 1 : 0),
+        1,
+        dt,
+      );
     } else if (this.home.stay) {
       this.state = "sit";
     } else if (this.state === "sit" || this.state === "walk") {
@@ -347,7 +373,8 @@ export class Cat implements Pettable {
         this.pos.z += Math.cos(this.yaw) * speed * dt;
       }
     }
-    if (!this.home.perch && !this.hop) this.pos.y = damp(this.pos.y, this.ctx.physics.groundY(this.pos.x, this.pos.z, this.pos.y + 0.8), 12, dt);
+    if (!this.home.perch && !this.hop)
+      this.pos.y = damp(this.pos.y, this.ctx.physics.groundY(this.pos.x, this.pos.z, this.pos.y + 0.8), 12, dt);
 
     if (toPlayer < 3 && this.state !== "petted" && !this.home.nap) {
       this.meowT -= dt;
@@ -493,9 +520,33 @@ export interface BirdStyle {
   tall: boolean;
 }
 
-export const PIGEON: BirdStyle = { body: "#8d96a8", head: "#5f6679", neck: "#6fa38c", beak: "#e8c39e", legs: "#e98b8b", scale: 1, tall: false };
-export const EGRET: BirdStyle = { body: "#fbfbf8", head: "#ffffff", neck: "#ffffff", beak: "#f2c230", legs: "#3a3632", scale: 1.6, tall: true };
-export const GULL: BirdStyle = { body: "#f4f6f8", head: "#ffffff", neck: "#ffffff", beak: "#f2b630", legs: "#f0a050", scale: 1.3, tall: false };
+export const PIGEON: BirdStyle = {
+  body: "#8d96a8",
+  head: "#5f6679",
+  neck: "#6fa38c",
+  beak: "#e8c39e",
+  legs: "#e98b8b",
+  scale: 1,
+  tall: false,
+};
+export const EGRET: BirdStyle = {
+  body: "#fbfbf8",
+  head: "#ffffff",
+  neck: "#ffffff",
+  beak: "#f2c230",
+  legs: "#3a3632",
+  scale: 1.6,
+  tall: true,
+};
+export const GULL: BirdStyle = {
+  body: "#f4f6f8",
+  head: "#ffffff",
+  neck: "#ffffff",
+  beak: "#f2b630",
+  legs: "#f0a050",
+  scale: 1.3,
+  tall: false,
+};
 
 class Pigeon {
   readonly root = new THREE.Group();
@@ -525,7 +576,9 @@ class Pigeon {
     this.head = group(bodyG, 0, st.tall ? 0.19 : 0.07, st.tall ? 0.15 : 0.09);
     part(this.head, geo.sphere(0.05, 10, 8), dark, 0, 0.02, 0.02);
     part(this.head, geo.sphere(0.045, 10, 8), mat(st.neck, { rough: 0.5 }), 0, -0.03, 0.0, { sy: 0.6 });
-    part(this.head, geo.cone(0.012, st.tall ? 0.09 : 0.04, 6), mat(st.beak), 0, 0.015, st.tall ? 0.1 : 0.075, { rx: Math.PI / 2 });
+    part(this.head, geo.cone(0.012, st.tall ? 0.09 : 0.04, 6), mat(st.beak), 0, 0.015, st.tall ? 0.1 : 0.075, {
+      rx: Math.PI / 2,
+    });
     for (const s of [1, -1]) {
       part(this.head, geo.sphere(0.009, 6, 4), mat("#ff8a3c"), s * 0.03, 0.035, 0.05, { shadow: false });
       const w = group(bodyG, s * 0.07, 0.03, 0.01);
@@ -720,7 +773,11 @@ export class Butterflies {
     homes.forEach((home, hi) => {
       for (let i = 0; i < 3; i++) {
         const root = new THREE.Group();
-        const m = new THREE.MeshStandardMaterial({ color: cols[(hi + i) % cols.length], side: THREE.DoubleSide, roughness: 0.8 });
+        const m = new THREE.MeshStandardMaterial({
+          color: cols[(hi + i) % cols.length],
+          side: THREE.DoubleSide,
+          roughness: 0.8,
+        });
         const wings = [1, -1].map((s) => {
           const w = new THREE.Mesh(wingGeo, m);
           w.scale.x = s;

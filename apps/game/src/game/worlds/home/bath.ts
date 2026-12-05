@@ -22,11 +22,16 @@ export function bath(ctx: GameCtx, shell: Shell) {
   // Towels on a rail by the door, and a bath mat.
   const rail = new THREE.Group();
   rail.position.set(1.52, FLOOR + 1.1, -2.6);
-  part(rail, geo.cyl(0.012, 0.012, 0.7, 6), mat("#dfe4e8", { rough: 0.2 }), 0, 0, 0, { rx: Math.PI / 2, shadow: false });
+  part(rail, geo.cyl(0.012, 0.012, 0.7, 6), mat("#dfe4e8", { rough: 0.2 }), 0, 0, 0, {
+    rx: Math.PI / 2,
+    shadow: false,
+  });
   part(rail, geo.box(0.03, 0.5, 0.3), mat("#ffb3c6"), -0.02, -0.2, -0.15, { shadow: false });
   part(rail, geo.box(0.03, 0.42, 0.3), mat("#9fd3ff"), -0.02, -0.17, 0.17, { shadow: false });
   shell.mount(rail);
-  part(ctx.scene, geo.rbox(0.8, 0.02, 0.5, 0.01), mat("#a8e0c8", { rough: 1 }), -0.2, FLOOR + 0.01, -3.1, { shadow: false });
+  part(ctx.scene, geo.rbox(0.8, 0.02, 0.5, 0.01), mat("#a8e0c8", { rough: 1 }), -0.2, FLOOR + 0.01, -3.1, {
+    shadow: false,
+  });
 }
 
 /** Climb in (press) and sit in the water; press again to splash. The duck paddles around. */
@@ -49,11 +54,18 @@ function tub(ctx: GameCtx) {
     part(s, geo.box(hx * 2, h, hz * 2), hinoki, px, FLOOR + h / 2, pz);
     ctx.physics.box(px, FLOOR + h / 2, pz, hx, h / 2, hz);
   }
-  part(s, geo.box(w + 0.04, 0.04, wall + 0.04), mat("#d9b27a", { rough: 0.5 }), cx, rim, z1 - wall / 2, { shadow: false });
+  part(s, geo.box(w + 0.04, 0.04, wall + 0.04), mat("#d9b27a", { rough: 0.5 }), cx, rim, z1 - wall / 2, {
+    shadow: false,
+  });
   // Bands around the tub.
   part(s, geo.box(w + 0.01, 0.03, 0.005), mat("#9a6a44"), cx, FLOOR + 0.12, z1 + 0.002, { shadow: false });
   part(s, geo.box(w + 0.01, 0.03, 0.005), mat("#9a6a44"), cx, FLOOR + 0.42, z1 + 0.002, { shadow: false });
-  const waterMat = new THREE.MeshStandardMaterial({ color: "#8fdcea", roughness: 0.08, transparent: true, opacity: 0.62 });
+  const waterMat = new THREE.MeshStandardMaterial({
+    color: "#8fdcea",
+    roughness: 0.08,
+    transparent: true,
+    opacity: 0.62,
+  });
   const surf = new THREE.Mesh(new THREE.PlaneGeometry(w - 2 * wall, d - 2 * wall), waterMat);
   surf.rotation.x = -Math.PI / 2;
   surf.position.set(cx, water, cz);
@@ -66,7 +78,8 @@ function tub(ctx: GameCtx) {
   part(duck, geo.sphere(0.07, 12, 10), mat("#ffd23f", { rough: 0.4 }), 0, 0.03, 0, { sz: 1.2 });
   part(duck, geo.sphere(0.05, 12, 10), mat("#ffd23f", { rough: 0.4 }), 0, 0.1, 0.05);
   part(duck, geo.cone(0.02, 0.05, 8), mat("#ff8a3d"), 0, 0.09, 0.11, { rx: Math.PI / 2 });
-  for (const sx of [-1, 1]) part(duck, geo.sphere(0.009, 6, 4), mat("#1c1d22"), sx * 0.025, 0.12, 0.09, { shadow: false });
+  for (const sx of [-1, 1])
+    part(duck, geo.sphere(0.009, 6, 4), mat("#1c1d22"), sx * 0.025, 0.12, 0.09, { shadow: false });
   const hop = new Spring(ctx, 90, 4);
 
   const seat = new THREE.Vector3(cx, FLOOR + 0.2, cz + 0.05);
@@ -79,22 +92,36 @@ function tub(ctx: GameCtx) {
     // The duck paddles in a loop, closer around her when she's in.
     ang += dt * (inTub ? 0.9 : 0.35);
     const r = inTub ? 0.38 : 0.3;
-    duck.position.set(cx + Math.cos(ang) * r * 1.2, surf.position.y + Math.max(0, hop.x) * 0.25 + Math.sin(time * 2.3) * 0.006, cz + Math.sin(ang) * r * 0.8);
+    duck.position.set(
+      cx + Math.cos(ang) * r * 1.2,
+      surf.position.y + Math.max(0, hop.x) * 0.25 + Math.sin(time * 2.3) * 0.006,
+      cz + Math.sin(ang) * r * 0.8,
+    );
     duck.rotation.y = -ang;
     duck.rotation.z = Math.sin(time * 1.9) * 0.08 + hop.x * 0.4;
-    if (Math.random() < dt * (inTub ? 3 : 1.2)) steam(ctx, new THREE.Vector3(cx + (Math.random() - 0.5) * w * 0.7, water + 0.05, cz + (Math.random() - 0.5) * d * 0.6), 1, 0.1);
+    if (Math.random() < dt * (inTub ? 3 : 1.2))
+      steam(
+        ctx,
+        new THREE.Vector3(cx + (Math.random() - 0.5) * w * 0.7, water + 0.05, cz + (Math.random() - 0.5) * d * 0.6),
+        1,
+        0.1,
+      );
     if (inTub && Math.random() < dt * 2) bubbles(ctx, new THREE.Vector3(cx, water + 0.02, cz + 0.1), 1);
   });
   const splash = (n: number) => {
     ctx.sfx.splash(1.4);
     for (let i = 0; i < n; i++) {
       const a = Math.random() * Math.PI * 2;
-      ctx.fx.dust.spawn(new THREE.Vector3(cx + Math.cos(a) * 0.2, water + 0.05, cz + Math.sin(a) * 0.15), new THREE.Vector3(Math.cos(a) * 1.2, 2 + Math.random() * 1.5, Math.sin(a) * 1.0), {
-        life: 0.7,
-        size: 0.025 + Math.random() * 0.025,
-        grav: 9,
-        color: "#d6f4ff",
-      });
+      ctx.fx.dust.spawn(
+        new THREE.Vector3(cx + Math.cos(a) * 0.2, water + 0.05, cz + Math.sin(a) * 0.15),
+        new THREE.Vector3(Math.cos(a) * 1.2, 2 + Math.random() * 1.5, Math.sin(a) * 1.0),
+        {
+          life: 0.7,
+          size: 0.025 + Math.random() * 0.025,
+          grav: 9,
+          color: "#d6f4ff",
+        },
+      );
     }
   };
   press(
@@ -132,7 +159,8 @@ function shower(ctx: GameCtx, shell: Shell, x: number) {
   part(head, geo.rbox(0.14, 0.06, 0.04, 0.02), chrome, 0, -0.55, 0.03);
   // Shampoo bottles on a little shelf.
   part(head, geo.box(0.45, 0.02, 0.12), mat("#ffffff"), 0.45, -0.6, 0.06, { shadow: false });
-  for (const [i, c] of ["#ff9fbd", "#9fd3ff", "#b8e07a"].entries()) part(head, geo.rbox(0.07, 0.16, 0.06, 0.02), mat(c, { rough: 0.3 }), 0.32 + i * 0.12, -0.51, 0.06);
+  for (const [i, c] of ["#ff9fbd", "#9fd3ff", "#b8e07a"].entries())
+    part(head, geo.rbox(0.07, 0.16, 0.06, 0.02), mat(c, { rough: 0.3 }), 0.32 + i * 0.12, -0.51, 0.06);
   shell.mount(head);
   part(s, geo.cyl(0.13, 0.12, 0.22, 14), mat("#ffffff", { rough: 0.3 }), x, FLOOR + 0.11, -4.1);
   ctx.physics.cylinder(x, FLOOR + 0.11, -4.1, 0.11, 0.13);
@@ -175,9 +203,14 @@ function sink(ctx: GameCtx, shell: Shell) {
   part(s, geo.rbox(0.45, 0.66, 0.7, 0.03), mat("#ffffff", { rough: 0.4 }), x, FLOOR + 0.33, z);
   part(s, geo.box(0.005, 0.5, 0.6), mat("#d8e4ee"), x + 0.226, FLOOR + 0.3, z, { shadow: false });
   part(s, geo.cyl(0.17, 0.12, 0.08, 18), mat("#f2f6f8", { rough: 0.2 }), x + 0.02, FLOOR + 0.68, z, { sx: 1, sz: 1.3 });
-  part(s, geo.cyl(0.14, 0.14, 0.01, 18), mat("#b8c8d2", { rough: 0.2 }), x + 0.02, FLOOR + 0.715, z, { sz: 1.3, shadow: false });
+  part(s, geo.cyl(0.14, 0.14, 0.01, 18), mat("#b8c8d2", { rough: 0.2 }), x + 0.02, FLOOR + 0.715, z, {
+    sz: 1.3,
+    shadow: false,
+  });
   part(s, geo.cyl(0.015, 0.015, 0.16, 8), mat("#dfe4e8", { rough: 0.15 }), x - 0.17, FLOOR + 0.78, z);
-  part(s, geo.rbox(0.12, 0.025, 0.025, 0.01), mat("#dfe4e8", { rough: 0.15 }), x - 0.12, FLOOR + 0.85, z, { shadow: false });
+  part(s, geo.rbox(0.12, 0.025, 0.025, 0.01), mat("#dfe4e8", { rough: 0.15 }), x - 0.12, FLOOR + 0.85, z, {
+    shadow: false,
+  });
   part(s, geo.cyl(0.03, 0.025, 0.08, 10), mat("#ffd166"), x - 0.15, FLOOR + 0.72, z + 0.25);
   part(s, geo.box(0.01, 0.12, 0.012), mat("#ff6b8b"), x - 0.15, FLOOR + 0.8, z + 0.25, { rz: 0.2, shadow: false });
   ctx.physics.box(x, FLOOR + 0.36, z, 0.23, 0.36, 0.35);
@@ -186,7 +219,10 @@ function sink(ctx: GameCtx, shell: Shell) {
   mirror.rotation.y = Math.PI / 2;
   part(mirror, geo.rbox(0.62, 0.72, 0.03, 0.05), mat("#ffffff"), 0, 0, 0, { shadow: false });
   part(mirror, geo.rbox(0.54, 0.64, 0.035, 0.05), mat("#cfe6f2", { rough: 0.05 }), 0, 0, 0.002, { shadow: false });
-  part(mirror, geo.box(0.06, 0.5, 0.04), mat("#ffffff", { rough: 0.05 }), -0.12, 0.02, 0.01, { rz: -0.5, shadow: false });
+  part(mirror, geo.box(0.06, 0.5, 0.04), mat("#ffffff", { rough: 0.05 }), -0.12, 0.02, 0.01, {
+    rz: -0.5,
+    shadow: false,
+  });
   shell.mount(mirror);
   press(
     ctx,
@@ -195,7 +231,8 @@ function sink(ctx: GameCtx, shell: Shell) {
     t("home.bubbles"),
     () => {
       bubbles(ctx, new THREE.Vector3(x + 0.02, FLOOR + 0.75, z), 14);
-      for (let i = 0; i < 5; i++) ctx.sfx.tone(600 + Math.random() * 500, 0.06, { vol: 0.04, type: "sine", delay: i * 0.08, slideTo: 1400 });
+      for (let i = 0; i < 5; i++)
+        ctx.sfx.tone(600 + Math.random() * 500, 0.06, { vol: 0.04, type: "sine", delay: i * 0.08, slideTo: 1400 });
     },
     { radius: 0.7 },
   );
@@ -209,7 +246,10 @@ function washer(ctx: GameCtx, x: number, z: number) {
   part(g, geo.rbox(0.5, 0.08, 0.04, 0.02), mat("#cfd8df"), 0, 0.76, 0.29);
   part(g, geo.sphere(0.018, 8, 6), mat("#7fd38a"), 0.18, 0.76, 0.31, { shadow: false });
   part(g, geo.torus(0.17, 0.03), mat("#cfd8df", { rough: 0.3 }), 0, 0.4, 0.29);
-  const laundry = new THREE.Mesh(new THREE.CircleGeometry(0.16, 24), new THREE.MeshStandardMaterial({ map: laundryTexture(), roughness: 0.6 }));
+  const laundry = new THREE.Mesh(
+    new THREE.CircleGeometry(0.16, 24),
+    new THREE.MeshStandardMaterial({ map: laundryTexture(), roughness: 0.6 }),
+  );
   laundry.position.set(0, 0.4, 0.292);
   g.add(laundry);
   ctx.physics.box(x, FLOOR + 0.43, z, 0.29, 0.43, 0.3);
@@ -259,7 +299,8 @@ function toilet(ctx: GameCtx, shell: Shell, x: number) {
   part(g, geo.cyl(0.12, 0.12, 0.005, 16), mat("#8fdcea", { rough: 0.05 }), 0, 0.32, 0.07, { sz: 1.2, shadow: false });
   // Control panel with colored buttons on the side.
   part(g, geo.rbox(0.07, 0.04, 0.22, 0.01), mat("#e9eef2"), 0.26, 0.44, 0.02);
-  for (const [i, c] of ["#4fa8ff", "#ff6b8b", "#7fd38a"].entries()) part(g, geo.sphere(0.012, 6, 4), mat(c), 0.26, 0.465, -0.06 + i * 0.06, { shadow: false });
+  for (const [i, c] of ["#4fa8ff", "#ff6b8b", "#7fd38a"].entries())
+    part(g, geo.sphere(0.012, 6, 4), mat(c), 0.26, 0.465, -0.06 + i * 0.06, { shadow: false });
   ctx.physics.box(x, FLOOR + 0.3, z, 0.2, 0.3, 0.3);
   const lid = group(g, 0, 0.4, -0.1);
   lid.userData.dynamic = true;
@@ -290,11 +331,15 @@ function toilet(ctx: GameCtx, shell: Shell, x: number) {
     swirl -= dt;
     if (swirl > 0 && Math.random() < dt * 30) {
       const a = t * 12 + Math.random();
-      ctx.fx.sparkle.spawn(new THREE.Vector3(x + Math.cos(a) * 0.1, FLOOR + 0.34, z + 0.07 + Math.sin(a) * 0.12), new THREE.Vector3(-Math.sin(a) * 0.6, 0.15, Math.cos(a) * 0.6), {
-        life: 0.4,
-        size: 0.02,
-        color: "#8fdcea",
-      });
+      ctx.fx.sparkle.spawn(
+        new THREE.Vector3(x + Math.cos(a) * 0.1, FLOOR + 0.34, z + 0.07 + Math.sin(a) * 0.12),
+        new THREE.Vector3(-Math.sin(a) * 0.6, 0.15, Math.cos(a) * 0.6),
+        {
+          life: 0.4,
+          size: 0.02,
+          color: "#8fdcea",
+        },
+      );
     }
   });
   press(
@@ -307,7 +352,8 @@ function toilet(ctx: GameCtx, shell: Shell, x: number) {
       swirl = 1.8;
       ctx.sfx.noise(1.6, { vol: 0.1, freq: 900, q: 0.6, slideTo: 300, attack: 0.05 });
       // Birdsong from the speaker.
-      for (let i = 0; i < 4; i++) ctx.sfx.tone(2200 + Math.random() * 800, 0.09, { vol: 0.03, slideTo: 3200, delay: 0.3 + i * 0.22 });
+      for (let i = 0; i < 4; i++)
+        ctx.sfx.tone(2200 + Math.random() * 800, 0.09, { vol: 0.03, slideTo: 3200, delay: 0.3 + i * 0.22 });
     },
     { radius: 0.7 },
   );

@@ -14,12 +14,43 @@ type Num = { kind: "num"; min: number; max: number; step: number };
 type Pick = { kind: "pick"; options: readonly string[] };
 type Bool = { kind: "bool" };
 type Color = { kind: "color" };
-export type Knob = { section: Section | "root"; key: string; label: string; group: KnobGroup } & (Num | Pick | Bool | Color);
+export type Knob = { section: Section | "root"; key: string; label: string; group: KnobGroup } & (
+  | Num
+  | Pick
+  | Bool
+  | Color
+);
 
-const num = (section: Knob["section"], key: string, label: string, group: KnobGroup, min: number, max: number, step = 0.01): Knob => ({ section, key, label, group, kind: "num", min, max, step });
-const pick = (section: Knob["section"], key: string, label: string, group: KnobGroup, options: readonly string[]): Knob => ({ section, key, label, group, kind: "pick", options });
-const bool = (section: Knob["section"], key: string, label: string, group: KnobGroup): Knob => ({ section, key, label, group, kind: "bool" });
-const color = (section: Knob["section"], key: string, label: string): Knob => ({ section, key, label, group: "colors", kind: "color" });
+const num = (
+  section: Knob["section"],
+  key: string,
+  label: string,
+  group: KnobGroup,
+  min: number,
+  max: number,
+  step = 0.01,
+): Knob => ({ section, key, label, group, kind: "num", min, max, step });
+const pick = (
+  section: Knob["section"],
+  key: string,
+  label: string,
+  group: KnobGroup,
+  options: readonly string[],
+): Knob => ({ section, key, label, group, kind: "pick", options });
+const bool = (section: Knob["section"], key: string, label: string, group: KnobGroup): Knob => ({
+  section,
+  key,
+  label,
+  group,
+  kind: "bool",
+});
+const color = (section: Knob["section"], key: string, label: string): Knob => ({
+  section,
+  key,
+  label,
+  group: "colors",
+  kind: "color",
+});
 
 export const KNOBS: Knob[] = [
   num("root", "height", "height (m)", "body", 1.0, 2.1),
@@ -84,7 +115,8 @@ export type Variation = { patch: Patch[]; changes: string[] };
 
 export function applyPatch(look: PersonLook, patch: Patch[]): PersonLook {
   const out = structuredClone(look);
-  for (const p of patch) ((p.section === "root" ? out : out[p.section]) as unknown as Record<string, unknown>)[p.key] = p.value;
+  for (const p of patch)
+    ((p.section === "root" ? out : out[p.section]) as unknown as Record<string, unknown>)[p.key] = p.value;
   return out;
 }
 
@@ -123,7 +155,11 @@ export function vary(look: PersonLook, groups: Set<KnobGroup>, strength: number,
       const c = new THREE.Color(cur as string);
       const hsl = { h: 0, s: 0, l: 0 };
       c.getHSL(hsl);
-      c.setHSL((hsl.h + gauss() * 0.03 * strength + 1) % 1, THREE.MathUtils.clamp(hsl.s + gauss() * 0.12 * strength, 0, 1), THREE.MathUtils.clamp(hsl.l + gauss() * 0.08 * strength, 0.04, 0.96));
+      c.setHSL(
+        (hsl.h + gauss() * 0.03 * strength + 1) % 1,
+        THREE.MathUtils.clamp(hsl.s + gauss() * 0.12 * strength, 0, 1),
+        THREE.MathUtils.clamp(hsl.l + gauss() * 0.08 * strength, 0.04, 0.96),
+      );
       value = `#${c.getHexString()}`;
       changes.push(`${k.label} color`);
     }
@@ -136,7 +172,8 @@ export function vary(look: PersonLook, groups: Set<KnobGroup>, strength: number,
 function applies(look: PersonLook, k: Knob) {
   if (k.section === "glasses" && k.key !== "style") return look.glasses.style !== "none";
   if (k.section === "beard" && k.key !== "style") return look.beard.style !== "none";
-  if (k.section === "hair" && k.key === "length") return ["bob", "halfUp", "shoulder", "long"].includes(look.hair.style);
+  if (k.section === "hair" && k.key === "length")
+    return ["bob", "halfUp", "shoulder", "long"].includes(look.hair.style);
   if (k.section === "hair" && k.key === "mess") return ["messy", "short"].includes(look.hair.style);
   if (k.section === "eyes" && k.key === "color") return look.eyes.style === "iris";
   return true;

@@ -52,7 +52,12 @@ export class AvatarRig extends Rig {
   constructor(readonly avatar: Avatar) {
     super();
     const a = avatar;
-    this.joint("body", a.body).joint("head", a.head).joint("armR", a.armR).joint("armL", a.armL).joint("legR", a.legR).joint("legL", a.legL);
+    this.joint("body", a.body)
+      .joint("head", a.head)
+      .joint("armR", a.armR)
+      .joint("armL", a.armL)
+      .joint("legR", a.legR)
+      .joint("legL", a.legL);
     a.eyes.forEach((e, i) => this.joint(`eye${i}`, e));
     a.tails.forEach((t, i) => this.joint(`tail${i}`, t));
     const shoes = a.shoes?.meshes ?? [];
@@ -190,7 +195,16 @@ function lerpAngle(a: number, b: number, t: number) {
  * the shoulder `len` away from the target at (`ty` up, `tz` ahead). A few damped Gauss-Newton
  * steps from the clip's pose every frame: no memory, so scrubbing a clip gives the same pose.
  */
-function fitShoulder(ty: number, tz: number, len: number, s: number, bend0: number, u0: number, hip: number, uMin: number) {
+function fitShoulder(
+  ty: number,
+  tz: number,
+  len: number,
+  s: number,
+  bend0: number,
+  u0: number,
+  hip: number,
+  uMin: number,
+) {
   let bend = bend0;
   let u = u0;
   // How strongly it holds on to the clip's pose (small: touching matters more). Bending over

@@ -26,7 +26,16 @@ export function travelPoint(ctx: GameCtx, at: THREE.Vector3, radius = 1.3) {
  * so it can be any color scheme (station timetable, tram stop, route map). Names are in `locale`
  * (default: the player's language; boards in Japan pass "ja").
  */
-export function destinationsTexture(o: { title: string; bg: string; fg: string; row: string; accent: string; w?: number; h?: number; locale?: Locale }) {
+export function destinationsTexture(o: {
+  title: string;
+  bg: string;
+  fg: string;
+  row: string;
+  accent: string;
+  w?: number;
+  h?: number;
+  locale?: Locale;
+}) {
   const lang = o.locale ?? locale();
   const W = o.w ?? 512;
   const H = o.h ?? 640;
@@ -83,7 +92,17 @@ export function travelBoard(
   y: number,
   z: number,
   rot: number,
-  o: { title?: string; frame?: string; bg?: string; fg?: string; row?: string; accent?: string; w?: number; h?: number; locale?: Locale } = {},
+  o: {
+    title?: string;
+    frame?: string;
+    bg?: string;
+    fg?: string;
+    row?: string;
+    accent?: string;
+    w?: number;
+    h?: number;
+    locale?: Locale;
+  } = {},
 ) {
   const w = o.w ?? 1.1;
   const h = o.h ?? 1.35;
@@ -99,12 +118,25 @@ export function travelBoard(
     row: o.row ?? "#eef2f5",
     accent: o.accent ?? "#3f8f8a",
   });
-  const face = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.6, emissive: "#ffffff", emissiveMap: tex, emissiveIntensity: 0.12 });
+  const face = new THREE.MeshStandardMaterial({
+    map: tex,
+    roughness: 0.6,
+    emissive: "#ffffff",
+    emissiveMap: tex,
+    emissiveIntensity: 0.12,
+  });
   glows(face, 0.5);
   const panel = new THREE.Mesh(new THREE.PlaneGeometry(w, h), face);
   panel.position.set(0, 0.95 + h / 2, 0.035);
   g.add(panel);
-  ctx.physics.box(x, y + (1.0 + h) / 2, z, (w / 2) * Math.abs(Math.cos(rot)) + 0.05, (1.0 + h) / 2, (w / 2) * Math.abs(Math.sin(rot)) + 0.05);
+  ctx.physics.box(
+    x,
+    y + (1.0 + h) / 2,
+    z,
+    (w / 2) * Math.abs(Math.cos(rot)) + 0.05,
+    (1.0 + h) / 2,
+    (w / 2) * Math.abs(Math.sin(rot)) + 0.05,
+  );
   const at = new THREE.Vector3(x + Math.sin(rot) * 0.8, y, z + Math.cos(rot) * 0.8);
   travelPoint(ctx, at);
   return g;

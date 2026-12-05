@@ -197,7 +197,8 @@ export class Look {
       t.generateMipmaps = false;
       t.needsUpdate = true;
       this.ramp = t;
-      for (const v of this.variants.values()) if ((v as THREE.MeshToonMaterial).isMeshToonMaterial) (v as THREE.MeshToonMaterial).gradientMap = t;
+      for (const v of this.variants.values())
+        if ((v as THREE.MeshToonMaterial).isMeshToonMaterial) (v as THREE.MeshToonMaterial).gradientMap = t;
     }
 
     this.overrides.clear();
@@ -256,7 +257,8 @@ export class Look {
     if (base.userData.cloud) m.color.copy(base.color).multiplyScalar(0.35 + 0.65 * this.current.sky.cloudLight);
     m.opacity = base.opacity;
     m.visible = base.visible;
-    if (m.isMeshStandardMaterial) m.roughness = THREE.MathUtils.clamp(base.roughness * this.current.shading.roughness, 0.05, 1);
+    if (m.isMeshStandardMaterial)
+      m.roughness = THREE.MathUtils.clamp(base.roughness * this.current.shading.roughness, 0.05, 1);
   }
 
   private make(base: Std): THREE.Material {
@@ -303,7 +305,10 @@ export class Look {
       shader.fragmentShader = shader.fragmentShader
         .replace("#include <lights_toon_pars_fragment>", TOON_DIRECT)
         .replace("#include <common>", `#include <common>\n${FRAG_HEAD}`)
-        .replace("#include <color_fragment>", "#include <color_fragment>\ndiffuseColor.rgb = styleAlbedo(diffuseColor.rgb, vStyleWP);")
+        .replace(
+          "#include <color_fragment>",
+          "#include <color_fragment>\ndiffuseColor.rgb = styleAlbedo(diffuseColor.rgb, vStyleWP);",
+        )
         .replace(
           "#include <opaque_fragment>",
           "outgoingLight += uRimColor * uRim * pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 3.0);\n#include <opaque_fragment>",
@@ -317,7 +322,10 @@ export class Look {
         prev.call(v, shader, renderer);
         shader.fragmentShader = shader.fragmentShader
           .replace("#include <common>", "#include <common>\nuniform float uFoliageMark;")
-          .replace("#include <dithering_fragment>", "#include <dithering_fragment>\nif (uFoliageMark > 0.5) gl_FragColor.a = 0.0;");
+          .replace(
+            "#include <dithering_fragment>",
+            "#include <dithering_fragment>\nif (uFoliageMark > 0.5) gl_FragColor.a = 0.0;",
+          );
       };
     }
     v.customProgramCacheKey = () => `look3|${foliage ? "f" : ""}|${baseKey}`;

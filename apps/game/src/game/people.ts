@@ -12,7 +12,14 @@ export function shopkeeper(
   y: number,
   z: number,
   rot: number,
-  o: { skin?: string; hair?: string; shirt?: string; apron?: string; hat?: "chef" | "cap" | "none"; hatColor?: string } = {},
+  o: {
+    skin?: string;
+    hair?: string;
+    shirt?: string;
+    apron?: string;
+    hat?: "chef" | "cap" | "none";
+    hatColor?: string;
+  } = {},
 ) {
   const root = group(ctx.scene, x, y, z, rot);
   root.userData.dynamic = true;
@@ -20,12 +27,25 @@ export function shopkeeper(
   const shirt = mat(o.shirt ?? "#ffffff");
   const body = group(root, 0, 0, 0);
   part(body, geo.cyl(0.2, 0.28, 0.7, 16), shirt, 0, 0.35, 0);
-  if (o.apron !== undefined || o.hat === "chef") part(body, geo.cyl(0.205, 0.285, 0.5, 16), mat(o.apron ?? "#f6efe4"), 0, 0.27, 0.012, { sx: 1.02, sz: 1.02 });
+  if (o.apron !== undefined || o.hat === "chef")
+    part(body, geo.cyl(0.205, 0.285, 0.5, 16), mat(o.apron ?? "#f6efe4"), 0, 0.27, 0.012, { sx: 1.02, sz: 1.02 });
   const head = group(body, 0, 0.92, 0);
   part(head, geo.sphere(0.24, 18, 14), skin);
-  part(head, geo.sphere(0.25, 18, 12), mat(o.hair ?? "#3b2a24", { rough: 0.6 }), 0, 0.05, -0.04, { sy: 0.85, sz: 0.95 });
-  const eyes = [1, -1].map((s) => part(head, geo.sphere(0.025, 8, 6), mat("#2b1d1b", { rough: 0.3 }), s * 0.08, 0.02, 0.22, { sy: 1.3, shadow: false }));
-  for (const s of [1, -1]) part(head, geo.sphere(0.035, 8, 6), mat("#ff9fae", { rough: 0.9 }), s * 0.14, -0.05, 0.19, { sz: 0.4, shadow: false });
+  part(head, geo.sphere(0.25, 18, 12), mat(o.hair ?? "#3b2a24", { rough: 0.6 }), 0, 0.05, -0.04, {
+    sy: 0.85,
+    sz: 0.95,
+  });
+  const eyes = [1, -1].map((s) =>
+    part(head, geo.sphere(0.025, 8, 6), mat("#2b1d1b", { rough: 0.3 }), s * 0.08, 0.02, 0.22, {
+      sy: 1.3,
+      shadow: false,
+    }),
+  );
+  for (const s of [1, -1])
+    part(head, geo.sphere(0.035, 8, 6), mat("#ff9fae", { rough: 0.9 }), s * 0.14, -0.05, 0.19, {
+      sz: 0.4,
+      shadow: false,
+    });
   part(head, geo.torus(0.045, 0.012, Math.PI), mat("#7a3b3b"), 0, -0.07, 0.225, { rz: Math.PI, shadow: false });
   if (o.hat === "chef") {
     part(head, geo.cyl(0.2, 0.2, 0.16, 16), mat("#ffffff"), 0, 0.24, 0);

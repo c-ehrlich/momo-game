@@ -6,7 +6,15 @@ type DeepPartial<T> = { [K in keyof T]?: T[K] extends object ? DeepPartial<T[K]>
 export const CLASSIC: Style = {
   id: "classic",
   name: "Classic",
-  shading: { model: "standard", bands: 3, shadowFloor: 0.45, bandSoftness: 0, roughness: 1, rim: 0, rimColor: "#ffffff" },
+  shading: {
+    model: "standard",
+    bands: 3,
+    shadowFloor: 0.45,
+    bandSoftness: 0,
+    roughness: 1,
+    rim: 0,
+    rimColor: "#ffffff",
+  },
   palette: { saturation: 1, lightness: 0, hue: 0, overrides: {} },
   detail: { grain: 0, grainScale: 6, splotch: 0, splotchScale: 0.5 },
   light: {
@@ -20,7 +28,17 @@ export const CLASSIC: Style = {
     hemiIntensity: 1.5,
     lamps: 0,
   },
-  sky: { top: "#6cbfef", mid: "#a9dcf5", horizon: "#fde9d2", fogNear: 50, fogFar: 170, sunGlow: 0, stars: 0, moon: 0, cloudLight: 1 },
+  sky: {
+    top: "#6cbfef",
+    mid: "#a9dcf5",
+    horizon: "#fde9d2",
+    fogNear: 50,
+    fogFar: 170,
+    sunGlow: 0,
+    stars: 0,
+    moon: 0,
+    cloudLight: 1,
+  },
   cycle: { algorithm: "sine", hour: 11, stretch: 0.55 },
   post: {
     toneMapping: "neutral",

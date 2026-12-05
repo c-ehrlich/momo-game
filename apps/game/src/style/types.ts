@@ -116,5 +116,7 @@ export type CycleAlgorithm = "sine" | "relight" | "keyframes" | "colorScript" | 
 
 export function needsPost(s: Style) {
   const g = s.post.grade;
-  return s.post.outline.enabled || g.saturation !== 1 || g.contrast !== 1 || g.warmth !== 0 || g.vignette > 0 || g.grain > 0;
+  return (
+    s.post.outline.enabled || g.saturation !== 1 || g.contrast !== 1 || g.warmth !== 0 || g.vignette > 0 || g.grain > 0
+  );
 }

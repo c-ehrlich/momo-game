@@ -9,17 +9,26 @@ import { t } from "../../../i18n";
 
 const hearts = (ctx: GameCtx, p: THREE.Vector3, color = "#ff7a9c", n = 1) => {
   for (let i = 0; i < n; i++)
-    ctx.fx.hearts.spawn(new THREE.Vector3(p.x + rand(-0.15, 0.15), p.y, p.z + rand(-0.15, 0.15)), new THREE.Vector3(rand(-0.25, 0.25), 0.9, rand(-0.25, 0.25)), {
-      life: 1.1,
-      size: 0.12,
-      color,
-    });
+    ctx.fx.hearts.spawn(
+      new THREE.Vector3(p.x + rand(-0.15, 0.15), p.y, p.z + rand(-0.15, 0.15)),
+      new THREE.Vector3(rand(-0.25, 0.25), 0.9, rand(-0.25, 0.25)),
+      {
+        life: 1.1,
+        size: 0.12,
+        color,
+      },
+    );
 };
 
 const spray = (ctx: GameCtx, p: THREE.Vector3, n = 14) => {
   for (let i = 0; i < n; i++) {
     const a = Math.random() * Math.PI * 2;
-    ctx.fx.dust.spawn(p.clone(), new THREE.Vector3(Math.cos(a) * 1.8, 1 + Math.random() * 1.2, Math.sin(a) * 1.8), { life: 0.5, size: 0.035, grav: 9, color: "#cdeeff" });
+    ctx.fx.dust.spawn(p.clone(), new THREE.Vector3(Math.cos(a) * 1.8, 1 + Math.random() * 1.2, Math.sin(a) * 1.8), {
+      life: 0.5,
+      size: 0.035,
+      grav: 9,
+      color: "#cdeeff",
+    });
   }
 };
 
@@ -27,7 +36,15 @@ const spray = (ctx: GameCtx, p: THREE.Vector3, n = 14) => {
  * Soi cat asleep on a scooter seat. Petting makes it purr; honking the scooter horn only gets an
  * ear twitch and a tiny head lift before it dozes off again; a squirt makes it shake off.
  */
-export function soiCat(ctx: GameCtx, x: number, y: number, z: number, yaw: number, coat: { body: string; accent: string }, horn: THREE.Vector3) {
+export function soiCat(
+  ctx: GameCtx,
+  x: number,
+  y: number,
+  z: number,
+  yaw: number,
+  coat: { body: string; accent: string },
+  horn: THREE.Vector3,
+) {
   const root = group(ctx.scene, x, y, z, yaw);
   const body = group(root);
   const fur = mat(coat.body, { rough: 0.95 });
@@ -124,11 +141,15 @@ export function soiCat(ctx: GameCtx, x: number, y: number, z: number, yaw: numbe
     zT -= dt;
     if (zT < 0 && pet <= 0 && startle <= 0) {
       zT = rand(1.5, 3);
-      ctx.fx.sparkle.spawn(top.clone().add(new THREE.Vector3(Math.sin(yaw) * 0.15, -0.05, Math.cos(yaw) * 0.15)), new THREE.Vector3(0.08, 0.3, 0), {
-        life: 1.6,
-        size: 0.035,
-        color: "#ffffff",
-      });
+      ctx.fx.sparkle.spawn(
+        top.clone().add(new THREE.Vector3(Math.sin(yaw) * 0.15, -0.05, Math.cos(yaw) * 0.15)),
+        new THREE.Vector3(0.08, 0.3, 0),
+        {
+          life: 1.6,
+          size: 0.035,
+          color: "#ffffff",
+        },
+      );
     }
   });
 }
@@ -150,7 +171,11 @@ export function monitorLizard(ctx: GameCtx, boat: THREE.Vector3) {
   for (let i = 0; i < lens.length; i++) {
     // Built detached at the origin and merged per material, then hung on the chain.
     const s = new THREE.Group();
-    part(s, geo.sphere(rads[i], 12, 8), skin, 0, 0, -lens[i] / 2, { sx: 1.25, sy: 0.75, sz: (lens[i] / rads[i]) * 0.62 });
+    part(s, geo.sphere(rads[i], 12, 8), skin, 0, 0, -lens[i] / 2, {
+      sx: 1.25,
+      sy: 0.75,
+      sz: (lens[i] / rads[i]) * 0.62,
+    });
     if (i <= 1) part(s, geo.sphere(rads[i] * 0.3, 6, 4), spot, rads[i] * 0.45, rads[i] * 0.55, -lens[i] / 2);
     if (i <= 1) {
       part(s, geo.sphere(rads[i] * 0.9, 10, 6), belly, 0, -rads[i] * 0.35, -lens[i] / 2, { sx: 1.2, sy: 0.5, sz: 1.3 });
@@ -182,7 +207,8 @@ export function monitorLizard(ctx: GameCtx, boat: THREE.Vector3) {
   neckAnchor.add(head);
   const tongue = new THREE.Group();
   part(tongue, geo.box(0.025, 0.008, 0.2), mat("#ff5a8a"), 0, 0, 0.1, { shadow: false });
-  for (const sx of [1, -1]) part(tongue, geo.box(0.012, 0.008, 0.06), mat("#ff5a8a"), sx * 0.015, 0, 0.21, { ry: sx * 0.4, shadow: false });
+  for (const sx of [1, -1])
+    part(tongue, geo.box(0.012, 0.008, 0.06), mat("#ff5a8a"), sx * 0.015, 0, 0.21, { ry: sx * 0.4, shadow: false });
   bakeStatic(tongue);
   tongue.position.set(0, -0.01, 0.17);
   tongue.scale.z = 0.01;
@@ -297,7 +323,12 @@ export function monitorLizard(ctx: GameCtx, boat: THREE.Vector3) {
     tongue.scale.z = flick > 0 ? 0.01 + Math.sin(flick * Math.PI) * (0.6 + 0.4 * Math.sin(t * 50)) : 0.01;
     root.rotation.y = yaw;
     root.rotation.z = happy > 0 ? Math.sin(t * 6) * 0.25 : state === "bask" ? 0.08 : 0;
-    root.rotation.x = state === "climb" ? -0.35 * Math.sin(Math.min(1, climbT) * Math.PI) : state === "descend" ? 0.3 * Math.sin(Math.min(1, climbT) * Math.PI) : 0;
+    root.rotation.x =
+      state === "climb"
+        ? -0.35 * Math.sin(Math.min(1, climbT) * Math.PI)
+        : state === "descend"
+          ? 0.3 * Math.sin(Math.min(1, climbT) * Math.PI)
+          : 0;
     phase += dt * (speed > 0 ? 3 + speed * 6 : happy > 0 ? 9 : 1);
     const amp = speed > 0 ? 0.28 : happy > 0 ? 0.4 : 0.06;
     for (let i = 0; i < segs.length; i++) segs[i].rotation.y = Math.sin(phase - i * 0.7) * amp * (0.5 + i * 0.1);
@@ -332,16 +363,24 @@ export function geckos(ctx: GameCtx, spots: (WallSpot & { n?: number })[]) {
     [-0.06, -0.05, -2.3],
   ])
     parts.push(color(new THREE.BoxGeometry(0.07, 0.015, 0.02).rotateY(r).translate(x, 0.015, z), skin));
-  for (const s of [1, -1]) parts.push(color(new THREE.SphereGeometry(0.016, 6, 4).translate(s * 0.035, 0.055, 0.14), "#2b1d1b"));
+  for (const s of [1, -1])
+    parts.push(color(new THREE.SphereGeometry(0.016, 6, 4).translate(s * 0.035, 0.055, 0.14), "#2b1d1b"));
   const g = mergeGeometries(parts)!;
-  const mesh = new THREE.InstancedMesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7 }), spots.length);
+  const mesh = new THREE.InstancedMesh(
+    g,
+    new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7 }),
+    spots.length,
+  );
   mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   mesh.userData.dynamic = true;
   mesh.frustumCulled = false;
   ctx.scene.add(mesh);
   const items = spots.map((s) => ({ s, n: s.n ?? 1, u: 0, v: 0, tu: 0, tv: 0, h: rand(0, 6), wait: rand(0.5, 3) }));
   const m = new THREE.Matrix4();
-  const base = [new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2)];
+  const base = [
+    new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2),
+    new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2),
+  ];
   const qh = new THREE.Quaternion();
   const Y = new THREE.Vector3(0, 1, 0);
   const scale = new THREE.Vector3(1.6, 1.6, 1.6);

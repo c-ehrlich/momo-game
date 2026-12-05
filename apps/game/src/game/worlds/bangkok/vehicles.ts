@@ -19,7 +19,15 @@ function tukTukModel(parent: THREE.Object3D) {
   part(g, geo.box(1.3, 0.14, 2.5), dark, 0, 0.38, -0.1);
   part(g, geo.rbox(1.0, 0.85, 0.95, 0.2), blue, 0, 0.85, 0.75);
   part(g, geo.rbox(0.7, 0.5, 0.5, 0.15), blue, 0, 0.62, 1.2);
-  part(g, geo.box(0.9, 0.55, 0.05), glows(mat("#a9c9df", { rough: 0.15, emissive: "#ffe6b0", emissiveIntensity: 0.02 }), 0.5), 0, 1.45, 1.05, { rx: -0.25 });
+  part(
+    g,
+    geo.box(0.9, 0.55, 0.05),
+    glows(mat("#a9c9df", { rough: 0.15, emissive: "#ffe6b0", emissiveIntensity: 0.02 }), 0.5),
+    0,
+    1.45,
+    1.05,
+    { rx: -0.25 },
+  );
   part(g, geo.rbox(1.38, 0.55, 1.45, 0.12), blue, 0, 0.7, -0.55);
   part(g, geo.box(1.4, 0.08, 1.47), yellow, 0, 1.0, -0.55);
   part(g, geo.rbox(1.15, 0.16, 0.6, 0.06), mat("#c9302c"), 0, 1.02, -0.55);
@@ -35,8 +43,24 @@ function tukTukModel(parent: THREE.Object3D) {
   part(g, geo.box(1.52, 0.18, 0.06), mat("#ff8a3c"), 0, 2.03, 0.82);
   part(g, geo.box(0.7, 0.04, 0.04), chrome, 0, 1.3, 0.6);
   for (const s of [-1, 1]) {
-    part(g, geo.sphere(0.08, 10, 8), glows(mat("#fff6d8", { emissive: "#fff2c0", emissiveIntensity: 0.4 }), 2.5), s * 0.25, 0.75, 1.45, { sz: 0.5, shadow: false });
-    part(g, geo.box(0.12, 0.1, 0.04), glows(mat("#e8423c", { emissive: "#ff3020", emissiveIntensity: 0.3 }), 1.5), s * 0.55, 0.7, -1.3, { shadow: false });
+    part(
+      g,
+      geo.sphere(0.08, 10, 8),
+      glows(mat("#fff6d8", { emissive: "#fff2c0", emissiveIntensity: 0.4 }), 2.5),
+      s * 0.25,
+      0.75,
+      1.45,
+      { sz: 0.5, shadow: false },
+    );
+    part(
+      g,
+      geo.box(0.12, 0.1, 0.04),
+      glows(mat("#e8423c", { emissive: "#ff3020", emissiveIntensity: 0.3 }), 1.5),
+      s * 0.55,
+      0.7,
+      -1.3,
+      { shadow: false },
+    );
   }
   const wheels: THREE.Group[] = [];
   for (const [x, z] of [
@@ -58,8 +82,22 @@ export function parkedTukTuk(ctx: GameCtx, x: number, z: number, rot: number) {
   const { g } = tukTukModel(ctx.scene);
   g.position.set(x, 0, z);
   g.rotation.y = rot;
-  ctx.physics.box(x, 0.6, z, 0.72 * Math.abs(Math.cos(rot)) + 1.3 * Math.abs(Math.sin(rot)), 0.6, 1.3 * Math.abs(Math.cos(rot)) + 0.72 * Math.abs(Math.sin(rot)));
-  ctx.physics.box(x, 2.15, z, 0.75 * Math.abs(Math.cos(rot)) + 1.2 * Math.abs(Math.sin(rot)), 0.08, 1.2 * Math.abs(Math.cos(rot)) + 0.75 * Math.abs(Math.sin(rot)));
+  ctx.physics.box(
+    x,
+    0.6,
+    z,
+    0.72 * Math.abs(Math.cos(rot)) + 1.3 * Math.abs(Math.sin(rot)),
+    0.6,
+    1.3 * Math.abs(Math.cos(rot)) + 0.72 * Math.abs(Math.sin(rot)),
+  );
+  ctx.physics.box(
+    x,
+    2.15,
+    z,
+    0.75 * Math.abs(Math.cos(rot)) + 1.2 * Math.abs(Math.sin(rot)),
+    0.08,
+    1.2 * Math.abs(Math.cos(rot)) + 0.75 * Math.abs(Math.sin(rot)),
+  );
   ctx.blocked.push({ x0: x - 1.6, x1: x + 1.6, z0: z - 1.6, z1: z + 1.6 });
   const back = new THREE.Vector3(-Math.sin(rot), 0, -Math.cos(rot));
   const seat = new THREE.Vector3(x, 1.08, z).addScaledVector(back, 0.45);
@@ -200,7 +238,16 @@ export function skytrain(ctx: GameCtx) {
       const fx = s * (CAR / 2 + 0.05);
       part(c, geo.box(0.1, 1.1, 2.3), win, fx, 2.45, 0);
       part(c, geo.box(0.12, 0.34, 2.84), blue, fx, 1.15, 0);
-      for (const z of [0.85, -0.85]) part(c, geo.sphere(0.12, 10, 8), glows(mat("#fff6d8", { emissive: "#fff2c0", emissiveIntensity: 1.2 }), 2), fx + s * 0.03, 1.5, z, { sx: 0.4, shadow: false });
+      for (const z of [0.85, -0.85])
+        part(
+          c,
+          geo.sphere(0.12, 10, 8),
+          glows(mat("#fff6d8", { emissive: "#fff2c0", emissiveIntensity: 1.2 }), 2),
+          fx + s * 0.03,
+          1.5,
+          z,
+          { sx: 0.4, shadow: false },
+        );
     }
   }
   bakeModel(train);
@@ -295,7 +342,15 @@ export function canalBoat(ctx: GameCtx) {
   // Engine on a long shaft at the stern, garlands on the bow.
   part(g, geo.rbox(0.5, 0.4, 0.6, 0.08), mat("#c9302c"), 0, 0.75, -3.6);
   part(g, geo.cyl(0.04, 0.04, 3.2, 6), mat("#8e98a3"), 0, 0.15, -5.0, { rx: 1.35 });
-  for (let i = 0; i < 5; i++) part(g, geo.sphere(0.07, 8, 6), mat(["#ff3d9a", "#ffd23f", "#ffffff", "#ff8a3c", "#3fbf6a"][i]), (i - 2) * 0.06, 0.62 - Math.abs(i - 2) * 0.04, 3.35 - Math.abs(i - 2) * 0.05);
+  for (let i = 0; i < 5; i++)
+    part(
+      g,
+      geo.sphere(0.07, 8, 6),
+      mat(["#ff3d9a", "#ffd23f", "#ffffff", "#ff8a3c", "#3fbf6a"][i]),
+      (i - 2) * 0.06,
+      0.62 - Math.abs(i - 2) * 0.04,
+      3.35 - Math.abs(i - 2) * 0.05,
+    );
   bakeModel(g);
   const body = ctx.physics.world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased());
   ctx.physics.world.createCollider(RAPIER.ColliderDesc.cuboid(0.8, 0.5, 3.4).setTranslation(0, 0.2, 0), body);
@@ -345,12 +400,16 @@ export function canalBoat(ctx: GameCtx) {
     // A little wake.
     if (v > 1 && Math.random() < dt * 8 && d < 40) {
       const bx = pos.x - Math.sin(yaw) * 3.5;
-      ctx.fx.dust.spawn(new THREE.Vector3(bx, WATER_Y + 0.05, pos.z + (Math.random() - 0.5)), new THREE.Vector3(0, 0.6, (Math.random() - 0.5) * 0.8), {
-        life: 0.6,
-        size: 0.06,
-        grav: 3,
-        color: "#eaf6f2",
-      });
+      ctx.fx.dust.spawn(
+        new THREE.Vector3(bx, WATER_Y + 0.05, pos.z + (Math.random() - 0.5)),
+        new THREE.Vector3(0, 0.6, (Math.random() - 0.5) * 0.8),
+        {
+          life: 0.6,
+          size: 0.06,
+          grav: 3,
+          color: "#eaf6f2",
+        },
+      );
     }
   });
   return pos;

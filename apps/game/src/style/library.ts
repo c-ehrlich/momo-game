@@ -40,8 +40,10 @@ class StyleLibrary {
   choice = load<StyleChoice>(CHOICE_KEY, {});
 
   constructor() {
-    for (const p of PRESETS) this.styles.set(p.id, this.edits[p.id] ? mergeStyle(CLASSIC, this.edits[p.id]) : structuredClone(p));
-    for (const [id, s] of Object.entries(this.edits)) if (!this.codeIds.has(id)) this.styles.set(id, mergeStyle(CLASSIC, s));
+    for (const p of PRESETS)
+      this.styles.set(p.id, this.edits[p.id] ? mergeStyle(CLASSIC, this.edits[p.id]) : structuredClone(p));
+    for (const [id, s] of Object.entries(this.edits))
+      if (!this.codeIds.has(id)) this.styles.set(id, mergeStyle(CLASSIC, s));
     this.migrate();
   }
 

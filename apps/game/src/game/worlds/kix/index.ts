@@ -98,4 +98,3 @@ export function build(ctx: GameCtx): BuiltWorld {
     ],
   };
 }
-

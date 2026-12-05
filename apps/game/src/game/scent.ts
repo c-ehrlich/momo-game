@@ -101,7 +101,8 @@ export class Scent {
     // Two vertices per point (left and right), widened toward the camera in the shader.
     const n = STRANDS * POINTS * 2;
     const g = new THREE.BufferGeometry();
-    const dyn = (size: number) => new THREE.BufferAttribute(new Float32Array(n * size), size).setUsage(THREE.DynamicDrawUsage);
+    const dyn = (size: number) =>
+      new THREE.BufferAttribute(new Float32Array(n * size), size).setUsage(THREE.DynamicDrawUsage);
     g.setAttribute("position", dyn(3));
     g.setAttribute("dir", dyn(3));
     g.setAttribute("width", dyn(1));
@@ -231,12 +232,18 @@ export class Scent {
       const pts = this.strands[s];
       const p = pts[Math.floor(Math.random() * pts.length * 0.7)];
       if (!p) break;
-      const at = this.at(new THREE.Vector3(), p.pos, t - p.t0, s, t).add(tmpB.set((Math.random() - 0.5) * 0.15, 0, (Math.random() - 0.5) * 0.15));
-      this.fx.sparkle.spawn(at, new THREE.Vector3((Math.random() - 0.5) * 0.2, 0.25 + Math.random() * 0.3, (Math.random() - 0.5) * 0.2), {
-        life: 0.9,
-        size: 0.015 + Math.random() * 0.012,
-        color: Math.random() < 0.5 ? "#fff3b0" : "#ffd25a",
-      });
+      const at = this.at(new THREE.Vector3(), p.pos, t - p.t0, s, t).add(
+        tmpB.set((Math.random() - 0.5) * 0.15, 0, (Math.random() - 0.5) * 0.15),
+      );
+      this.fx.sparkle.spawn(
+        at,
+        new THREE.Vector3((Math.random() - 0.5) * 0.2, 0.25 + Math.random() * 0.3, (Math.random() - 0.5) * 0.2),
+        {
+          life: 0.9,
+          size: 0.015 + Math.random() * 0.012,
+          color: Math.random() < 0.5 ? "#fff3b0" : "#ffd25a",
+        },
+      );
     }
   }
 }

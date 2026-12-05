@@ -129,12 +129,37 @@ const pat: PetStyle = {
       b.loop(L0, L1);
       b.additive("head.rx", "head.rz", "body.rx", "body.y");
       // Looks up at her, sees the hand coming, shuts its eyes.
-      b.keys("head.rx", [0, 0], [0.25, -0.35, "out"], [0.42, -0.15], [L0, 0.06, "in"], [L1, 0.06], [L1 + 0.35, -0.3, "outBack"], [L1 + 0.95, 0]);
-      b.keys("earsBack", [0, 0], [0.22, -0.5, "out"], [0.4, -0.2], [L0, 0.9, "in"], [L1, 0.9], [L1 + 0.3, 0, "outBack"]);
+      b.keys(
+        "head.rx",
+        [0, 0],
+        [0.25, -0.35, "out"],
+        [0.42, -0.15],
+        [L0, 0.06, "in"],
+        [L1, 0.06],
+        [L1 + 0.35, -0.3, "outBack"],
+        [L1 + 0.95, 0],
+      );
+      b.keys(
+        "earsBack",
+        [0, 0],
+        [0.22, -0.5, "out"],
+        [0.4, -0.2],
+        [L0, 0.9, "in"],
+        [L1, 0.9],
+        [L1 + 0.3, 0, "outBack"],
+      );
       b.keys("happy", [0.3, 0], [0.42, 0.4], [L0, 1, "in"], [L1 + 0.22, 1], [L1 + 0.45, 0]);
       b.keys("tailUp", [0.2, 0], [L0, 1, "outBack"], [L1 + 0.6, 1], [L1 + 0.95, 0.5]);
       b.keys("purr", [L0 - 0.1, 0], [L0, 1], [L1 + 0.3, 1], [L1 + 0.6, 0]);
-      b.keys("head.rz", [L0 - 0.15, 0], [L0, -0.1], [L0 + p.beat, 0.16], [L1, -0.1], [L1 + 0.4, 0.26, "outBack"], [L1 + 0.95, 0]);
+      b.keys(
+        "head.rz",
+        [L0 - 0.15, 0],
+        [L0, -0.1],
+        [L0 + p.beat, 0.16],
+        [L1, -0.1],
+        [L1 + 0.4, 0.26, "outBack"],
+        [L1 + 0.95, 0],
+      );
       b.event(L1 + 0.32, "meow");
       b.length(actor.length);
     });
@@ -170,18 +195,44 @@ const stroke: PetStyle = {
       b.loop(L0, L1);
       // Down the back on the fur, back through the air.
       b.keys("hand.along", [L0, 0], [S, 1, "inOut"], [S + p.back * 0.15, 1], [S + p.back * 0.85, 0, "inOut"], [L1, 0]);
-      b.keys("hand.lift", [S - p.stroke * 0.12, 0], [S + p.back * 0.35, p.lift, "out"], [S + p.back * 0.6, p.lift], [L1, 0, "in"]);
+      b.keys(
+        "hand.lift",
+        [S - p.stroke * 0.12, 0],
+        [S + p.back * 0.35, p.lift, "out"],
+        [S + p.back * 0.6, p.lift],
+        [L1, 0, "in"],
+      );
       b.keys("body.ry", [L0 - 0.3, 0], [L0, 0.1], [S, -0.14], [L1, 0.1], [L1 + 0.4, 0]);
       b.keys("head.rz", [L0 - 0.2, 0], [L0, 0.1], [S, -0.1], [L1, 0.1], [L1 + 0.4, 0]);
-      b.event(L0 + 0.08, "purr", p.stroke).event(L0 + p.stroke * 0.5, "heart").event(L1, "touch");
+      b.event(L0 + 0.08, "purr", p.stroke)
+        .event(L0 + p.stroke * 0.5, "heart")
+        .event(L1, "touch");
       standUp(b, L1, p.crouch, p.lean);
     });
     const partner = clip("cat.stroke", (b) => {
       b.loop(L0, L1);
       b.additive("head.rx", "head.ry", "head.rz", "body.rx", "body.y");
       // Head turned to her; pushes forward into the stroke, then the rump goes up.
-      b.keys("head.ry", [0, 0], [0.3, 0.9, "out"], [L0, 0.8], [L0 + p.stroke * 0.5, 0.25], [L1, 0.8], [L1 + 0.35, 1.05, "outBack"], [L1 + 0.95, 0.3]);
-      b.keys("head.rx", [0, 0], [0.3, -0.25, "out"], [L0, 0.05, "in"], [L0 + p.stroke * 0.5, -0.3], [L1, 0.05], [L1 + 0.35, -0.3, "outBack"], [L1 + 0.95, 0]);
+      b.keys(
+        "head.ry",
+        [0, 0],
+        [0.3, 0.9, "out"],
+        [L0, 0.8],
+        [L0 + p.stroke * 0.5, 0.25],
+        [L1, 0.8],
+        [L1 + 0.35, 1.05, "outBack"],
+        [L1 + 0.95, 0.3],
+      );
+      b.keys(
+        "head.rx",
+        [0, 0],
+        [0.3, -0.25, "out"],
+        [L0, 0.05, "in"],
+        [L0 + p.stroke * 0.5, -0.3],
+        [L1, 0.05],
+        [L1 + 0.35, -0.3, "outBack"],
+        [L1 + 0.95, 0],
+      );
       b.keys("happy", [0.35, 0], [L0, 1, "in"], [L1 + 0.25, 1], [L1 + 0.5, 0]);
       b.keys("body.rx", [L0, 0], [S, p.arch, "inOut"], [L1, 0, "inOut"]);
       b.keys("body.y", [L0, 0], [S, 0.025], [L1, 0]);
@@ -224,13 +275,23 @@ const chin: PetStyle = {
       b.wave("hand.lift", L0, L1, { amp: 0.004, cycles: p.wiggles * 2 });
       b.wave("body.rz", L0, L1, { amp: 0.05, cycles: 1 });
       b.keys("head.rz", [L0 - 0.2, 0], [L0, 0.16], [L0 + p.time * 0.5, -0.1], [L1, 0.16], [L1 + 0.4, 0]);
-      b.event(L0 + 0.05, "purr", p.time).event(L0 + p.time * 0.5, "touch").event(L1, "touch");
+      b.event(L0 + 0.05, "purr", p.time)
+        .event(L0 + p.time * 0.5, "touch")
+        .event(L1, "touch");
       standUp(b, L1, p.crouch, p.lean);
     });
     const partner = clip("cat.chin", (b) => {
       b.loop(L0, L1);
       b.additive("head.rx", "head.rz", "body.rx", "body.y");
-      b.keys("head.rx", [0, 0], [0.3, -0.25, "out"], [L0, -p.stretch, "out"], [L1 + 0.1, -p.stretch], [L1 + 0.45, 0.05, "outBack"], [L1 + 0.95, 0]);
+      b.keys(
+        "head.rx",
+        [0, 0],
+        [0.3, -0.25, "out"],
+        [L0, -p.stretch, "out"],
+        [L1 + 0.1, -p.stretch],
+        [L1 + 0.45, 0.05, "outBack"],
+        [L1 + 0.95, 0],
+      );
       b.keys("body.rx", [0.3, 0], [L0, -0.12], [L1 + 0.1, -0.12], [L1 + 0.5, 0]);
       b.keys("body.y", [0.3, 0], [L0, 0.015], [L1 + 0.1, 0.015], [L1 + 0.5, 0]);
       b.keys("happy", [0.35, 0], [L0, 1, "in"], [L1 + 0.3, 1], [L1 + 0.55, 0]);
@@ -277,14 +338,24 @@ const belly: PetStyle = {
       b.wave("body.rz", L0, L1, { amp: 0.06, cycles: 1 });
       b.wave("body.ry", L0, L1, { amp: 0.08, cycles: p.rubs });
       b.keys("head.rz", [L0 - 0.2, 0], [L0, -0.14], [L0 + p.time * 0.5, 0.14], [L1, -0.14], [L1 + 0.4, 0]);
-      b.event(L0 + 0.05, "purr", p.time).event(L0 + p.time * 0.5, "heart").event(L1, "touch");
+      b.event(L0 + 0.05, "purr", p.time)
+        .event(L0 + p.time * 0.5, "heart")
+        .event(L1, "touch");
       standUp(b, L1, p.crouch, p.lean);
       b.length(L1 + 1.15);
     });
     const partner = clip("cat.belly", (b) => {
       b.loop(L0, L1);
       b.additive("head.rx", "head.ry", "head.rz", "body.ry", "body.y");
-      b.keys("head.rx", [0, 0], [0.18, -0.3, "out"], [0.5, 0], [L1 + 0.5, 0], [L1 + 0.8, -0.3, "outBack"], [L1 + 1.15, 0]);
+      b.keys(
+        "head.rx",
+        [0, 0],
+        [0.18, -0.3, "out"],
+        [0.5, 0],
+        [L1 + 0.5, 0],
+        [L1 + 0.8, -0.3, "outBack"],
+        [L1 + 1.15, 0],
+      );
       b.keys("body.y", [0, 0], [0.16, -0.02, "out"], [0.3, 0.03, "out"], [0.6, 0, "in"]);
       b.keys("flop", [0.16, 0], [0.62, 1, "inOut"], [L1 + 0.12, 1], [L1 + 0.62, 0, "inOut"]);
       b.keys("happy", [0.4, 0], [0.7, 1], [L1 + 0.4, 1], [L1 + 0.65, 0]);
@@ -295,7 +366,9 @@ const belly: PetStyle = {
       b.wave("head.rz", L0, L1, { amp: 0.2, cycles: 1 });
       // Back on its feet: a shake.
       b.wave("head.rz", L1 + 0.65, L1 + 1.1, { amp: 0.25, cycles: 2, fade: true });
-      b.event(0.16, "chirp").event(0.62, "flop").event(L1 + 0.7, "meow");
+      b.event(0.16, "chirp")
+        .event(0.62, "flop")
+        .event(L1 + 0.7, "meow");
       b.length(actor.length);
     });
     return { actor, partner };

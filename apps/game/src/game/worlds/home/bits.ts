@@ -17,7 +17,15 @@ export function press(
   act: () => void,
   o: { radius?: number; enabled?: () => boolean; onUse?: UseHandlers } = {},
 ) {
-  ctx.interactables.push({ pos: () => at, radius: o.radius ?? 0.8, icon, label, enabled: o.enabled ?? (() => true), act, onUse: o.onUse ?? PLAIN });
+  ctx.interactables.push({
+    pos: () => at,
+    radius: o.radius ?? 0.8,
+    icon,
+    label,
+    enabled: o.enabled ?? (() => true),
+    act,
+    onUse: o.onUse ?? PLAIN,
+  });
 }
 
 /**
@@ -57,7 +65,11 @@ export function steam(ctx: GameCtx, at: THREE.Vector3, n = 1, spread = 0.06) {
 export type Tune = [number, number, number][];
 
 /** Play a tune on the synth. `beat` = seconds per beat. */
-export function play(sfx: Sfx, tune: Tune, o: { beat?: number; type?: OscillatorType; vol?: number; octave?: number } = {}) {
+export function play(
+  sfx: Sfx,
+  tune: Tune,
+  o: { beat?: number; type?: OscillatorType; vol?: number; octave?: number } = {},
+) {
   const beat = o.beat ?? 0.18;
   for (const [n, at, len] of tune) {
     const f = 440 * 2 ** ((n + 12 * (o.octave ?? 0)) / 12);
@@ -66,7 +78,12 @@ export function play(sfx: Sfx, tune: Tune, o: { beat?: number; type?: Oscillator
 }
 
 /** A canvas texture (sRGB). `draw` gets the 2D context and the size. */
-export function canvasTexture(w: number, h: number, draw: (g: CanvasRenderingContext2D, w: number, h: number) => void, repeat = false) {
+export function canvasTexture(
+  w: number,
+  h: number,
+  draw: (g: CanvasRenderingContext2D, w: number, h: number) => void,
+  repeat = false,
+) {
   const c = document.createElement("canvas");
   c.width = w;
   c.height = h;
@@ -109,7 +126,13 @@ export function glyphSprite(text: string, color: string, size = 0.22) {
  * Glyphs that drift up from a point while `on()` says so (Zzz over the futon, ♪ over the music),
  * a few at a time, wobbling and fading.
  */
-export function glyphStream(ctx: GameCtx, from: () => THREE.Vector3, on: () => boolean, glyphs: { text: string; color: string }[], rate = 1.3) {
+export function glyphStream(
+  ctx: GameCtx,
+  from: () => THREE.Vector3,
+  on: () => boolean,
+  glyphs: { text: string; color: string }[],
+  rate = 1.3,
+) {
   const pool = Array.from({ length: 5 }, (_, i) => {
     const g = glyphs[i % glyphs.length];
     const s = glyphSprite(g.text, g.color);
@@ -151,7 +174,13 @@ export function bubbles(ctx: GameCtx, at: THREE.Vector3, n: number) {
     ctx.fx.sparkle.spawn(
       new THREE.Vector3(at.x + (Math.random() - 0.5) * 0.2, at.y, at.z + (Math.random() - 0.5) * 0.2),
       new THREE.Vector3((Math.random() - 0.5) * 0.5, 0.4 + Math.random() * 0.6, (Math.random() - 0.5) * 0.5),
-      { life: 1.6 + Math.random(), size: 0.03 + Math.random() * 0.04, drag: 1.2, grav: -0.15, color: cols[i % cols.length] },
+      {
+        life: 1.6 + Math.random(),
+        size: 0.03 + Math.random() * 0.04,
+        drag: 1.2,
+        grav: -0.15,
+        color: cols[i % cols.length],
+      },
     );
   }
 }

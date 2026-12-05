@@ -70,15 +70,35 @@ export function shophouse(
   const ow = w - 0.7;
   part(s, geo.box(ow, 2.55, 0.06), dark, cx, 1.3, fz + 0.02, { shadow: false });
   if (kind !== "shutter") {
-    part(s, geo.box(ow - 0.1, 0.08, 0.06), glows(mat("#fff2cc", { emissive: "#ffe0a0", emissiveIntensity: 0.6 }), 2.5), cx, 2.5, fz + 0.06, { shadow: false });
+    part(
+      s,
+      geo.box(ow - 0.1, 0.08, 0.06),
+      glows(mat("#fff2cc", { emissive: "#ffe0a0", emissiveIntensity: 0.6 }), 2.5),
+      cx,
+      2.5,
+      fz + 0.06,
+      { shadow: false },
+    );
     for (const y of [0.5, 1.1, 1.7]) {
       if (kind === "half" && y > 1.5) continue;
-      for (let i = 0; i < 5; i++) part(s, geo.box(0.32, 0.36, 0.22), mat(GOODS[Math.floor(rnd() * GOODS.length)]), cx - ow / 2 + 0.35 + (i * (ow - 0.7)) / 4, y, fz + 0.14, { shadow: false });
+      for (let i = 0; i < 5; i++)
+        part(
+          s,
+          geo.box(0.32, 0.36, 0.22),
+          mat(GOODS[Math.floor(rnd() * GOODS.length)]),
+          cx - ow / 2 + 0.35 + (i * (ow - 0.7)) / 4,
+          y,
+          fz + 0.14,
+          { shadow: false },
+        );
     }
   }
   if (kind === "shutter") part(s, geo.box(ow, 2.55, 0.08), shutterMat(), cx, 1.3, fz + 0.06);
   if (kind === "half") part(s, geo.box(ow, 0.9, 0.08), shutterMat(), cx, 2.15, fz + 0.06);
-  if (rnd() < 0.65) part(s, geo.box(w - 0.2, 0.06, 1.15), mat(AWNINGS[Math.floor(rnd() * AWNINGS.length)]), cx, 2.9, fz + 0.52, { rx: 0.28 });
+  if (rnd() < 0.65)
+    part(s, geo.box(w - 0.2, 0.06, 1.15), mat(AWNINGS[Math.floor(rnd() * AWNINGS.length)]), cx, 2.9, fz + 0.52, {
+      rx: 0.28,
+    });
   // Signboard.
   part(s, geo.box(w - 0.4, 0.78, 0.1), trim, cx, 3.62, fz + 0.06);
   const sp = signPlane(sign, w - 0.55, 0.66);
@@ -94,10 +114,15 @@ export function shophouse(
       const wy = k * F + 1.75;
       part(s, geo.box(1.1, 1.45, 0.08), frame, wx, wy, fz + 0.04);
       part(s, geo.box(0.92, 1.25, 0.1), glass(), wx, wy, fz + 0.05, { shadow: false });
-      if ((k + sx + Math.floor(x0)) % 3 === 0) for (let i = -1; i <= 1; i++) part(s, geo.box(0.03, 1.25, 0.03), grille, wx + i * 0.3, wy, fz + 0.12, { shadow: false });
+      if ((k + sx + Math.floor(x0)) % 3 === 0)
+        for (let i = -1; i <= 1; i++)
+          part(s, geo.box(0.03, 1.25, 0.03), grille, wx + i * 0.3, wy, fz + 0.12, { shadow: false });
       if (rnd() < 0.3) {
         part(s, geo.box(0.75, 0.5, 0.36), mat("#f6f2ea"), wx + sx * 0.95, k * F + 0.75, fz + 0.18);
-        part(s, geo.cyl(0.17, 0.17, 0.02, 12), grille, wx + sx * 0.95, k * F + 0.75, fz + 0.37, { rx: Math.PI / 2, shadow: false });
+        part(s, geo.cyl(0.17, 0.17, 0.02, 12), grille, wx + sx * 0.95, k * F + 0.75, fz + 0.37, {
+          rx: Math.PI / 2,
+          shadow: false,
+        });
       }
     }
     if (k === floors - 1 && floors > 2 && rnd() < 0.6) {
@@ -108,7 +133,15 @@ export function shophouse(
       if (rnd() < 0.6) bougainvillea(ctx, cx + w * 0.2, by + 0.6, fz + 0.95, 1.6, rnd);
     }
   }
-  if (rnd() < 0.45) part(s, geo.cyl(0.45, 0.45, 1.0, 12), mat("#3f8fd6", { rough: 0.4 }), cx + (rnd() - 0.5) * w * 0.5, H + 0.5, cz - 1.5);
+  if (rnd() < 0.45)
+    part(
+      s,
+      geo.cyl(0.45, 0.45, 1.0, 12),
+      mat("#3f8fd6", { rough: 0.4 }),
+      cx + (rnd() - 0.5) * w * 0.5,
+      H + 0.5,
+      cz - 1.5,
+    );
   ctx.physics.box(cx, H / 2, cz, w / 2, H / 2, D / 2);
   ctx.blocked.push({ x0, x1: x0 + w, z0: SHOP_BACK - 0.2, z1: fz + 0.6 });
   geckos.push({ x: cx + (rnd() - 0.5) * w * 0.5, y: F + 1.4 + rnd() * 1.4, z: fz + 0.12 });
@@ -177,8 +210,10 @@ function roofTier(parent: THREE.Object3D, w: number, len: number, h: number, y: 
     const ang = Math.atan2(h, w / 2) * 0.9;
     const L = Math.hypot(h, w / 2);
     for (const sx of [1, -1]) {
-      part(parent, geo.box(L, 0.14, 0.12), gold, (sx * w) / 4, y + h / 2 + 0.05, sz * (len / 2 + 0.08), { rz: -sx * ang });
-      part(parent, geo.cone(0.09, 0.6, 6), gold, (sx * (w / 2 + 0.25)), y + 0.5, sz * (len / 2 + 0.08), { rz: sx * 0.5 });
+      part(parent, geo.box(L, 0.14, 0.12), gold, (sx * w) / 4, y + h / 2 + 0.05, sz * (len / 2 + 0.08), {
+        rz: -sx * ang,
+      });
+      part(parent, geo.cone(0.09, 0.6, 6), gold, sx * (w / 2 + 0.25), y + 0.5, sz * (len / 2 + 0.08), { rz: sx * 0.5 });
     }
     part(parent, geo.cone(0.13, 1.1, 6), gold, 0, y + h + 0.45, sz * (len / 2 + 0.1), { rx: -sz * 0.45 });
     part(parent, geo.sphere(0.14, 8, 6), gold, 0, y + h + 0.05, sz * (len / 2 + 0.1));
@@ -196,9 +231,21 @@ export function temple(ctx: GameCtx, rnd: () => number, geckos: WallSpot[], elep
     const L = Math.hypot(bx - ax, bz - az);
     const alongX = Math.abs(bz - az) < 0.01;
     part(s, geo.box(alongX ? L : 0.4, 2.2, alongX ? 0.4 : L), white, (ax + bx) / 2, 1.1, (az + bz) / 2);
-    part(s, geo.box(alongX ? L + 0.1 : 0.55, 0.15, alongX ? 0.55 : L + 0.1), mat("#e8742a"), (ax + bx) / 2, 2.27, (az + bz) / 2);
+    part(
+      s,
+      geo.box(alongX ? L + 0.1 : 0.55, 0.15, alongX ? 0.55 : L + 0.1),
+      mat("#e8742a"),
+      (ax + bx) / 2,
+      2.27,
+      (az + bz) / 2,
+    );
     ctx.physics.box((ax + bx) / 2, 1.1, (az + bz) / 2, alongX ? L / 2 : 0.2, 1.1, alongX ? 0.2 : L / 2);
-    ctx.blocked.push({ x0: Math.min(ax, bx) - 0.4, x1: Math.max(ax, bx) + 0.4, z0: Math.min(az, bz) - 0.4, z1: Math.max(az, bz) + 0.4 });
+    ctx.blocked.push({
+      x0: Math.min(ax, bx) - 0.4,
+      x1: Math.max(ax, bx) + 0.4,
+      z0: Math.min(az, bz) - 0.4,
+      z1: Math.max(az, bz) + 0.4,
+    });
   };
   wallSeg(x0, z1, -5.6, z1);
   wallSeg(-2.4, z1, x1, z1);
@@ -212,7 +259,9 @@ export function temple(ctx: GameCtx, rnd: () => number, geckos: WallSpot[], elep
   }
   part(s, geo.box(4.3, 0.35, 0.5), mat("#b8322a"), -4, 3.4, z1);
   // Courtyard paving.
-  part(s, geo.box(x1 - x0 - 0.4, 0.03, z1 - z0 - 0.4), mat("#e9dfcc"), (x0 + x1) / 2, 0.015, (z0 + z1) / 2, { shadow: false });
+  part(s, geo.box(x1 - x0 - 0.4, 0.03, z1 - z0 - 0.4), mat("#e9dfcc"), (x0 + x1) / 2, 0.015, (z0 + z1) / 2, {
+    shadow: false,
+  });
 
   // Ordination hall on a plinth, steps up from the south.
   const hall = group(s, HALL.x, 0, HALL.z);
@@ -264,7 +313,8 @@ export function temple(ctx: GameCtx, rnd: () => number, geckos: WallSpot[], elep
   part(ch, geo.cyl(1.6, 1.8, 0.5, 20), gold, 0, 2.65, 0);
   part(ch, geo.sphere(1.8, 22, 14), gold, 0, 3.5, 0, { sy: 1.25 });
   part(ch, geo.box(1.2, 0.6, 1.2), gold, 0, 5.85, 0);
-  for (let i = 0; i < 6; i++) part(ch, geo.torus(0.55 - i * 0.07, 0.12, Math.PI * 2), gold, 0, 6.3 + i * 0.32, 0, { rx: Math.PI / 2 });
+  for (let i = 0; i < 6; i++)
+    part(ch, geo.torus(0.55 - i * 0.07, 0.12, Math.PI * 2), gold, 0, 6.3 + i * 0.32, 0, { rx: Math.PI / 2 });
   part(ch, geo.cone(0.3, 5.5, 10), gold, 0, 11, 0);
   part(ch, geo.sphere(0.18, 8, 6), gold, 0, 13.8, 0);
   ctx.physics.box(cx, 0.9, cz, 2.7, 0.9, 2.7);
@@ -287,11 +337,19 @@ export function temple(ctx: GameCtx, rnd: () => number, geckos: WallSpot[], elep
   ]) {
     const g = group(s, lx, 0, lz);
     part(g, geo.cyl(0.08, 0.12, 2.0, 8), white, 0, 1.0, 0);
-    part(g, geo.rbox(0.36, 0.42, 0.36, 0.06), glows(mat("#fff3d0", { emissive: "#ffcf80", emissiveIntensity: 0.3 }), 3), 0, 2.2, 0);
+    part(
+      g,
+      geo.rbox(0.36, 0.42, 0.36, 0.06),
+      glows(mat("#fff3d0", { emissive: "#ffcf80", emissiveIntensity: 0.3 }), 3),
+      0,
+      2.2,
+      0,
+    );
     part(g, geo.cone(0.32, 0.35, 4), mat("#e8742a"), 0, 2.58, 0, { ry: Math.PI / 4 });
     ctx.physics.cylinder(lx, 1.2, lz, 1.2, 0.15);
   }
-  for (let i = 0; i < 3; i++) geckos.push({ x: HALL.x - 2.5 + i * 2.5, y: PL + 3.2 + rnd() * 0.4, z: HALL.z + HALL.d / 2 + 0.06 });
+  for (let i = 0; i < 3; i++)
+    geckos.push({ x: HALL.x - 2.5 + i * 2.5, y: PL + 3.2 + rnd() * 0.4, z: HALL.z + HALL.d / 2 + 0.06 });
 }
 
 function elephant(ctx: GameCtx, x: number, z: number, rot: number, s = 1) {
@@ -309,7 +367,12 @@ function elephant(ctx: GameCtx, x: number, z: number, rot: number, s = 1) {
     part(g, geo.cyl(0.13, 0.14, 0.6, 10), grey, lx, 0.75, lz);
   part(g, geo.sphere(0.36, 14, 10), grey, 0, 1.45, 0.6);
   for (const sx of [1, -1]) {
-    part(g, geo.sphere(0.32, 12, 8), mat("#c9a3a8", { rough: 0.8 }), sx * 0.34, 1.45, 0.48, { sx: 0.25, sy: 1.0, sz: 0.9, ry: sx * 0.3 });
+    part(g, geo.sphere(0.32, 12, 8), mat("#c9a3a8", { rough: 0.8 }), sx * 0.34, 1.45, 0.48, {
+      sx: 0.25,
+      sy: 1.0,
+      sz: 0.9,
+      ry: sx * 0.3,
+    });
     part(g, geo.sphere(0.04, 6, 4), mat("#2b1d1b"), sx * 0.17, 1.55, 0.9, { shadow: false });
   }
   part(g, geo.cyl(0.08, 0.13, 0.75, 8), grey, 0, 1.12, 0.95, { rx: 0.35 });
@@ -361,12 +424,16 @@ function bellRow(ctx: GameCtx, x: number, z: number, rnd: () => number) {
       swing.forEach((s, i) => setTimeout(() => (s.v += 3 + rnd()), i * 90));
       [0, 1, 2].forEach((k) => setTimeout(() => ctx.sfx.bell(), k * 260));
       for (let i = 0; i < 10; i++)
-        ctx.fx.sparkle.spawn(new THREE.Vector3(x, 2.1, z + (Math.random() - 0.5) * 3.5), new THREE.Vector3((Math.random() - 0.5) * 1.5, 1 + Math.random(), (Math.random() - 0.5) * 1.5), {
-          life: 0.9,
-          size: 0.08,
-          drag: 2,
-          color: "#ffe680",
-        });
+        ctx.fx.sparkle.spawn(
+          new THREE.Vector3(x, 2.1, z + (Math.random() - 0.5) * 3.5),
+          new THREE.Vector3((Math.random() - 0.5) * 1.5, 1 + Math.random(), (Math.random() - 0.5) * 1.5),
+          {
+            life: 0.9,
+            size: 0.08,
+            drag: 2,
+            color: "#ffe680",
+          },
+        );
     },
   });
 }
@@ -390,12 +457,14 @@ export function convenienceStore(ctx: GameCtx, gift: GiftInfo, geckos: WallSpot[
   part(s, geo.box(W, 0.12, D), lit, cx, 0.06, cz, { shadow: false });
   ctx.physics.box(cx, 0.06, cz, W / 2, 0.06, D / 2);
   part(s, geo.box(W - 0.4, h - 0.2, 0.02), lit, cx, h / 2, z1 - 0.21, { shadow: false });
-  for (const sx of [x0 + 0.21, x1 - 0.21]) part(s, geo.box(0.02, h - 0.2, D - 0.4), lit, sx, h / 2, cz, { shadow: false });
+  for (const sx of [x0 + 0.21, x1 - 0.21])
+    part(s, geo.box(0.02, h - 0.2, D - 0.4), lit, sx, h / 2, cz, { shadow: false });
   part(s, geo.box(W, h, 0.2), white, cx, h / 2, z1 - 0.1);
   for (const sx of [x0 + 0.1, x1 - 0.1]) part(s, geo.box(0.2, h, D), white, sx, h / 2, cz);
   part(s, geo.box(W, 1.0, 0.24), white, cx, h - 0.5, z0 + 0.1);
   part(s, geo.box(W + 0.3, 0.22, D + 0.3), white, cx, h + 0.1, cz);
-  for (const [i, c] of ["#ff7a1a", "#2fbf8f", "#ff7a1a"].entries()) part(s, geo.box(W + 0.02, 0.17, 0.05), mat(c, { rough: 0.5 }), cx, h - 0.25 - i * 0.28, z0 - 0.04);
+  for (const [i, c] of ["#ff7a1a", "#2fbf8f", "#ff7a1a"].entries())
+    part(s, geo.box(W + 0.02, 0.17, 0.05), mat(c, { rough: 0.5 }), cx, h - 0.25 - i * 0.28, z0 - 0.04);
   for (const [px, pw] of [
     [(x0 + doorX - 1.05) / 2, doorX - 1.05 - x0],
     [(doorX + 1.05 + x1) / 2, x1 - doorX - 1.05],
@@ -432,18 +501,38 @@ export function convenienceStore(ctx: GameCtx, gift: GiftInfo, geckos: WallSpot[
   part(s, geo.box(2.3, 0.1, 0.3), mat("#8e98a3"), doorX, 2.68, z0 + 0.06);
   // Lights, fridge, shelves, counter.
   const panel = glows(mat("#ffffff", { emissive: "#f4fbff", emissiveIntensity: 0.9 }), 2.5);
-  for (const lx of [-25, -22, -19]) for (const lz of [10.2, 12.8]) part(s, geo.box(1.6, 0.05, 0.5), panel, lx, h - 0.05, lz, { shadow: false });
-  part(s, geo.box(W - 1.2, 2.3, 0.5), glows(mat("#eef7ff", { emissive: "#e8f6ff", emissiveIntensity: 0.6 }), 2.5), cx, 1.27, z1 - 0.45);
+  for (const lx of [-25, -22, -19])
+    for (const lz of [10.2, 12.8]) part(s, geo.box(1.6, 0.05, 0.5), panel, lx, h - 0.05, lz, { shadow: false });
+  part(
+    s,
+    geo.box(W - 1.2, 2.3, 0.5),
+    glows(mat("#eef7ff", { emissive: "#e8f6ff", emissiveIntensity: 0.6 }), 2.5),
+    cx,
+    1.27,
+    z1 - 0.45,
+  );
   const drinks = ["#e84a4a", "#ffd23f", "#3fbf6a", "#2f6fd6", "#ff8fb8", "#f08a2c"];
   // Bottles, snacks and boxes are one instanced batch with a color each.
   ctx.inst.define("bkGood", geo.box(1, 1, 1), mat("#ffffff", { rough: 0.4 }), false);
-  const good = (x: number, y: number, z: number, sx: number, sy: number, sz: number, c: string) => ctx.inst.add("bkGood", m4(x, y, z, 0, sx, sy, sz), c);
-  for (let r = 0; r < 4; r++) for (let i = 0; i < 6; i++) good(x0 + 1.4 + i * 1.45, 0.5 + r * 0.5, z1 - 0.72, 1.25, 0.28, 0.06, drinks[(r + i) % 6]);
+  const good = (x: number, y: number, z: number, sx: number, sy: number, sz: number, c: string) =>
+    ctx.inst.add("bkGood", m4(x, y, z, 0, sx, sy, sz), c);
+  for (let r = 0; r < 4; r++)
+    for (let i = 0; i < 6; i++)
+      good(x0 + 1.4 + i * 1.45, 0.5 + r * 0.5, z1 - 0.72, 1.25, 0.28, 0.06, drinks[(r + i) % 6]);
   ctx.physics.box(cx, 1.27, z1 - 0.45, (W - 1.2) / 2, 1.2, 0.25);
   for (const sx of [-25.2, -23.4]) {
     part(s, geo.box(0.6, 1.5, 3.2), white, sx, 0.87, 11.6);
     for (const side of [-1, 1])
-      for (let r = 0; r < 3; r++) good(sx + side * 0.32, 0.5 + r * 0.45, 11.6, 0.06, 0.26, 3.0, drinks[(r * 2 + (side > 0 ? 1 : 0) + Math.round(sx) + 60) % 6]);
+      for (let r = 0; r < 3; r++)
+        good(
+          sx + side * 0.32,
+          0.5 + r * 0.45,
+          11.6,
+          0.06,
+          0.26,
+          3.0,
+          drinks[(r * 2 + (side > 0 ? 1 : 0) + Math.round(sx) + 60) % 6],
+        );
     ctx.physics.box(sx, 0.87, 11.6, 0.3, 0.75, 1.6);
   }
   part(s, geo.box(1.2, 1.0, 3.0), mat("#2fbf8f", { rough: 0.5 }), -18, 0.62, 11.6);
@@ -479,7 +568,13 @@ export function convenienceStore(ctx: GameCtx, gift: GiftInfo, geckos: WallSpot[
       for (let i = 0; i < 26; i++) {
         const v = new THREE.Vector3((Math.random() - 0.5) * 2.2, 0.2 + Math.random() * 0.9, -1.4 - Math.random() * 1.8);
         const at = new THREE.Vector3(doorX + (Math.random() - 0.5) * 1.6, 0.4 + Math.random() * 1.8, z0 + 0.15);
-        (i % 2 ? ctx.fx.sparkle : ctx.fx.dust).spawn(at, v, { life: 1.1 + Math.random() * 0.6, size: 0.05 + Math.random() * 0.05, drag: 1.6, grav: -0.3, color: frost[i % 4] });
+        (i % 2 ? ctx.fx.sparkle : ctx.fx.dust).spawn(at, v, {
+          life: 1.1 + Math.random() * 0.6,
+          size: 0.05 + Math.random() * 0.05,
+          drag: 1.6,
+          grav: -0.3,
+          color: frost[i % 4],
+        });
       }
     }
     wasNear = near;
@@ -507,7 +602,12 @@ export function convenienceStore(ctx: GameCtx, gift: GiftInfo, geckos: WallSpot[
     act: () => {
       if (!ctx.progress.giveGift(gift)) {
         ctx.sfx.yum();
-        for (let i = 0; i < 5; i++) ctx.fx.hearts.spawn(new THREE.Vector3(at.x, 1.4, at.z), new THREE.Vector3((Math.random() - 0.5) * 0.6, 1, (Math.random() - 0.5) * 0.6), { life: 1, size: 0.1, color: "#ff7a1a" });
+        for (let i = 0; i < 5; i++)
+          ctx.fx.hearts.spawn(
+            new THREE.Vector3(at.x, 1.4, at.z),
+            new THREE.Vector3((Math.random() - 0.5) * 0.6, 1, (Math.random() - 0.5) * 0.6),
+            { life: 1, size: 0.1, color: "#ff7a1a" },
+          );
       }
     },
   });
@@ -517,7 +617,13 @@ export function convenienceStore(ctx: GameCtx, gift: GiftInfo, geckos: WallSpot[
  * The Skytrain viaduct over the road (out over the water to the horizon) and the station: a
  * platform with screen doors, a curved roof, long stairs down to the sidewalk and the stamp.
  */
-export function skytrainLine(ctx: GameCtx, landHalf: number, onStamp: () => boolean, stamped: boolean, platformGift: THREE.Vector3) {
+export function skytrainLine(
+  ctx: GameCtx,
+  landHalf: number,
+  onStamp: () => boolean,
+  stamped: boolean,
+  platformGift: THREE.Vector3,
+) {
   const s = ctx.scene;
   const concrete = mat("#d4cfc6");
   const deckZ = (-1.0 + PLAT.z0) / 2;
@@ -545,7 +651,15 @@ export function skytrainLine(ctx: GameCtx, landHalf: number, onStamp: () => bool
   part(s, geo.box(PW - 0.2, 0.02, PD - 0.2), mat("#f6f2ea"), px, PLAT.y + 0.005, pz, { shadow: false });
   part(s, geo.box(PW - 0.2, 0.02, 0.3), mat("#f2c94c"), px, PLAT.y + 0.015, PLAT.z0 + 0.7, { shadow: false });
   ctx.physics.box(px, PLAT.y - 0.25, pz, PW / 2, 0.25, PD / 2);
-  part(s, geo.box(PW - 0.4, 0.04, 0.3), glows(mat("#fff6dc", { emissive: "#ffe0a0", emissiveIntensity: 0.3 }), 2.5), px, PLAT.y - 0.52, PLAT.z1 - 1.5, { shadow: false });
+  part(
+    s,
+    geo.box(PW - 0.4, 0.04, 0.3),
+    glows(mat("#fff6dc", { emissive: "#ffe0a0", emissiveIntensity: 0.3 }), 2.5),
+    px,
+    PLAT.y - 0.52,
+    PLAT.z1 - 1.5,
+    { shadow: false },
+  );
   // Columns down to the street.
   for (let x = PLAT.x0 + 1; x <= PLAT.x1 - 0.5; x += 5) {
     for (const z of [4.9, PLAT.z1 - 0.4]) {
@@ -561,7 +675,8 @@ export function skytrainLine(ctx: GameCtx, landHalf: number, onStamp: () => bool
   s.add(psd);
   const steel = mat("#8e98a3");
   part(s, geo.box(PW, 0.12, 0.12), steel, px, PLAT.y + 1.52, PLAT.z0 + 0.12);
-  for (let x = PLAT.x0; x <= PLAT.x1 + 0.01; x += 2) part(s, geo.box(0.1, 1.5, 0.12), steel, x, PLAT.y + 0.75, PLAT.z0 + 0.12);
+  for (let x = PLAT.x0; x <= PLAT.x1 + 0.01; x += 2)
+    part(s, geo.box(0.1, 1.5, 0.12), steel, x, PLAT.y + 0.75, PLAT.z0 + 0.12);
   ctx.physics.box(px, PLAT.y + 1.6, PLAT.z0 + 0.12, PW / 2, 1.6, 0.08);
   const rail = (ax: number, az: number, bx: number, bz: number) => {
     const L = Math.hypot(bx - ax, bz - az);
@@ -590,7 +705,16 @@ export function skytrainLine(ctx: GameCtx, landHalf: number, onStamp: () => bool
     part(s, geo.cyl(0.12, 0.12, edgeY - PLAT.y, 8), steel, x, (edgeY + PLAT.y) / 2, PLAT.z1 - 0.3);
     ctx.physics.cylinder(x, (edgeY + PLAT.y) / 2, PLAT.z1 - 0.3, (edgeY - PLAT.y) / 2, 0.14);
   }
-  for (const lx of [-4, 0, 4]) part(s, geo.box(2.4, 0.06, 0.4), glows(mat("#ffffff", { emissive: "#fff6e0", emissiveIntensity: 0.5 }), 2.5), px + lx, edgeY + 0.3, 5, { shadow: false });
+  for (const lx of [-4, 0, 4])
+    part(
+      s,
+      geo.box(2.4, 0.06, 0.4),
+      glows(mat("#ffffff", { emissive: "#fff6e0", emissiveIntensity: 0.5 }), 2.5),
+      px + lx,
+      edgeY + 0.3,
+      5,
+      { shadow: false },
+    );
 
   // Stairs down to the sidewalk, rising toward the west.
   const st = STAIRS;

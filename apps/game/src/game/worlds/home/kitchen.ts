@@ -28,7 +28,9 @@ export function kitchen(ctx: GameCtx, shell: Shell) {
   part(s, geo.box(x1 - x0 + 0.04, 0.04, 0.62), mat("#d9cbb5", { rough: 0.4 }), cx, CT - 0.02, cz + 0.01);
   part(s, geo.box(x1 - x0, 0.08, 0.5), mat("#8a5a3c"), cx, FLOOR + 0.04, cz + 0.06, { shadow: false });
   for (let x = x0 + 0.48; x < x1; x += 0.96) {
-    part(s, geo.box(0.012, CT - FLOOR - 0.2, 0.01), mat("#d8cdb9"), x, (FLOOR + CT) / 2 + 0.02, FRONT + 0.005, { shadow: false });
+    part(s, geo.box(0.012, CT - FLOOR - 0.2, 0.01), mat("#d8cdb9"), x, (FLOOR + CT) / 2 + 0.02, FRONT + 0.005, {
+      shadow: false,
+    });
     part(s, geo.rbox(0.14, 0.03, 0.03, 0.01), mat("#c49a6c"), x - 0.32, CT - 0.12, FRONT + 0.02, { shadow: false });
   }
   ctx.physics.box(cx, (FLOOR + CT) / 2, cz, (x1 - x0) / 2, (CT - FLOOR) / 2, 0.3);
@@ -45,7 +47,10 @@ export function kitchen(ctx: GameCtx, shell: Shell) {
   }
   kitchenWindow(shell, -5.25, -4.92);
   // A calendar with a big flower, on the wall by the doorway.
-  const cal = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 0.55), new THREE.MeshStandardMaterial({ map: calendarTexture(), roughness: 0.9 }));
+  const cal = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.4, 0.55),
+    new THREE.MeshStandardMaterial({ map: calendarTexture(), roughness: 0.9 }),
+  );
   cal.position.set(-6.93, FLOOR + 1.45, -2.0);
   cal.rotation.y = Math.PI / 2;
   shell.mount(cal);
@@ -62,7 +67,15 @@ function kitchenWindow(shell: Shell, x: number, z: number) {
   const g = new THREE.Group();
   g.position.set(x, FLOOR + 1.55, z);
   part(g, geo.box(0.9, 0.62, 0.05), mat("#8a5a3c"), 0, 0, 0, { shadow: false });
-  part(g, geo.box(0.8, 0.52, 0.06), glows(mat("#cfeaff", { rough: 0.2, emissive: "#e6f6ff", emissiveIntensity: 0.55 }), 0.4), 0, 0, 0, { shadow: false });
+  part(
+    g,
+    geo.box(0.8, 0.52, 0.06),
+    glows(mat("#cfeaff", { rough: 0.2, emissive: "#e6f6ff", emissiveIntensity: 0.55 }), 0.4),
+    0,
+    0,
+    0,
+    { shadow: false },
+  );
   part(g, geo.box(0.03, 0.52, 0.07), mat("#8a5a3c"), 0, 0, 0, { shadow: false });
   // Gingham café curtain.
   part(g, geo.box(0.86, 0.2, 0.02), mat("#ff9a9a"), 0, -0.18, 0.05, { shadow: false });
@@ -83,19 +96,32 @@ function fridge(ctx: GameCtx, x: number) {
   part(g, geo.box(w, 0.05, d), shell, 0, h - 0.025, 0);
   part(g, geo.box(w, 0.12, d), shell, 0, 0.06, 0);
   // Inside: a glowing back panel, shelves and food.
-  const light = new THREE.MeshStandardMaterial({ color: "#f4fbff", emissive: "#eef8ff", emissiveIntensity: 0.15, roughness: 0.5 });
+  const light = new THREE.MeshStandardMaterial({
+    color: "#f4fbff",
+    emissive: "#eef8ff",
+    emissiveIntensity: 0.15,
+    roughness: 0.5,
+  });
   const back = part(g, geo.box(w - 0.1, h - 0.2, 0.01), light, 0, h / 2, -d / 2 + 0.06, { shadow: false });
   back.userData.dynamic = true;
-  for (const y of [0.55, 1.0, 1.4]) part(g, geo.box(w - 0.1, 0.015, d - 0.12), mat("#e6f2f6", { rough: 0.2 }), 0, y, 0, { shadow: false });
+  for (const y of [0.55, 1.0, 1.4])
+    part(g, geo.box(w - 0.1, 0.015, d - 0.12), mat("#e6f2f6", { rough: 0.2 }), 0, y, 0, { shadow: false });
   // Milk carton, eggs, pudding cups, strawberries, juice.
   part(g, geo.box(0.1, 0.22, 0.1), mat("#ffffff"), -0.22, 0.67, -0.05, { shadow: false });
   part(g, geo.box(0.102, 0.06, 0.102), mat("#6fb4ff"), -0.22, 0.7, -0.05, { shadow: false });
-  for (let i = 0; i < 4; i++) part(g, geo.sphere(0.03, 8, 6), mat("#fff2dc"), 0.05 + (i % 2) * 0.07, 1.05, -0.08 + Math.floor(i / 2) * 0.07, { sy: 1.25, shadow: false });
+  for (let i = 0; i < 4; i++)
+    part(g, geo.sphere(0.03, 8, 6), mat("#fff2dc"), 0.05 + (i % 2) * 0.07, 1.05, -0.08 + Math.floor(i / 2) * 0.07, {
+      sy: 1.25,
+      shadow: false,
+    });
   for (let i = 0; i < 2; i++) {
     part(g, geo.cyl(0.045, 0.035, 0.07, 10), mat("#ffd66b"), -0.2 + i * 0.12, 1.45, -0.02, { shadow: false });
     part(g, geo.cyl(0.046, 0.046, 0.015, 10), mat("#8a4b25"), -0.2 + i * 0.12, 1.49, -0.02, { shadow: false });
   }
-  for (let i = 0; i < 5; i++) part(g, geo.sphere(0.022, 8, 6), mat("#ff4f64"), 0.12 + (i % 3) * 0.05, 1.45, -0.05 + Math.floor(i / 3) * 0.05, { shadow: false });
+  for (let i = 0; i < 5; i++)
+    part(g, geo.sphere(0.022, 8, 6), mat("#ff4f64"), 0.12 + (i % 3) * 0.05, 1.45, -0.05 + Math.floor(i / 3) * 0.05, {
+      shadow: false,
+    });
   part(g, geo.cyl(0.035, 0.035, 0.2, 10), mat("#ff9f3a", { rough: 0.3 }), 0.2, 0.68, -0.08, { shadow: false });
   part(g, geo.cyl(0.035, 0.035, 0.2, 10), mat("#a8e05f", { rough: 0.3 }), 0.28, 0.68, 0.0, { shadow: false });
   ctx.physics.box(x, FLOOR + h / 2, z, w / 2, h / 2, d / 2);
@@ -107,7 +133,10 @@ function fridge(ctx: GameCtx, x: number) {
   part(hinge, geo.box(0.03, 0.5, 0.04), mat("#e9f4ef", { rough: 0.3 }), -w + 0.08, h * 0.6, 0.06);
   part(hinge, geo.box(w - 0.04, 0.012, 0.01), mat("#b7d8cb"), -w / 2, h * 0.32, 0.052, { shadow: false });
   // Magnets and a drawing of a cat stuck on the door.
-  const pic = new THREE.Mesh(new THREE.PlaneGeometry(0.26, 0.2), new THREE.MeshStandardMaterial({ map: fridgeDrawing(), roughness: 0.9 }));
+  const pic = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.26, 0.2),
+    new THREE.MeshStandardMaterial({ map: fridgeDrawing(), roughness: 0.9 }),
+  );
   pic.position.set(-w / 2 - 0.05, h * 0.7, 0.053);
   hinge.add(pic);
   for (const [mx, my, c] of [
@@ -115,7 +144,10 @@ function fridge(ctx: GameCtx, x: number) {
     [-0.3, 0.5, "#ffd166"],
     [-0.56, 0.98, "#7aa6ff"],
   ] as const)
-    part(hinge, geo.cyl(0.025, 0.025, 0.02, 10), mat(c, { rough: 0.4 }), mx, h * my, 0.06, { rx: Math.PI / 2, shadow: false });
+    part(hinge, geo.cyl(0.025, 0.025, 0.02, 10), mat(c, { rough: 0.4 }), mx, h * my, 0.06, {
+      rx: Math.PI / 2,
+      shadow: false,
+    });
 
   let open = false;
   let angle = 0;
@@ -180,12 +212,16 @@ function tap(ctx: GameCtx, x: number) {
     water.scale.x = water.scale.z = 1 + Math.sin(t * 40) * 0.15;
     if (run > 0 && Math.random() < dt * 30) {
       const a = Math.random() * Math.PI * 2;
-      ctx.fx.dust.spawn(new THREE.Vector3(x, CT + 0.02, z - 0.05), new THREE.Vector3(Math.cos(a) * 0.5, 0.6 + Math.random() * 0.6, Math.sin(a) * 0.5), {
-        life: 0.35,
-        size: 0.015 + Math.random() * 0.015,
-        grav: 9,
-        color: "#d6f0ff",
-      });
+      ctx.fx.dust.spawn(
+        new THREE.Vector3(x, CT + 0.02, z - 0.05),
+        new THREE.Vector3(Math.cos(a) * 0.5, 0.6 + Math.random() * 0.6, Math.sin(a) * 0.5),
+        {
+          life: 0.35,
+          size: 0.015 + Math.random() * 0.015,
+          grav: 9,
+          color: "#d6f0ff",
+        },
+      );
     }
   });
   press(ctx, new THREE.Vector3(x, FLOOR, STAND), "🚰", t("home.tap"), () => {
@@ -202,7 +238,15 @@ function riceCooker(ctx: GameCtx, x: number) {
   g.userData.dynamic = true;
   part(g, geo.cyl(0.16, 0.17, 0.2, 20), mat("#fbf7f0", { rough: 0.35 }), 0, 0.1, 0);
   part(g, geo.cyl(0.171, 0.171, 0.05, 20), mat("#ffb3c6", { rough: 0.4 }), 0, 0.06, 0);
-  part(g, geo.rbox(0.1, 0.05, 0.02, 0.01), glows(mat("#9be59b", { emissive: "#9be59b", emissiveIntensity: 0.6 }), 1), 0, 0.12, 0.165, { shadow: false });
+  part(
+    g,
+    geo.rbox(0.1, 0.05, 0.02, 0.01),
+    glows(mat("#9be59b", { emissive: "#9be59b", emissiveIntensity: 0.6 }), 1),
+    0,
+    0.12,
+    0.165,
+    { shadow: false },
+  );
   // Rice inside (seen when the lid is up).
   part(g, geo.sphere(0.14, 16, 8), mat("#ffffff", { rough: 0.95 }), 0, 0.17, 0, { sy: 0.25 });
   const lid = group(g, 0, 0.2, -0.16);
@@ -219,14 +263,18 @@ function riceCooker(ctx: GameCtx, x: number) {
   press(ctx, new THREE.Vector3(x, FLOOR, STAND), "🍚", t("home.rice"), () => {
     if (open > 0) return;
     // A cheerful "it's ready" tune (made up), then the lid pops.
-    play(ctx.sfx, [
-      [3, 0, 1],
-      [7, 1, 1],
-      [10, 2, 1],
-      [15, 3, 2],
-      [12, 5, 1],
-      [15, 6, 3],
-    ], { beat: 0.14, type: "sine", vol: 0.08, octave: 1 });
+    play(
+      ctx.sfx,
+      [
+        [3, 0, 1],
+        [7, 1, 1],
+        [10, 2, 1],
+        [15, 3, 2],
+        [12, 5, 1],
+        [15, 6, 3],
+      ],
+      { beat: 0.14, type: "sine", vol: 0.08, octave: 1 },
+    );
     later(ctx, 1.3, () => {
       open = 3.5;
       pop.kick(3);
@@ -241,8 +289,12 @@ function kettle(ctx: GameCtx, shell: Shell, x: number) {
   const s = ctx.scene;
   const z = -4.62;
   part(s, geo.box(0.72, 0.03, 0.46), mat("#2f3238", { rough: 0.2 }), x, CT + 0.015, z, { shadow: false });
-  for (const dx of [-0.17, 0.17]) part(s, geo.torus(0.08, 0.012), mat("#55595f"), x + dx, CT + 0.035, z, { rx: Math.PI / 2, shadow: false });
-  const flame = new THREE.Mesh(geo.torus(0.07, 0.02), new THREE.MeshBasicMaterial({ color: "#5aa8ff", transparent: true, opacity: 0.85 }));
+  for (const dx of [-0.17, 0.17])
+    part(s, geo.torus(0.08, 0.012), mat("#55595f"), x + dx, CT + 0.035, z, { rx: Math.PI / 2, shadow: false });
+  const flame = new THREE.Mesh(
+    geo.torus(0.07, 0.02),
+    new THREE.MeshBasicMaterial({ color: "#5aa8ff", transparent: true, opacity: 0.85 }),
+  );
   flame.rotation.x = Math.PI / 2;
   flame.position.set(x - 0.17, CT + 0.05, z);
   flame.userData.dynamic = true;
@@ -274,12 +326,16 @@ function kettle(ctx: GameCtx, shell: Shell, x: number) {
     lid.position.y = 0.185 + (boiling ? Math.abs(Math.sin(t * 28)) * 0.012 : 0);
     k.rotation.z = boiling ? Math.sin(t * 34) * 0.03 : 0;
     if (boiling && Math.random() < dt * 22) {
-      ctx.fx.dust.spawn(spout, new THREE.Vector3(0.5 + Math.random() * 0.2, 0.5 + Math.random() * 0.3, (Math.random() - 0.5) * 0.15), {
-        life: 1.1,
-        size: 0.04 + Math.random() * 0.04,
-        drag: 1.2,
-        color: "#ffffff",
-      });
+      ctx.fx.dust.spawn(
+        spout,
+        new THREE.Vector3(0.5 + Math.random() * 0.2, 0.5 + Math.random() * 0.3, (Math.random() - 0.5) * 0.15),
+        {
+          life: 1.1,
+          size: 0.04 + Math.random() * 0.04,
+          drag: 1.2,
+          color: "#ffffff",
+        },
+      );
     }
   });
   press(ctx, new THREE.Vector3(x, FLOOR, STAND), "🫖", t("home.kettle"), () => {
@@ -290,7 +346,8 @@ function kettle(ctx: GameCtx, shell: Shell, x: number) {
     ctx.sfx.tone(1800, 0.03, { vol: 0.05, type: "square", delay: 0.12 });
     ctx.sfx.noise(0.4, { vol: 0.08, freq: 400, filter: "lowpass", delay: 0.2 });
     // Whistle: two wobbling notes rising.
-    for (let i = 0; i < 6; i++) ctx.sfx.tone(1500 + i * 60, 0.5, { vol: 0.035, delay: 2.2 + i * 0.5, slideTo: 1700 + i * 60 });
+    for (let i = 0; i < 6; i++)
+      ctx.sfx.tone(1500 + i * 60, 0.5, { vol: 0.035, delay: 2.2 + i * 0.5, slideTo: 1700 + i * 60 });
   });
 }
 
@@ -300,7 +357,8 @@ function toaster(ctx: GameCtx, x: number) {
   const g = group(ctx.scene, x, CT, z);
   const body = mat("#e86a5c", { rough: 0.35 });
   part(g, geo.rbox(0.28, 0.2, 0.17, 0.05), body, 0, 0.1, 0);
-  for (const dz of [-0.035, 0.035]) part(g, geo.box(0.18, 0.012, 0.022), mat("#3b2b26"), 0, 0.201, dz, { shadow: false });
+  for (const dz of [-0.035, 0.035])
+    part(g, geo.box(0.18, 0.012, 0.022), mat("#3b2b26"), 0, 0.201, dz, { shadow: false });
   const lever = part(g, geo.rbox(0.03, 0.03, 0.05, 0.01), mat("#3b3b3b"), 0.155, 0.16, 0);
   lever.userData.dynamic = true;
   const slices = [-0.035, 0.035].map((dz) => {
@@ -401,16 +459,24 @@ function table(ctx: GameCtx, x: number, z: number) {
     if (eating <= 0) return;
     eating -= dt;
     if (Math.random() < dt * 6) {
-      ctx.fx.dust.spawn(new THREE.Vector3(x, top + 0.1, z + 0.25), new THREE.Vector3((Math.random() - 0.5) * 0.6, 0.8, (Math.random() - 0.5) * 0.6), {
-        life: 0.5,
-        size: 0.015,
-        grav: 6,
-        color: "#e3a04f",
-      });
+      ctx.fx.dust.spawn(
+        new THREE.Vector3(x, top + 0.1, z + 0.25),
+        new THREE.Vector3((Math.random() - 0.5) * 0.6, 0.8, (Math.random() - 0.5) * 0.6),
+        {
+          life: 0.5,
+          size: 0.015,
+          grav: 6,
+          color: "#e3a04f",
+        },
+      );
     }
     if (eating <= 0) {
       bun.visible = false;
-      ctx.fx.hearts.spawn(new THREE.Vector3(x, top + 0.6, z + 0.5), new THREE.Vector3(0, 0.8, 0), { life: 1.2, size: 0.12, color: "#ff7aa8" });
+      ctx.fx.hearts.spawn(new THREE.Vector3(x, top + 0.6, z + 0.5), new THREE.Vector3(0, 0.8, 0), {
+        life: 1.2,
+        size: 0.12,
+        color: "#ff7aa8",
+      });
     }
   });
   press(ctx, new THREE.Vector3(x, FLOOR, z + 0.95), "🪑", t("act.sit"), sit, {
@@ -468,7 +534,15 @@ function calendarTexture() {
     g.fillStyle = "#ffb3c6";
     for (let i = 0; i < 5; i++) {
       g.beginPath();
-      g.ellipse(64 + Math.cos((i / 5) * Math.PI * 2) * 18, 44 + Math.sin((i / 5) * Math.PI * 2) * 18, 13, 13, 0, 0, Math.PI * 2);
+      g.ellipse(
+        64 + Math.cos((i / 5) * Math.PI * 2) * 18,
+        44 + Math.sin((i / 5) * Math.PI * 2) * 18,
+        13,
+        13,
+        0,
+        0,
+        Math.PI * 2,
+      );
       g.fill();
     }
     g.fillStyle = "#ffd166";

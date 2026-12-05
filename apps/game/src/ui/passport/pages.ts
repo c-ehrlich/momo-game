@@ -274,7 +274,9 @@ export function drawIdPage(photo: HTMLCanvasElement) {
   const hx = fx + 92;
   const hy = 392;
   const grd = g.createConicGradient(0.3, hx, hy);
-  ["#ffb3c7", "#ffe08a", "#b8f0c8", "#a8dcff", "#d7b8ff", "#ffb3c7"].forEach((col, i, arr) => grd.addColorStop(i / (arr.length - 1), col));
+  ["#ffb3c7", "#ffe08a", "#b8f0c8", "#a8dcff", "#d7b8ff", "#ffb3c7"].forEach((col, i, arr) =>
+    grd.addColorStop(i / (arr.length - 1), col),
+  );
   g.fillStyle = grd;
   g.beginPath();
   g.arc(hx, hy, 66, 0, Math.PI * 2);
@@ -380,7 +382,8 @@ function penStroke(g: G, pts: [number, number][], width: (t: number) => number) 
       const t = k / 10;
       const t2 = t * t;
       const t3 = t2 * t;
-      const cr = (a: number, b: number, c: number, d: number) => 0.5 * (2 * b + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t2 + (-a + 3 * b - 3 * c + d) * t3);
+      const cr = (a: number, b: number, c: number, d: number) =>
+        0.5 * (2 * b + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t2 + (-a + 3 * b - 3 * c + d) * t3);
       const x = cr(p0[0], p1[0], p2[0], p3[0]);
       const y = cr(p0[1], p1[1], p2[1], p3[1]);
       g.lineWidth = width((i + t) / (n - 1));

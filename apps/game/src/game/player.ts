@@ -166,8 +166,13 @@ export class Player {
     this.eyeY = avatar.eyes.map((e) => e.scale.y);
 
     const w = physics.world;
-    this.body = w.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(spawn.x, spawn.y + this.centerY, spawn.z));
-    this.collider = w.createCollider(RAPIER.ColliderDesc.capsule(this.half, this.r).setCollisionGroups(CHARACTER_GROUPS), this.body);
+    this.body = w.createRigidBody(
+      RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(spawn.x, spawn.y + this.centerY, spawn.z),
+    );
+    this.collider = w.createCollider(
+      RAPIER.ColliderDesc.capsule(this.half, this.r).setCollisionGroups(CHARACTER_GROUPS),
+      this.body,
+    );
     this.kcc = w.createCharacterController(0.03);
     this.kcc.setUp({ x: 0, y: 1, z: 0 });
     this.kcc.setSlideEnabled(true);
@@ -373,7 +378,12 @@ export class Player {
     const shoes = this.avatar.shoes;
     const feet = this.feet;
     if (!shoes) return;
-    const m = feet === "shoes" ? shoes.mat : feet === "socks" ? mat("#ffe3ea", { rough: 0.95 }) : mat("#a8713f", { rough: 0.7 });
+    const m =
+      feet === "shoes"
+        ? shoes.mat
+        : feet === "socks"
+          ? mat("#ffe3ea", { rough: 0.95 })
+          : mat("#a8713f", { rough: 0.7 });
     for (const s of shoes.meshes) {
       s.material = m;
       // The look adopts a new base material on its next pass; forget the old one so it does.
@@ -408,7 +418,14 @@ export class Player {
   }
 
   /** Simulate one frame. Call before physics.step(). */
-  update(dt: number, move: THREE.Vector2, jumpPressed: boolean, jumpHeld: boolean, camYaw: number, bounds: (p: THREE.Vector3) => void) {
+  update(
+    dt: number,
+    move: THREE.Vector2,
+    jumpPressed: boolean,
+    jumpHeld: boolean,
+    camYaw: number,
+    bounds: (p: THREE.Vector3) => void,
+  ) {
     if (!(dt > 0)) return;
     this.camYaw = camYaw;
     this.time += dt;
@@ -605,7 +622,10 @@ export class Player {
       this.kickCd.set(body.handle, this.time + 0.35);
       const m = body.mass();
       const k = 0.55 + sp * 0.2;
-      body.applyImpulse({ x: (this.vel.x / sp) * sp * k * m, y: (1.5 + sp * 0.35) * m, z: (this.vel.z / sp) * sp * k * m }, true);
+      body.applyImpulse(
+        { x: (this.vel.x / sp) * sp * k * m, y: (1.5 + sp * 0.35) * m, z: (this.vel.z / sp) * sp * k * m },
+        true,
+      );
       this.sfx.boing();
     }
   }
@@ -626,7 +646,9 @@ export class Player {
       const s = this.seat.pos;
       // Lying: tipped back around her feet, so her feet go a hip-length ahead of the seat.
       const lie = this.seat.pose === "lie";
-      const to = lie ? tmpV.set(s.x + Math.sin(this.seat.yaw) * a.hipY, s.y, s.z + Math.cos(this.seat.yaw) * a.hipY) : tmpV.set(s.x, s.y - a.hipY, s.z);
+      const to = lie
+        ? tmpV.set(s.x + Math.sin(this.seat.yaw) * a.hipY, s.y, s.z + Math.cos(this.seat.yaw) * a.hipY)
+        : tmpV.set(s.x, s.y - a.hipY, s.z);
       a.root.position.lerpVectors(this.visualPos, to, this.seatBlend);
     } else {
       a.root.position.copy(this.visualPos);
@@ -660,8 +682,16 @@ export class Player {
 
     // Lying down, her legs stay straight (with a lazy little kick).
     const lie = this.lieBlend;
-    a.legL.rotation.x = THREE.MathUtils.lerp(THREE.MathUtils.lerp(THREE.MathUtils.lerp(swing, -0.5 * rising - 0.1, air), -1.35 + kick, sit), kick * 0.3, lie);
-    a.legR.rotation.x = THREE.MathUtils.lerp(THREE.MathUtils.lerp(THREE.MathUtils.lerp(-swing, 0.35, air), -1.35 - kick, sit), -kick * 0.3, lie);
+    a.legL.rotation.x = THREE.MathUtils.lerp(
+      THREE.MathUtils.lerp(THREE.MathUtils.lerp(swing, -0.5 * rising - 0.1, air), -1.35 + kick, sit),
+      kick * 0.3,
+      lie,
+    );
+    a.legR.rotation.x = THREE.MathUtils.lerp(
+      THREE.MathUtils.lerp(THREE.MathUtils.lerp(-swing, 0.35, air), -1.35 - kick, sit),
+      -kick * 0.3,
+      lie,
+    );
     a.armL.rotation.x = THREE.MathUtils.lerp(THREE.MathUtils.lerp(-swing * 0.9, -0.4, air), -0.35, sit);
     a.armR.rotation.x = THREE.MathUtils.lerp(THREE.MathUtils.lerp(swing * 0.9, -0.4, air), -0.35, sit);
     a.armL.rotation.z = THREE.MathUtils.lerp(0.18 + run * 0.12 + air * 1.6 + (wading ? 0.5 : 0), 0.1, sit);

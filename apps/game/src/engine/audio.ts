@@ -31,7 +31,8 @@ export class Sfx {
 
   unlock() {
     if (!this.ctx) {
-      const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      const AC =
+        window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       const ctx = new AC();
       this.ctx = ctx;
       this.master = ctx.createGain();
@@ -148,7 +149,8 @@ export class Sfx {
   }
   /** Good morning: three notes up. */
   morning() {
-    for (const [i, f] of [523, 659, 784].entries()) this.tone(f, 0.22, { vol: 0.07, type: "triangle", delay: i * 0.14 });
+    for (const [i, f] of [523, 659, 784].entries())
+      this.tone(f, 0.22, { vol: 0.07, type: "triangle", delay: i * 0.14 });
   }
   sit() {
     this.tone(330, 0.08, { vol: 0.08, slideTo: 260, type: "triangle" });
@@ -173,7 +175,8 @@ export class Sfx {
     for (let i = 0; i < 10; i++) this.noise(0.09, { vol: 0.1, freq: 160, filter: "lowpass", delay: i * 0.12 });
   }
   flap() {
-    for (let i = 0; i < 6; i++) this.noise(0.05, { vol: 0.07, freq: 700 + Math.random() * 400, q: 0.8, delay: i * 0.055 });
+    for (let i = 0; i < 6; i++)
+      this.noise(0.05, { vol: 0.07, freq: 700 + Math.random() * 400, q: 0.8, delay: i * 0.055 });
   }
   coo() {
     this.tone(330, 0.18, { vol: 0.05, slideTo: 290 });
@@ -260,13 +263,20 @@ export class Sfx {
   /** Tram bell: ding-ding! */
   tramBell(vol = 1) {
     for (const d of [0, 0.22]) {
-      [1480, 2220, 3700].forEach((f, i) => this.tone(f, 0.7 - i * 0.15, { vol: (0.07 * vol) / (i + 1), attack: 0.002, delay: d }));
+      [1480, 2220, 3700].forEach((f, i) =>
+        this.tone(f, 0.7 - i * 0.15, { vol: (0.07 * vol) / (i + 1), attack: 0.002, delay: d }),
+      );
     }
   }
   /** Split-flap departure board: a burst of clacks. */
   clack(vol = 1) {
     for (let i = 0; i < 9; i++) {
-      this.noise(0.025, { vol: 0.12 * vol, freq: 2400 + Math.random() * 1600, q: 3, delay: i * 0.045 + Math.random() * 0.01 });
+      this.noise(0.025, {
+        vol: 0.12 * vol,
+        freq: 2400 + Math.random() * 1600,
+        q: 3,
+        delay: i * 0.045 + Math.random() * 0.01,
+      });
       this.tone(900 + Math.random() * 300, 0.02, { vol: 0.02 * vol, delay: i * 0.045 });
     }
   }
@@ -309,7 +319,9 @@ export class Sfx {
   }
   /** Something tasty. */
   yum() {
-    [660, 880, 990].forEach((f, i) => this.tone(f, 0.12, { type: "triangle", vol: 0.08, delay: i * 0.09, slideTo: f * 1.2 }));
+    [660, 880, 990].forEach((f, i) =>
+      this.tone(f, 0.12, { type: "triangle", vol: 0.08, delay: i * 0.09, slideTo: f * 1.2 }),
+    );
   }
 
   // --- The camera (photo mode) ---

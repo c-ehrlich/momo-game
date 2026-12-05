@@ -14,7 +14,8 @@ export const EASE = {
   /** Shoots past the pose and settles (follow-through). */
   outBack: (t: number) => 1 + 2.70158 * (t - 1) ** 3 + 1.70158 * (t - 1) ** 2,
   /** Wobbles into place. */
-  outElastic: (t: number) => (t <= 0 ? 0 : t >= 1 ? 1 : 2 ** (-10 * t) * Math.sin((t * 10 - 0.75) * ((2 * Math.PI) / 3)) + 1),
+  outElastic: (t: number) =>
+    t <= 0 ? 0 : t >= 1 ? 1 : 2 ** (-10 * t) * Math.sin((t * 10 - 0.75) * ((2 * Math.PI) / 3)) + 1,
   /** Stays at the old value, then jumps. */
   hold: (t: number) => (t < 1 ? 0 : 1),
 } as const;

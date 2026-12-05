@@ -71,11 +71,13 @@ export function buildPane(container: HTMLElement, look: Look, palette: PaletteEn
   const swatches: Record<string, string> = {};
   for (const { hex, share } of palette) {
     swatches[hex] = s.palette.overrides[hex] ?? hex;
-    colors.addBinding(swatches, hex, { label: `${hex} ${(share * 100).toFixed(share < 0.01 ? 1 : 0)}%` }).on("change", () => {
-      const v = String(swatches[hex]).toLowerCase();
-      if (v === hex) delete s.palette.overrides[hex];
-      else s.palette.overrides[hex] = v;
-    });
+    colors
+      .addBinding(swatches, hex, { label: `${hex} ${(share * 100).toFixed(share < 0.01 ? 1 : 0)}%` })
+      .on("change", () => {
+        const v = String(swatches[hex]).toLowerCase();
+        if (v === hex) delete s.palette.overrides[hex];
+        else s.palette.overrides[hex] = v;
+      });
   }
 
   const de = pane.addFolder({ title: "Surface detail" });
@@ -125,7 +127,10 @@ export function buildPane(container: HTMLElement, look: Look, palette: PaletteEn
   po.addBinding(o, "foliage", { label: "outline plants" });
 
   const gr = pane.addFolder({ title: "Camera & grade" });
-  gr.addBinding(s.post, "toneMapping", { options: { neutral: "neutral", aces: "aces", agx: "agx", none: "none" }, label: "tone map" });
+  gr.addBinding(s.post, "toneMapping", {
+    options: { neutral: "neutral", aces: "aces", agx: "agx", none: "none" },
+    label: "tone map",
+  });
   gr.addBinding(s.post, "exposure", { min: 0.3, max: 2.5 });
   gr.addBinding(s.post.grade, "saturation", { min: 0, max: 2 });
   gr.addBinding(s.post.grade, "contrast", { min: 0.5, max: 1.6 });

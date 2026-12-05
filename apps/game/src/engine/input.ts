@@ -10,7 +10,9 @@ const DEAD_ZONE = 0.12;
 /** Don't steal keys while someone types into a text field (the dev panel has some). */
 function isTyping(t: EventTarget | null) {
   const el = t as HTMLElement | null;
-  return !!el && (el.isContentEditable || el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT");
+  return (
+    !!el && (el.isContentEditable || el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT")
+  );
 }
 
 export class Input {
@@ -100,7 +102,10 @@ export class Input {
     if (k.has("KeyD") || k.has("ArrowRight")) x += 1;
     if (k.has("KeyA") || k.has("ArrowLeft")) x -= 1;
     if (x !== 0 || y !== 0) {
-      this.move.set(x, y).normalize().multiplyScalar(k.has("ShiftLeft") || k.has("ShiftRight") ? 0.45 : 1);
+      this.move
+        .set(x, y)
+        .normalize()
+        .multiplyScalar(k.has("ShiftLeft") || k.has("ShiftRight") ? 0.45 : 1);
     } else if (this.joyId !== null) {
       const len = this.joyVec.length();
       const m = THREE.MathUtils.clamp((len - DEAD_ZONE) / (1 - DEAD_ZONE), 0, 1);

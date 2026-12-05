@@ -11,20 +11,20 @@ The game also works well as a goal-free toy. Most of the "doing stuff" is the wo
 
 ## Islands (planned)
 
-| Island | Notes |
-|---|---|
-| Konan, Shiga | Home base. Grandparents' house with the omiyage shelf, her house, her street. |
-| Kansai Airport | An airport on an actual island. The hub for flying everywhere else. |
-| Bangkok | Where Papa lives. Tuk-tuks, street food, Skytrain, soi cats, Papa's apartment. A "Papa" NPC lives here (later: real multiplayer). |
-| Bangkok Airport | Big curved roof, a souvenir shop. |
-| Vienna | Where the family lived. Tiled cathedral roof, Riesenrad, red-white trams, Würstelstand. |
-| Vienna Airport | Tower, train to the city. |
+| Island          | Notes                                                                                                                             |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| Konan, Shiga    | Home base. Grandparents' house with the omiyage shelf, her house, her street.                                                     |
+| Kansai Airport  | An airport on an actual island. The hub for flying everywhere else.                                                               |
+| Bangkok         | Where Papa lives. Tuk-tuks, street food, Skytrain, soi cats, Papa's apartment. A "Papa" NPC lives here (later: real multiplayer). |
+| Bangkok Airport | Big curved roof, a souvenir shop.                                                                                                 |
+| Vienna          | Where the family lived. Tiled cathedral roof, Riesenrad, red-white trams, Würstelstand.                                           |
+| Vienna Airport  | Tower, train to the city.                                                                                                         |
 
 Islands are cozy miniatures of personal places, not accurate maps. Each island is its own scene, loaded when she lands, to keep iPad memory in check.
 
 ## Look and feel
 
-- Inspired by the *feel* of cozy small-character exploration games: chunky rounded shapes, warm pastel colors, soft light, lots of small life everywhere. All art is original; don't copy any existing game's characters or assets.
+- Inspired by the _feel_ of cozy small-character exploration games: chunky rounded shapes, warm pastel colors, soft light, lots of small life everywhere. All art is original; don't copy any existing game's characters or assets.
 - A small main character makes small spaces feel big. One street block should feel like a world.
 - Every interaction gets feedback: a sound, particles, squash and stretch.
 - Movement should feel bouncy and forgiving: coyote time, jump buffering, auto-step up curbs, a camera that follows on its own.
