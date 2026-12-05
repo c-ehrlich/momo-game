@@ -184,8 +184,9 @@ export const PRESETS: Style[] = [
     // Warm golden-mango saturation, slightly softer ink than Ink toon, lush deep shadows.
     cycle: { algorithm: "keyframes", hour: 16, stretch: 0.6 },
     shading: { model: "toon", bands: 3, shadowFloor: 0.42, bandSoftness: 0.15, rim: 0.22, rimColor: "#ffd59a" },
-    palette: { saturation: 1.22, lightness: 0.01, hue: -3 },
-    detail: { grain: 0.06, splotch: 0.1 },
+    // Mood board: warm, humid, a little hazy; weathering comes from splotches (see `grime` in kit.ts).
+    palette: { saturation: 1.15, lightness: 0.01, hue: -3 },
+    detail: { grain: 0.06, splotch: 0.13 },
     light: {
       sunColor: "#ffd9a0",
       sunIntensity: 2.5,
@@ -196,7 +197,7 @@ export const PRESETS: Style[] = [
       groundColor: "#a86a5a",
       hemiIntensity: 1.25,
     },
-    sky: { top: "#5aa6d8", mid: "#a8d4e6", horizon: "#ffe2b0", fogNear: 45, fogFar: 160, sunGlow: 0.35 },
+    sky: { top: "#6fa8cc", mid: "#bcd6d8", horizon: "#f6dcb0", fogNear: 40, fogFar: 150, sunGlow: 0.45 },
     post: {
       exposure: 1.08,
       outline: { enabled: true, width: 1.4, color: "#4a2a26", tint: 0.55, wobble: 0.6 },

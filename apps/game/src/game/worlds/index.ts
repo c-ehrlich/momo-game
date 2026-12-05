@@ -1,6 +1,18 @@
-import type { LevelDef, LevelId, PlaceDef, WorldDef } from "./types";
+import type { KitDef, LevelDef, LevelId, PlaceDef, WorldDef } from "./types";
 
-export type { WorldDef, WorldId, PlaceDef, PlaceId, LevelDef, LevelId, BuiltWorld, WorldModule } from "./types";
+export type {
+  WorldDef,
+  WorldId,
+  PlaceDef,
+  PlaceId,
+  KitDef,
+  KitId,
+  LevelDef,
+  LevelId,
+  BuiltWorld,
+  WorldModule,
+  DevSpot,
+} from "./types";
 
 /**
  * Every world she can travel to. Each world's module is loaded only when she goes there, so the
@@ -57,8 +69,28 @@ export const PLACES: PlaceDef[] = [
   },
 ];
 
-/** Every level: worlds first, then places. */
-export const LEVELS: LevelDef[] = [...WORLDS, ...PLACES];
+/**
+ * Dev-only kit sheets: every piece of a world's art kit laid out with names and triangle counts.
+ * Listed in the dev panel's Travel, opened with `?world=<id>`; never in the travel picker or the save.
+ */
+export const KITS: KitDef[] = [
+  {
+    id: "kit-bangkok",
+    name: "level.kitBangkok",
+    icon: "🧰",
+    style: "bangkok",
+    world: "bangkok",
+    load: () => import("./kit-bangkok"),
+  },
+];
+
+/** Every level: worlds first, then places, then kit sheets. */
+export const LEVELS: LevelDef[] = [...WORLDS, ...PLACES, ...KITS];
+
+/** Kit sheets are for development only: no saving where she is. */
+export function isKit(level: LevelDef) {
+  return KITS.some((k) => k.id === level.id);
+}
 
 export function worldById(id: string | null | undefined): WorldDef | undefined {
   return WORLDS.find((w) => w.id === id);
@@ -70,7 +102,7 @@ export function levelById(id: string | null | undefined): LevelDef | undefined {
 
 /** The world a level is in: itself for a world, the surrounding world for a place. */
 export function worldOf(level: LevelDef): WorldDef {
-  const p = PLACES.find((x) => x.id === level.id);
+  const p = [...PLACES, ...KITS].find((x) => x.id === level.id);
   return worldById(p ? p.world : level.id)!;
 }
 

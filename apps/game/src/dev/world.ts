@@ -1,20 +1,13 @@
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import type { DevHost } from "./host";
+import type { DevSpot } from "../game/worlds";
 import { clearSave } from "../game/save";
 import { LOCALES, locale, setLocale, t, type Locale } from "../i18n";
 import type { Tab } from "./panel";
 import { button, el, heading, hint, loadJson, loadUi, row, saveJson } from "./ui";
 
 /** A place to jump to: her feet and facing; `cam`/`target` also aim the orbit camera. */
-type Spot = {
-  name: string;
-  x: number;
-  z: number;
-  yaw: number;
-  y?: number;
-  cam?: [number, number, number];
-  target?: [number, number, number];
-};
+type Spot = DevSpot;
 
 /** Hand-picked views (from the old style lab) for judging styles. */
 const BUILT_IN: Record<string, Spot[]> = {
@@ -32,7 +25,7 @@ const BUILT_IN: Record<string, Spot[]> = {
 const UI_KEY = "momo.dev.world.v1";
 const SPOTS_KEY = "momo.dev.spots.v1";
 
-export function worldTab(host: DevHost): Tab & { setCamera(mode: "follow" | "orbit"): void } {
+export function worldTab(host: DevHost): Tab & { setCamera(mode: "follow" | "orbit"): void; go(spot: Spot): void } {
   const ui = loadUi(UI_KEY, { camera: "follow" as "follow" | "orbit" });
   const saved = loadJson<Record<string, Spot[]>>(SPOTS_KEY, {});
   const root = el("div");
@@ -118,6 +111,11 @@ export function worldTab(host: DevHost): Tab & { setCamera(mode: "follow" | "orb
         ...(BUILT_IN[here] ?? []).map((s) => button(s.name, false, () => go(s))),
       ),
     );
+    // Views the level itself offers (kit sheets: rows and a 10 m view of every piece).
+    for (const grp of w.devSpots ?? []) {
+      root.append(hint(grp.group));
+      root.append(row(...grp.spots.map((s) => button(s.name, false, () => go(s)))));
+    }
     const savedRow = row(
       ...mine.map((s, i) => {
         const wrap = el("span", "dev-chip");
@@ -207,6 +205,7 @@ export function worldTab(host: DevHost): Tab & { setCamera(mode: "follow" | "orb
     title: "World",
     el: root,
     setCamera,
+    go,
     ownsCamera: () => controls !== null,
     camera: () => controls?.update(),
     shown: render,

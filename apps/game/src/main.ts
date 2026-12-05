@@ -14,7 +14,7 @@ import { outfitCard } from "./ui/snapshot";
 import { loadSave, writeSave, maybeReset } from "./game/save";
 import { WorldSession, type SessionStart } from "./game/session";
 import type { Direction } from "./game/player";
-import { WORLDS, LEVELS, levelById, worldOf, DEFAULT_LEVEL, type LevelDef } from "./game/worlds";
+import { WORLDS, LEVELS, levelById, worldOf, isKit, DEFAULT_LEVEL, type LevelDef } from "./game/worlds";
 import { Look } from "./style/look";
 import { StyleRenderer } from "./style/render";
 import { loadActiveStyle } from "./style/active";
@@ -175,8 +175,10 @@ async function main() {
     cam.setSubject(session.player.avatar.height);
     cam.yaw = session.startSpot(start).yaw;
     cam.snap(session.player.visualPos);
-    save.world = def.id;
-    writeSave(save);
+    if (!isKit(def)) {
+      save.world = def.id;
+      writeSave(save);
+    }
     hud.setCounts(...counts());
     host.dev?.entered();
   };

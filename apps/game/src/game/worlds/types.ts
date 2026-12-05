@@ -7,14 +7,30 @@ import type { MsgKey } from "../../i18n";
 export type WorldId = "japan" | "bangkok" | "vienna" | "kix";
 /** Places inside a world (houses, shops), entered through a door rather than the travel picker. */
 export type PlaceId = "home";
-/** Anything she can be in: a world (island) or a place. Each is its own scene, loaded on entry. */
-export type LevelId = WorldId | PlaceId;
+/** Dev-only levels: kit sheets that lay out a world's art kit for review. Not in the travel picker or the save. */
+export type KitId = "kit-bangkok";
+/** Anything she can be in: a world (island), a place or a kit sheet. Each is its own scene, loaded on entry. */
+export type LevelId = WorldId | PlaceId | KitId;
 
 /** Where she appears and which way the camera looks (she faces away from it). */
 export type Spot = { pos: THREE.Vector3; yaw: number };
 
 /** Circle on the ground: where a flock or a wandering animal stays. */
 export type Area = { x: number; z: number; r: number };
+
+/**
+ * A view for the dev panel's Spots: her feet and facing, plus where the orbit camera sits and looks.
+ * Same shape as the panel's own saved spots.
+ */
+export type DevSpot = {
+  name: string;
+  x: number;
+  z: number;
+  yaw: number;
+  y?: number;
+  cam?: [number, number, number];
+  target?: [number, number, number];
+};
 
 /** Clamp a point (x and z, in place) so she stays on the island. */
 export type Bounds = (p: THREE.Vector3) => void;
@@ -63,6 +79,8 @@ export interface BuiltWorld {
    * point into `out` and returns true, or returns false where the ground is still.
    */
   conveyor?: (x: number, y: number, z: number, out: THREE.Vector3) => boolean;
+  /** Hand-picked views the dev panel lists under Spots (kit sheets use them for 10 m views). */
+  devSpots?: { group: string; spots: DevSpot[] }[];
 }
 
 /** See `FollowCamera.frame`. */
@@ -98,6 +116,13 @@ export interface WorldDef extends LevelDef {
   color: string;
   /** The passport stamp of this world (`title` and `sub` are message keys). */
   stamp: { id: string; title: MsgKey; sub: MsgKey };
+}
+
+/** A dev-only kit sheet: reached from the dev panel or `?world=`, never saved as where she is. */
+export interface KitDef extends LevelDef {
+  id: KitId;
+  /** The world whose kit it shows (the travel picker shows that world as "here"). */
+  world: WorldId;
 }
 
 /** A place inside a world, reached only through its doors. */
