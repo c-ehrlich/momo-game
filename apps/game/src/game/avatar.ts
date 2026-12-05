@@ -23,7 +23,7 @@ export const DEFAULT_AVATAR: AvatarConfig = {
   hat: "none",
 };
 
-/** Joints the player controller animates. The model faces +Z. Total height ≈ 1.1. */
+/** Joints the player controller animates. The model faces +Z. */
 export interface Avatar {
   root: THREE.Group;
   /** Squash/stretch happens here so it pivots at the feet. */
@@ -34,8 +34,17 @@ export interface Avatar {
   armR: THREE.Group;
   legL: THREE.Group;
   legR: THREE.Group;
-  eyes: THREE.Mesh[];
+  /** Blink by scaling these in y (relative to their scale as built). */
+  eyes: THREE.Object3D[];
   tails: THREE.Object3D[];
+  /** Height of the hip joints (where body and legs pivot) above the feet. */
+  hipY: number;
+  /** Top of the head above the feet. The player's capsule and the camera scale with it. */
+  height: number;
+  /** Where held items go, along the right arm from the shoulder. */
+  handY: number;
+  /** Sits at the middle of the head (for cameras that frame the face). */
+  headCenter: THREE.Object3D;
 }
 
 const HIP_Y = 0.3;
@@ -137,7 +146,9 @@ export function buildAvatar(c: AvatarConfig): Avatar {
     if (o.children.length > 1) mergeChildren(o, keep);
   });
 
-  return { root, squash, body, head, armL: arms[0], armR: arms[1], legL: legs[0], legR: legs[1], eyes, tails };
-}
+  const headCenter = new THREE.Object3D();
+  headCenter.position.copy(hc);
+  head.add(headCenter);
 
-export const AVATAR_HIP_Y = HIP_Y;
+  return { root, squash, body, head, armL: arms[0], armR: arms[1], legL: legs[0], legR: legs[1], eyes, tails, hipY: HIP_Y, height: 1.1, handY: -0.24, headCenter };
+}

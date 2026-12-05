@@ -15,7 +15,10 @@ export class FollowCamera {
   yaw = 0;
   pitch = 0.3;
   distance = 5;
+  /** How far above the feet it looks (about Momo's face). */
+  height = 0.95;
   private curDist = 5;
+  private want = { height: 0.95, distance: 5 };
   private focus = new THREE.Vector3();
   private lastManual = -10;
   private tmp = new THREE.Vector3();
@@ -24,8 +27,20 @@ export class FollowCamera {
   constructor(readonly cam: THREE.PerspectiveCamera) {}
 
   snap(target: THREE.Vector3) {
-    this.focus.copy(target).y += 0.95;
+    this.height = this.want.height;
+    this.distance = this.curDist = this.want.distance;
+    this.focus.copy(target).y += this.height;
     this.apply();
+  }
+
+  /**
+   * Frame a character of this height (Momo = 1.1 m): taller people get a higher focus point and a
+   * camera further back. Eases over about a second unless `snap()` follows.
+   */
+  setSubject(height: number) {
+    const k = height / 1.1;
+    this.want.height = 0.95 * k;
+    this.want.distance = 5 * k ** 0.6;
   }
 
   update(dt: number, now: number, target: THREE.Vector3, vel: THREE.Vector3, look: THREE.Vector2, ray: RayFn) {
@@ -48,7 +63,10 @@ export class FollowCamera {
     const ky = 1 - Math.exp(-dt * 5);
     this.focus.x += (target.x - this.focus.x) * kx;
     this.focus.z += (target.z - this.focus.z) * kx;
-    this.focus.y += (target.y + 0.95 - this.focus.y) * ky;
+    const ks = 1 - Math.exp(-dt * 3);
+    this.height += (this.want.height - this.height) * ks;
+    this.distance += (this.want.distance - this.distance) * ks;
+    this.focus.y += (target.y + this.height - this.focus.y) * ky;
 
     this.offsetDir(this.dir);
     const hit = ray(this.focus, this.dir, this.distance);

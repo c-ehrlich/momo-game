@@ -16,10 +16,12 @@ The game is `apps/game` (`@momo/game`). Paths below are relative to `apps/game/`
 
 - `src/engine/`: reusable pieces (renderer, input, follow camera, physics wrapper, particles, model kit, static batching).
 - `src/game/`: the game. `context.ts` holds the shared `GameCtx`. Shared builders: `scenery.ts` (ground, `buildTerrain`, water, mountains, grass, bounds), `props.ts`, `travel.ts` (travel points and destination boards), `people.ts` (stationary shopkeepers, picture speech bubbles), `bakery.ts`. Japan-only builders: `japan.ts` (houses, block walls, pines, gutters, paddies) and `railway.ts`. Also `player.ts`, `avatar.ts`, `critters.ts`, `pickups.ts`, `items.ts`, `save.ts`, `session.ts`.
+- `src/game/family/`: Papa, Mama and Omi. `types.ts` (`PersonLook`, `Outfit`), `specs.ts` (the three people and their outfits), `person.ts` (`buildPerson(look, outfit)`), `knobs.ts` (every adjustable look parameter, plus variations).
 - `src/game/worlds/`: one folder per world (`japan`, `bangkok`, `vienna`, `kix`), each exporting `build(ctx): BuiltWorld`. `worlds/index.ts` is the registry (name, icon, default style, stamp, lazy loader); `worlds/types.ts` is the shared interface.
 - `src/ui/hud.ts`: DOM overlay (buttons, counters, toasts, stamp, title screen).
 - `src/style/`: the look. `types.ts` (the `Style` preset shape), `presets.ts`, `look.ts` (turns a style into material variants), `post.ts` (ink outlines and grading), `render.ts` (`StyleRenderer`), `active.ts` (which style the game uses).
 - `src/lab/` + `lab.html`: the style lab.
+- `src/family/` + `family.html`: the family workshop.
 
 ## Styles and the style lab
 
@@ -30,6 +32,14 @@ Builders keep creating plain `MeshStandardMaterial`s (through `mat()`). A `Look`
 `/lab.html` shows the sandbox town in 1–6 views with different presets and one shared camera: Walk mode uses the game controls and follow camera (touch joystick and jump button on iPad), Orbit mode is a free orbit camera. Clicking a view edits its preset in the side panel (Tweakpane). Double-clicking a view fills the stage with it; the Grid button, Esc or another double-click goes back. Edits persist in localStorage. "Copy JSON" exports a preset to paste into `presets.ts`. "Play with this style" makes the game on the same device use it. `?style=<id>` in the game URL picks a preset directly.
 
 Day and night: `style/cycle.ts` turns a preset into the same look at any hour (`styleAt(style, hour)`, `Look.setHour`). Each preset has `cycle.algorithm` (sine, relight, keyframes, colorScript, pages, dayForNight) , `cycle.hour` (the hour it depicts as authored) and `cycle.stretch`, which warps clock time into sun time (`sunTime`) so sunrise, sunset and golden hour last longer and midday and midnight pass faster. Cycles change light, sky, glow and grade only. Night adds moonlight from a full moon that crosses the sky (`moonPosition`), stars and a moon in the sky shader, and boosts the glow of materials marked with `glows(mat, k)` in `kit.ts` (lamps, lanterns, windows). The lab's clock slider (and ▶) sets the hour for every view; `?hour=<h>` does it in the game.
+
+## Family and the family workshop
+
+`buildPerson(look, outfit)` returns the same `Avatar` joints as Momo's `buildAvatar`, so `Player` can walk anyone around. `Avatar` carries `height`, `hipY`, `handY` and `headCenter`; `Player` sizes its capsule and stride from them, and `FollowCamera.setSubject(height)` raises and pulls back the camera for taller people. Momo is 1.1 m (the world is real scale: doors ~1.8 m, vending machines 1.85 m); Papa 1.85 m, Mama and Omi 1.7 m. Heads are the same chibi size as Momo's, so adults are about 3.3 heads tall.
+
+Faces are geometry like everything else: the head is an ellipsoid plus a jaw ellipsoid, and features are flattened shapes placed on its surface (`HeadFrame.at(u, v)`, in head radii). Hair caps and stubble are soft shells of the head that sink under the skin where their mask fades out, so edges stay smooth instead of stair-stepping along triangles; longer cuts add a curtain that thins to nothing at its open front edges. Each limb is one tapered lathe from joint to wrist or ankle, with sleeves and trouser legs lathed over it; jackets and coats are lathes left open at the front (`gap(y)`). Hats are half spheres bigger than the flattened hair under them. Sizes come from unit primitives scaled per part so variations don't fill the geometry cache. Lathe profiles must run bottom to top, or the surface renders inside out.
+
+`/family.html` has three modes. Faces: a grid of variations of one person; the first cell is the current look, the others nudge a few knobs from the enabled groups (face, hair, glasses and beard, body, colors). Clicking one makes it current (R = new variations, Z = undo). Lineup: everyone in front of the Konan vending machines, orbit camera. Walk: play as anyone; the others follow. The side panel edits every knob and the current outfit; edits persist in localStorage, and "Copy JSON" exports a person to paste into `specs.ts`. Reference photos dropped into the panel stay in that browser (never commit family photos).
 
 ## Worlds and travel
 

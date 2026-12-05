@@ -216,10 +216,10 @@ export class HandSlot {
   private models = new Map<CarriedKind, THREE.Object3D>();
   current: HeldItem = NONE;
 
-  constructor(hand: THREE.Object3D) {
+  constructor(hand: THREE.Object3D, handY = -0.24) {
     // The hand sits at the end of the arm; items are held just in front of it. The player keeps
     // this level while the arm swings.
-    this.root.position.set(0, -0.24, 0.03);
+    this.root.position.set(0, handY, 0.03);
     this.root.userData.dynamic = true;
     hand.add(this.root);
   }
