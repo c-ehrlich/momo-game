@@ -7,6 +7,9 @@
   --safe-r: env(safe-area-inset-right, 0px);
   --safe-t: env(safe-area-inset-top, 0px);
   --safe-b: env(safe-area-inset-bottom, 0px);
+  /* Where the joystick rests, from the bottom-left corner (read by engine/input.ts). */
+  --joy-rest-x: 130px;
+  --joy-rest-y: 130px;
 }
 
 * {
@@ -179,6 +182,53 @@ body {
 .joy-idle .joy-base,
 .joy-idle .joy-knob {
   opacity: 0.45;
+}
+
+/* --- phones: the sizes above are for iPad. Smaller buttons, and the action button arcs above
+   jump instead of sitting on the joystick. --- */
+@media (max-width: 600px), (max-height: 500px) {
+  :root {
+    --joy-rest-x: 80px;
+    --joy-rest-y: 96px;
+  }
+  .joy-base {
+    width: 112px;
+    height: 112px;
+  }
+  .joy-knob {
+    width: 52px;
+    height: 52px;
+  }
+  .btn-jump {
+    right: calc(18px + var(--safe-r));
+    bottom: calc(22px + var(--safe-b));
+    width: 80px;
+    height: 80px;
+    font-size: 36px;
+  }
+  .btn-action {
+    right: calc(108px + var(--safe-r));
+    bottom: calc(64px + var(--safe-b));
+    width: 96px;
+    height: 96px;
+  }
+  .btn-action .icon {
+    font-size: 40px;
+  }
+  .btn-action .label {
+    font-size: 15px;
+  }
+  .counters {
+    top: calc(10px + var(--safe-t));
+    left: calc(12px + var(--safe-l));
+  }
+  .pill {
+    padding: 4px 12px 4px 8px;
+    font-size: 18px;
+  }
+  .pill .icon {
+    font-size: 20px;
+  }
 }
 
 /* --- passport (the stamp moment, src/ui/passport) --- */
@@ -611,6 +661,15 @@ body {
 }
 .cam-btn.on {
   background: var(--paper);
+}
+@media (max-width: 600px), (max-height: 500px) {
+  .cam-btn {
+    top: calc(10px + var(--safe-t));
+    right: calc(44px + var(--safe-r));
+    width: 52px;
+    height: 52px;
+    font-size: 26px;
+  }
 }
 /* The rest of the HUD steps aside while the camera is up. */
 #hud.photo-on .counters,

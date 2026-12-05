@@ -169,8 +169,10 @@ export class Input {
   private resetJoystickVisual() {
     if (this.joyId !== null) return;
     this.joyWrap.className = "joy-idle";
-    const x = 130;
-    const y = window.innerHeight - 130;
+    // The resting spot comes from the stylesheet, which moves it in on phones.
+    const css = getComputedStyle(document.documentElement);
+    const x = parseFloat(css.getPropertyValue("--joy-rest-x")) || 130;
+    const y = window.innerHeight - (parseFloat(css.getPropertyValue("--joy-rest-y")) || 130);
     this.placeJoystick(x, y, x, y);
     // Hide the resting joystick on devices without touch.
     this.joyWrap.style.display = matchMedia("(pointer: coarse)").matches ? "" : "none";
