@@ -164,7 +164,7 @@ export class Hud {
   /** Shows the title screen. Resolves on the first tap, which also unlocks audio on iOS. */
   waitForStart(): Promise<void> {
     const start = el("div", "start");
-    start.innerHTML = `<h1>Momo</h1><p>タップして スタート</p>`;
+    start.innerHTML = `<p>タップして スタート</p>`;
     this.root.append(start);
     return new Promise((resolve) => {
       const go = () => {
