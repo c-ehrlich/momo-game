@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# Lint, format and typecheck before pushing. Installed by `npm install` (the root
+# `prepare` script sets core.hooksPath to .githooks). Skip with `git push --no-verify`.
+#
+# Fixers run on the working tree. If they change anything, the push stops so the
+# fixes can be committed first; otherwise the pushed commits would still have the
+# problems.
+set -uo pipefail
+cd "$(git rev-parse --show-toplevel)" || exit 1
+
+# "<hash> <path>" for every modified or untracked file, to spot what the fixers touch.
+snapshot() {
+  git ls-files -z -m -o --exclude-standard | while IFS= read -r -d '' f; do
+    [ -f "$f" ] && printf '%s %s\n' "$(git hash-object -- "$f")" "$f"
+  done | sort -u
+}
+
+failed=()
+before=$(snapshot)
+
+echo "pre-push: lint (with fixes)"
+npx --no-install oxlint --type-aware --fix || failed+=(lint)
+
+echo "pre-push: format"
+npx --no-install oxfmt >/dev/null || failed+=(format)
+
+echo "pre-push: typecheck"
+npm run --silent typecheck || failed+=(typecheck)
+
+changed=$(comm -13 <(echo "$before") <(snapshot) | cut -d' ' -f2-)
+if [ -n "$changed" ]; then
+  echo
+  echo "pre-push: fixes were applied to:"
+  echo "$changed" | sed 's/^/  /'
+  echo "Review and commit them, then push again."
+  failed+=(fixes)
+fi
+
+if [ ${#failed[@]} -gt 0 ]; then
+  echo
+  echo "pre-push: push stopped (${failed[*]}). Use 'git push --no-verify' to skip."
+  exit 1
+fi
