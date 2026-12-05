@@ -73,7 +73,8 @@ async function main() {
 
   // --- The passport moment: plays over the game, then the counter goes up ---
   let passport: PassportShow | null = null;
-  const showPassport = async (ids: string[], newIndex: number, fresh?: StampDef) => {
+  /** `newIndex` = which stamp is new (it gets stamped in), or null to just look through it. */
+  const showPassport = async (ids: string[], newIndex: number | null, fresh?: StampDef) => {
     if (passport) return;
     const stamps = ids.map((id) => WORLDS.find((w) => w.stamp.id === id)?.stamp ?? (fresh?.id === id ? fresh : { id, title: id, sub: "" }));
     const wasBusy = busy;
@@ -192,6 +193,10 @@ async function main() {
   const castCam = (o: THREE.Vector3, d: THREE.Vector3, max: number) => session.physics.castStatic(o, d, max);
 
   let started = false;
+  // Tapping the stamp counter opens her passport to look through.
+  hud.onStampTap(() => {
+    if (started && !busy) void showPassport(save.stamps.slice(), null);
+  });
   void hud.waitForStart().then(() => {
     started = true;
     if (!busy) input.enabled = true;

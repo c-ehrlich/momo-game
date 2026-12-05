@@ -18,8 +18,8 @@ export interface PassportShowOpts {
   stamps: StampDef[];
   /** How many stamps there are to collect (each gets a page). */
   slots: number;
-  /** Which of `stamps` is the new one. */
-  newIndex: number;
+  /** Which of `stamps` is the new one; null = she opened it to look (from the counter) and pages through it herself. */
+  newIndex: number | null;
   /** Where the passport flies at the end (the stamp counter). */
   target: () => HTMLElement | null;
 }
@@ -29,6 +29,10 @@ export interface PassportShowOpts {
  * her ID page, turns past the stamps she already has (each one twinkles a note), and a big rubber
  * stamp winds up and slams the new one onto the next free page. Confetti, a banner, then it closes
  * and flies into the stamp counter. Tapping speeds it up; after the stamp, a tap closes it.
+ *
+ * Opened from the stamp counter (`newIndex` null), it flies out of the counter and opens, and she
+ * turns the pages herself: tap the right or left half, swipe, the ◀ ▶ buttons or the arrow keys.
+ * ✕ (or Escape) closes it back into the counter.
  *
  * It's drawn with the game's renderer after the game's frame (`update` + `render` every frame), in
  * its own scene, so the world keeps living behind it. Everything it makes is freed by `dispose`.
@@ -54,11 +58,21 @@ export class PassportShow {
   private confetti: Particles;
   private tool = new THREE.Group();
   private toolBody = new THREE.Group();
-  private decal: THREE.Mesh;
-  private wave: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>;
+  private decal: THREE.Mesh | null = null;
+  private wave: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial> | null = null;
 
-  private banner: HTMLElement;
+  private banner: HTMLElement | null = null;
   private veil: HTMLElement;
+  /** Browsing: ◀ ▶ ✕ buttons, which sheets are turned, and sheets mid-turn. */
+  private controls: HTMLElement | null = null;
+  private prevBtn: HTMLElement | null = null;
+  private nextBtn: HTMLElement | null = null;
+  private spread = 0;
+  private maxSpread = 0;
+  private turning = new Map<number, { from: number; to: number; t: number; dur: number }>();
+  private interactive = false;
+  private closeRequested: (() => void) | null = null;
+  private onKey: ((e: KeyboardEvent) => void) | null = null;
 
   /** The book's pose, before idle float, squash and shake are added. */
   private pose = { x: 0, y: -2.6, z: 0, rx: -0.9, ry: 0, rz: 0.9, s: 0.4 };
@@ -67,6 +81,8 @@ export class PassportShow {
   private flash = 0;
   private shake = 0;
   private squashT = 9;
+  /** A little shake when she tries to turn past either end. */
+  private nudge = 0;
   private decalT = 9;
   private waveT = 9;
 
@@ -76,14 +92,15 @@ export class PassportShow {
   private time = 0;
   private alive = true;
 
+  /** The new stamp and its page (-1 when browsing). */
   private newPage: number;
-  private newStamp: StampDef;
+  private newStamp: StampDef | null;
 
   constructor(private o: PassportShowOpts) {
     this.done = new Promise((r) => (this.resolveDone = r));
     const r = o.renderer;
-    this.newStamp = o.stamps[o.newIndex];
-    this.newPage = o.newIndex + 1;
+    this.newStamp = o.newIndex === null ? null : o.stamps[o.newIndex];
+    this.newPage = o.newIndex === null ? -1 : o.newIndex + 1;
 
     // --- Light: a soft room for the foil to reflect, plus a light that sweeps across for a glint ---
     const pmrem = new THREE.PMREMGenerator(r);
@@ -104,8 +121,10 @@ export class PassportShow {
       return t;
     };
     const cover = drawCover();
-    // Pages she'll see: her ID, then one page per stamp slot up to the new one's spread.
-    const lastSeen = this.newPage + (this.newPage % 2 === 1 ? 1 : 0);
+    // Pages she'll see: her ID, then one page per stamp slot up to the new one's spread (all of them when browsing).
+    const lastPage = this.newStamp ? this.newPage : Math.max(o.slots, o.stamps.length);
+    const lastSeen = lastPage + (lastPage % 2 === 1 ? 1 : 0);
+    this.maxSpread = Book.turnsFor(lastPage);
     const pageCount = Math.max(lastSeen + 1, 1 + o.slots);
     const total = pageCount + (pageCount % 2) + 2; // whole sheets, plus a spare one underneath
     let blank: THREE.Texture | null = null;
@@ -132,9 +151,61 @@ export class PassportShow {
     this.book.inner.position.x = -W / 2;
     this.scene.add(this.book.root);
 
-    // --- The rubber stamp: red knob, wooden handle, rubber in the stamp's ink ---
-    const ink = stampInk(this.newStamp.id);
-    const art = tex(stampArt(this.newStamp));
+    if (this.newStamp) this.buildStamp(this.newStamp, tex);
+
+    // --- Particles: flat stars and confetti ---
+    const starGeo = starGeometry();
+    const confGeo = new THREE.PlaneGeometry(1, 0.55);
+    const pm = new THREE.MeshBasicMaterial({ color: "#ffffff", side: THREE.DoubleSide, toneMapped: false });
+    this.owned.push(starGeo, confGeo, pm);
+    this.stars = new Particles(starGeo, pm, 160);
+    this.confetti = new Particles(confGeo, pm, 160);
+    this.scene.add(this.stars.mesh, this.confetti.mesh);
+
+    // --- A warm sunburst behind the passport ---
+    const bdMat = new THREE.ShaderMaterial({
+      uniforms: { uAlpha: { value: 0 }, uTime: { value: 0 }, uAspect: { value: 1 }, uFlash: { value: 0 }, uRays: { value: 0 } },
+      vertexShader: BACKDROP_VS,
+      fragmentShader: BACKDROP_FS,
+      transparent: true,
+      depthTest: false,
+      depthWrite: false,
+    });
+    this.backdrop = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), bdMat);
+    this.backdrop.frustumCulled = false;
+    this.owned.push(bdMat, this.backdrop.geometry);
+    this.backdropScene.add(this.backdrop);
+
+    // --- DOM: a layer that catches taps (and keeps the joystick from starting), plus the banner or the buttons ---
+    this.veil = document.createElement("div");
+    this.veil.className = "passport-veil";
+    o.hudRoot.append(this.veil);
+    if (this.newStamp) {
+      const ink = stampInk(this.newStamp.id);
+      this.banner = document.createElement("div");
+      this.banner.className = "passport-banner";
+      const main = [..."スタンプ ゲット！"].map((ch, i) => `<span style="--i:${i}">${ch === " " ? "&nbsp;" : ch}</span>`).join("");
+      this.banner.innerHTML = `<div class="pb-main">${main}</div><div class="pb-sub" style="--ink:${ink}">${this.newStamp.title} ${this.newStamp.sub}</div>`;
+      o.hudRoot.append(this.banner);
+      this.veil.addEventListener("pointerdown", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (this.celebrating) for (const j of this.jobs) if (j.skippable) j.t = j.dur;
+        else this.speed = 2.2;
+      });
+    } else {
+      this.buildControls();
+    }
+
+    this.layoutCamera();
+    this.book.update();
+    void (this.newStamp ? this.run() : this.browse());
+  }
+
+  /** The rubber stamp (red knob, wooden handle, rubber in the stamp's ink), and the new stamp's decal and ripple. */
+  private buildStamp(d: StampDef, tex: (c: HTMLCanvasElement) => THREE.Texture) {
+    const ink = stampInk(d.id);
+    const art = tex(stampArt(d));
     const R = (SLOT.size * W) / 2;
     this.toolBody.rotation.x = Math.PI / 2; // the handle's +y points away from the page (+z)
     this.tool.add(this.toolBody);
@@ -167,55 +238,14 @@ export class PassportShow {
     // --- The new stamp on the page, and a ring of ink that ripples out from it ---
     const decalMat = new THREE.MeshBasicMaterial({ map: art, transparent: true, opacity: 0.92, toneMapped: false, depthWrite: false });
     const decalGeo = new THREE.PlaneGeometry(SLOT.size * W, SLOT.size * W);
-    this.decal = new THREE.Mesh(decalGeo, decalMat);
-    this.decal.visible = false;
+    const decal = (this.decal = new THREE.Mesh(decalGeo, decalMat));
+    decal.visible = false;
     const waveMat = new THREE.MeshBasicMaterial({ color: ink, transparent: true, opacity: 0, toneMapped: false, depthWrite: false });
     const waveGeo = new THREE.RingGeometry(R * 0.96, R * 1.04, 64);
-    this.wave = new THREE.Mesh(waveGeo, waveMat);
-    this.wave.visible = false;
+    const wave = (this.wave = new THREE.Mesh(waveGeo, waveMat));
+    wave.visible = false;
     this.owned.push(decalMat, decalGeo, waveMat, waveGeo);
-    this.book.inner.add(this.decal, this.wave);
-
-    // --- Particles: flat stars and confetti ---
-    const starGeo = starGeometry();
-    const confGeo = new THREE.PlaneGeometry(1, 0.55);
-    const pm = new THREE.MeshBasicMaterial({ color: "#ffffff", side: THREE.DoubleSide, toneMapped: false });
-    this.owned.push(starGeo, confGeo, pm);
-    this.stars = new Particles(starGeo, pm, 160);
-    this.confetti = new Particles(confGeo, pm, 160);
-    this.scene.add(this.stars.mesh, this.confetti.mesh);
-
-    // --- A warm sunburst behind the passport ---
-    const bdMat = new THREE.ShaderMaterial({
-      uniforms: { uAlpha: { value: 0 }, uTime: { value: 0 }, uAspect: { value: 1 }, uFlash: { value: 0 }, uRays: { value: 0 } },
-      vertexShader: BACKDROP_VS,
-      fragmentShader: BACKDROP_FS,
-      transparent: true,
-      depthTest: false,
-      depthWrite: false,
-    });
-    this.backdrop = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), bdMat);
-    this.backdrop.frustumCulled = false;
-    this.owned.push(bdMat, this.backdrop.geometry);
-    this.backdropScene.add(this.backdrop);
-
-    // --- DOM: the banner, and a layer that catches taps (and keeps the joystick from starting) ---
-    this.banner = document.createElement("div");
-    this.banner.className = "passport-banner";
-    const main = [..."スタンプ ゲット！"].map((ch, i) => `<span style="--i:${i}">${ch === " " ? "&nbsp;" : ch}</span>`).join("");
-    this.banner.innerHTML = `<div class="pb-main">${main}</div><div class="pb-sub" style="--ink:${ink}">${this.newStamp.title} ${this.newStamp.sub}</div>`;
-    this.veil = document.createElement("div");
-    this.veil.className = "passport-veil";
-    this.veil.addEventListener("pointerdown", (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      if (this.celebrating) for (const j of this.jobs) if (j.skippable) j.t = j.dur;
-      else this.speed = 2.2;
-    });
-    o.hudRoot.append(this.veil, this.banner);
-
-    this.book.update();
-    void this.run();
+    this.book.inner.add(decal, wave);
   }
 
   // --- Timeline ---
@@ -233,6 +263,7 @@ export class PassportShow {
 
   private async run() {
     const { sfx } = this.o;
+    const newStamp = this.newStamp!;
     const book = this.book;
     const P = this.pose;
 
@@ -257,35 +288,16 @@ export class PassportShow {
     });
 
     // 2. Open the cover onto her ID page.
-    sfx.bookOpen();
-    await this.tween(0.8, (k) => {
-      const e = inOut(k);
-      book.coverTheta = Math.PI * e;
-      book.inner.position.x = lerp(-W / 2, 0, e);
-      this.glint.position.set(lerp(3, 1.5, k), 2, 3);
-    });
-    this.sparkleAround(0, 0.32, 0.35, 9, "#ffffff");
-    sfx.twinkle(0);
-    this.rays = 1;
+    await this.openCover();
     await this.wait(0.95);
 
     // 3. Turn past the stamps she already has.
     const turns = Book.turnsFor(this.newPage);
-    let note = 1;
     for (let i = 0; i < turns; i++) {
       sfx.pageFlip();
       const sheet = book.sheets[i];
       await this.tween(0.62, (k) => (sheet.theta = Math.PI * sineInOut(k)));
-      for (const p of [2 * i + 1, 2 * i + 2]) {
-        const slot = p - 1;
-        if (slot < this.o.stamps.length && slot !== this.o.newIndex) {
-          const s = this.o.stamps[slot];
-          const pl = stampPlacement(s.id);
-          this.sparkleAround(p, SLOT.u + pl.dx, SLOT.v + pl.dy, 12, stampInk(s.id), 0.42);
-          sfx.twinkle(note++);
-          await this.wait(0.16);
-        }
-      }
+      await this.greetStamps(i + 1);
       await this.wait(i < turns - 1 ? 0.3 : 0.4);
     }
 
@@ -296,48 +308,89 @@ export class PassportShow {
     this.speed = 1;
     this.celebrating = true;
     sfx.fanfare();
-    this.banner.classList.add("show");
+    this.banner?.classList.add("show");
     this.confettiRain();
     await this.wait(2.6, true);
 
     // 6. Close (pages riffle back, then the cover) and fly into the stamp counter.
     this.celebrating = false;
-    this.banner.classList.remove("show");
-    this.banner.classList.add("hide");
+    this.banner?.classList.remove("show");
+    this.banner?.classList.add("hide");
     // Press the stamp into its page so it turns with it.
     const g = this.pageCanvases[this.newPage].getContext("2d")!;
-    drawStampOn(g, this.newStamp);
+    drawStampOn(g, newStamp);
     const sheet = book.sheets[Math.floor(this.newPage / 2)];
     for (const m of [sheet.front, sheet.back]) {
       const t = (m.material as THREE.MeshBasicMaterial).map;
       if (t) t.needsUpdate = true;
     }
-    this.decal.visible = false;
-    sfx.pageFlip();
+    this.decal!.visible = false;
+    await this.closeAndFly();
+  }
+
+  /** Swing the cover open onto her ID page (the book slides over so the spread is centered). */
+  private async openCover() {
+    this.o.sfx.bookOpen();
+    await this.tween(0.8, (k) => {
+      const e = inOut(k);
+      this.book.coverTheta = Math.PI * e;
+      this.book.inner.position.x = lerp(-W / 2, 0, e);
+      this.glint.position.set(lerp(3, 1.5, k), 2, 3);
+    });
+    this.sparkleAround(0, 0.32, 0.35, 9, "#ffffff");
+    this.o.sfx.twinkle(0);
+    this.rays = 1;
+  }
+
+  /** The stamps on the spread after `turned` sheets sparkle in their ink, each with its own note. */
+  private async greetStamps(turned: number) {
+    for (const p of [2 * turned - 1, 2 * turned]) {
+      const slot = p - 1;
+      if (slot < 0 || slot >= this.o.stamps.length || slot === this.o.newIndex) continue;
+      const s = this.o.stamps[slot];
+      const pl = stampPlacement(s.id);
+      this.sparkleAround(p, SLOT.u + pl.dx, SLOT.v + pl.dy, 12, stampInk(s.id), 0.42);
+      this.o.sfx.twinkle(slot + 1);
+      await this.wait(0.16);
+    }
+  }
+
+  /** Pages riffle shut, the cover closes, and the passport flies into the stamp counter. */
+  private async closeAndFly() {
+    const { sfx } = this.o;
+    const book = this.book;
+    const P = this.pose;
+    this.turning.clear();
+    // Sheets turn back last-turned first, each starting from wherever it is.
+    const from = book.sheets.map((s) => s.theta);
+    const open = from.filter((t) => t > 0.001).length;
     const stagger = 0.07;
     const each = 0.5;
-    const total = each + stagger * turns;
+    const total = each + stagger * open;
+    const cover0 = book.coverTheta;
+    const x0 = book.inner.position.x;
+    if (open > 0) sfx.pageFlip();
     await this.tween(total, (k) => {
       const t = k * total;
-      for (let i = 0; i < turns; i++) {
-        const kk = clamp01((t - (turns - 1 - i) * stagger) / each);
-        book.sheets[i].theta = Math.PI * (1 - inOut(kk));
+      for (let i = 0; i < open; i++) {
+        const kk = clamp01((t - (open - 1 - i) * stagger) / each);
+        book.sheets[i].theta = from[i] * (1 - inOut(kk));
       }
-      const kc = clamp01((t - turns * stagger) / each);
-      book.coverTheta = Math.PI * (1 - inOut(kc));
-      book.inner.position.x = lerp(0, -W / 2, inOut(kc));
+      const kc = clamp01((t - open * stagger) / each);
+      book.coverTheta = cover0 * (1 - inOut(kc));
+      book.inner.position.x = lerp(x0, -W / 2, inOut(kc));
     });
     sfx.clunk();
     this.rays = 0;
-    const from = { x: P.x, y: P.y, rx: P.rx, rz: P.rz };
+    const start = { x: P.x, y: P.y, rx: P.rx, rz: P.rz };
     const to = this.targetPoint();
     sfx.whoosh();
     await this.tween(0.6, (k) => {
       const e = cubicIn(k);
-      P.x = lerp(from.x, to.x, e);
-      P.y = lerp(from.y, to.y, e) + Math.sin(k * Math.PI) * 0.35;
-      P.rz = lerp(from.rz, from.rz + Math.PI * 2, cubicOut(k));
-      P.rx = lerp(from.rx, 0, k);
+      P.x = lerp(start.x, to.x, e);
+      P.y = lerp(start.y, to.y, e) + Math.sin(k * Math.PI) * 0.35;
+      P.rz = lerp(start.rz, start.rz + Math.PI * 2, cubicOut(k));
+      P.rx = lerp(start.rx, 0, k);
       P.s = lerp(1, 0.05, quadIn(k));
       this.backdropAlpha = 1 - k;
     });
@@ -346,18 +399,132 @@ export class PassportShow {
     this.resolveDone();
   }
 
+  // --- Browsing ---
+
+  /** Opened from the counter: fly out of it, open, then let her page through until she closes it. */
+  private async browse() {
+    const { sfx } = this.o;
+    const P = this.pose;
+    const from = this.targetPoint();
+    Object.assign(P, { x: from.x, y: from.y, rx: 0, ry: 0, rz: -Math.PI * 2, s: 0.05 });
+    sfx.whoosh();
+    await this.tween(0.6, (k) => {
+      const e = cubicOut(k);
+      P.x = lerp(from.x, 0, e);
+      P.y = lerp(from.y, 0, e) + Math.sin(k * Math.PI) * 0.3;
+      P.rz = lerp(-Math.PI * 2, 0, e);
+      P.rx = lerp(0, -0.32, e);
+      P.s = lerp(0.05, 1, backOut(k, 1.3));
+      this.backdropAlpha = e;
+      this.glint.position.x = lerp(-3, 3, k);
+    });
+    sfx.pop();
+    await this.openCover();
+    this.interactive = true;
+    this.controls!.classList.add("show");
+    this.updateButtons();
+    await new Promise<void>((r) => (this.closeRequested = r));
+    this.interactive = false;
+    this.controls!.classList.remove("show");
+    await this.closeAndFly();
+  }
+
+  /** Turn one page forward (+1) or back (-1). At either end the book just gives a little shake. */
+  private turn(dir: 1 | -1) {
+    if (!this.interactive) return;
+    const next = this.spread + dir;
+    if (next < 0 || next > this.maxSpread) {
+      this.nudge = 1;
+      this.o.sfx.boing();
+      return;
+    }
+    const i = dir > 0 ? this.spread : next;
+    const sheet = this.book.sheets[i];
+    const to = dir > 0 ? Math.PI : 0;
+    this.turning.set(i, { from: sheet.theta, to, t: 0, dur: 0.55 * (Math.abs(to - sheet.theta) / Math.PI) + 0.05 });
+    this.spread = next;
+    this.o.sfx.pageFlip();
+    this.updateButtons();
+    const shown = next;
+    setTimeout(() => {
+      if (this.alive && this.spread === shown) void this.greetStamps(shown);
+    }, 450);
+  }
+
+  private updateButtons() {
+    this.prevBtn?.classList.toggle("off", this.spread <= 0);
+    this.nextBtn?.classList.toggle("off", this.spread >= this.maxSpread);
+  }
+
+  /** ◀ ▶ ✕, plus tapping a half of the screen, swiping, and the keyboard. */
+  private buildControls() {
+    const c = (this.controls = document.createElement("div"));
+    c.className = "passport-controls";
+    const btn = (cls: string, text: string, fn: () => void) => {
+      const b = document.createElement("div");
+      b.className = `passport-btn ${cls}`;
+      b.textContent = text;
+      b.addEventListener("pointerdown", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        b.classList.remove("press");
+        void b.offsetWidth;
+        b.classList.add("press");
+        fn();
+      });
+      c.append(b);
+      return b;
+    };
+    this.prevBtn = btn("prev", "◀", () => this.turn(-1));
+    this.nextBtn = btn("next", "▶", () => this.turn(1));
+    btn("close", "✕", () => this.close());
+    this.o.hudRoot.append(c);
+
+    let down: { x: number; y: number } | null = null;
+    this.veil.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      down = { x: e.clientX, y: e.clientY };
+    });
+    this.veil.addEventListener("pointerup", (e) => {
+      e.stopPropagation();
+      if (!down) return;
+      const dx = e.clientX - down.x;
+      down = null;
+      if (Math.abs(dx) > 40) this.turn(dx < 0 ? 1 : -1);
+      else {
+        const r = this.veil.getBoundingClientRect();
+        this.turn(e.clientX > r.left + r.width / 2 ? 1 : -1);
+      }
+    });
+    this.onKey = (e: KeyboardEvent) => {
+      if (e.code === "ArrowRight" || e.code === "KeyD") this.turn(1);
+      else if (e.code === "ArrowLeft" || e.code === "KeyA") this.turn(-1);
+      else if (e.code === "Escape") this.close();
+    };
+    window.addEventListener("keydown", this.onKey);
+  }
+
+  /** Close it (browsing). */
+  close() {
+    this.closeRequested?.();
+    this.closeRequested = null;
+  }
+
   /** The rubber stamp comes in, winds up, slams down, and lifts away to show the new stamp. */
   private async stampIt() {
     const { sfx } = this.o;
-    const pl = stampPlacement(this.newStamp.id);
+    const decal = this.decal!;
+    const wave = this.wave!;
+    const pl = stampPlacement(this.newStamp!.id);
     const target = this.book.pagePoint(this.newPage, SLOT.u + pl.dx, SLOT.v + pl.dy);
     const tool = this.tool;
     const body = this.toolBody;
     const hover = target.z + 0.6;
     // Pages curve up a little toward their edges; sit high enough to clear that.
-    this.decal.position.copy(target).setZ(target.z + 0.006);
-    this.decal.rotation.z = -pl.rot;
-    this.wave.position.copy(target).setZ(target.z + 0.007);
+    decal.position.copy(target).setZ(target.z + 0.006);
+    decal.rotation.z = -pl.rot;
+    wave.position.copy(target).setZ(target.z + 0.007);
 
     // In from the top right, tilted.
     tool.visible = true;
@@ -409,12 +576,12 @@ export class PassportShow {
   /** The moment the stamp hits: sound, ink, a flash, the book squashes, the screen shakes, stars fly. */
   private impact(at: THREE.Vector3) {
     this.o.sfx.stamp();
-    this.decal.visible = true;
+    this.decal!.visible = true;
     this.decalT = 0;
     this.squashT = 0;
     this.shake = 1;
     this.flash = 0.55;
-    const ink = stampInk(this.newStamp.id);
+    const ink = stampInk(this.newStamp!.id);
     const { origin, x, y, z } = this.frame(at);
     const cols = [ink, ink, "#ffe066", "#ffffff", "#ff9fb5", "#9fe0ff"];
     for (let i = 0; i < 46; i++) {
@@ -504,38 +671,43 @@ export class PassportShow {
       }
     }
 
-    // Fit the open book in the view, whatever the shape of the screen.
-    const size = this.o.renderer.getSize(new THREE.Vector2());
-    const aspect = size.x / Math.max(1, size.y);
-    const tan = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
-    const dist = Math.max(2.25 / 2 / tan, 2.55 / 2 / (tan * aspect));
-    this.camera.aspect = aspect;
-    this.camera.updateProjectionMatrix();
+    // Pages she's turning by hand.
+    for (const [i, f] of this.turning) {
+      f.t += dt;
+      const k = Math.min(1, f.t / f.dur);
+      this.book.sheets[i].theta = lerp(f.from, f.to, sineInOut(k));
+      if (k >= 1) this.turning.delete(i);
+    }
+
+    const aspect = this.layoutCamera();
     this.shake = Math.max(0, this.shake - dt * 3.5);
     const sh = this.shake * this.shake * 0.05;
-    this.camera.position.set((Math.random() - 0.5) * sh, (Math.random() - 0.5) * sh, dist);
-    this.camera.lookAt(0, 0, 0);
+    this.camera.position.x = (Math.random() - 0.5) * sh;
+    this.camera.position.y = (Math.random() - 0.5) * sh;
 
-    // Book pose + a gentle float + the squash when the stamp lands.
+    // Book pose + a gentle float + the squash when the stamp lands + a shake at the last page.
     const P = this.pose;
     this.squashT += dt;
     const q = Math.exp(-this.squashT * 7) * Math.cos(this.squashT * 26);
+    this.nudge = Math.max(0, this.nudge - dt * 2.5);
     const root = this.book.root;
     root.position.set(P.x, P.y - 0.1 + Math.sin(this.time * 1.7) * 0.012, P.z);
-    root.rotation.set(P.rx + Math.sin(this.time * 1.1) * 0.012, P.ry + Math.sin(this.time * 0.8) * 0.02, P.rz);
+    root.rotation.set(P.rx + Math.sin(this.time * 1.1) * 0.012, P.ry + Math.sin(this.time * 0.8) * 0.02, P.rz + Math.sin(this.nudge * 22) * 0.05 * this.nudge);
     root.scale.set(P.s * (1 + 0.03 * q), P.s * (1 + 0.03 * q), P.s * (1 - 0.3 * q));
     this.book.update();
 
     // The new stamp: boings when it lands and again when the stamp lifts off it.
-    this.decalT += dt;
-    const b = 1 + 0.22 * Math.exp(-this.decalT * 6) * Math.cos(this.decalT * 20);
-    this.decal.scale.setScalar(b);
-    this.waveT += dt;
-    const wk = this.waveT / 0.7;
-    this.wave.visible = wk < 1;
-    if (wk < 1) {
-      this.wave.scale.setScalar(1 + cubicOut(wk) * 0.9);
-      this.wave.material.opacity = 0.6 * (1 - wk);
+    if (this.decal && this.wave) {
+      this.decalT += dt;
+      const b = 1 + 0.22 * Math.exp(-this.decalT * 6) * Math.cos(this.decalT * 20);
+      this.decal.scale.setScalar(b);
+      this.waveT += dt;
+      const wk = this.waveT / 0.7;
+      this.wave.visible = wk < 1;
+      if (wk < 1) {
+        this.wave.scale.setScalar(1 + cubicOut(wk) * 0.9);
+        this.wave.material.opacity = 0.6 * (1 - wk);
+      }
     }
 
     this.stars.update(dt);
@@ -548,6 +720,19 @@ export class PassportShow {
     u.uAspect.value = aspect;
     u.uFlash.value = this.flash;
     u.uRays.value = damp(u.uRays.value, this.rays, 3, dt);
+  }
+
+  /** Fit the open book in the view, whatever the shape of the screen. Returns the aspect. */
+  private layoutCamera() {
+    const size = this.o.renderer.getSize(new THREE.Vector2());
+    const aspect = size.x / Math.max(1, size.y);
+    const tan = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
+    this.camera.aspect = aspect;
+    this.camera.updateProjectionMatrix();
+    this.camera.position.set(0, 0, Math.max(2.25 / 2 / tan, 2.55 / 2 / (tan * aspect)));
+    this.camera.lookAt(0, 0, 0);
+    this.camera.updateMatrixWorld();
+    return aspect;
   }
 
   /** Draw over whatever the game rendered this frame. */
@@ -580,8 +765,10 @@ export class PassportShow {
     this.stars.mesh.dispose();
     this.confetti.mesh.dispose();
     this.envRT.dispose();
+    if (this.onKey) window.removeEventListener("keydown", this.onKey);
     this.veil.remove();
-    this.banner.remove();
+    this.banner?.remove();
+    this.controls?.remove();
   }
 }
 
