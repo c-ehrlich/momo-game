@@ -30,6 +30,16 @@ export function glows<M extends THREE.Material>(m: M, k: number) {
   return m;
 }
 
+/**
+ * How weathered a material looks: multiplies the style's world-space grain and splotches on it
+ * (1 = as the style says, 0 = clean paint, 2.5 = rusty tin or damp concrete). Weathering comes from
+ * this and from color choice, never from extra geometry. Like `glows`, it marks the (shared) material.
+ */
+export function grime<M extends THREE.Material>(m: M, k: number) {
+  m.userData.grime = k;
+  return m;
+}
+
 const geoCache = new Map<string, THREE.BufferGeometry>();
 function cached<T extends THREE.BufferGeometry>(key: string, make: () => T): T {
   let g = geoCache.get(key);
