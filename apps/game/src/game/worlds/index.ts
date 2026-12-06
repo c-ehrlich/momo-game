@@ -73,7 +73,16 @@ export const PLACES: PlaceDef[] = [
  * Dev-only kit sheets: every piece of a world's art kit laid out with names and triangle counts.
  * Listed in the dev panel's Travel, opened with `?world=<id>`; never in the travel picker or the save.
  */
-export const KITS: KitDef[] = [];
+export const KITS: KitDef[] = [
+  {
+    id: "kit-vienna",
+    name: "level.kitVienna",
+    icon: "🧰",
+    style: "vienna",
+    world: "vienna",
+    load: () => import("./kit-vienna"),
+  },
+];
 
 /** Every level: worlds first, then places, then kit sheets. */
 export const LEVELS: LevelDef[] = [...WORLDS, ...PLACES, ...KITS];
