@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { geo, glows, mat, part, group, m4 } from "../engine/kit";
+import { geo, glows, mat, part, group, m4, noDetailShadows } from "../engine/kit";
 import { roofTiles, concreteBlocks, worldUVBox } from "../engine/textures";
 import type { GameCtx, Rect } from "./context";
 
@@ -152,6 +152,8 @@ export function minka(ctx: GameCtx, x: number, z: number, o: { w: number; d: num
   } else {
     roof(g, w + 1.5, d + 1.5, 1.7, H1 + 0.2);
   }
+  // Window and door frames, the step and the canopy throw no shadow (see `noDetailShadows`).
+  noDetailShadows(g);
   ctx.physics.box(x, (H1 + 0.2) / 2, z, w / 2, (H1 + 0.2) / 2, d / 2, rot);
   blockRect(ctx, x, z, w + 1.5, d + 1.5, rot);
 }

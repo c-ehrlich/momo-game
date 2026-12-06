@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { RAPIER } from "../../../engine/physics";
-import { geo, grime, mat, mergeInstances, part } from "../../../engine/kit";
+import { geo, grime, mat, mergeInstances, noDetailShadows, part } from "../../../engine/kit";
 import type { Surface } from "../../../engine/audio";
 import type { GameCtx, GiftInfo } from "../../context";
 import { travelBoard } from "../../travel";
@@ -133,11 +133,15 @@ export function build(ctx: GameCtx): BuiltWorld {
   ground(ctx, greybox);
   if (greybox) greyboxBoxes(ctx);
   else {
+    const first = ctx.scene.children.length;
     facades(ctx.scene);
     kaffeehaus(ctx);
     baroque(ctx);
     arches(ctx);
     cathedral(ctx);
+    // Window frames, sills and railings throw no shadow: most of the shadow pass's triangles for a
+    // few centimeters of shade on their own wall.
+    for (const o of ctx.scene.children.slice(first)) noDetailShadows(o);
   }
   const wheel = riesenrad({ d: WHEEL.r * 2 });
   wheel.position.set(WHEEL.x, WHEEL.y - WHEEL.r - 4.5, WHEEL.z);

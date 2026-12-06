@@ -274,6 +274,40 @@ export function damp(current: number, target: number, rate: number, dt: number) 
 }
 
 /**
+ * Stop the small parts under `root` from casting shadows: anything whose largest world-space size
+ * (over all instances, for an `InstancedMesh`) is under `maxSize` meters. Meant for building
+ * façades, whose window frames, sills, hoods and railings are most of a street's triangles but only
+ * throw a few centimeters of shadow onto their own wall. Walls, roofs, cornices and balconies stay
+ * casters, so the building's shadow keeps its outline. Not for things standing on the ground (a
+ * bollard's shadow is what grounds it).
+ */
+export function noDetailShadows(root: THREE.Object3D, maxSize = 3) {
+  root.updateMatrixWorld(true);
+  const box = new THREE.Box3();
+  const m = new THREE.Matrix4();
+  const size = new THREE.Vector3();
+  root.traverse((o) => {
+    const mesh = o as THREE.Mesh;
+    if (!mesh.isMesh || !mesh.castShadow) return;
+    const g = mesh.geometry;
+    if (!g.boundingBox) g.computeBoundingBox();
+    const im = mesh as THREE.InstancedMesh;
+    if (im.isInstancedMesh) {
+      // Instances spread over a whole row: judge each one alone.
+      for (let i = 0; i < im.count; i++) {
+        im.getMatrixAt(i, m);
+        box.copy(g.boundingBox!).applyMatrix4(m.premultiply(mesh.matrixWorld)).getSize(size);
+        if (Math.max(size.x, size.y, size.z) >= maxSize) return;
+      }
+      mesh.castShadow = false;
+      return;
+    }
+    box.copy(g.boundingBox!).applyMatrix4(mesh.matrixWorld).getSize(size);
+    if (Math.max(size.x, size.y, size.z) < maxSize) mesh.castShadow = false;
+  });
+}
+
+/**
  * Join static `InstancedMesh`es under `root` that draw the same thing (same material, shadow flag and
  * geometry shape) into one per kind, added to `root`. Kit builders instance their repeated parts per
  * building (windows, sills, chimneys), so a street of them would otherwise cost a draw call per
