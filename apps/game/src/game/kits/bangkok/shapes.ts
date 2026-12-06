@@ -175,6 +175,26 @@ export class Repeats {
     }
     this.kinds.clear();
   }
+
+  /**
+   * Like `flush`, but as plain meshes, one per copy, for `bakeStatic` to merge with the rest of the
+   * world (a static piece with only a few of each part costs fewer draw calls baked than
+   * instanced). Parts with per-copy colors stay instanced.
+   */
+  flushMerged(parent: THREE.Object3D) {
+    for (const [key, k] of this.kinds) {
+      if (k.c.some((c) => c)) continue;
+      for (const mtx of k.m) {
+        const mesh = new THREE.Mesh(k.geom, k.mat);
+        mtx.decompose(mesh.position, mesh.quaternion, mesh.scale);
+        mesh.castShadow = k.cast;
+        mesh.receiveShadow = true;
+        parent.add(mesh);
+      }
+      this.kinds.delete(key);
+    }
+    this.flush(parent);
+  }
 }
 
 /** Build into `rep` if one is given; otherwise into a private one flushed into `g`. */
@@ -191,4 +211,48 @@ const yxE = new THREE.Euler();
 export function yx(x: number, y: number, z: number, ry: number, rx: number, s = 1) {
   yxQ.setFromEuler(yxE.set(rx, ry, 0, "YXZ"));
   return new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), yxQ, new THREE.Vector3(s, s, s));
+}
+
+/** An axis-aligned rectangle on the ground (x and z). */
+export type Rect = { x0: number; x1: number; z0: number; z1: number };
+
+/**
+ * `r` minus `holes`, as a few rectangles: cut along every hole edge, drop the cells inside a hole,
+ * then merge what's left into strips. For a slab or floor with a pool or a shaft cut out of it.
+ */
+export function rectsAround(r: Rect, holes: readonly Rect[]): Rect[] {
+  const hs = holes
+    .map((h) => ({
+      x0: Math.max(h.x0, r.x0),
+      x1: Math.min(h.x1, r.x1),
+      z0: Math.max(h.z0, r.z0),
+      z1: Math.min(h.z1, r.z1),
+    }))
+    .filter((h) => h.x1 - h.x0 > 1e-3 && h.z1 - h.z0 > 1e-3);
+  const cuts = (a: number, b: number, k: "x" | "z") =>
+    [...new Set([a, b, ...hs.flatMap((h) => (k === "x" ? [h.x0, h.x1] : [h.z0, h.z1]))])].sort((p, q) => p - q);
+  const xs = cuts(r.x0, r.x1, "x");
+  const zs = cuts(r.z0, r.z1, "z");
+  const rows: Rect[] = [];
+  for (let j = 0; j < zs.length - 1; j++) {
+    let run: Rect | null = null;
+    for (let i = 0; i < xs.length - 1; i++) {
+      const cx = (xs[i] + xs[i + 1]) / 2;
+      const cz = (zs[j] + zs[j + 1]) / 2;
+      if (hs.some((h) => cx > h.x0 && cx < h.x1 && cz > h.z0 && cz < h.z1)) {
+        if (run) rows.push(run);
+        run = null;
+      } else if (run) run.x1 = xs[i + 1];
+      else run = { x0: xs[i], x1: xs[i + 1], z0: zs[j], z1: zs[j + 1] };
+    }
+    if (run) rows.push(run);
+  }
+  // Stack strips with the same span along x into one.
+  const out: Rect[] = [];
+  for (const s of rows) {
+    const above = out.find((o) => o.x0 === s.x0 && o.x1 === s.x1 && Math.abs(o.z1 - s.z0) < 1e-6);
+    if (above) above.z1 = s.z1;
+    else out.push({ ...s });
+  }
+  return out;
 }

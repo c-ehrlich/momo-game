@@ -9,6 +9,7 @@ import { rectBounds } from "../../scenery";
 import { travelBoard } from "../../travel";
 import type { BuiltWorld } from "../types";
 import { drains } from "./drains";
+import { poolDeckLevel } from "./pool";
 import { condoInteriors } from "./interiors/condo";
 import { timberHouse } from "./interiors/house";
 import { ROOF_CATS, ROOF_SPOTS, rooftops } from "./rooftops";
@@ -121,12 +122,14 @@ export function build(ctx: GameCtx): BuiltWorld {
   // Papa's condo (#25): the one kit piece in the grey-box so far, colliders and all. Its lobby, lift
   // and Papa's floor are enterable, and so is the timber house (#22).
   const { x: condoX, z: condoZ, ...condoOpts } = CONDO;
-  const condo = condoTower({ ...condoOpts, hollow: true });
+  const condo = condoTower({ ...condoOpts, hollow: true, poolDeck: true });
   condo.position.set(condoX, CURB, condoZ);
   scene.add(condo);
   addSolids(physics, condo);
   const papa = condoInteriors(ctx, condo, { x: condoX, y: CURB, z: condoZ }, condoOpts);
   const house = timberHouse(ctx, HOUSE, PORCH);
+  // The pool deck on the condo's podium roof (#27): the lift's middle stop.
+  const pool = poolDeckLevel(ctx, { x: condoX, y: CURB, z: condoZ }, condoOpts);
 
   // Route map on the landing: the travel point, so she can leave.
   travelBoard(ctx, 26.6, LAND_Y, LANDING.z0 + 0.45, 0, { title: "BTS", accent: "#1f5fbf" });
@@ -140,6 +143,8 @@ export function build(ctx: GameCtx): BuiltWorld {
   const street = rectBounds(BOUNDS.x0, BOUNDS.x1, BOUNDS.z0, BOUNDS.z1);
   const surfaceAt = (x: number, z: number, y: number): Surface => {
     if (house.inside(x, z) && y > 0) return "wood";
+    const deck = pool.surfaceAt(x, z, y);
+    if (deck) return deck;
     if (z > CANAL.z0 && z < CANAL.z1 && y < WATER_Y + 0.1) return "paddy";
     if (x > PORCH.x0 - 1 && x < PORCH.x1 && z > WATER_DECK.z0 - 0.4 && z < PORCH.z1 && y > WATER_DECK.y - 0.1)
       return "wood";
@@ -160,10 +165,11 @@ export function build(ctx: GameCtx): BuiltWorld {
     surfaceAt,
     gifts: [],
     cats: [...ROOF_CATS, ...house.cats],
-    zones: [...papa.zones, ...house.zones, ...streetViews()],
+    zones: [...papa.zones, ...pool.zones, ...house.zones, ...streetViews()],
     devSpots: [
       { group: "Rooftops", spots: ROOF_SPOTS },
       { group: "Inside", spots: [...house.spots, ...papa.spots] },
+      { group: "Pool deck", spots: pool.spots },
     ],
   };
 }

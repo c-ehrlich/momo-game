@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { geo, glows, grime, m4, mat, part, seeded } from "../../../engine/kit";
 import { solid } from "../../../engine/solids";
 import { C, M } from "./palette";
-import { Repeats, blob, leafGeo, lowCyl, withRepeats, yx } from "./shapes";
+import { Repeats, blob, leafGeo, lowCyl, rectsAround, withRepeats, yx, type Rect } from "./shapes";
 
 /**
  * Papa's luxury condo: a slim tower in pale champagne cladding with blue-green glass bands,
@@ -43,6 +43,11 @@ export interface CondoOpts {
   papaFloor?: number;
   /** Leave the lobby and Papa's floor open inside (see above). */
   hollow?: boolean;
+  /**
+   * The podium roof is a pool deck (`poolDeck` in `pool.ts` builds it): no roof garden or trees up
+   * there, and the pools are cut out of the roof slab and the podium's collider.
+   */
+  poolDeck?: boolean;
 }
 
 const CROWN = 5.2;
@@ -63,6 +68,7 @@ export function condoLayout(o: CondoOpts = {}) {
     floorH: 3.2,
     papaFloor: 7,
     hollow: false,
+    poolDeck: false,
     ...o,
   };
   /** Bottom of floor `n` (1 = lobby, 2 = podium top floor, 3… = tower). */
@@ -91,6 +97,17 @@ export function condoLayout(o: CondoOpts = {}) {
     balcony: { x: (towerX0 + p.towerX - 0.25) / 2, w: p.towerX - 0.25 - towerX0, d: 2.2 },
     towerX0,
     towerX1,
+    /**
+     * The pool deck on the podium roof (see `pool.ts`): its surface height, the free west part, the
+     * walkway along the tower's street face where the lift stops, and the two pools cut into it.
+     */
+    deck: {
+      y: p.podiumH + 0.3,
+      west: { x0: -p.podiumW / 2, x1: towerX0, z0: -p.podiumD, z1: 0 },
+      walk: { x0: towerX0, x1: p.podiumW / 2, z0: p.towerFront, z1: 0 },
+      pool: { x0: -p.podiumW / 2 + 0.6, x1: -p.podiumW / 2 + 7.6, z0: -3.6, z1: -0.6 },
+      kiddie: { x0: towerX0 - 4, x1: towerX0 - 0.8, z0: -p.podiumD + 0.6, z1: -p.podiumD + 3.2 },
+    } satisfies Record<string, Rect | number>,
   };
 }
 
@@ -154,6 +171,7 @@ export function condoTower(o: CondoOpts = {}, rep?: Repeats) {
   // The hole through the podium that the lift rides up through.
   const hole = { x0: lift.x - lift.w / 2 - 0.15, x1: lift.x + lift.w / 2 + 0.15, z0: lift.z - lift.d / 2 - 0.15 };
   const holeZ1 = lift.z + lift.d / 2 + 0.15;
+  const pools: Rect[] = L.poolDeck ? [L.deck.pool, L.deck.kiddie] : [];
   const ru = new Repeats();
   const rf = new Repeats();
 
@@ -181,7 +199,8 @@ export function condoTower(o: CondoOpts = {}, rep?: Repeats) {
         box(m, x, (UY + y1) / 2, z, w, y1 - UY, d);
       } else box(m, x, (y0 + y1) / 2, z, w, y1 - y0, d);
     };
-    /** A podium-wide box with the lift's hole cut out of it. */
+    /** A podium-wide box with the lift's hole (and on a pool deck, the pools) cut out of it. */
+    const holes: Rect[] = [{ x0: hole.x0, x1: hole.x1, z0: hole.z0, z1: holeZ1 }, ...pools];
     const holed = (
       m: () => THREE.Material,
       cx: number,
@@ -192,25 +211,17 @@ export function condoTower(o: CondoOpts = {}, rep?: Repeats) {
       d: number,
       cast = true,
     ) => {
-      const x0 = cx - w / 2;
-      const x1 = cx + w / 2;
-      const z0 = cz - d / 2;
-      const z1 = cz + d / 2;
-      const piece = (a: number, b: number, c: number, e: number) => {
-        if (b - a > 0.01 && e - c > 0.01) box(m, (a + b) / 2, y, (c + e) / 2, b - a, h, e - c, { cast });
-      };
-      piece(x0, hole.x0, z0, z1);
-      piece(hole.x1, x1, z0, z1);
-      piece(hole.x0, hole.x1, z0, hole.z0);
-      piece(hole.x0, hole.x1, holeZ1, z1);
+      const r = { x0: cx - w / 2, x1: cx + w / 2, z0: cz - d / 2, z1: cz + d / 2 };
+      for (const p of rectsAround(r, holes))
+        box(m, (p.x0 + p.x1) / 2, y, (p.z0 + p.z1) / 2, p.x1 - p.x0, h, p.z1 - p.z0, { cast });
     };
 
     // --- Podium ---
     holed(cladding, 0, (LH + PH) / 2, -D / 2, W, PH - LH, D);
     holed(white, 0, PH + 0.15, -D / 2, W + 0.3, 0.3, D + 0.3);
-    // The amenity floor's glass band, and a roof garden round the tower's foot.
+    // The amenity floor's glass band, and a roof garden round the tower's foot (or the pool deck).
     holed(litGlass, 0, LH + 2, -D / 2, W + 0.08, 1.8, D + 0.08, false);
-    holed(leafDark, 0, PH + 0.42, -D / 2, W - 1.2, 0.25, D - 1.2);
+    if (!L.poolDeck) holed(leafDark, 0, PH + 0.42, -D / 2, W - 1.2, 0.25, D - 1.2);
     // The lift's hole is lined, so looking up from the lobby shows a shaft, not the podium's inside.
     const hx = (hole.x0 + hole.x1) / 2;
     const hz = (hole.z0 + holeZ1) / 2;
@@ -310,9 +321,11 @@ export function condoTower(o: CondoOpts = {}, rep?: Repeats) {
     for (let n = 3; n <= L.topFloor; n++) {
       if (n === sky) continue;
       const y = L.floorY(n);
-      if (n !== papa) balcony(bal.x, y, TF + 0.65, bal.w - 0.4, 1.3, true);
-      // (Not on Papa's floor: his big window looks straight down from there.)
-      if (n !== papa) balcony((eastX0 + eastX1) / 2, y, TF + 0.65, eastX1 - eastX0, 1.3, true);
+      // (Not on Papa's floor: his big window looks straight down from there. Not on the first
+      // tower floor over a pool deck either: that's the deck's walkway.)
+      const front = n !== papa && !(L.poolDeck && n === 3);
+      if (front) balcony(bal.x, y, TF + 0.65, bal.w - 0.4, 1.3, true);
+      if (front) balcony((eastX0 + eastX1) / 2, y, TF + 0.65, eastX1 - eastX0, 1.3, true);
       if (n % 2) balcony(TX + TW / 2 + 0.6, y, TZ - 0.5, 3.6, 1.2, false);
       else balcony(TX - TW / 2 - 0.6, y, TZ + 0.5, 3.6, 1.2, false);
     }
@@ -362,13 +375,14 @@ export function condoTower(o: CondoOpts = {}, rep?: Repeats) {
       [TX - TW / 2 + 0.8, TB + 1],
     ])
       tree(x, skyY + 1.1, z, 0.95);
-    for (const [x, z] of [
-      [-W / 2 + 1.4, -1.4],
-      [-W / 2 + 3.4, -1.6],
-      [TX - TW / 2 - 1.6, TF + 1.2],
-      [-W / 2 + 1.6, -D + 2],
-    ])
-      tree(x, PH + 1.2, z, 1.0);
+    if (!L.poolDeck)
+      for (const [x, z] of [
+        [-W / 2 + 1.4, -1.4],
+        [-W / 2 + 3.4, -1.6],
+        [TX - TW / 2 - 1.6, TF + 1.2],
+        [-W / 2 + 1.6, -D + 2],
+      ])
+        tree(x, PH + 1.2, z, 1.0);
     for (let x = PX0 + 0.7; x < PX1 - 0.3; x += 1.7) {
       r.add("condoTrunk", () => lowCyl(0.05, 0.07, 1.4, 4), M.teakDark, m4(x, 1.3, -0.4));
       tree(x, 2.15, -0.4, 0.55);
@@ -440,7 +454,8 @@ export function condoTower(o: CondoOpts = {}, rep?: Repeats) {
     solid(g, 0, LH / 2, -(D + arcade) / 2 + 0.07, W, LH, D - arcade + 0.14);
     solid(g, BX, 1.1, -0.95, 1.4, 2.2, 1.2);
   }
-  solid(g, 0, (LH + PH) / 2, -D / 2, W, PH - LH, D);
+  for (const p of rectsAround({ x0: -W / 2, x1: W / 2, z0: -D, z1: 0 }, pools))
+    solid(g, (p.x0 + p.x1) / 2, (LH + PH) / 2, (p.z0 + p.z1) / 2, p.x1 - p.x0, PH - LH, p.z1 - p.z0);
   for (const x of columns) solid(g, x, LH / 2, -0.35, 0.45, LH, 0.45);
   solid(g, PCX, 0.95, -0.4, PX1 - PX0, 1.9, 0.8);
   if (hollow) {

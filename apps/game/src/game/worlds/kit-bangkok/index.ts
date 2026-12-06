@@ -13,6 +13,12 @@ import {
   condoTower,
   crates,
   drainCover,
+  duckFloat,
+  juiceCounter,
+  palmPlanter,
+  poolDeck,
+  sala,
+  sunLounger,
   footbridge,
   grillCart,
   laundryLine,
@@ -141,6 +147,13 @@ export function build(ctx: GameCtx): BuiltWorld {
     { name: "Plank bridge", g: plankBridge(3.6, 0.4), x: 28, z: -6.5, budget: 300 },
     { name: "Ship ladder", g: shipStairs({ rise: 3.2, run: 3.3 }), x: 32, z: -6.5, budget: 300 },
     { name: "Back stairs", g: shipStairs({ rise: 6, run: 6.1, landing: 0.9 }), x: 36.5, z: -8, budget: 600 },
+    // Papa's pool deck (the podium roof of the condo, on its own) and its pieces.
+    { name: "Pool deck", g: poolDeck(), x: -34, y: 0.52, z: 18, budget: 5000, labelUp: 0.5, view: 0.6 },
+    { name: "Sun lounger", g: sunLounger(), x: 3, z: 13.5, budget: 300 },
+    { name: "Sala", g: sala(), x: 7, z: 13.5, budget: 300 },
+    { name: "Palm planter", g: palmPlanter(), x: 11, z: 13.5, budget: 300 },
+    { name: "Duck float", g: duckFloat(), x: 14.5, z: 13.5, budget: 300 },
+    { name: "Juice counter", g: juiceCounter(), x: 18.5, z: 13.5, budget: 500 },
     // Papa's condo, off to the side so its 50 m don't hide the rest.
     { name: "Condo tower", g: condoTower(), x: 37, z: -26, ry: -0.35, budget: 4000, labelUp: -44, view: 0.1 },
   ];
@@ -204,6 +217,8 @@ export function build(ctx: GameCtx): BuiltWorld {
     { name: "Rooftop", x: 30, z: 7, yaw: Math.PI, cam: [30, 7, 12], target: [30, 1, -2] },
     { name: "Condo", x: 32, z: -14, yaw: Math.PI, cam: [18, 9, 6], target: [36, 24, -32] },
     { name: "Condo lobby", x: 34, z: -21, yaw: Math.PI, cam: [30, 3, -12], target: [36, 4, -27] },
+    { name: "Pool pieces", x: 10, z: 17, yaw: Math.PI, cam: [11, 4.2, 20], target: [11, 1, 13] },
+    { name: "Pool deck", x: -30, z: 20, yaw: Math.PI, cam: [-22, 11, 26], target: [-36, 0, 11] },
   ];
 
   return {

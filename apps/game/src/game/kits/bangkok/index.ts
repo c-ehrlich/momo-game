@@ -12,6 +12,7 @@ import {
 } from "./street";
 import { footbridge, shophouse, shophouseRow, stationStairs, stiltHouse, viaduct } from "./buildings";
 import { condoTower } from "./condo";
+import { duckFloat, juiceCounter, palmPlanter, poolDeck, sala, sunLounger } from "./pool";
 import { drainCover } from "./drains";
 import {
   crates,
@@ -41,9 +42,10 @@ export * from "./buildings";
 export * from "./condo";
 export * from "./drains";
 export * from "./rooftop";
-export { Repeats, sagCable, triCount } from "./shapes";
+export * from "./pool";
+export { Repeats, rectsAround, sagCable, triCount, type Rect } from "./shapes";
 
-export type KitRow = "street" | "vehicles" | "buildings" | "canal" | "skytrain" | "rooftop";
+export type KitRow = "street" | "vehicles" | "buildings" | "canal" | "skytrain" | "rooftop" | "pool";
 
 export interface KitPiece {
   id: string;
@@ -120,4 +122,10 @@ export const PIECES: KitPiece[] = [
     budget: 600,
     row: "rooftop",
   },
+  { id: "poolDeck", name: "Pool deck", build: () => poolDeck(), budget: 5000, row: "pool" },
+  { id: "lounger", name: "Sun lounger", build: () => sunLounger(), budget: 300, row: "pool" },
+  { id: "sala", name: "Sala", build: sala, budget: 300, row: "pool" },
+  { id: "palm", name: "Palm planter", build: () => palmPlanter(), budget: 300, row: "pool" },
+  { id: "duck", name: "Duck float", build: duckFloat, budget: 300, row: "pool" },
+  { id: "juice", name: "Juice counter", build: juiceCounter, budget: 500, row: "pool" },
 ];

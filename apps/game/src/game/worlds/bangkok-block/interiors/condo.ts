@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { bakeStatic, geo, glows, grime, group, mat, part } from "../../../../engine/kit";
+import { RAPIER } from "../../../../engine/physics";
 import type { CameraZone } from "../../../../engine/cameraZones";
 import type { ZoneFrame } from "../../../../engine/camera";
 import { C, M, condoLayout, type CondoOpts } from "../../../kits/bangkok";
@@ -8,7 +9,7 @@ import type { GameCtx } from "../../../context";
 import { shopkeeper } from "../../../people";
 import { canvasTexture, floorPlane, press } from "../../home/bits";
 import type { DevSpot } from "../../types";
-import { t } from "../../../../i18n";
+import { t, type MsgKey } from "../../../../i18n";
 import { Walls, type WallLook } from "./walls";
 
 /**
@@ -59,6 +60,8 @@ export function condoInteriors(
     z1: at.z + L.lift.z + L.lift.d / 2,
   };
   const F = at.y + L.papaY;
+  /** The pool deck on the podium roof: the lift's middle stop (see `../pool.ts`). */
+  const DY = at.y + L.deck.y;
   const tower = {
     x0: at.x + L.towerX0,
     x1: at.x + L.towerX1,
@@ -76,7 +79,7 @@ export function condoInteriors(
   const ind = indicator();
   const lobbyWalls = buildLobby(ctx, lobbyIn, lobby, lift, ind.mat);
   const flatWalls = buildFlat(ctx, flatIn, F, tower, lift, ind.mat);
-  const ride = buildLift(ctx, lobby, lift, F, L, ind);
+  const ride = buildLift(ctx, lobby, lift, DY, F, L, ind);
   for (const g of [lobbyIn, flatIn]) bakeInterior(g);
 
   // The doorman, at his desk facing the door.
@@ -178,6 +181,8 @@ export function condoInteriors(
   ctx.updaters.push(() => {
     const p = ctx.playerPos;
     if (ride.carrying() || !inTower(p)) return;
+    // In front of the tower at the pool deck's height is the deck's walkway (it has its own net).
+    if (p.z > tower.z1 && p.y > DY - 1 && p.y < DY + 3.5) return;
     if (p.y > 6 && p.y < F - 0.8) ctx.movePlayer?.(spotLobby.x, spotLobby.y, spotLobby.z);
     else if (p.y > F + 3.6 && p.y < at.y + L.top) ctx.movePlayer?.(spotFlat.x, spotFlat.y, spotFlat.z);
   });
@@ -404,8 +409,11 @@ function indicator() {
 
 /** Plane facing +z (rotate for other ways) showing the indicator. */
 function indicatorPanel(p: THREE.Object3D, m: THREE.Material, x: number, y: number, z: number, ry = 0) {
-  part(p, geo.box(0.42, 0.24, 0.03), ink(), x, y, z - Math.cos(ry) * 0.02, { ry, shadow: false });
-  part(p, new THREE.PlaneGeometry(0.36, 0.18), m, x + Math.sin(ry) * 0.001, y, z, { ry, shadow: false });
+  part(p, geo.box(0.42, 0.24, 0.03), ink(), x - Math.sin(ry) * 0.02, y, z - Math.cos(ry) * 0.02, { ry, shadow: false });
+  part(p, new THREE.PlaneGeometry(0.36, 0.18), m, x + Math.sin(ry) * 0.001, y, z + Math.cos(ry) * 0.001, {
+    ry,
+    shadow: false,
+  });
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -607,17 +615,27 @@ function buildLift(
   ctx: GameCtx,
   lobby: Rect & { y: number },
   lift: Rect & { x: number; z: number },
+  DY: number,
   F: number,
   L: ReturnType<typeof condoLayout>,
   ind: ReturnType<typeof indicator>,
 ) {
-  const levels = [lobby.y, F];
+  /**
+   * The stops: the lobby, the pool deck and Papa's floor. The cabin's doors face the tower (north)
+   * at the lobby and on Papa's floor; at the pool deck the tower is solid, so it opens on its west
+   * side instead, onto the walkway in front of the tower.
+   */
+  const stops: { y: number; side: "n" | "w"; icon: string; name: MsgKey; color: string }[] = [
+    { y: lobby.y, side: "n", icon: "🏠", name: "lift.lobby", color: "#c9a24a" },
+    { y: DY, side: "w", icon: "🏊", name: "lift.pool", color: "#3fb6c4" },
+    { y: F, side: "n", icon: "👨", name: "lift.papa", color: "#e8902c" },
+  ];
   const glass = clearGlass();
   const w = lift.x1 - lift.x0;
   const d = lift.z1 - lift.z0;
-  const cab = group(ctx.scene, lift.x, levels[0], lift.z);
+  const cab = group(ctx.scene, lift.x, stops[0].y, lift.z);
   cab.userData.dynamic = true;
-  // Floor, roof with a light panel, glass on three sides, bronze corner posts, a handrail.
+  // Floor, roof with a light panel, glass on the street side, bronze corner posts, a handrail.
   part(cab, geo.box(w, 0.14, d), stone(), 0, -0.07, 0);
   part(cab, geo.box(w, 0.04, d), polishedCabin(), 0, 0.005, 0, { shadow: false });
   // A glass roof in a white frame (the camera looks in from above), with a ring of light under it.
@@ -627,16 +645,20 @@ function buildLift(
     part(cab, geo.box(0.12, 0.12, d + 0.04), white(), (s * (w - 0.08)) / 2, 2.53, 0);
     part(cab, geo.box(w - 0.3, 0.02, 0.06), lampShade(), 0, 2.46, (s * (d - 0.3)) / 2, { shadow: false });
   }
-  part(cab, geo.box(0.02, 2.38, d - 0.08), glass, -w / 2 + 0.03, 1.25, 0, { shadow: false });
   part(cab, geo.box(0.02, 2.38, d - 0.08), glass, w / 2 - 0.03, 1.25, 0, { shadow: false });
   part(cab, geo.box(w - 0.08, 2.38, 0.02), glass, 0, 1.25, d / 2 - 0.03, { shadow: false });
   for (const sx of [-1, 1])
     for (const sz of [-1, 1])
       part(cab, geo.box(0.06, 2.5, 0.06), bronze(), (sx * (w - 0.06)) / 2, 1.25, (sz * (d - 0.06)) / 2);
   part(cab, geo.box(w - 0.1, 0.04, 0.04), brass(), 0, 0.92, d / 2 - 0.1, { shadow: false });
-  for (const s of [-1, 1])
-    part(cab, geo.box(0.04, 0.04, d - 0.2), brass(), (s * (w - 0.2)) / 2, 0.92, 0, { shadow: false });
-  // Door side: fixed jambs, the head with the indicator facing in.
+  part(cab, geo.box(0.04, 0.04, d - 0.2), brass(), (w - 0.2) / 2, 0.92, 0, { shadow: false });
+  // The button panel on the east wall: the three picture buttons, as on the screen.
+  part(cab, geo.box(0.03, 0.62, 0.26), ink(), w / 2 - 0.06, 1.25, -0.15, { shadow: false });
+  part(cab, new THREE.PlaneGeometry(0.22, 0.58), buttonPanel(stops.map((s) => s.icon)), w / 2 - 0.078, 1.25, -0.15, {
+    ry: -Math.PI / 2,
+    shadow: false,
+  });
+  // Door sides: fixed jambs and a head on the north side (indicator facing in) and on the west side.
   const opening = 1.1;
   const jamb = (w - opening) / 2;
   for (const s of [-1, 1])
@@ -645,7 +667,13 @@ function buildLift(
     });
   part(cab, geo.box(w, 0.14, 0.05), bronze(), 0, 2.4, -d / 2 + 0.03, { shadow: false });
   indicatorPanel(cab, ind.mat, 0, 2.18, -d / 2 + 0.07);
-  // The doors: two leaves on the cabin, and a pair at each landing, all moving together.
+  const jambW = (d - opening) / 2;
+  for (const s of [-1, 1])
+    part(cab, geo.box(0.04, 2.38, jambW), bronze(), -w / 2 + 0.03, 1.25, s * (opening / 2 + jambW / 2), {
+      shadow: false,
+    });
+  part(cab, geo.box(0.05, 0.14, d), bronze(), -w / 2 + 0.03, 2.4, 0, { shadow: false });
+  // The doors: two leaves on each door side of the cabin, and a pair at each landing, all moving together.
   const leaf = (p: THREE.Object3D, x: number, z: number) => {
     const lf = group(p, x, 0, z);
     lf.userData.dynamic = true;
@@ -655,30 +683,42 @@ function buildLift(
     part(lf, geo.box(0.035, 2.28, 0.035), bronze(), 0, 1.18, 0, { shadow: false });
     return lf;
   };
-  const cabLeaves = [leaf(cab, -opening / 4, -d / 2 + 0.06), leaf(cab, opening / 4, -d / 2 + 0.06)];
-  const landing = levels.map((ly) => {
-    const lg = group(ctx.scene, lift.x, ly, lift.z0 - 0.06);
-    lg.userData.dynamic = true;
-    const lv = [leaf(lg, -opening / 4, 0), leaf(lg, opening / 4, 0)];
+  /** A pair of leaves in a group turned to face its side (leaves slide along the group's x). */
+  const pair = (p: THREE.Object3D, x: number, y: number, z: number, side: "n" | "w") => {
+    const pg = group(p, x, y, z, side === "w" ? Math.PI / 2 : 0);
+    pg.userData.dynamic = true;
+    return [leaf(pg, -opening / 4, 0), leaf(pg, opening / 4, 0)];
+  };
+  const cabLeaves = { n: pair(cab, 0, 0, -d / 2 + 0.06, "n"), w: pair(cab, -w / 2 + 0.06, 0, 0, "w") };
+  const landing = stops.map((st) => {
+    const lv =
+      st.side === "n"
+        ? pair(ctx.scene, lift.x, st.y, lift.z0 - 0.06, "n")
+        : pair(ctx.scene, lift.x0 - 0.06, st.y, lift.z, "w");
     // Closed, they block the way into the shaft.
-    const col = ctx.physics.box(lift.x, ly + 1.2, lift.z0 - 0.06, w / 2, 1.2, 0.05);
+    const col =
+      st.side === "n"
+        ? ctx.physics.box(lift.x, st.y + 1.2, lift.z0 - 0.06, w / 2, 1.2, 0.05)
+        : ctx.physics.box(lift.x0 - 0.06, st.y + 1.2, lift.z, 0.05, 1.2, d / 2);
     return { leaves: lv, col };
   });
   // The floor 7 landing: the shaft walls, a floor in the shaft and its frame.
   ctx.physics.box(lift.x, F - 0.15, (lift.z0 + lift.z1) / 2 - 0.1, w / 2 + 0.1, 0.15, d / 2 + 0.2);
+  deckLanding(ctx, lift, DY, ind.mat);
 
   // --- The ride ---
   type State = "idle" | "closing" | "moving" | "opening";
   let state: State = "idle";
-  let at = 0; // landing index the cabin is at (or leaving)
+  let at = 0; // stop the cabin is at (or leaving)
   let to = 0;
-  let y = levels[0];
+  let y = stops[0].y;
   let door = 1;
   let time = 0;
+  let T = 8.5;
   let rider = false;
+  let picking = false;
   const offset = new THREE.Vector3();
   const pos = new THREE.Vector3();
-  const T = 8.5;
   const floorOf = (yy: number) => {
     const h = yy - lobby.y;
     if (h < L.lobbyH - 0.6) return 1;
@@ -694,6 +734,8 @@ function buildLift(
     rider = withHer;
     state = "closing";
     time = 0;
+    // Longer rides take longer, but never drag: about 5 s to the pool, 8.5 s to Papa's floor.
+    T = 3 + Math.abs(stops[to].y - stops[at].y) * 0.25;
     if (withHer) {
       const p = ctx.playerPos;
       offset.set(THREE.MathUtils.clamp(p.x - lift.x, -0.5, 0.5), 0, THREE.MathUtils.clamp(p.z - lift.z, -0.4, 0.45));
@@ -707,18 +749,27 @@ function buildLift(
     ctx.player?.().ride(pos);
   };
 
+  // In the cabin: one button that opens three big picture buttons, one per stop (this one marked).
   ctx.interactables.push({
     onUse: { bread: null, squirtGun: null, snowball: null },
     pos: () => pos.set(lift.x, y, lift.z),
     radius: 0.95,
-    get icon() {
-      return at === 0 ? "⬆️" : "⬇️";
-    },
+    icon: "🛗",
     get label() {
-      return at === 0 ? t("act.up") : t("act.down");
+      return t("act.lift");
     },
-    enabled: () => state === "idle" && door > 0.98 && inCab(ctx.playerPos),
-    act: () => go(at === 0 ? 1 : 0, true),
+    enabled: () => state === "idle" && !picking && door > 0.98 && inCab(ctx.playerPos),
+    act: () => {
+      picking = true;
+      void ctx.hud
+        .pickWorld(
+          stops.map((s, i) => ({ id: String(i), name: t(s.name), icon: s.icon, color: s.color, here: i === at })),
+        )
+        .then((id) => {
+          picking = false;
+          if (id !== null && inCab(ctx.playerPos)) go(Number(id), true);
+        });
+    },
   });
 
   ctx.updaters.push((dt) => {
@@ -726,9 +777,11 @@ function buildLift(
     // Empty and idle: come to the floor she's on.
     if (state === "idle" && !inCab(p)) {
       const onLobby = p.y < lobby.y + 3 && p.x > lobby.x0 && p.x < lobby.x1 && p.z > lobby.z0 && p.z < lobby.z1;
+      const onDeck =
+        Math.abs(p.y - DY) < 1.5 && p.x > lift.x - 18 && p.x < lift.x1 + 1 && p.z > lift.z0 - 12 && p.z < lift.z1 + 4;
       const upstairs = Math.abs(p.y - F) < 2 && p.z < lift.z1 + 2 && p.z > lift.z0 - 12 && p.x > lift.x0 - 12;
-      if (onLobby && at === 1) go(0, false);
-      else if (upstairs && at === 0) go(1, false);
+      const want = onLobby ? 0 : onDeck ? 1 : upstairs ? 2 : at;
+      if (want !== at) go(want, false);
     }
     time += dt;
     if (state === "closing") {
@@ -741,7 +794,7 @@ function buildLift(
     } else if (state === "moving") {
       const k = Math.min(1, time / T);
       const e = 0.5 - 0.5 * Math.cos(Math.PI * k);
-      y = levels[at] + (levels[to] - levels[at]) * e;
+      y = stops[at].y + (stops[to].y - stops[at].y) * e;
       if (k >= 1) {
         at = to;
         state = "opening";
@@ -767,11 +820,15 @@ function buildLift(
       if (rider) ctx.sfx.tone(1320, 0.06, { vol: 0.025 });
     }
     ind.set(f, state === "moving" ? (to > at ? 1 : -1) : 0);
-    // Doors: the cabin's, and the landing's where the cabin is.
+    // Doors: the cabin's on this stop's side, and the landing's where the cabin is.
     const k = door * door * (3 - 2 * door);
     const shift = opening / 4 + k * (opening / 2 - 0.02);
-    cabLeaves[0].position.x = -shift;
-    cabLeaves[1].position.x = shift;
+    const side = stops[at].side;
+    for (const sd of ["n", "w"] as const) {
+      const s = sd === side && state !== "moving" ? shift : opening / 4;
+      cabLeaves[sd][0].position.x = -s;
+      cabLeaves[sd][1].position.x = s;
+    }
     landing.forEach((l, i) => {
       const here = i === at && state !== "moving";
       const s = here ? shift : opening / 4;
@@ -782,6 +839,87 @@ function buildLift(
   });
 
   return { carrying: () => rider };
+}
+
+/**
+ * The lift's stop at the pool deck: the cabin rides up through a hole in the podium roof here. Glass
+ * round the shaft on the street side and the east (solid to her, and tall enough that she can't
+ * jump over), a wall against the tower's face, and a bronze frame with the indicator round the
+ * landing doors on the west side, facing the walkway.
+ */
+function deckLanding(ctx: GameCtx, lift: Rect & { x: number; z: number }, y: number, indMat: THREE.Material) {
+  const g = ctx.scene;
+  const glass = clearGlass();
+  const gx0 = lift.x0 - 0.08;
+  const gx1 = lift.x1 + 0.08;
+  const gz0 = lift.z0 - 0.08;
+  const gz1 = lift.z1 + 0.08;
+  const h = 3.2;
+  slab(g, glass, gx1 - 0.01, gx1 + 0.01, y, y + h, gz0, gz1, false);
+  slab(g, glass, gx0, gx1, y, y + h, gz1 - 0.01, gz1 + 0.01, false);
+  for (const [x, z] of [
+    [gx1, gz1],
+    [gx0, gz1],
+  ])
+    slab(g, bronze(), x - 0.04, x + 0.04, y, y + h, z - 0.04, z + 0.04);
+  // Out here the follow camera swings round her freely, so the shaft's walls are on a kinematic
+  // body: they stop her, but the camera's ray (and her ledge probes) pass through.
+  const body = ctx.physics.world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased());
+  const wall = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number) =>
+    ctx.physics.world.createCollider(
+      RAPIER.ColliderDesc.cuboid((x1 - x0) / 2, (y1 - y0) / 2, (z1 - z0) / 2).setTranslation(
+        (x0 + x1) / 2,
+        (y0 + y1) / 2,
+        (z0 + z1) / 2,
+      ),
+      body,
+    );
+  wall(gx1 - 0.05, gx1 + 0.05, y, y + h, gz0 - 0.2, gz1);
+  wall(gx0, gx1, y, y + h, gz1 - 0.05, gz1 + 0.05);
+  wall(gx0 - 0.1, gx1, y, y + h, gz0 - 0.2, gz0);
+  // Landing door frame on the west (the doors themselves move, see `buildLift`).
+  const fx = lift.x0 - 0.06;
+  slab(g, bronze(), fx - 0.03, fx + 0.03, y, y + 2.45, gz0, lift.z - 0.55);
+  slab(g, bronze(), fx - 0.03, fx + 0.03, y, y + 2.45, lift.z + 0.55, gz1);
+  slab(g, bronze(), fx - 0.035, fx + 0.035, y + 2.3, y + h, gz0, gz1);
+  slab(g, glass, fx - 0.01, fx + 0.01, y + 2.45, y + h, gz0, gz1, false);
+  wall(fx - 0.05, fx + 0.05, y + 2.4, y + h, gz0, gz1);
+  indicatorPanel(g, indMat, fx - 0.06, y + 2.68, lift.z, -Math.PI / 2);
+  slab(g, brass(), fx - 0.06, fx - 0.03, y + 1.0, y + 1.3, lift.z + 0.6, lift.z + 0.66, false);
+}
+
+let panelMat: THREE.MeshStandardMaterial | null = null;
+/** The cabin's button panel: three round lit buttons with a picture each, top to bottom. */
+function buttonPanel(icons: string[]) {
+  panelMat ??= glows(
+    new THREE.MeshStandardMaterial({
+      roughness: 0.4,
+      emissive: "#ffffff",
+      emissiveIntensity: 0.35,
+      map: canvasTexture(96, 256, (g, w, h) => {
+        g.fillStyle = "#2a2c31";
+        g.fillRect(0, 0, w, h);
+        [...icons].reverse().forEach((icon, i) => {
+          const cy = h * (0.2 + i * 0.3);
+          g.fillStyle = "#c9a24a";
+          g.beginPath();
+          g.arc(w / 2, cy, 36, 0, Math.PI * 2);
+          g.fill();
+          g.fillStyle = "#fff8e6";
+          g.beginPath();
+          g.arc(w / 2, cy, 31, 0, Math.PI * 2);
+          g.fill();
+          g.font = `40px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif`;
+          g.textAlign = "center";
+          g.textBaseline = "middle";
+          g.fillText(icon, w / 2, cy + 2);
+        });
+      }),
+    }),
+    0.4,
+  );
+  panelMat.emissiveMap = panelMat.map;
+  return panelMat;
 }
 
 function polishedCabin() {

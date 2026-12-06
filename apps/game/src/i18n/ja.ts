@@ -54,8 +54,11 @@ export const ja: Catalog = {
   "act.stamp": "スタンプ",
   "act.snowball": "ゆきだま",
   "act.honk": "ブッブー",
-  "act.up": "うえ",
-  "act.down": "した",
+  "act.lift": "エレベーター",
+  "act.rest": "ごろん",
+  "lift.lobby": "ロビー",
+  "lift.pool": "プール",
+  "lift.papa": "パパ",
 
   "home.bath": "おふろ",
   "home.shower": "シャワー",

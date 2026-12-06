@@ -57,7 +57,7 @@ export interface Ramp {
   kit?: boolean;
 }
 
-/** A numbered item from the brief (1–24, and 25: Papa's condo), at its spot. `y` is where the label floats. */
+/** A numbered item from the brief (1–24; 25: Papa's condo, 26: the rooftops, 27: the pool deck), at its spot. `y` is where the label floats. */
 export interface Poi {
   n: number;
   name: string;
@@ -228,6 +228,30 @@ for (const [from, to] of [
 // The condo's arcade (its ground floor sits back under the floor above): sidewalk level.
 box(CONDO_X.x0, CONDO_X.x1, CONDO.z - 1.7, SIDEWALK_N.z0, LAYER, CURB, "ground");
 
+/**
+ * The pool deck (#27) on the condo's podium roof, reached by the glass lift's middle stop: kit
+ * pieces (`poolDeck` in kits/bangkok/pool.ts, placed by `pool.ts`), so these boxes are only its
+ * footprint for the map: the deck west of the tower and the walkway in front of it, the pool along
+ * the street-face glass, the kiddie pool at the back. Same numbers as `condoLayout().deck`.
+ */
+export const POOL_DECK_Y = CURB + 9.3;
+const deckBox = (
+  x0: number,
+  x1: number,
+  z0: number,
+  z1: number,
+  cat: Cat,
+  y0 = POOL_DECK_Y - 0.3,
+  y1 = POOL_DECK_Y,
+) => {
+  const b = box(CONDO.x + x0, CONDO.x + x1, CONDO.z + z0, CONDO.z + z1, y0, y1, cat);
+  b.kit = true;
+};
+deckBox(-9, -1, -15, 0, "raised");
+deckBox(-1, 9, -5, 0, "raised");
+deckBox(-8.4, -1.4, -3.6, -0.6, "water", POOL_DECK_Y - 0.5, POOL_DECK_Y - 0.06);
+deckBox(-5, -1.8, -14.4, -11.8, "water", POOL_DECK_Y - 0.18, POOL_DECK_Y - 0.05);
+
 // --- South shophouse row: 4 m units, 2 floors at the front stepping down to 1 at the back ---
 /**
  * [x0, x1, front height, back of the front part]. Fronts are 2–3 floors; behind them 1-floor
@@ -291,7 +315,7 @@ for (const x of PIERS) {
 }
 // Platform and stub: walkable at 9.9 m.
 box(PLATFORM.x0, PLATFORM.x1, PLATFORM.z0, PLATFORM.z1, DECK_Y - 0.4, STATION_Y, "building");
-box(PLATFORM.x0, PLATFORM.x1, PLATFORM.z0, PLATFORM.z0 + 0.15, STATION_Y, DECK_Y + 2, "building");
+box(PLATFORM.x0, CONDO_X.x0, PLATFORM.z0, PLATFORM.z0 + 0.15, STATION_Y, DECK_Y + 2, "building");
 box(STUB.x0, STUB.x1, STUB.z0, STUB.z1, DECK_Y - 0.4, STATION_Y, "building");
 // Roof over all of it: tracks, platform, skywalk and stub. Solid, so the camera stays under it.
 box(PLATFORM.x0 - 1, PLATFORM.x1 + 1, PLATFORM.z0 - 0.4, DECK.z1 + 0.4, ROOF_Y, ROOF_Y + 0.3, "building");
@@ -304,6 +328,9 @@ for (const x of [STUB.x0 + 0.25, STUB.x1 - 0.25])
 // Platform screen doors along the edge, and end walls: half height to look at, but a blocker up to
 // the roof stands behind each, so she can never reach the tracks (and the train never has to care).
 screen(PLATFORM.x0, PLATFORM.x1, SCREEN.z0, SCREEN.z1, STATION_Y, SCREEN.h);
+// Where the platform's back wall faces Papa's pool deck (#27) it's glass: from the platform she
+// sees the pool, and from the pool the trains (the blocker behind it still runs up to the roof).
+screen(CONDO_X.x0, PLATFORM.x1, PLATFORM.z0, PLATFORM.z0 + 0.15, STATION_Y, 1.1);
 screen(PLATFORM.x0 - 0.1, PLATFORM.x0, PLATFORM.z0, PLATFORM.z1, STATION_Y, SCREEN.h);
 screen(PLATFORM.x1, PLATFORM.x1 + 0.1, PLATFORM.z0, PLATFORM.z1, STATION_Y, SCREEN.h);
 // (Under the skywalk the screen's blocker stops at the skywalk's underside.)
@@ -814,6 +841,7 @@ export const POIS: Poi[] = [
   { n: 24, name: "Plant pots", x: 28, z: 32.8, y: 1.8 },
   { n: 25, name: "Papa's condo", x: 32, z: 7.4, y: 5.2 },
   { n: 26, name: "Rooftops", x: 26, z: 24.5, y: 7.6 },
+  { n: 27, name: "Pool deck", x: 32, z: 3.5, y: 12.6 },
 ];
 
 /** The walking loop, for the map: landing → stairs → carts → passage → bridge → soi → back. */
