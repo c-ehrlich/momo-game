@@ -5,8 +5,11 @@ import type { BirdStyle, CatHome } from "../critters";
 import type { MsgKey } from "../../i18n";
 
 export type WorldId = "japan" | "bangkok" | "vienna" | "kix";
-/** Places inside a world (houses, shops), entered through a door rather than the travel picker. */
-export type PlaceId = "home";
+/**
+ * Places inside a world (houses, shops), entered through a door rather than the travel picker.
+ * `vienna-block` is a grey-box layout spike, reached only from the dev panel or `?world=`.
+ */
+export type PlaceId = "home" | "vienna-block";
 /** Dev-only levels: kit sheets that lay out a world's art kit for review. Not in the travel picker or the save. */
 export type KitId = "kit-vienna";
 /** Anything she can be in: a world (island), a place or a kit sheet. Each is its own scene, loaded on entry. */

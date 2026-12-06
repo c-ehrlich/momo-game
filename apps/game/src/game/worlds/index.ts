@@ -67,6 +67,16 @@ export const PLACES: PlaceDef[] = [
     world: "japan",
     load: () => import("./home"),
   },
+  // Grey-box layout spike for a new Vienna (plain boxes, no art yet). Only the dev panel's Travel
+  // row and `?world=vienna-block` lead here; the old Vienna stays as it is for comparison.
+  {
+    id: "vienna-block",
+    name: "level.viennaBlock",
+    icon: "🚋",
+    style: "vienna",
+    world: "vienna",
+    load: () => import("./vienna-block"),
+  },
 ];
 
 /**

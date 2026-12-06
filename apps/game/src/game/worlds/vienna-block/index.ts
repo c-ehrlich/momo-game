@@ -1,0 +1,598 @@
+import * as THREE from "three";
+import { RAPIER } from "../../../engine/physics";
+import { damp, geo, mat, part } from "../../../engine/kit";
+import type { Surface } from "../../../engine/audio";
+import type { GameCtx } from "../../context";
+import { rectBounds } from "../../scenery";
+import { travelBoard } from "../../travel";
+import type { BuiltWorld, DevSpot } from "../types";
+import {
+  BOUNDS,
+  BOXES,
+  CURB,
+  CURVE,
+  CYLS,
+  FIAKER,
+  POIS,
+  RAMPS,
+  R_IN,
+  R_OUT,
+  SLAB,
+  SPAWN,
+  STOP,
+  TRACK_IN,
+  TRACK_OUT,
+  VIEWS,
+  WALK_S,
+  WHEEL,
+  type Box,
+  type Cat,
+  type Cyl,
+  type Poi,
+  type Ramp,
+} from "./plan";
+
+/**
+ * Vienna block: a grey-box layout spike for a new Vienna level. One closed, diorama-like block
+ * built around a walking loop: from the tram stop up a lane that bends onto a small square under the
+ * cathedral roof, past the Kaffeehaus on its corner, through a carriage arch and an Innenhof (where
+ * the Riesenrad turns in the one gap in the roofs) and back out to the stop. Plain boxes in a few
+ * flat colors by category, with a small numbered label for each item of the brief (see `plan.ts`).
+ * The art kit replaces all of it later; only the layout, the views and the colliders matter here.
+ *
+ * URL switches for screenshots: `?labels=0` hides the item labels, `?zones=0` turns off the trial
+ * camera zones (views that tilt the camera up when she stands still at a key spot).
+ */
+
+/** Flat colors by category. */
+const COLORS: Record<Cat, string> = {
+  edge: "#6e5d4b",
+  road: "#85817c",
+  ground: "#d8cfbd",
+  building: "#e3c98f",
+  backdrop: "#a7b3c0",
+  landmark: "#4f9a6a",
+  prop: "#b48fd2",
+  rail: "#4a4a50",
+};
+const VEHICLE = "#d8423b";
+const MARKER = "#ff3fb4";
+
+function flag(name: string) {
+  return new URLSearchParams(location.search).get(name) !== "0";
+}
+
+export function build(ctx: GameCtx): BuiltWorld {
+  const { scene, physics } = ctx;
+  const unit = geo.box(1, 1, 1);
+  const mats = Object.fromEntries(Object.entries(COLORS).map(([k, c]) => [k, mat(c, { rough: 0.9 })])) as Record<
+    Cat,
+    THREE.MeshStandardMaterial
+  >;
+  const flat = new Set<Cat>(["road", "ground", "edge", "rail"]);
+  // Building masses get one of a few shades of their color, so neighbors and depth read apart.
+  const SHADES = [1, 0.9, 1.07, 0.95];
+  const shaded = (cat: Cat) =>
+    SHADES.map((k) => {
+      const m = mats[cat].clone();
+      m.color.multiplyScalar(k);
+      return m;
+    });
+  const tints: Partial<Record<Cat, THREE.MeshStandardMaterial[]>> = {
+    building: shaded("building"),
+    backdrop: shaded("backdrop"),
+  };
+  let nth = 0;
+
+  const addBox = (b: Box) => {
+    const w = b.x1 - b.x0;
+    const h = b.y1 - b.y0;
+    const d = b.z1 - b.z0;
+    const cx = (b.x0 + b.x1) / 2;
+    const cy = (b.y0 + b.y1) / 2;
+    const cz = (b.z0 + b.z1) / 2;
+    const tinted = tints[b.cat];
+    const m = tinted ? tinted[nth++ % tinted.length] : mats[b.cat];
+    part(scene, unit, m, cx, cy, cz, { ry: b.ry ?? 0, sx: w, sy: h, sz: d, shadow: !flat.has(b.cat) });
+    if (b.solid === false || b.cat === "rail") return;
+    physics.box(cx, cy, cz, w / 2, h / 2, d / 2, b.ry ?? 0);
+  };
+  const addCyl = (c: Cyl) => {
+    const n = c.segments ?? 10;
+    const h = c.y1 - c.y0;
+    part(scene, geo.cyl(c.r, c.r, 1, n), mats[c.cat], c.x, (c.y0 + c.y1) / 2, c.z, { sy: h });
+    if (c.solid !== false) physics.cylinder(c.x, (c.y0 + c.y1) / 2, c.z, h / 2, c.r);
+  };
+  for (const b of BOXES) addBox(b);
+  for (const r of RAMPS) addRamp(ctx, r, unit, mats[r.cat]);
+  for (const c of CYLS) addCyl(c);
+
+  // The tram stop's sign doubles as the travel point, so she can leave.
+  travelBoard(ctx, STOP.x1 - 1.9, CURB, WALK_S.z0 + 0.45, 0, { title: "1", accent: "#c8352e" });
+
+  if (flag("labels")) labels(ctx);
+  hazeCards(ctx);
+  tram(ctx);
+  fiaker(ctx);
+  riesenrad(ctx);
+  if (flag("zones")) cameraZones(ctx);
+
+  const surfaceAt = (_x: number, _z: number, y: number): Surface => (y < 0.08 ? "asphalt" : "stone");
+
+  const views: DevSpot[] = VIEWS.map((v) => ({ name: v.name, x: v.x, z: v.z, yaw: v.yaw }));
+  const orbit: DevSpot[] = [
+    { name: "Overview", x: SPAWN.x, z: SPAWN.z, yaw: Math.PI, cam: [-22, 46, 88], target: [24, 4, 22] },
+    { name: "Oblique SE", x: SPAWN.x, z: SPAWN.z, yaw: Math.PI, cam: [66, 62, 70], target: [22, 2, 18] },
+    { name: "Top", x: SPAWN.x, z: SPAWN.z, yaw: Math.PI, cam: [26, 78, 18.1], target: [26, 0, 18] },
+    { name: "Eye: stop", x: 9.5, z: 39.6, yaw: Math.PI, cam: [9.5, 1.1, 41], target: [11, 9, 20] },
+    { name: "Eye: bend", x: 18.6, z: 17.4, yaw: Math.PI, cam: [17.9, 1.1, 19.2], target: [24, 10, -4] },
+    { name: "Eye: gap", x: 31, z: 31.6, yaw: Math.PI / 2, cam: [30, 1.1, 31.6], target: [60, 6, 32] },
+  ];
+
+  return {
+    spawn: new THREE.Vector3(SPAWN.x, SPAWN.y, SPAWN.z),
+    // Camera south of her, so she faces north up the lane.
+    spawnYaw: 0,
+    arrival: { pos: new THREE.Vector3(SPAWN.x, SPAWN.y, SPAWN.z), yaw: 0 },
+    bounds: rectBounds(BOUNDS.x0, BOUNDS.x1, BOUNDS.z0, BOUNDS.z1),
+    surfaceAt,
+    gifts: [],
+    devSpots: [
+      { group: "Key views (follow camera)", spots: views },
+      { group: "Orbit views", spots: orbit },
+    ],
+  };
+}
+
+/** A sloped slab (see `Ramp`), mesh and (unless `solid: false`) collider. */
+function addRamp(ctx: GameCtx, r: Ramp, unit: THREE.BufferGeometry, m: THREE.Material) {
+  const alongZ = r.axis === "z";
+  const run = alongZ ? r.z1 - r.z0 : r.x1 - r.x0;
+  const dy = r.yB - r.yA;
+  const len = Math.hypot(run, dy);
+  const a = Math.atan2(dy, run);
+  const euler = alongZ ? new THREE.Euler(-a, 0, 0) : new THREE.Euler(0, 0, a);
+  const up = new THREE.Vector3(0, 1, 0).applyEuler(euler);
+  const size = alongZ ? new THREE.Vector3(r.x1 - r.x0, r.thick, len) : new THREE.Vector3(len, r.thick, r.z1 - r.z0);
+  const mid = new THREE.Vector3((r.x0 + r.x1) / 2, (r.yA + r.yB) / 2, (r.z0 + r.z1) / 2);
+  const center = mid.clone().addScaledVector(up, -r.thick / 2);
+  part(ctx.scene, unit, m, center.x, center.y, center.z, {
+    rx: euler.x,
+    rz: euler.z,
+    sx: size.x,
+    sy: size.y,
+    sz: size.z,
+  });
+  if (r.solid === false) return;
+  const half = size.clone().multiplyScalar(0.5);
+  const q = new THREE.Quaternion().setFromEuler(euler);
+  const body = ctx.physics.world.createRigidBody(
+    RAPIER.RigidBodyDesc.fixed()
+      .setTranslation(center.x, center.y, center.z)
+      .setRotation({ x: q.x, y: q.y, z: q.z, w: q.w }),
+  );
+  ctx.physics.world.createCollider(RAPIER.ColliderDesc.cuboid(half.x, half.y, half.z), body);
+}
+
+/** Canvas tag "12 Poster column", small and constant size on screen. Dev only, so no translation. */
+function labelSprite(p: Poi) {
+  const c = document.createElement("canvas");
+  c.width = 320;
+  c.height = 72;
+  const g = c.getContext("2d")!;
+  g.fillStyle = MARKER;
+  g.beginPath();
+  g.roundRect(2, 2, 316, 68, 18);
+  g.fill();
+  g.fillStyle = "#ffffff";
+  g.beginPath();
+  g.arc(38, 36, 26, 0, Math.PI * 2);
+  g.fill();
+  g.fillStyle = MARKER;
+  g.font = "900 30px sans-serif";
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  g.fillText(String(p.n), 38, 38);
+  g.fillStyle = "#ffffff";
+  g.font = "800 30px sans-serif";
+  g.textAlign = "left";
+  g.fillText(p.name, 74, 38, 236);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  // About 3% of the screen's height, so labels don't fill the view up close.
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, fog: false, sizeAttenuation: false }));
+  s.scale.set(0.12, 0.027, 1);
+  s.renderOrder = 3;
+  s.userData.dynamic = true;
+  return s;
+}
+
+/** One floating label per item of the brief (moving ones ride their mover). */
+const moverLabels = new Map<number, THREE.Sprite>();
+function labels(ctx: GameCtx) {
+  moverLabels.clear();
+  for (const p of POIS) {
+    const s = labelSprite(p);
+    if (p.moving) {
+      moverLabels.set(p.n, s);
+      continue;
+    }
+    s.position.set(p.x, p.y, p.z);
+    ctx.scene.add(s);
+  }
+}
+
+/**
+ * Where the tram streets and the Prater side street leave the slab: a card in the fog color, opaque
+ * at the bottom and fading out above, so the tram drives into haze instead of off a cliff.
+ */
+function hazeCards(ctx: GameCtx) {
+  const c = document.createElement("canvas");
+  c.width = 4;
+  c.height = 256;
+  const g = c.getContext("2d")!;
+  const grad = g.createLinearGradient(0, 256, 0, 0);
+  grad.addColorStop(0, "rgba(255,255,255,1)");
+  grad.addColorStop(0.42, "rgba(255,255,255,1)");
+  grad.addColorStop(0.85, "rgba(255,255,255,0)");
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 4, 256);
+  const tex = new THREE.CanvasTexture(c);
+  const m = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, fog: false });
+  const cards: [number, number, number, number, number][] = [
+    // x, z, ry, width, height
+    [SLAB.x0 + 0.5, 50, Math.PI / 2, 26, 26],
+    [SLAB.x1 - 0.5, 32, -Math.PI / 2, 12, 14],
+    [46, SLAB.z0 + 0.5, 0, 14, 26],
+  ];
+  for (const [x, z, ry, w, h] of cards) {
+    const card = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m);
+    card.position.set(x, -2.6 + h / 2, z);
+    card.rotation.y = ry;
+    card.renderOrder = 2;
+    ctx.scene.add(card);
+  }
+  ctx.updaters.push(() => {
+    const fog = (ctx.scene.parent as THREE.Scene | null)?.fog as THREE.Fog | null | undefined;
+    if (fog) m.color.copy(fog.color);
+  });
+}
+
+/** A polyline sampled every `STEP` meters, for movers: position and heading by distance. */
+const STEP = 0.5;
+class Path {
+  readonly pts: THREE.Vector2[] = [];
+  constructor(
+    corners: [number, number][],
+    arcs: { at: number; cx: number; cz: number; r: number; a0: number; a1: number }[],
+  ) {
+    const raw: THREE.Vector2[] = [];
+    corners.forEach(([x, z], i) => {
+      raw.push(new THREE.Vector2(x, z));
+      for (const a of arcs.filter((q) => q.at === i)) {
+        const n = Math.ceil((Math.abs(a.a1 - a.a0) * a.r) / 0.25);
+        for (let k = 0; k <= n; k++) {
+          const t = a.a0 + ((a.a1 - a.a0) * k) / n;
+          raw.push(new THREE.Vector2(a.cx + Math.cos(t) * a.r, a.cz + Math.sin(t) * a.r));
+        }
+      }
+    });
+    // Resample evenly.
+    this.pts.push(raw[0].clone());
+    let carry = 0;
+    for (let i = 1; i < raw.length; i++) {
+      const a = raw[i - 1];
+      const b = raw[i];
+      const seg = a.distanceTo(b);
+      let d = STEP - carry;
+      while (d <= seg) {
+        this.pts.push(a.clone().lerp(b, d / seg));
+        d += STEP;
+      }
+      carry = seg - (d - STEP);
+    }
+  }
+  get length() {
+    return (this.pts.length - 1) * STEP;
+  }
+  at(s: number, out: THREE.Vector2) {
+    const f = THREE.MathUtils.clamp(s / STEP, 0, this.pts.length - 1.001);
+    const i = Math.floor(f);
+    return out.copy(this.pts[i]).lerp(this.pts[i + 1], f - i);
+  }
+  /** Heading (three.js rotation.y, local +z forward) from a chord `span` long centered on `s`. */
+  heading(s: number, span: number) {
+    const a = this.at(s - span / 2, tmpA);
+    const b = this.at(s + span / 2, tmpB);
+    return Math.atan2(b.x - a.x, b.y - a.y);
+  }
+  /** Whether `p` is within `half` of the path anywhere between `s0` and `s1`. */
+  near(p: THREE.Vector3, s0: number, s1: number, half: number) {
+    const i0 = Math.max(0, Math.floor(s0 / STEP));
+    const i1 = Math.min(this.pts.length - 1, Math.ceil(s1 / STEP));
+    for (let i = i0; i <= i1; i++) {
+      const q = this.pts[i];
+      if ((q.x - p.x) ** 2 + (q.y - p.z) ** 2 < half * half) return true;
+    }
+    return false;
+  }
+}
+const tmpA = new THREE.Vector2();
+const tmpB = new THREE.Vector2();
+const tmpP = new THREE.Vector2();
+
+function kinematic(ctx: GameCtx, hx: number, hy: number, hz: number) {
+  const body = ctx.physics.world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased());
+  ctx.physics.world.createCollider(RAPIER.ColliderDesc.cuboid(hx, hy, hz).setTranslation(0, hy, 0), body);
+  return body;
+}
+
+function placeBody(body: RAPIER.RigidBody, x: number, y: number, z: number, ry: number) {
+  const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), ry);
+  body.setNextKinematicTranslation({ x, y, z });
+  body.setNextKinematicRotation({ x: q.x, y: q.y, z: q.z, w: q.w });
+}
+
+function moverGroup(ctx: GameCtx, parts: [number, number, number, number, number, number][], color = VEHICLE) {
+  const group = new THREE.Group();
+  group.userData.dynamic = true;
+  const m = mat(color, { rough: 0.7 });
+  for (const [w, h, d, x, y, z] of parts) part(group, geo.box(w, h, d), m, x, y, z);
+  ctx.scene.add(group);
+  return group;
+}
+
+/**
+ * The tram (#19): one red-and-cream car, alternating between the two tracks every 25 s or so.
+ * Southbound it rounds the corner on the block-side track and stops at the stop; northbound it
+ * rounds it on the outer track. It stops for her whenever she's on the track ahead of it.
+ */
+function tram(ctx: GameCtx) {
+  const LEN = 12;
+  const W = 2.4;
+  const group = moverGroup(ctx, [
+    [W, 1.4, LEN, 0, 0.35 + 0.7, 0],
+    [W, 0.06, LEN - 0.6, 0, 1.78, 0],
+    [W - 0.1, 1.5, LEN - 0.4, 0, 2.56, 0],
+    [1.2, 0.5, 2.4, 0, 3.55, 0],
+  ]);
+  // Cream window band and roof, so it reads as a Vienna tram even in grey-box.
+  const cream = mat("#efe2c4", { rough: 0.8 });
+  part(group, geo.box(W + 0.02, 0.9, LEN - 0.8), cream, 0, 2.5, 0);
+  part(group, geo.box(W - 0.2, 0.12, LEN - 0.4), cream, 0, 3.36, 0);
+  const label = moverLabels.get(19);
+  if (label) {
+    label.position.set(0, 5, 0);
+    group.add(label);
+  }
+  group.name = "tram";
+  const body = kinematic(ctx, W / 2, 1.7, LEN / 2);
+  const south = new Path(
+    [
+      [TRACK_IN, SLAB.z0 - 12],
+      [TRACK_IN, CURVE.z],
+      [CURVE.x, TRACK_IN],
+      [SLAB.x0 - 14, TRACK_IN],
+    ],
+    [{ at: 1, cx: CURVE.x, cz: CURVE.z, r: R_IN, a0: 0, a1: Math.PI / 2 }],
+  );
+  const north = new Path(
+    [
+      [SLAB.x0 - 14, TRACK_OUT],
+      [CURVE.x, TRACK_OUT],
+      [TRACK_OUT, CURVE.z],
+      [TRACK_OUT, SLAB.z0 - 12],
+    ],
+    [{ at: 1, cx: CURVE.x, cz: CURVE.z, r: R_OUT, a0: Math.PI / 2, a1: 0 }],
+  );
+  // Where the southbound car stops: its middle door at the stop's sign.
+  let stopS = 0;
+  for (let s = south.length; s > 0; s -= STEP) {
+    if (south.at(s, tmpP).x >= (STOP.x0 + STOP.x1) / 2) {
+      stopS = s;
+      break;
+    }
+  }
+  const VMAX = 7;
+  let path = south;
+  let s = 30;
+  let v = VMAX;
+  let dwell = 0;
+  let served = false;
+  let gap = 0;
+  ctx.updaters.push((dt) => {
+    if (gap > 0) {
+      gap -= dt;
+      group.visible = false;
+      if (gap <= 0) {
+        path = path === south ? north : south;
+        s = 0;
+        v = VMAX;
+        served = false;
+      }
+      return;
+    }
+    const p = ctx.playerPos;
+    let want = VMAX;
+    if (p.y < 1.2 && path.near(p, s + LEN / 2, s + LEN / 2 + 4.5, W / 2 + 0.7)) want = 0;
+    if (path === south && !served) {
+      const toStop = stopS - s;
+      if (toStop <= 0) {
+        served = true;
+        dwell = 6;
+      } else if (toStop < 16) want = Math.min(want, 0.6 + toStop * 0.45);
+    }
+    if (dwell > 0) {
+      dwell -= dt;
+      want = 0;
+    }
+    // Slower round the corner.
+    const h0 = path.heading(s - 3, 2);
+    const h1 = path.heading(s + 6, 2);
+    if (Math.abs(Math.sin(h1 - h0)) > 0.2) want = Math.min(want, 3.5);
+    v = damp(v, want, want < v ? 5 : 1.2, dt);
+    s += v * dt;
+    if (s > path.length) {
+      gap = 4;
+      return;
+    }
+    group.visible = true;
+    const at = path.at(s, tmpP);
+    const ry = path.heading(s, LEN * 0.6);
+    group.position.set(at.x, 0, at.y);
+    group.rotation.y = ry;
+    placeBody(body, at.x, 0, at.y, ry);
+  });
+}
+
+/**
+ * The Fiaker (#23): two horses and a carriage waiting at the square's north edge. Every so often it
+ * walks a slow loop out through the precinct and back to its stand, stopping for her if she's ahead.
+ */
+function fiaker(ctx: GameCtx) {
+  const { x, z, len, r } = FIAKER;
+  const path = new Path(
+    [
+      [x, z],
+      [x + len, z],
+      [x + len, z - r * 2],
+      [x, z - r * 2],
+      [x, z],
+    ],
+    [
+      { at: 1, cx: x + len, cz: z - r, r, a0: Math.PI / 2, a1: -Math.PI / 2 },
+      { at: 3, cx: x, cz: z - r, r, a0: -Math.PI / 2, a1: -Math.PI * 1.5 },
+    ],
+  );
+  const horses = moverGroup(
+    ctx,
+    [
+      [0.45, 1.0, 2.1, -0.38, 1.25, 0],
+      [0.45, 1.0, 2.1, 0.38, 1.25, 0],
+      [0.35, 0.8, 0.5, -0.38, 1.95, 1.0],
+      [0.35, 0.8, 0.5, 0.38, 1.95, 1.0],
+      [1.2, 0.75, 1.9, 0, 0.38, 0],
+    ],
+    "#ece6da",
+  );
+  const carriage = moverGroup(ctx, [
+    [1.5, 0.9, 2.6, 0, 1.0, 0],
+    [1.4, 0.9, 1.2, 0, 1.9, -0.6],
+    [0.1, 1.1, 1.1, -0.75, 0.55, 0.9],
+    [0.1, 1.1, 1.1, 0.75, 0.55, 0.9],
+    [0.1, 1.3, 1.3, -0.75, 0.65, -0.8],
+    [0.1, 1.3, 1.3, 0.75, 0.65, -0.8],
+  ]);
+  const label = moverLabels.get(23);
+  if (label) {
+    label.position.set(0, 3.2, 0);
+    carriage.add(label);
+  }
+  horses.name = "fiaker";
+  const bodyH = kinematic(ctx, 0.75, 1, 1.15);
+  const bodyC = kinematic(ctx, 0.8, 1.2, 1.4);
+  const HORSE = 1.7;
+  const CARRIAGE = -1.4;
+  let s = 0;
+  let v = 0;
+  let wait = 8;
+  const place = () => {
+    for (const [g, b, off] of [
+      [horses, bodyH, HORSE],
+      [carriage, bodyC, CARRIAGE],
+    ] as const) {
+      const ss = (((s + off) % path.length) + path.length) % path.length;
+      const at = path.at(ss, tmpP);
+      const ry = path.heading(ss, 1.6);
+      g.position.set(at.x, CURB, at.y);
+      g.rotation.y = ry;
+      placeBody(b, at.x, CURB, at.y, ry);
+    }
+  };
+  place();
+  ctx.updaters.push((dt) => {
+    let want = 1.5;
+    if (wait > 0) {
+      wait -= dt;
+      want = 0;
+    }
+    const p = ctx.playerPos;
+    const ahead = s + HORSE + 1.1;
+    if (path.near(p, ahead % path.length, (ahead % path.length) + 2.5, 1.4)) want = 0;
+    v = damp(v, want, want < v ? 6 : 0.8, dt);
+    s += v * dt;
+    if (s >= path.length) {
+      s -= path.length;
+      wait = 18;
+      v = 0;
+    }
+    if (v > 0.001 || wait > 0) place();
+  });
+}
+
+/**
+ * The Riesenrad (#24) far beyond the east edge: a rim and spokes turning once every 90 s, with red
+ * cabins that hang level. Framed by the courtyard's low wing and the side street toward the Prater.
+ */
+function riesenrad(ctx: GameCtx) {
+  const m = mat("#5b6470", { rough: 0.8 });
+  const red = mat("#c8352e", { rough: 0.7 });
+  const root = new THREE.Group();
+  root.position.set(WHEEL.x, WHEEL.y, WHEEL.z);
+  root.userData.dynamic = true;
+  ctx.scene.add(root);
+  const wheel = new THREE.Group();
+  root.add(wheel);
+  const n = 30;
+  const seg = ((Math.PI * 2) / n) * WHEEL.r + 0.1;
+  for (const off of [-1.2, 1.2])
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2;
+      part(wheel, geo.box(0.35, 0.35, seg), m, off, Math.sin(a) * WHEEL.r, Math.cos(a) * WHEEL.r, {
+        rx: -a + Math.PI / 2,
+        shadow: false,
+      });
+    }
+  for (let i = 0; i < 8; i++)
+    part(wheel, geo.box(0.2, WHEEL.r * 2, 0.2), m, 0, 0, 0, { rx: (i / 8) * Math.PI, shadow: false });
+  part(root, geo.box(3.4, 1.2, 1.2), m, 0, 0, 0, { shadow: false });
+  const cabins: THREE.Mesh[] = [];
+  for (let i = 0; i < WHEEL.cabins; i++)
+    cabins.push(part(root, geo.box(2.6, 2.4, 3.6), red, 0, 0, 0, { shadow: false }));
+  const label = moverLabels.get(24);
+  if (label) {
+    label.position.set(0, WHEEL.r + 3, 0);
+    root.add(label);
+  }
+  ctx.updaters.push((_dt, t) => {
+    const base = (t / WHEEL.period) * Math.PI * 2;
+    wheel.rotation.x = -base;
+    cabins.forEach((c, i) => {
+      const a = base + (i / WHEEL.cabins) * Math.PI * 2;
+      c.position.set(0, Math.sin(a) * WHEEL.r - 1.6, Math.cos(a) * WHEEL.r);
+    });
+  });
+}
+
+/**
+ * Trial camera zones (data in `plan.ts`'s VIEWS): when she stands still for a moment at a key spot,
+ * the camera swings round to the view and tilts up to the pitch the view needs; any step lets it go.
+ * Level-local, through `ctx.stageCamera`, so nothing changes for other levels.
+ */
+function cameraZones(ctx: GameCtx) {
+  const zones = VIEWS.filter((v) => v.pitch !== undefined);
+  const last = new THREE.Vector3().copy(ctx.playerPos);
+  let still = 0;
+  let active: (typeof zones)[number] | null = null;
+  ctx.updaters.push((dt) => {
+    const p = ctx.playerPos;
+    const moved = Math.hypot(p.x - last.x, p.z - last.z);
+    last.copy(p);
+    still = moved / Math.max(dt, 1e-4) < 0.25 ? still + dt : 0;
+    const here = zones.find((v) => (p.x - v.x) ** 2 + (p.z - v.z) ** 2 < v.r * v.r) ?? null;
+    const want = still > 0.6 ? here : null;
+    if (want === active) return;
+    active = want;
+    ctx.stageCamera?.(want ? { yaw: want.yaw + Math.PI, pitch: want.pitch, zoom: want.zoom } : null);
+  });
+}

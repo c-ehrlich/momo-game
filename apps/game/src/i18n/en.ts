@@ -22,6 +22,7 @@ export const en = {
   "level.vienna": "Vienna",
   "level.kix": "Airport",
   "level.home": "Home",
+  "level.viennaBlock": "Vienna block",
 
   // --- Stamps (title on top, word underneath) ---
   "stamp.konan.title": "Konan",
