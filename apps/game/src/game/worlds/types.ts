@@ -5,14 +5,18 @@ import type { BirdStyle, CatHome } from "../critters";
 import type { MsgKey } from "../../i18n";
 import type { CameraZone } from "../../engine/cameraZones";
 
-export type WorldId = "japan" | "bangkok" | "vienna" | "kix";
+/** Cities she lives in and visits. Each has its own airport, reached by train. */
+export type CityId = "japan" | "bangkok" | "vienna";
+/** Airports: one per city, all built from the same level with a theme (`worlds/airport`). */
+export type AirportId = "kix" | "bkk" | "vie";
+export type WorldId = CityId | AirportId;
 /**
  * Places inside a world (houses, shops), entered through a door rather than the travel picker.
  * `bangkok-block` is a grey-box layout spike, reached only from the dev panel or `?world=`.
  */
 export type PlaceId = "home" | "bangkok-block";
 /** Dev-only levels: kit sheets that lay out a world's art kit for review. Not in the travel picker or the save. */
-export type KitId = "kit-bangkok";
+export type KitId = "kit-bangkok" | "kit-vienna";
 /** Anything she can be in: a world (island), a place or a kit sheet. Each is its own scene, loaded on entry. */
 export type LevelId = WorldId | PlaceId | KitId;
 
@@ -119,13 +123,28 @@ export interface LevelDef {
   load: () => Promise<WorldModule>;
 }
 
-/** A world (island): a destination in the travel picker, with a passport stamp. */
+/** A world: a city or an airport, with a passport stamp. */
 export interface WorldDef extends LevelDef {
   id: WorldId;
-  /** Card color in the travel picker. */
+  /** Card color (check-in picker, boarding pass, boards). */
   color: string;
   /** The passport stamp of this world (`title` and `sub` are message keys). */
   stamp: { id: string; title: MsgKey; sub: MsgKey };
+}
+
+/**
+ * A city. Its travel point is the train to its airport; from there she flies to the other cities'
+ * airports and takes their trains in.
+ */
+export interface CityDef extends WorldDef {
+  id: CityId;
+  airport: AirportId;
+}
+
+export interface AirportDef extends WorldDef {
+  id: AirportId;
+  /** The city its train goes to. */
+  city: CityId;
 }
 
 /** A dev-only kit sheet: reached from the dev panel or `?world=`, never saved as where she is. */

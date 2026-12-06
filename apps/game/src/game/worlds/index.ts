@@ -1,8 +1,24 @@
-import type { KitDef, LevelDef, LevelId, PlaceDef, WorldDef } from "./types";
+import type {
+  AirportDef,
+  AirportId,
+  CityDef,
+  CityId,
+  KitDef,
+  LevelDef,
+  LevelId,
+  PlaceDef,
+  WorldDef,
+  WorldModule,
+} from "./types";
+import type { AirportThemeId } from "./airport/themes";
 
 export type {
   WorldDef,
   WorldId,
+  CityDef,
+  CityId,
+  AirportDef,
+  AirportId,
   PlaceDef,
   PlaceId,
   KitDef,
@@ -15,16 +31,18 @@ export type {
 } from "./types";
 
 /**
- * Every world she can travel to. Each world's module is loaded only when she goes there, so the
- * first load stays small and a world's code doesn't run until it's needed.
+ * The cities. Each city's travel point is the train to its own airport. Each world's module is
+ * loaded only when she goes there, so the first load stays small and a world's code doesn't run
+ * until it's needed.
  */
-export const WORLDS: WorldDef[] = [
+export const CITIES: CityDef[] = [
   {
     id: "japan",
     name: "level.japan",
     icon: "🌾",
     color: "#9fd88a",
     style: "evening-walk",
+    airport: "kix",
     stamp: { id: "konan-station", title: "stamp.konan.title", sub: "stamp.konan.sub" },
     load: () => import("./japan"),
   },
@@ -34,6 +52,7 @@ export const WORLDS: WorldDef[] = [
     icon: "🛺",
     color: "#ffc857",
     style: "bangkok",
+    airport: "bkk",
     stamp: { id: "bangkok-skytrain", title: "stamp.bangkok.title", sub: "stamp.bangkok.sub" },
     load: () => import("./bangkok"),
   },
@@ -43,21 +62,56 @@ export const WORLDS: WorldDef[] = [
     icon: "🎡",
     color: "#ff9a9a",
     style: "vienna",
+    airport: "vie",
     stamp: { id: "vienna-tram", title: "stamp.vienna.title", sub: "stamp.vienna.sub" },
     load: () => import("./vienna"),
   },
+];
+
+/** One airport level, dressed for each city (`airport/themes.ts`). */
+const airport = (theme: AirportThemeId) => async (): Promise<WorldModule> => {
+  const m = await import("./airport");
+  return { build: (ctx) => m.build(ctx, theme) };
+};
+
+/** The airports: the in-between levels. Check in, go up through security, board at a gate. */
+export const AIRPORTS: AirportDef[] = [
   {
     id: "kix",
     name: "level.kix",
     icon: "✈️",
     color: "#8fd0ff",
     style: "kix",
+    city: "japan",
     stamp: { id: "kix-airport", title: "stamp.kix.title", sub: "stamp.kix.sub" },
-    load: () => import("./kix"),
+    load: airport("kix"),
+  },
+  {
+    id: "bkk",
+    name: "level.bkk",
+    icon: "✈️",
+    color: "#f2c45a",
+    style: "airport-bkk",
+    city: "bangkok",
+    stamp: { id: "bkk-airport", title: "stamp.bkk.title", sub: "stamp.bkk.sub" },
+    load: airport("bkk"),
+  },
+  {
+    id: "vie",
+    name: "level.vie",
+    icon: "✈️",
+    color: "#ff8f8f",
+    style: "airport-vie",
+    city: "vienna",
+    stamp: { id: "vie-airport", title: "stamp.vie.title", sub: "stamp.vie.sub" },
+    load: airport("vie"),
   },
 ];
 
-/** Places inside worlds, entered through doors (`doors.ts`). Not in the travel picker; no stamps. */
+/** Every world (each has a passport stamp): cities, then airports. */
+export const WORLDS: WorldDef[] = [...CITIES, ...AIRPORTS];
+
+/** Places inside worlds, entered through doors (`doors.ts`). Not in the check-in picker; no stamps. */
 export const PLACES: PlaceDef[] = [
   {
     id: "home",
@@ -92,6 +146,14 @@ export const KITS: KitDef[] = [
     world: "bangkok",
     load: () => import("./kit-bangkok"),
   },
+  {
+    id: "kit-vienna",
+    name: "level.kitVienna",
+    icon: "🧰",
+    style: "vienna",
+    world: "vienna",
+    load: () => import("./kit-vienna"),
+  },
 ];
 
 /** Every level: worlds first, then places, then kit sheets. */
@@ -108,6 +170,24 @@ export function worldById(id: string | null | undefined): WorldDef | undefined {
 
 export function levelById(id: string | null | undefined): LevelDef | undefined {
   return LEVELS.find((w) => w.id === id);
+}
+
+export function cityById(id: CityId): CityDef {
+  return CITIES.find((c) => c.id === id)!;
+}
+
+export function airportById(id: AirportId): AirportDef {
+  return AIRPORTS.find((a) => a.id === id)!;
+}
+
+export function isAirport(id: string): id is AirportId {
+  return AIRPORTS.some((a) => a.id === id);
+}
+
+/** Where planes from an airport go: every other city (her own city is right there by train). */
+export function flightsFrom(id: AirportId): CityDef[] {
+  const home = airportById(id).city;
+  return CITIES.filter((c) => c.id !== home);
 }
 
 /** The world a level is in: itself for a world, the surrounding world for a place. */

@@ -20,10 +20,13 @@ export const en = {
   "level.japan": "Konan",
   "level.bangkok": "Bangkok",
   "level.vienna": "Vienna",
-  "level.kix": "Airport",
+  "level.kix": "Kansai Airport",
+  "level.bkk": "Bangkok Airport",
+  "level.vie": "Vienna Airport",
   "level.home": "Home",
   "level.bangkokBlock": "Bangkok block",
   "level.kitBangkok": "Bangkok kit",
+  "level.kitVienna": "Vienna kit",
 
   // --- Stamps (title on top, word underneath) ---
   "stamp.konan.title": "Konan",
@@ -34,9 +37,13 @@ export const en = {
   "stamp.vienna.sub": "Tram",
   "stamp.kix.title": "Kansai",
   "stamp.kix.sub": "Airport",
+  "stamp.bkk.title": "Bangkok",
+  "stamp.bkk.sub": "Airport",
+  "stamp.vie.title": "Vienna",
+  "stamp.vie.sub": "Airport",
 
   // --- Travel and doors ---
-  "travel.go": "Travel",
+  "travel.airport": "Airport",
   "board.timetable": "Timetable",
   "board.skytrain": "Skytrain",
   "door.enter": "Go in",
@@ -67,6 +74,9 @@ export const en = {
   "lift.lobby": "Lobby",
   "lift.pool": "Pool",
   "lift.papa": "Papa",
+  "act.checkIn": "Check in",
+  "act.fly": "Fly!",
+  "act.ticket": "Ticket?",
 
   // --- Her house ---
   "home.bath": "Bath",
@@ -109,6 +119,24 @@ export const en = {
   "sign.cafe": "Café",
   "sign.bakery": "Bakery",
 
+  // --- Airport signs (Kansai's stay Japanese; Bangkok's and Vienna's follow the setting) ---
+  "sign.checkIn": "Check-in",
+  "sign.gates": "Gates",
+  "sign.arrivals": "Arrivals",
+  "sign.baggage": "Baggage",
+  "sign.train": "Train",
+  "sign.welcome": "Welcome!",
+  "sign.departures": "Departures",
+  "sign.gifts": "Gifts",
+  "sign.toys": "Toys",
+  "sign.ramen": "Ramen",
+  "sign.takoyaki": "Takoyaki",
+  "sign.padThai": "Pad thai",
+  "sign.coconut": "Coconut",
+  "sign.thaiTea": "Thai tea",
+  "sign.sausages": "Sausages",
+  "sign.wafers": "Wafers",
+
   // --- Gifts (omiyage) ---
   "gift.manju": "Manju",
   "gift.senbei": "Rice crackers",
@@ -133,4 +161,10 @@ export const en = {
   "gift.cocoa": "Cocoa",
   "gift.chestnuts": "Chestnuts",
   "gift.chocolate": "Chocolate",
+  "gift.toyTukTuk": "Toy tuk-tuk",
+  "gift.coconutIce": "Coconut ice",
+  "gift.padThai": "Pad thai",
+  "gift.snowGlobe": "Snow globe",
+  "gift.strudel": "Strudel",
+  "gift.wafers": "Wafers",
 } as const;

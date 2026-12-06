@@ -8,14 +8,26 @@ import { CameraZones } from "./engine/cameraZones";
 import { Sfx } from "./engine/audio";
 import { Particles, heartGeometry } from "./engine/particles";
 import { Hud } from "./ui/hud";
-import type { DoorTarget, GiftInfo } from "./game/context";
+import type { DoorTarget, GiftInfo, Trip } from "./game/context";
 import { DEFAULT_AVATAR } from "./game/avatar";
 import { MOMO_OUTFITS, momoOutfit, outfitName } from "./game/outfits";
 import { outfitCard } from "./ui/snapshot";
 import { loadSave, writeSave, maybeReset } from "./game/save";
 import { WorldSession, type SessionStart } from "./game/session";
 import type { Direction } from "./game/player";
-import { WORLDS, LEVELS, levelById, worldOf, isKit, DEFAULT_LEVEL, type LevelDef } from "./game/worlds";
+import {
+  WORLDS,
+  LEVELS,
+  levelById,
+  worldById,
+  worldOf,
+  isKit,
+  isAirport,
+  airportById,
+  cityById,
+  DEFAULT_LEVEL,
+  type LevelDef,
+} from "./game/worlds";
 import { Look } from "./style/look";
 import { StyleRenderer } from "./style/render";
 import { loadActiveStyle } from "./style/active";
@@ -153,6 +165,8 @@ async function main() {
     session?.dispose();
     look?.dispose();
     look = new Look(loadActiveStyle(def.id, def.style));
+    // A boarding pass is good for one airport visit.
+    hud.setPass(null);
     if (hour !== null) look.setHour(hour);
     session = new WorldSession(
       def,
@@ -237,25 +251,41 @@ async function main() {
     dev: null,
   };
 
-  const openTravel = async () => {
+  /**
+   * A train or a plane to another world. Trains run between a city and its airport (she gets off at
+   * the airport's station, or next to the city's travel point); a plane plays a little flight from
+   * one icon to the other while the next airport loads, and she comes out at its arrival gate.
+   */
+  const openTravel = async (trip: Trip) => {
     if (busy) return;
+    const def = worldById(trip.to);
+    if (!def) throw new Error(`no world ${trip.to}`);
     busy = true;
     input.enabled = false;
-    const here = worldOf(session.def).id;
-    const id = await hud.pickWorld(
-      WORLDS.map((w) => ({ id: w.id, name: t(w.name), icon: w.icon, color: w.color, here: w.id === here })),
-    );
-    const def = levelById(id);
-    if (def) {
+    const from = worldOf(session.def);
+    const start: SessionStart = isAirport(def.id)
+      ? { entry: trip.by === "plane" ? "gate" : "station" }
+      : { arriving: true };
+    if (trip.by === "plane") {
+      const dest = isAirport(def.id) ? cityById(airportById(def.id).city) : def;
+      const origin = isAirport(from.id) ? cityById(airportById(from.id).city) : from;
+      sfx.jet(0.5, 4);
+      const flight = hud.flight(origin.icon, dest.icon, t(def.name));
+      await new Promise((r) => setTimeout(r, 450));
+      await enter(def, start);
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+      await flight;
+      await hud.curtain(false);
+    } else {
       sfx.whoosh();
-      await hud.curtain(true, def.icon, t(def.name));
-      await enter(def, { arriving: true });
+      await hud.curtain(true, "🚆", t(def.name));
+      await enter(def, start);
       // Render a couple of frames behind the curtain so shaders compile before she sees the world.
       await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
       await hud.curtain(false);
-      sfx.chime();
-      hud.toast(def.icon, t(def.name));
     }
+    sfx.chime();
+    hud.toast(def.icon, t(def.name));
     input.enabled = started;
     busy = false;
   };

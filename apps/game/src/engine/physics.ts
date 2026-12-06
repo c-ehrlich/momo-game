@@ -5,13 +5,25 @@ export { RAPIER };
 
 const tmpQ = new THREE.Quaternion();
 const Y = new THREE.Vector3(0, 1, 0);
+const X = new THREE.Vector3(1, 0, 0);
 
 export class Physics {
   readonly world: RAPIER.World;
   private ray = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: -1, z: 0 });
+  /** Colliders the camera sees through (`seeThrough`): glass walls and railings. */
+  private clear = new Set<number>();
 
   constructor() {
     this.world = new RAPIER.World({ x: 0, y: -18, z: 0 });
+  }
+
+  /** Static box tilted about x (a ramp along z: `tilt` > 0 raises its +z end). Position is the box center. */
+  tiltedBox(x: number, y: number, z: number, hx: number, hy: number, hz: number, tilt: number) {
+    tmpQ.setFromAxisAngle(X, -tilt);
+    const body = this.world.createRigidBody(
+      RAPIER.RigidBodyDesc.fixed().setTranslation(x, y, z).setRotation({ x: tmpQ.x, y: tmpQ.y, z: tmpQ.z, w: tmpQ.w }),
+    );
+    return this.world.createCollider(RAPIER.ColliderDesc.cuboid(hx, hy, hz), body);
   }
 
   /** Static box. Position is the box center. */
@@ -51,12 +63,28 @@ export class Physics {
     this.world.step();
   }
 
-  /** Distance along `dir` to the first static collider, or null. */
+  /**
+   * Let the camera see through a collider (glass walls, railings): it still blocks her, but
+   * `castStatic` (the camera's ray) passes through, so the camera doesn't jump in front of her.
+   */
+  seeThrough(c: RAPIER.Collider) {
+    this.clear.add(c.handle);
+    return c;
+  }
+
+  /** Distance along `dir` to the first static collider the camera can't see through, or null. */
   castStatic(origin: THREE.Vector3, dir: THREE.Vector3, maxDist: number): number | null {
     this.ray.origin = { x: origin.x, y: origin.y, z: origin.z };
     this.ray.dir = { x: dir.x, y: dir.y, z: dir.z };
-    const hit = this.world.castRay(this.ray, maxDist, true, undefined, undefined, undefined, undefined, (c) =>
-      Boolean(c.parent()?.isFixed()),
+    const hit = this.world.castRay(
+      this.ray,
+      maxDist,
+      true,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      (c) => Boolean(c.parent()?.isFixed()) && !this.clear.has(c.handle),
     );
     return hit ? hit.timeOfImpact : null;
   }

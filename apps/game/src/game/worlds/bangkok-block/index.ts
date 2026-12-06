@@ -131,8 +131,8 @@ export function build(ctx: GameCtx): BuiltWorld {
   // The pool deck on the condo's podium roof (#27): the lift's middle stop.
   const pool = poolDeckLevel(ctx, { x: condoX, y: CURB, z: condoZ }, condoOpts);
 
-  // Route map on the landing: the travel point, so she can leave.
-  travelBoard(ctx, 26.6, LAND_Y, LANDING.z0 + 0.45, 0, { title: "BTS", accent: "#1f5fbf" });
+  // Route map on the landing: the train to the airport, so she can leave.
+  travelBoard(ctx, 26.6, LAND_Y, LANDING.z0 + 0.45, 0, "bkk", { title: "BTS", accent: "#1f5fbf" });
 
   labels(ctx);
   hazeCards(ctx);
