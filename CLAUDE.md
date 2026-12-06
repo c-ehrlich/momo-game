@@ -14,7 +14,7 @@ This is an npm workspaces monorepo. Workspaces are `apps/*` (things that ship), 
 
 The game is `apps/game` (`@momo/game`). Paths below are relative to `apps/game/`.
 
-- `src/engine/`: reusable pieces (renderer, input, follow camera, physics wrapper, particles, model kit, static batching).
+- `src/engine/`: reusable pieces (renderer, input, follow camera, physics wrapper, particles, model kit, static batching, `solids.ts`: box colliders that models describe in their own space).
 - `src/engine/anim/`: clips layered over the procedural animation (see Animation). `clip.ts` (`Clip`, `ClipBuilder`, `Playhead`), `rig.ts` (`Rig`: named channels), `animator.ts` (`Animator`: layers), `ease.ts` (easings, `Spring`).
 - `src/game/anim/`: `avatarRig.ts` (`AvatarRig`: joints of an `Avatar` plus reach, crouch, look and smile solvers), `petting.ts` (`PetScene`, `PET`), `petClips.ts` (the petting styles), `clips.ts` (solo clips: wave, cheer), `getUp.ts` (getting out of bed).
 - `src/game/`: the game. `context.ts` holds the shared `GameCtx`. Shared builders: `scenery.ts` (ground, `buildTerrain`, water, mountains, grass, bounds), `props.ts`, `travel.ts` (travel points and destination boards), `people.ts` (stationary shopkeepers, picture speech bubbles), `bakery.ts`, `doors.ts` (doorways into other levels), `cutaway.ts` (dollhouse walls for interiors). Japan-only builders: `japan.ts` (houses, block walls, pines, gutters, paddies) and `railway.ts`. Also `player.ts`, `avatar.ts`, `outfits.ts` and `clothes.ts` (what Momo wears, see Outfits), `critters.ts`, `pickups.ts`, `items.ts`, `scent.ts`, `save.ts`, `session.ts`, `photo.ts` (the camera mode, see Camera).
@@ -103,6 +103,7 @@ The game is in English (the default) or Japanese, picked in the dev panel's Worl
 
 - Units are meters; +Y is up. Models face +Z. The character is about 1.1 m tall.
 - Static world geometry is merged per material by `bakeStatic()` after `buildWorld()`. Anything that moves must set `userData.dynamic = true` or be added after baking.
+- Colliders for built models: the builder describes a few boxes with `solid()` / `solidAlongZ()` (`engine/solids.ts`, never a trimesh), and the level that places the model calls `addSolids(physics, group)` after positioning it (static), or `solidBody()` + `followSolids()` each frame for something that moves. The Bangkok kit's pieces all do this. Moving things must stop for her rather than push her: the character controller isn't shoved by kinematic bodies, so a vehicle that drives on traps her inside it.
 - Repeated props (trees, rocks, grass, flowers) use `Instancer` or `InstancedMesh`.
 - UI text goes through `t()` (see Text and languages). Short words only, no sentences: English a 7-year-old knows, Japanese in hiragana/katakana.
 - Keep iPad performance in mind: check draw calls and triangle counts with `?debug`. Use `geo.box` instead of `geo.rbox` for thin trim and anything repeated hundreds of times (a rounded box is ~300 triangles).

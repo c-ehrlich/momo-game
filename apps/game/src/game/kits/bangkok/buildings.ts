@@ -3,6 +3,7 @@ import { geo, glows, m4, mat, part, seeded } from "../../../engine/kit";
 import { C, M } from "./palette";
 import { Repeats, frontProfile, leafGeo, lowCyl, sideProfile, withRepeats, yx } from "./shapes";
 import { signFace } from "./street";
+import { solid, solidAlongZ } from "../../../engine/solids";
 
 /** Buildings and structures of the Bangkok kit. Each faces +z. */
 
@@ -182,6 +183,8 @@ export function shophouse(o: ShophouseOpts = {}, rep?: Repeats) {
     part(g, lowCyl(0.55, 0.55, 1.1, 8), M.plastic(C.potBlue), -1.0, H + 0.62, -3.5);
     part(g, geo.box(1.3, 0.12, 1.3), M.concrete(), -1.0, H + 0.06, -3.5);
   }
+  // The whole block, out to the gate and the goods in an open front.
+  solid(g, 0, H / 2, -SHOP_D / 2 + 0.22, W, H, SHOP_D + 0.44);
   return g;
 }
 
@@ -319,6 +322,15 @@ export function stiltHouse(rep?: Repeats) {
     [SX + 0.8, VZ + n * 0.3 + 1.2],
   ])
     part(g, lowCyl(0.06, 0.06, 0.9, 5), dark, x, 0.1, z);
+  // The house down to the water, a walkable veranda floor, its rail (open where the steps arrive),
+  // posts and pots, then the steps and the landing at the water.
+  solid(g, 0, (top + RH) / 2, 0, W, top + RH, D);
+  solid(g, 0, (FY + 0.07) / 2, (D / 2 + VZ) / 2, W + 0.2, FY + 0.07, VZ - D / 2);
+  solid(g, -0.7, FY + 0.95, VZ - 0.08, W - 1.4, 1.9, 0.1);
+  for (const x of [-2.4, 2.4]) solid(g, x, FY + (WH - 0.35) / 2, VZ - 0.1, 0.12, WH - 0.35, 0.12);
+  for (const x of [-1.6, 0.2]) solid(g, x, FY + 0.3, D / 2 + 0.6, 0.45, 0.6, 0.45);
+  solidAlongZ(g, SX, 1.0, [VZ, FY + 0.07], [VZ + n * 0.3, 0.25], 0.3);
+  solid(g, SX, 0.125, VZ + n * 0.3 + 0.6, 1.8, 0.25, 1.3);
   return g;
 }
 
@@ -396,6 +408,16 @@ export function stationStairs(rep?: Repeats) {
     part(g, geo.box(0.6, 0.05, 0.12), M.lamp(), 0, TOP / 2 + RO - 0.07 - (z - midZ) * Math.tan(slope), z, {
       shadow: false,
     });
+  // The flight as one ramp through the backs of the treads, rails as walls beside it, the landing,
+  // its pillars and its rails. The roof is overhead.
+  const foot = [Z0, 0] as const;
+  const head = [Z0 - N * RUN, TOP] as const;
+  solidAlongZ(g, 0, W, foot, head, 0.45);
+  for (const s of [-1, 1]) solidAlongZ(g, s * (W / 2 - 0.03), 0.08, foot, head, 0, 1.9);
+  solid(g, 0, TOP - 0.15, LZ, W + 0.6, 0.3, 2.2);
+  for (const s of [-1, 1]) solid(g, s * 1.0, (TOP - 0.3) / 2, LZ - 0.6, 0.42, TOP - 0.3, 0.42);
+  solid(g, 0, TOP + 0.95, LZ - 1.08, W + 0.6, 1.9, 0.1);
+  for (const s of [-1, 1]) solid(g, s * (W / 2 + 0.28), TOP + 0.95, LZ - 0.55, 0.1, 1.9, 1.0);
   return g;
 }
 
@@ -444,6 +466,11 @@ export function footbridge(rep?: Repeats) {
         rx: Math.atan2(y1 - y0, z0 - z1),
       });
     }
+  // The deck, one slab per stretch of the arch, and a parapet wall along each side.
+  for (let i = 0; i < top.length - 1; i++) {
+    solidAlongZ(g, 0, W, top[i], top[i + 1], 0.4);
+    for (const s of [-1, 1]) solidAlongZ(g, s * (W / 2 - 0.07), 0.14, top[i], top[i + 1], 0, 1.9);
+  }
   return g;
 }
 
@@ -514,5 +541,9 @@ export function viaduct(len = 20) {
       shadow: false,
     },
   );
+  // Pier and footing; the girder too, though she can't reach it.
+  solid(g, 0, 0.15, 0, 2.6, 0.3, 2.6);
+  solid(g, 0, 2.6, 0, 2.1, 5.2, 2.1);
+  solid(g, 0, DY - 0.1, 0, 5.2, 2.0, len);
   return g;
 }

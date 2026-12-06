@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { geo, glows, mat, part } from "../../../engine/kit";
 import { C, M } from "./palette";
 import { lowCyl, sideProfile, topProfile } from "./shapes";
+import { solid, solidBounds } from "../../../engine/solids";
 
 /** Vehicles of the Bangkok kit. Each faces +z, wheels on y = 0 (the boat floats with its waterline at 0). */
 
@@ -93,6 +94,7 @@ export function tukTuk() {
   wheel(g, 0, 1.18, 0.25, 0.14);
   wheel(g, 0.62, -0.88, 0.25, 0.16);
   wheel(g, -0.62, -0.88, 0.25, 0.16);
+  solidBounds(g);
   return g;
 }
 
@@ -174,6 +176,7 @@ export function taxi() {
     [-0.8, -1.35],
   ])
     wheel(g, x, z, 0.32, 0.22, 12);
+  solidBounds(g);
   return g;
 }
 
@@ -234,6 +237,8 @@ export function canalBoat() {
   // Engine and long-tail shaft at the stern.
   part(g, geo.box(0.6, 0.5, 0.8), M.darkSteel(), 0, 0.65, -5.5);
   part(g, lowCyl(0.04, 0.04, 2.6, 5), M.darkSteel(), 0, 0.2, -6.9, { rx: Math.PI / 2 - 0.35 });
+  // The hull up to the canopy (not the long-tail shaft).
+  solid(g, 0, 0.8, 0.05, 2.1, 2.3, 12.1);
   return g;
 }
 
@@ -306,6 +311,7 @@ export function btsCar() {
       for (const dz of [-0.8, 0.8])
         part(g, lowCyl(0.38, 0.38, 0.12, 8), M.tire(), s * 0.75, 0.38, z + dz, { rz: Math.PI / 2 });
   }
+  solidBounds(g);
   return g;
 }
 
@@ -336,5 +342,6 @@ export function scooter(color: string) {
   part(g, geo.box(0.14, 0.1, 0.05), headlight(), 0, 0.98, 0.55, { shadow: false });
   wheel(g, 0, 0.62, 0.22, 0.1, 8);
   wheel(g, 0, -0.62, 0.22, 0.1, 8);
+  solid(g, 0, 0.55, -0.1, 0.4, 1.1, 1.75);
   return g;
 }

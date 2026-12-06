@@ -4,6 +4,7 @@ import { geo, glows, m4, mat, part, seeded } from "../../../engine/kit";
 import { C, M } from "./palette";
 import { Repeats, blob, bowl, leafGeo, lowCyl, ring, sagCable, sideProfile, withRepeats, yx } from "./shapes";
 import { scooter } from "./vehicles";
+import { solid } from "../../../engine/solids";
 
 /** Street props of the Bangkok kit. Each faces +z and stands on y = 0. */
 
@@ -69,6 +70,8 @@ export function wokCart(rep?: Repeats) {
   cartRoof(g, 1.7, 0.8, 2.15);
   // A plastic bag of greens hanging from the roof.
   part(g, blob(0.1), mat("#e6efe3", { rough: 0.6 }), -0.95, 1.7, 0.4, { sy: 1.4 });
+  // Cabinet, wheels and bucket; the roof is overhead.
+  solid(g, 0.17, 0.6, 0, 2.1, 1.2, 0.95);
   return g;
 }
 
@@ -113,6 +116,7 @@ export function grillCart(rep?: Repeats) {
   part(g, geo.box(0.42, 0.22, 0.3), M.plastic(C.stoolPink), -0.3, 0.42, 0);
   part(g, geo.box(0.36, 0.06, 0.26), M.plastic("#eaeae4"), 0.32, 0.36, 0);
   for (const s of [-1, 1]) part(g, lowCyl(0.09, 0.09, 0.05, 8), M.tire(), 0.6, 0.09, s * 0.25, { rx: Math.PI / 2 });
+  solid(g, 0, 0.5, 0, 1.35, 1.0, 0.55);
   return g;
 }
 
@@ -152,6 +156,17 @@ export function stools(rep?: Repeats, color: string = C.stoolPink) {
       add(x, 0, z);
     for (let i = 0; i < 5; i++) add(1.45, i * 0.07, -0.6);
   });
+  // The table, each stool (taller than a step) and the stack.
+  solid(g, 0, 0.33, 0, 0.95, 0.66, 0.66);
+  for (const [x, z] of [
+    [0.75, 0.05],
+    [-0.75, -0.05],
+    [0.2, 0.6],
+    [-0.25, -0.62],
+    [0.3, -0.65],
+  ])
+    solid(g, x, 0.23, z, 0.34, 0.46, 0.34);
+  solid(g, 1.45, 0.38, -0.6, 0.36, 0.76, 0.36);
   return g;
 }
 
@@ -181,6 +196,7 @@ export function utilityPole(span = 4.5) {
   // Drop to the junction box, and a loose coil.
   part(g, sagCable(v(0.1, H - 1.4, 0.12), v(0.05, 3.65, 0.25), 0.1, 0.03, 3), cable, 0, 0, 0, { shadow: false });
   part(g, ring(0.3, 0.035, 6), cable, 0.18, 5.6, 0.12, { ry: 0.4, shadow: false });
+  solid(g, 0, H / 2, 0, 0.34, H, 0.34);
   return g;
 }
 
@@ -307,6 +323,10 @@ export function lightboxSigns() {
   c.rotation.y = Math.PI / 2;
   c.position.set(0.9, 2.4, 0.45);
   g.add(c);
+  solid(g, -0.6, 1.3, 0, 0.14, 2.6, 0.14);
+  solid(g, -0.6, 1.92, 0.1, 1.2, 1.3, 0.24);
+  solid(g, 0.9, 1.8, -0.2, 0.22, 3.6, 0.22);
+  solid(g, 0.9, 2.4, 0.45, 0.16, 1.6, 0.55);
   return g;
 }
 
@@ -370,6 +390,8 @@ export function spiritHouse(rep?: Repeats) {
   });
   // A marigold loop round the post.
   part(g, ring(0.17, 0.045, 8), M.plastic(C.marigold), 0, 0.72, 0, { rx: Math.PI / 2 + 0.25 });
+  solid(g, 0, 0.65, 0, 0.7, 1.3, 0.7);
+  solid(g, 0, 1.9, 0, 0.95, 1.2, 0.95);
   return g;
 }
 
@@ -420,6 +442,11 @@ export function pottedPlants(rep?: Repeats) {
           );
     }
   });
+  // Each pot with the base of its leaves.
+  solid(g, -0.9, 0.45, 0, 0.6, 0.9, 0.6);
+  solid(g, 0, 0.5, -0.15, 0.6, 1.0, 0.6);
+  solid(g, 0.85, 0.4, 0.1, 0.5, 0.8, 0.5);
+  solid(g, 0.3, 0.3, 0.7, 0.45, 0.6, 0.45);
   return g;
 }
 
@@ -458,6 +485,12 @@ export function motorbikeStand() {
     s.position.set(x, 0, 0.8);
     s.rotation.y = -2.2;
     g.add(s);
+  }
+  // Bench and vests at the back, the four posts; the scooters bring their own.
+  solid(g, 0, 0.5, -0.8, 3.5, 1.0, 0.5);
+  for (const x of [-1.9, 1.9]) {
+    solid(g, x, 1.2, -0.9, 0.12, 2.4, 0.12);
+    solid(g, x, 1.3, 0.6, 0.12, 2.6, 0.12);
   }
   return g;
 }

@@ -29,6 +29,8 @@ const BUILT_IN: Record<string, Spot[]> = {
     { name: "Bridge", x: 23.5, y: 0.35, z: 39.8, yaw: Math.PI, cam: [23.5, 1.8, 45], target: [23.5, 8, 20] },
     { name: "Soi mouth", x: 38.5, y: 0.15, z: 22, yaw: Math.PI },
     { name: "House deck", x: 28.6, y: -1.65, z: 41.5, yaw: 0 },
+    { name: "Papa's condo", x: 32, y: 0.15, z: 7.6, yaw: Math.PI, cam: [29.5, 1.6, 12.5], target: [33, 3.2, 4] },
+    { name: "Condo from crossing", x: 32, y: 0, z: 14, yaw: Math.PI, cam: [30.8, 2.2, 22.6], target: [33, 3.4, 4] },
     { name: "Overview", x: 23.5, y: 0.35, z: 39.8, yaw: Math.PI, cam: [-14, 42, 80], target: [25, 2, 24] },
     { name: "Top", x: 23.5, y: 0.35, z: 39.8, yaw: Math.PI, cam: [25, 72, 25.3], target: [25, 0, 25] },
   ],

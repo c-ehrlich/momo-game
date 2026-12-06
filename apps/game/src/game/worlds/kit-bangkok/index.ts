@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { geo, grime, mat, part } from "../../../engine/kit";
+import { addSolids } from "../../../engine/solids";
 import type { GameCtx } from "../../context";
 import { rectBounds } from "../../scenery";
 import { buildAvatar, DEFAULT_AVATAR } from "../../avatar";
@@ -9,6 +10,7 @@ import {
   RAIL_Y,
   btsCar,
   canalBoat,
+  condoTower,
   footbridge,
   grillCart,
   lightboxSigns,
@@ -104,6 +106,8 @@ export function build(ctx: GameCtx): BuiltWorld {
     { name: "Viaduct", g: viaduct(), x: -4, z: -40, ry: Math.PI / 2, budget: 2500, labelUp: -7.5, view: 0.5 },
     { name: "BTS car", g: btsCar(), x: -4, z: -40, y: RAIL_Y, ry: Math.PI / 2, budget: 2000, view: -0.5 },
     { name: "Station stairs", g: stationStairs(), x: 12, z: -38, ry: Math.PI / 2, budget: 2500, view: 0.6 },
+    // Papa's condo, off to the side so its 50 m don't hide the rest.
+    { name: "Condo tower", g: condoTower(), x: 37, z: -26, ry: -0.35, budget: 3000, labelUp: -44, view: 0.1 },
   ];
 
   const tenMeter: DevSpot[] = [];
@@ -115,6 +119,7 @@ export function build(ctx: GameCtx): BuiltWorld {
     p.g.rotation.y = p.ry ?? 0;
     scene.add(p.g);
     p.g.updateMatrixWorld(true);
+    addSolids(ctx.physics, p.g);
     box.setFromObject(p.g);
     box.getSize(size);
     const top = box.max.y;
@@ -150,6 +155,7 @@ export function build(ctx: GameCtx): BuiltWorld {
     doll.position.set(x, 0, z);
     doll.rotation.y = ry;
     scene.add(doll);
+    ctx.physics.box(x, 0.55, z, 0.22, 0.55, 0.22);
   }
 
   const rows: DevSpot[] = [
@@ -159,6 +165,8 @@ export function build(ctx: GameCtx): BuiltWorld {
     { name: "Canal", x: 12, z: -6, yaw: Math.PI, cam: [12, 9, 2], target: [13, 0.5, -17] },
     { name: "Buildings", x: -16, z: -14, yaw: Math.PI, cam: [-17, 5, -8], target: [-17, 3.5, -26] },
     { name: "Skytrain", x: 2, z: -26, yaw: Math.PI, cam: [3, 6, -18], target: [3, 5, -40] },
+    { name: "Condo", x: 32, z: -14, yaw: Math.PI, cam: [18, 9, 6], target: [36, 24, -32] },
+    { name: "Condo lobby", x: 34, z: -21, yaw: Math.PI, cam: [30, 3, -12], target: [36, 4, -27] },
   ];
 
   return {

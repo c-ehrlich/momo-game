@@ -1,6 +1,8 @@
 import * as THREE from "three";
 import { RAPIER } from "../../../engine/physics";
 import { damp, geo, mat, part } from "../../../engine/kit";
+import { addSolids } from "../../../engine/solids";
+import { condoTower } from "../../kits/bangkok";
 import type { Surface } from "../../../engine/audio";
 import type { GameCtx } from "../../context";
 import { rectBounds } from "../../scenery";
@@ -11,6 +13,8 @@ import {
   BOUNDS,
   BOXES,
   CANAL,
+  CONDO,
+  CURB,
   DECK_Y,
   LANDING,
   LANES,
@@ -114,6 +118,13 @@ export function build(ctx: GameCtx): BuiltWorld {
     (LANDING.z1 - UP_STAIRS.z0) / 2,
   );
 
+  // Papa's condo (#25): the one kit piece in the grey-box so far, colliders and all.
+  const { x: condoX, z: condoZ, ...condoOpts } = CONDO;
+  const condo = condoTower(condoOpts);
+  condo.position.set(condoX, CURB, condoZ);
+  scene.add(condo);
+  addSolids(physics, condo);
+
   // Route map on the landing: the travel point, so she can leave.
   travelBoard(ctx, 26.6, LAND_Y, LANDING.z0 + 0.45, 0, { title: "BTS", accent: "#1f5fbf" });
 
@@ -137,6 +148,8 @@ export function build(ctx: GameCtx): BuiltWorld {
     // Facing east, over the rail: the zebra crossing, the soi mouth and the road under the viaduct.
     spawnYaw: -Math.PI / 2,
     arrival: { pos: new THREE.Vector3(26.6, SPAWN.y, LANDING.z0 + 1.6), yaw: -Math.PI / 2 },
+    // Outside Papa's lobby door, for a doorway to lead to once the condo has an inside.
+    entries: { papa: { pos: new THREE.Vector3(CONDO.x + CONDO.lobbyX, CURB, CONDO.z + 1.3), yaw: 0 } },
     bounds: rectBounds(BOUNDS.x0, BOUNDS.x1, BOUNDS.z0, BOUNDS.z1),
     surfaceAt,
     gifts: [],
@@ -283,7 +296,10 @@ function moverGroup(
 
 /**
  * Road traffic: a bus, two taxis and a tuk-tuk looping along the road and out of the block at both
- * ends. Each stops for her when she's in its lane ahead or on the zebra crossing, and keeps a gap.
+ * ends. Each has a kinematic collider and stops for her when she's in its lane ahead or on the zebra
+ * crossing, and keeps a gap. It's a cozy game: a vehicle must never push her (the character
+ * controller doesn't get shoved by kinematic bodies, so a vehicle driving on would trap her inside
+ * it). It brakes when she's within a few meters ahead and stops dead within a meter of its bumper.
  */
 function vehicles(ctx: GameCtx) {
   const X0 = SLAB.x0 - 3;
@@ -342,6 +358,7 @@ function vehicles(ctx: GameCtx) {
       const inLane = Math.abs(p.z - c.lane) < c.half[1] + 0.9 && p.y < 3;
       let want = c.vmax;
       if (inLane && ahead > 0 && ahead < c.half[0] + 3.5) want = 0;
+      if (inLane && ahead > 0 && ahead < c.half[0] + 1) c.v = 0;
       // Stop before the crossing while she's on it.
       const toZebra = (c.dir > 0 ? ZEBRA.x0 - x : x - ZEBRA.x1) - c.half[0];
       if (onZebra && toZebra > 0 && toZebra < 6) want = 0;
@@ -392,7 +409,10 @@ function train(ctx: GameCtx) {
   });
 }
 
-/** The commuter boat: putters east along the canal, stops at the timber house's water deck. */
+/**
+ * The commuter boat: putters east along the canal, stops at the timber house's water deck. Like the
+ * road traffic it has a kinematic collider and stops for her when she wades in front of it.
+ */
 function boat(ctx: GameCtx) {
   const W = WATER_Y;
   const group = moverGroup(
@@ -423,7 +443,9 @@ function boat(ctx: GameCtx) {
   ctx.updaters.push((dt) => {
     const p = ctx.playerPos;
     let want = 3;
-    if (Math.abs(p.z - BOAT_LANE) < 2 && p.y < W + 0.6 && p.x - x > 0 && p.x - x < 8) want = 0;
+    const inLane = Math.abs(p.z - BOAT_LANE) < 2 && p.y < W + 0.6;
+    if (inLane && p.x - x > 0 && p.x - x < 8) want = 0;
+    if (inLane && p.x - x > 0 && p.x - x < 5.6) v = 0;
     if (!stopped && x < stopX && stopX - x < 6) want = Math.min(want, 0.4 + (stopX - x) * 0.5);
     if (!stopped && x >= stopX) {
       stopped = true;

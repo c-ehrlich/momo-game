@@ -50,7 +50,7 @@ export interface Ramp {
   solid?: boolean;
 }
 
-/** A numbered item from the brief (1–24), at its spot. `y` is where the label floats. */
+/** A numbered item from the brief (1–24, and 25: Papa's condo), at its spot. `y` is where the label floats. */
 export interface Poi {
   n: number;
   name: string;
@@ -72,7 +72,8 @@ const BASE = -3.5;
 const LAYER = PATH_Y - 0.05; // top of the slab under every surface layer
 
 // --- Footprint ---
-export const SLAB = { x0: -14, x1: 64, z0: -1, z1: 51 };
+/** The slab reaches 16 m north of the sidewalk so Papa's condo has room; the backdrop row fills it. */
+export const SLAB = { x0: -14, x1: 64, z0: -10, z1: 51 };
 export const BLOCK = { x0: 0, x1: 50, z0: 0, z1: 50 };
 export const ROAD = { z0: 8, z1: 18 };
 export const SIDEWALK_N = { z0: 6, z1: 8 };
@@ -106,9 +107,31 @@ export const BOAT_LANE = 38.6;
 /** Where the house's water deck is: the boat stops beside it. */
 export const WATER_DECK = { x0: 27, x1: 30.5, z0: 40.4, z1: 42.5, y: -1.65 };
 export const PORCH = { x0: 27, x1: 36, z0: 42.5, z1: 44.5, y: 0.55 };
-export const BOUNDS = { x0: 0.4, x1: 49.6, z0: 6.3, z1: 49.5 };
+/** North: into the condo's arcade (z 4.4–6); everywhere else the backdrop row's colliders stop her at 6. */
+export const BOUNDS = { x0: 0.4, x1: 49.6, z0: 4.6, z1: 49.5 };
 
 export const SPAWN = { x: 29, y: LAND_Y, z: 18.2 };
+
+/**
+ * Papa's condo (#25), a kit piece (`condoTower` in kits/bangkok/condo.ts) in the north row. The
+ * podium is flush with the row's street face and its lobby door faces the zebra crossing, so
+ * crossing the road leads straight to it. The tower stands on the podium's east half, just past
+ * the east end of the station roof (x 37), so from the bridge the trains pass in front of its lower
+ * floors and from the landing it rises over the roof. `x` is the podium's middle; the rest are
+ * `CondoOpts`, relative to it.
+ */
+export const CONDO = {
+  x: 36,
+  z: SIDEWALK_N.z0,
+  podiumW: 16,
+  podiumD: 15,
+  lobbyX: 32 - 36,
+  towerX: 4,
+  towerFront: -5,
+  floors: 12,
+  papaFloor: 7,
+};
+export const CONDO_X = { x0: CONDO.x - CONDO.podiumW / 2, x1: CONDO.x + CONDO.podiumW / 2 };
 
 const boxes: Box[] = [];
 const ramps: Ramp[] = [];
@@ -144,13 +167,20 @@ box(SLAB.x0, SLAB.x1, CANAL.z1, SLAB.z1, LAYER, PATH_Y, "ground");
 for (let z = ROAD.z0 + 0.4; z < ROAD.z1 - 0.3; z += 0.9)
   box(ZEBRA.x0, ZEBRA.x1, z, z + 0.45, 0, 0.012, "ground", false);
 
-// --- North backdrop row: 3–4 floors, no gaps, not enterable ---
-for (let x = SLAB.x0; x < SLAB.x1 - 0.01;) {
-  const w = Math.min(SLAB.x1 - x, 4 + Math.floor(rnd() * 3) * 1);
-  const h = [8.5, 10, 11.5, 12.5][Math.floor(rnd() * 4)];
-  box(x, x + w, SLAB.z0, SIDEWALK_N.z0, LAYER, h, "backdrop");
-  x += w;
+// --- North backdrop row: 3–4 floors, no gaps, not enterable; Papa's condo stands in it ---
+for (const [from, to] of [
+  [SLAB.x0, CONDO_X.x0],
+  [CONDO_X.x1, SLAB.x1],
+]) {
+  for (let x = from; x < to - 0.01;) {
+    const w = Math.min(to - x, 4 + Math.floor(rnd() * 3) * 1);
+    const h = [8.5, 10, 11.5, 12.5][Math.floor(rnd() * 4)];
+    box(x, x + w, SLAB.z0, SIDEWALK_N.z0, LAYER, h, "backdrop");
+    x += w;
+  }
 }
+// The condo's arcade (its ground floor sits back under the floor above): sidewalk level.
+box(CONDO_X.x0, CONDO_X.x1, CONDO.z - 1.7, SIDEWALK_N.z0, LAYER, CURB, "ground");
 
 // --- South shophouse row: 4 m units, 2 floors at the front stepping down to 1 at the back ---
 /**
@@ -249,12 +279,12 @@ rail(LANDING.x0, LANDING.x0 + 0.1, STAIRS.z1, LANDING.z1, LAND_Y);
       LAND_Y,
       LAND_Y + (i + 1) * rise,
       "raised",
-      false,
     );
   rail(UP_STAIRS.x0, GATE.x0, UP_STAIRS.z0 - 0.1, UP_STAIRS.z0, LAND_Y);
-  // Ticket gates: a row of waist-high boxes across the foot of the up-stairs.
+  // Ticket gates: a row of waist-high boxes across the foot of the up-stairs. The builder adds one
+  // tall collider over the whole line, so she can't squeeze between them or hop over.
   for (let z = UP_STAIRS.z0; z < UP_STAIRS.z1 - 0.1; z += 0.55)
-    box(GATE.x0, GATE.x1, z + 0.05, z + 0.3, LAND_Y, LAND_Y + 0.9, "prop", false);
+    box(GATE.x0, GATE.x1, z + 0.05, z + 0.3, LAND_Y, LAND_Y + 0.9, "prop");
 }
 
 // Covered stairs (#3) down to the street: 20 steps, open underneath, roofed.
@@ -300,7 +330,7 @@ rail(LANDING.x0, LANDING.x0 + 0.1, STAIRS.z1, LANDING.z1, LAND_Y);
   for (const x of [STAIRS.x0, 12, STAIRS.x1 - 0.2])
     for (const z of [STAIRS.z0 - 0.25, STAIRS.z1 + 0.15]) {
       const top = CURB + ((x - STAIRS.x0) / (STAIRS.x1 - STAIRS.x0)) * (LAND_Y - CURB) + 2.9;
-      box(x, x + 0.1, z, z + 0.1, CURB, top, "building", false);
+      box(x, x + 0.1, z, z + 0.1, CURB, top, "building");
     }
 }
 
@@ -491,7 +521,7 @@ for (const [x, z, s, h] of [
 export const BOXES: readonly Box[] = boxes;
 export const RAMPS: readonly Ramp[] = ramps;
 
-/** The 24 items of the brief, where each one is. */
+/** The 24 items of the brief, and Papa's condo, where each one is. */
 export const POIS: Poi[] = [
   { n: 1, name: "BTS train", x: 30, z: TRACKS.west, y: 14.2, moving: true },
   { n: 2, name: "Viaduct pier", x: 37, z: 14.1, y: 4.5 },
@@ -517,6 +547,7 @@ export const POIS: Poi[] = [
   { n: 22, name: "Timber house", x: 31.5, z: 47, y: 6 },
   { n: 23, name: "Spirit house", x: 15, z: 32.7, y: 2.4 },
   { n: 24, name: "Plant pots", x: 28, z: 32.8, y: 1.8 },
+  { n: 25, name: "Papa's condo", x: 32, z: 7.4, y: 5.2 },
 ];
 
 /** The walking loop, for the map: landing → stairs → carts → passage → bridge → soi → back. */
