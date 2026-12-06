@@ -206,26 +206,30 @@ export const PRESETS: Style[] = [
   def({
     id: "vienna",
     name: "Vienna storybook",
-    // Storybook with crisper ink, pastel ochre and mint facades under a cobalt winter sky.
+    // Storybook with crisper ink. Retuned for the Vienna kit's mood board (warm autumn cream,
+    // ochre and copper under a soft pale-blue sky with haze): the cobalt winter sky became pale
+    // blue fading to a warm cream horizon, the sun and the ground bounce warmer (cream façades
+    // reflect warm light into the shadows), the ink went from violet to warm brown like the board's
+    // line work, and the grade gained a little warmth and painterly splotch.
     cycle: { algorithm: "colorScript", hour: 11, stretch: 0.6 },
-    shading: { model: "toon", bands: 2, shadowFloor: 0.6, rim: 0.12, rimColor: "#eaf2ff" },
+    shading: { model: "toon", bands: 2, shadowFloor: 0.62, rim: 0.12, rimColor: "#fff1dc" },
     palette: { saturation: 1.0, lightness: 0.0 },
-    detail: { grain: 0.08, grainScale: 9, splotch: 0.12, splotchScale: 0.35 },
+    detail: { grain: 0.08, grainScale: 9, splotch: 0.14, splotchScale: 0.35 },
     light: {
-      sunColor: "#fff1dc",
+      sunColor: "#ffe9c8",
       sunIntensity: 2.3,
-      sunElevation: 30,
+      sunElevation: 32,
       sunAzimuth: 30,
-      shadowIntensity: 0.7,
-      skyColor: "#bcd2ff",
-      groundColor: "#a89aa8",
-      hemiIntensity: 1.7,
+      shadowIntensity: 0.68,
+      skyColor: "#cbdcf2",
+      groundColor: "#b8a184",
+      hemiIntensity: 1.65,
     },
-    sky: { top: "#1f56c2", mid: "#5f97e0", horizon: "#cfe0f6", fogNear: 55, fogFar: 190 },
+    sky: { top: "#7fa9d8", mid: "#b9d0e8", horizon: "#f1e5d2", fogNear: 60, fogFar: 200, sunGlow: 0.35 },
     post: {
       exposure: 1.04,
-      outline: { enabled: true, width: 1.5, color: "#3a2f45", tint: 0.4, wobble: 0.25, fadeStart: 22, fadeEnd: 80 },
-      grade: { saturation: 1.02, contrast: 1.04, warmth: 0.0, vignette: 0.2, grain: 0.03 },
+      outline: { enabled: true, width: 1.5, color: "#4a3428", tint: 0.45, wobble: 0.25, fadeStart: 22, fadeEnd: 80 },
+      grade: { saturation: 1.0, contrast: 1.04, warmth: 0.05, vignette: 0.2, grain: 0.03 },
     },
   }),
   def({

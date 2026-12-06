@@ -30,6 +30,16 @@ export function glows<M extends THREE.Material>(m: M, k: number) {
   return m;
 }
 
+/**
+ * How weathered a material looks: multiplies the style's world-space grain and splotches on it
+ * (1 = as the style says, 0 = clean paint, 2.5 = rusty tin or damp concrete). Weathering comes from
+ * this and from color choice, never from extra geometry. Like `glows`, it marks the (shared) material.
+ */
+export function grime<M extends THREE.Material>(m: M, k: number) {
+  m.userData.grime = k;
+  return m;
+}
+
 const geoCache = new Map<string, THREE.BufferGeometry>();
 function cached<T extends THREE.BufferGeometry>(key: string, make: () => T): T {
   let g = geoCache.get(key);
@@ -261,6 +271,76 @@ export function disposeTree(root: THREE.Object3D) {
 export function damp(current: number, target: number, rate: number, dt: number) {
   const v = current + (target - current) * (1 - Math.exp(-rate * Math.max(dt, 0)));
   return Number.isFinite(v) ? v : Number.isFinite(target) ? target : 0;
+}
+
+/**
+ * Join static `InstancedMesh`es under `root` that draw the same thing (same material, shadow flag and
+ * geometry shape) into one per kind, added to `root`. Kit builders instance their repeated parts per
+ * building (windows, sills, chimneys), so a street of them would otherwise cost a draw call per
+ * building per part. Geometries count as the same when their vertex data match, even if each
+ * builder made its own copy. Anything with `userData.dynamic` (or under it) is left alone.
+ */
+export function mergeInstances(root: THREE.Object3D) {
+  root.updateMatrixWorld(true);
+  const toRoot = root.matrixWorld.clone().invert();
+  const shapes = new Map<string, string>();
+  const shapeOf = (g: THREE.BufferGeometry) => {
+    let id = shapes.get(g.uuid);
+    if (id === undefined) {
+      const p = g.attributes.position.array;
+      let h = 0;
+      for (let i = 0; i < p.length; i += 7) h = (h * 31 + Math.round(p[i] * 1000)) | 0;
+      id = `${p.length}|${g.index?.count ?? 0}|${Object.keys(g.attributes).sort().join(",")}|${h}`;
+      shapes.set(g.uuid, id);
+    }
+    return id;
+  };
+  const kinds = new Map<string, THREE.InstancedMesh[]>();
+  const visit = (o: THREE.Object3D) => {
+    if (o.userData.dynamic) return;
+    const im = o as THREE.InstancedMesh;
+    if (im.isInstancedMesh && !Array.isArray(im.material) && im.count > 0) {
+      const key = `${im.material.uuid}|${im.castShadow}|${shapeOf(im.geometry)}`;
+      let list = kinds.get(key);
+      if (!list) kinds.set(key, (list = []));
+      list.push(im);
+    }
+    for (const c of o.children) visit(c);
+  };
+  visit(root);
+  let before = 0;
+  let after = 0;
+  const m = new THREE.Matrix4();
+  const local = new THREE.Matrix4();
+  const color = new THREE.Color();
+  for (const list of kinds.values()) {
+    before += list.length;
+    after++;
+    if (list.length < 2) continue;
+    const total = list.reduce((n, im) => n + im.count, 0);
+    const first = list[0];
+    const out = new THREE.InstancedMesh(first.geometry, first.material, total);
+    out.castShadow = first.castShadow;
+    out.receiveShadow = true;
+    const colored = list.some((im) => im.instanceColor);
+    let k = 0;
+    for (const im of list) {
+      local.multiplyMatrices(toRoot, im.matrixWorld);
+      for (let i = 0; i < im.count; i++, k++) {
+        im.getMatrixAt(i, m);
+        out.setMatrixAt(k, m.premultiply(local));
+        if (colored) {
+          if (im.instanceColor) im.getColorAt(i, color);
+          else color.set(0xffffff);
+          out.setColorAt(k, color);
+        }
+      }
+      im.removeFromParent();
+    }
+    out.computeBoundingSphere();
+    root.add(out);
+  }
+  return { before, after };
 }
 
 /**
