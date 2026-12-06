@@ -3,6 +3,7 @@ import type { GameCtx, GiftInfo } from "../context";
 import type { SurfaceFn } from "../player";
 import type { BirdStyle, CatHome } from "../critters";
 import type { MsgKey } from "../../i18n";
+import type { CameraZone } from "../../engine/cameraZones";
 
 export type WorldId = "japan" | "bangkok" | "vienna" | "kix";
 /**
@@ -66,6 +67,12 @@ export interface BuiltWorld {
    * between it and her are cut down instead (`cutaway.ts`).
    */
   camera?: CameraFrame;
+  /**
+   * Boxes that change the camera and the scene while she's inside (`engine/cameraZones.ts`):
+   * framing, a view that eases in when she stands still, things that fade in or out, cutaway walls
+   * that only work indoors.
+   */
+  zones?: CameraZone[];
   bounds: Bounds;
   /** Ground type under a point, for footstep sounds and wading. */
   surfaceAt: SurfaceFn;

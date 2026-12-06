@@ -9,8 +9,11 @@ import { rectBounds } from "../../scenery";
 import { travelBoard } from "../../travel";
 import type { BuiltWorld } from "../types";
 import { drains } from "./drains";
+import { condoInteriors } from "./interiors/condo";
+import { timberHouse } from "./interiors/house";
 import { ROOF_CATS, ROOF_SPOTS, rooftops } from "./rooftops";
 import { station } from "./station";
+import { streetViews } from "./views";
 import {
   BOAT_LANE,
   BOUNDS,
@@ -30,6 +33,8 @@ import {
   LAND_Y,
   TRACKS,
   WATER_DECK,
+  HOUSE,
+  CONDO_X,
   WATER_Y,
   ZEBRA,
   type Box,
@@ -113,12 +118,15 @@ export function build(ctx: GameCtx): BuiltWorld {
   drains(ctx);
   rooftops(ctx);
 
-  // Papa's condo (#25): the one kit piece in the grey-box so far, colliders and all.
+  // Papa's condo (#25): the one kit piece in the grey-box so far, colliders and all. Its lobby, lift
+  // and Papa's floor are enterable, and so is the timber house (#22).
   const { x: condoX, z: condoZ, ...condoOpts } = CONDO;
-  const condo = condoTower(condoOpts);
+  const condo = condoTower({ ...condoOpts, hollow: true });
   condo.position.set(condoX, CURB, condoZ);
   scene.add(condo);
   addSolids(physics, condo);
+  const papa = condoInteriors(ctx, condo, { x: condoX, y: CURB, z: condoZ }, condoOpts);
+  const house = timberHouse(ctx, HOUSE, PORCH);
 
   // Route map on the landing: the travel point, so she can leave.
   travelBoard(ctx, 26.6, LAND_Y, LANDING.z0 + 0.45, 0, { title: "BTS", accent: "#1f5fbf" });
@@ -129,7 +137,9 @@ export function build(ctx: GameCtx): BuiltWorld {
   train(ctx);
   boat(ctx);
 
+  const street = rectBounds(BOUNDS.x0, BOUNDS.x1, BOUNDS.z0, BOUNDS.z1);
   const surfaceAt = (x: number, z: number, y: number): Surface => {
+    if (house.inside(x, z) && y > 0) return "wood";
     if (z > CANAL.z0 && z < CANAL.z1 && y < WATER_Y + 0.1) return "paddy";
     if (x > PORCH.x0 - 1 && x < PORCH.x1 && z > WATER_DECK.z0 - 0.4 && z < PORCH.z1 && y > WATER_DECK.y - 0.1)
       return "wood";
@@ -145,11 +155,16 @@ export function build(ctx: GameCtx): BuiltWorld {
     arrival: { pos: new THREE.Vector3(26.6, SPAWN.y, LANDING.z0 + 1.6), yaw: -Math.PI / 2 },
     // Outside Papa's lobby door, for a doorway to lead to once the condo has an inside.
     entries: { papa: { pos: new THREE.Vector3(CONDO.x + CONDO.lobbyX, CURB, CONDO.z + 1.3), yaw: 0 } },
-    bounds: rectBounds(BOUNDS.x0, BOUNDS.x1, BOUNDS.z0, BOUNDS.z1),
+    // North of the sidewalk only inside the condo (its lobby, and Papa's floor above it).
+    bounds: (p) => (p.z < BOUNDS.z0 && p.x > CONDO_X.x0 && p.x < CONDO_X.x1 ? (p.z = Math.max(p.z, -9.5)) : street(p)),
     surfaceAt,
     gifts: [],
-    cats: ROOF_CATS,
-    devSpots: [{ group: "Rooftops", spots: ROOF_SPOTS }],
+    cats: [...ROOF_CATS, ...house.cats],
+    zones: [...papa.zones, ...house.zones, ...streetViews()],
+    devSpots: [
+      { group: "Rooftops", spots: ROOF_SPOTS },
+      { group: "Inside", spots: [...house.spots, ...papa.spots] },
+    ],
   };
 }
 
@@ -390,6 +405,13 @@ function train(ctx: GameCtx) {
   const group = moverGroup(ctx, parts, 1, DECK_Y + 5.2);
   group.name = "bts-train";
   const stopX = (PLATFORM.x0 + PLATFORM.x1) / 2;
+  // When she's on the platform and the follow camera has swung out over the tracks, the train is
+  // between the camera and her: it turns see-through instead of filling the screen.
+  // Transparent from the start: style variants copy opacity every frame, but `transparent` only
+  // when they're made.
+  const m = (group.children[0] as THREE.Mesh).material as THREE.MeshStandardMaterial;
+  m.transparent = true;
+  let opacity = 1;
   let t = 3;
   ctx.updaters.push((dt) => {
     t = (t + dt) % 40;
@@ -403,6 +425,10 @@ function train(ctx: GameCtx) {
     } else if (k < 13) x = SLAB.x1 + 20 - 11 * k;
     group.visible = x !== null;
     group.position.set(x ?? 0, 0, east ? TRACKS.east : TRACKS.west);
+    const p = ctx.playerPos;
+    const blocks = p.y > DECK_Y && p.z < PLATFORM.z1 + 0.5 && ctx.camPos.z > PLATFORM.z1;
+    opacity = damp(opacity, blocks ? 0.22 : 1, 8, dt);
+    m.opacity = opacity;
   });
 }
 

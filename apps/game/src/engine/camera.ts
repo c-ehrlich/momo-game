@@ -30,6 +30,18 @@ export class FollowCamera {
   private subject = 1;
   private base = 5;
   private collide = true;
+  /** The level's own framing (`frame`), which a zone's framing replaces while she's in it. */
+  private level = { distance: 5, collide: true };
+  private minPitch = MIN_PITCH;
+  /** The current camera zone's framing (`setZone`), and the pitch she had before she entered any. */
+  private zone: ZoneFrame | null = null;
+  private pitchOut: number | null = null;
+  /** A pitch to tilt to once (a zone was entered or left); dragging cancels it. */
+  private pitchGoal: number | null = null;
+  /** The zone's look hint: how much of it is in (0..1, eased) and how long she has stood still. */
+  private lookW = 0;
+  private stillT = 0;
+  private look: CameraLook | null = null;
 
   constructor(readonly cam: THREE.PerspectiveCamera) {}
 
@@ -57,10 +69,43 @@ export class FollowCamera {
    * higher up and passes through walls, which cut themselves away (`cutaway.ts`).
    */
   frame(o: { distance?: number; pitch?: number; collide?: boolean } = {}) {
-    this.base = o.distance ?? 5;
+    this.level = { distance: o.distance ?? 5, collide: o.collide ?? true };
+    this.base = this.level.distance;
     this.pitch = o.pitch ?? 0.3;
     this.pitchHome = null;
-    this.collide = o.collide ?? true;
+    this.collide = this.level.collide;
+    this.zone = null;
+    this.pitchOut = null;
+    this.pitchGoal = null;
+    this.minPitch = MIN_PITCH;
+    this.look = null;
+    this.lookW = 0;
+    this.setSubject(this.subject * 1.1);
+  }
+
+  /**
+   * A camera zone's framing (see `engine/cameraZones.ts`), replacing the level's while she's in the
+   * zone; `null` when she has left every zone. Distance eases, a new `pitch` is tilted to once
+   * (dragging still works), and leaving every zone tilts back to the pitch from before. The `look`
+   * hint eases in while she stands still and lets go when she moves or the view is dragged.
+   */
+  setZone(z: ZoneFrame | null) {
+    const prev = this.zone;
+    if (z === prev) return;
+    if (!prev && z) this.pitchOut = this.pitch;
+    this.zone = z;
+    this.base = z?.distance ?? this.level.distance;
+    this.collide = z?.collide ?? this.level.collide;
+    this.minPitch = z?.minPitch ?? MIN_PITCH;
+    if (z) {
+      if (z.pitch !== undefined && z.pitch !== prev?.pitch) this.pitchGoal = z.pitch;
+    } else {
+      if (this.pitchOut !== null) this.pitchGoal = this.pitchOut;
+      this.pitchOut = null;
+    }
+    if ((this.pitchGoal ?? this.pitch) < this.minPitch) this.pitchGoal = this.minPitch;
+    // A new hint takes over at once; with none, the last one fades out.
+    if (z?.look) this.look = z.look;
     this.setSubject(this.subject * 1.1);
   }
 
@@ -76,15 +121,35 @@ export class FollowCamera {
 
   update(dt: number, now: number, target: THREE.Vector3, vel: THREE.Vector3, look: THREE.Vector2, ray: RayFn) {
     if (look.x !== 0 || look.y !== 0) {
+      // Dragging lets go of a look hint where it is, so the view doesn't jump.
+      if (this.lookW > 0) this.pitch = this.lookPitch();
+      this.lookW = 0;
       this.yaw -= look.x * LOOK_SPEED;
-      this.pitch = THREE.MathUtils.clamp(this.pitch + look.y * PITCH_SPEED, MIN_PITCH, MAX_PITCH);
+      this.pitch = THREE.MathUtils.clamp(this.pitch + look.y * PITCH_SPEED, this.minPitch, MAX_PITCH);
       this.lastManual = now;
       this.pitchHome = null;
+      this.pitchGoal = null;
     }
 
     const speed = Math.hypot(vel.x, vel.z);
     const st = this.staged;
     const ease = 1 - Math.exp(-dt * 5);
+
+    // The zone's look hint: in after she has stood still a moment, out quickly when she moves.
+    this.stillT = speed > 0.3 ? 0 : this.stillT + dt;
+    const lk = this.zone?.look;
+    const lookIn = !!lk && !st && this.stillT > (lk.after ?? 0.7) && now - this.lastManual > 2.5;
+    this.lookW = lookIn ? Math.min(1, this.lookW + dt / 1.6) : Math.max(0, this.lookW - dt / 0.45);
+    if (this.lookW === 0 && !lk) this.look = null;
+    const lw = smooth(this.lookW);
+    if (this.look?.yaw !== undefined && lw > 0)
+      this.yaw += wrapAngle(this.look.yaw - this.yaw) * (1 - Math.exp(-dt * 2.2 * lw));
+
+    if (this.pitchGoal !== null && !st && now - this.lastManual > 1.5) {
+      // A zone was entered or left: tilt to its pitch (or back to the one from before).
+      this.pitch += (this.pitchGoal - this.pitch) * (1 - Math.exp(-dt * 2.5));
+      if (Math.abs(this.pitchGoal - this.pitch) < 0.004) this.pitchGoal = null;
+    }
     if (st) {
       if (now - this.lastManual > 1.5) {
         if (st.yaw !== undefined) this.yaw += wrapAngle(st.yaw - this.yaw) * ease;
@@ -108,8 +173,10 @@ export class FollowCamera {
     this.focus.x += (target.x - this.focus.x) * kx;
     this.focus.z += (target.z - this.focus.z) * kx;
     const ks = 1 - Math.exp(-dt * 3);
-    this.height += (this.want.height * (st?.height ?? 1) - this.height) * ks;
-    this.distance += (this.want.distance * (st?.zoom ?? 1) - this.distance) * ks;
+    const lh = 1 + ((this.look?.height ?? 1) - 1) * lw;
+    const lz = 1 + ((this.look?.zoom ?? 1) - 1) * lw;
+    this.height += (this.want.height * (st?.height ?? 1) * lh - this.height) * ks;
+    this.distance += (this.want.distance * (st?.zoom ?? 1) * lz - this.distance) * ks;
     this.focus.y += (target.y + this.height - this.focus.y) * ky;
 
     this.offsetDir(this.dir);
@@ -120,10 +187,16 @@ export class FollowCamera {
     this.apply();
   }
 
+  /** The pitch with the look hint blended in. */
+  private lookPitch() {
+    const p = this.look?.pitch;
+    return p === undefined ? this.pitch : this.pitch + (p - this.pitch) * smooth(this.lookW);
+  }
+
   private offsetDir(out: THREE.Vector3) {
     // When a wall pushes the camera in, tilt up to look over the character instead of into her head.
     const squeeze = 1 - Math.min(1, this.curDist / this.distance);
-    const pitch = Math.min(MAX_PITCH + 0.2, this.pitch + squeeze * 0.9);
+    const pitch = Math.min(MAX_PITCH + 0.2, this.lookPitch() + squeeze * 0.9);
     const cp = Math.cos(pitch);
     return out.set(Math.sin(this.yaw) * cp, Math.sin(pitch), Math.cos(this.yaw) * cp);
   }
@@ -133,6 +206,38 @@ export class FollowCamera {
     this.cam.position.copy(this.focus).addScaledVector(this.tmp, this.curDist);
     this.cam.lookAt(this.focus);
   }
+}
+
+/** A camera zone's framing (`FollowCamera.setZone`). Unset fields keep the level's. */
+export interface ZoneFrame {
+  /** Meters behind her (Momo-sized). */
+  distance?: number;
+  /** Pitch to tilt to when she comes in (dragging still works). */
+  pitch?: number;
+  /** Pull in when something is between the camera and her. */
+  collide?: boolean;
+  /** Lowest pitch dragging may reach here (negative = from below, looking up). */
+  minPitch?: number;
+  /** A view that eases in while she stands still. */
+  look?: CameraLook;
+}
+
+/**
+ * A view a zone suggests: swing round to `yaw`, tilt to `pitch` (may be below the usual lowest,
+ * to look up), raise the point it looks at (`height` multiplies the usual) and come closer or
+ * further (`zoom`). It eases in once she has stood still for `after` seconds (default 0.7) and the
+ * view hasn't been dragged for a while, and lets go when she moves.
+ */
+export interface CameraLook {
+  yaw?: number;
+  pitch?: number;
+  height?: number;
+  zoom?: number;
+  after?: number;
+}
+
+function smooth(x: number) {
+  return x * x * (3 - 2 * x);
 }
 
 /** See `FollowCamera.stage`. `zoom` and `height` multiply the usual distance and focus height. */

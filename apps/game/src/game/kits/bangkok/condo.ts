@@ -6,11 +6,18 @@ import { Repeats, blob, leafGeo, lowCyl, withRepeats, yx } from "./shapes";
 
 /**
  * Papa's luxury condo: a slim tower in pale champagne cladding with blue-green glass bands,
- * balconies with glass rails, a sky garden near the top and a rooftop pool under an open crown,
- * standing on a two-floor podium. At street level: a glass lobby under a cantilevered canopy, a
- * brass plaque on a stone planter with small trees, and a doorman booth. One balcony on the street
- * face (`papaFloor`) is Papa's: deeper, with a big potted plant, a little table and two chairs, and
- * warm light at night. A deliberate contrast to the old shophouses around it.
+ * balconies with glass rails, a glass lift running up the street face, a sky garden near the top
+ * and a rooftop pool under an open crown, standing on a two-floor podium. At street level: a glass
+ * lobby under a cantilevered canopy, a brass plaque on a stone planter with small trees, and a
+ * doorman booth. One balcony on the street face (`papaFloor`) is Papa's: deeper, with a big potted
+ * plant, a little table and two chairs, and warm light at night. A deliberate contrast to the old
+ * shophouses around it.
+ *
+ * `hollow` leaves the lobby and Papa's floor open inside, for a level that builds their insides
+ * (and their walls, which cut away: see `worlds/bangkok-block/interiors/condo.ts`). Papa's floor
+ * then still looks like the others from outside through `userData.facade` (its window bands, for
+ * the level to hide while she's inside). Everything above Papa's floor is in `userData.upper`, so
+ * a level can hide the floors above her.
  *
  * Origin at the bottom middle of the podium's street face; the podium runs back along −z and the
  * street is +z. Repeated parts (window bands, balconies, mullions, trees) are instanced.
@@ -34,6 +41,8 @@ export interface CondoOpts {
   floorH?: number;
   /** Papa's floor, counting the lobby as floor 1. */
   papaFloor?: number;
+  /** Leave the lobby and Papa's floor open inside (see above). */
+  hollow?: boolean;
 }
 
 const CROWN = 5.2;
@@ -41,24 +50,48 @@ const CROWN = 5.2;
 /** The condo's numbers with defaults filled in, plus derived heights. */
 export function condoLayout(o: CondoOpts = {}) {
   const p = {
-    podiumW: 16,
+    podiumW: 18,
     podiumD: 15,
     podiumH: 9,
     lobbyH: 5,
-    lobbyX: -4,
-    towerW: 8,
-    towerD: 8,
+    lobbyX: -5,
+    towerW: 10,
+    towerD: 10,
     towerX: 4,
     towerFront: -5,
     floors: 12,
     floorH: 3.2,
     papaFloor: 7,
+    hollow: false,
     ...o,
   };
   /** Bottom of floor `n` (1 = lobby, 2 = podium top floor, 3… = tower). */
   const floorY = (n: number) => (n <= 1 ? 0 : n === 2 ? p.lobbyH : p.podiumH + (n - 3) * p.floorH);
   const roof = p.podiumH + p.floors * p.floorH;
-  return { ...p, floorY, roof, top: roof + CROWN, topFloor: p.floors + 2, skyFloor: p.floors + 1 };
+  const papaY = floorY(p.papaFloor);
+  const towerX0 = p.towerX - p.towerW / 2;
+  const towerX1 = p.towerX + p.towerW / 2;
+  return {
+    ...p,
+    floorY,
+    roof,
+    top: roof + CROWN,
+    topFloor: p.floors + 2,
+    skyFloor: p.floors + 1,
+    papaY,
+    /** Everything from here up is in `userData.upper`. */
+    upperY: papaY + p.floorH,
+    /** The ground floor sits back this far under the floor above. */
+    arcade: 1.6,
+    /** Back wall of the lobby (hollow): behind it the podium is solid. */
+    lobbyBack: -8,
+    /** The glass lift's cabin footprint (center and size), against the tower's street face at its east end. */
+    lift: { x: towerX1 - 0.5 - 0.95, z: p.towerFront + 0.2 + 0.85, w: 1.9, d: 1.7 },
+    /** Papa's balcony: center x, width and depth (from the tower's street face). */
+    balcony: { x: (towerX0 + p.towerX - 0.25) / 2, w: p.towerX - 0.25 - towerX0, d: 2.2 },
+    towerX0,
+    towerX1,
+  };
 }
 
 // Materials: clean and pale, so the old town's grime stays on the old town.
@@ -91,9 +124,21 @@ export function condoTower(o: CondoOpts = {}, rep?: Repeats) {
   const TF = L.towerFront;
   const TB = TF - TD;
   const TZ = (TF + TB) / 2;
+  const UY = L.upperY;
+  const hollow = L.hollow;
   const g = new THREE.Group();
+  const upper = new THREE.Group();
+  upper.name = "condo-upper";
+  g.add(upper);
+  g.userData.upper = upper;
+  const facade = new THREE.Group();
+  facade.name = "condo-facade";
+  if (hollow) {
+    g.add(facade);
+    g.userData.facade = facade;
+  }
   const rnd = seeded(25);
-  const arcade = 1.6; // the ground floor sits back under the floor above
+  const arcade = L.arcade;
   const lobbyW = 6;
   const BX = LX + lobbyW / 2 + 1.6; // doorman booth
   const PX0 = BX + 1.0; // street planter
@@ -103,10 +148,17 @@ export function condoTower(o: CondoOpts = {}, rep?: Repeats) {
   const sky = L.skyFloor;
   const skyY = L.floorY(sky);
   const papa = L.papaFloor;
-  const papaX = TX - TW / 4;
+  const papaY = L.papaY;
+  const lift = L.lift;
+  const bal = L.balcony;
+  // The hole through the podium that the lift rides up through.
+  const hole = { x0: lift.x - lift.w / 2 - 0.15, x1: lift.x + lift.w / 2 + 0.15, z0: lift.z - lift.d / 2 - 0.15 };
+  const holeZ1 = lift.z + lift.d / 2 + 0.15;
+  const ru = new Repeats();
+  const rf = new Repeats();
 
   // Nearly everything is a scaled unit box, instanced per material: a couple of dozen draw calls
-  // for the whole building however many floors it has.
+  // for the whole building however many floors it has. Boxes above Papa's floor go to `upper`.
   withRepeats(g, rep, (r) => {
     const box = (
       m: () => THREE.Material,
@@ -116,26 +168,73 @@ export function condoTower(o: CondoOpts = {}, rep?: Repeats) {
       w: number,
       h: number,
       d: number,
-      o: { rx?: number; cast?: boolean } = {},
+      o: { rx?: number; cast?: boolean; into?: Repeats } = {},
     ) => {
       const mm = m(); // shared, cached materials: one instanced mesh per material
-      r.add(`condo:${mm.uuid}`, unit, () => mm, m4(x, y, z, 0, w, h, d, o.rx ?? 0), undefined, o.cast ?? true);
+      const into = o.into ?? (y - h / 2 >= UY - 0.01 ? ru : r);
+      into.add(`condo:${mm.uuid}`, unit, () => mm, m4(x, y, z, 0, w, h, d, o.rx ?? 0), undefined, o.cast ?? true);
+    };
+    /** A box from y0 to y1, split where `upper` starts. */
+    const tall = (m: () => THREE.Material, x: number, y0: number, y1: number, z: number, w: number, d: number) => {
+      if (y0 < UY && y1 > UY) {
+        box(m, x, (y0 + UY) / 2, z, w, UY - y0, d);
+        box(m, x, (UY + y1) / 2, z, w, y1 - UY, d);
+      } else box(m, x, (y0 + y1) / 2, z, w, y1 - y0, d);
+    };
+    /** A podium-wide box with the lift's hole cut out of it. */
+    const holed = (
+      m: () => THREE.Material,
+      cx: number,
+      y: number,
+      cz: number,
+      w: number,
+      h: number,
+      d: number,
+      cast = true,
+    ) => {
+      const x0 = cx - w / 2;
+      const x1 = cx + w / 2;
+      const z0 = cz - d / 2;
+      const z1 = cz + d / 2;
+      const piece = (a: number, b: number, c: number, e: number) => {
+        if (b - a > 0.01 && e - c > 0.01) box(m, (a + b) / 2, y, (c + e) / 2, b - a, h, e - c, { cast });
+      };
+      piece(x0, hole.x0, z0, z1);
+      piece(hole.x1, x1, z0, z1);
+      piece(hole.x0, hole.x1, z0, hole.z0);
+      piece(hole.x0, hole.x1, holeZ1, z1);
     };
 
     // --- Podium ---
-    box(cladding, 0, (LH + PH) / 2, -D / 2, W, PH - LH, D);
-    box(white, 0, PH + 0.15, -D / 2, W + 0.3, 0.3, D + 0.3);
-    box(stone, 0, LH / 2, -(D + arcade) / 2, W, LH, D - arcade);
+    holed(cladding, 0, (LH + PH) / 2, -D / 2, W, PH - LH, D);
+    holed(white, 0, PH + 0.15, -D / 2, W + 0.3, 0.3, D + 0.3);
     // The amenity floor's glass band, and a roof garden round the tower's foot.
-    box(litGlass, 0, LH + 2, -D / 2, W + 0.08, 1.8, D + 0.08, { cast: false });
-    box(leafDark, 0, PH + 0.42, -D / 2, W - 1.2, 0.25, D - 1.2);
-    // Lobby: tall glass with mullions, a bronze door, under a cantilevered canopy with a brass edge
-    // hung from two tie rods.
-    box(lobbyGlass, LX, (LH - 0.3) / 2, -arcade + 0.06, lobbyW, LH - 0.3, 0.1);
-    for (let i = 0; i <= lobbyW; i++)
-      box(white, LX - lobbyW / 2 + i, (LH - 0.3) / 2, -arcade + 0.13, 0.08, LH - 0.3, 0.06, { cast: false });
-    box(bronze, LX, 1.45, -arcade + 0.13, 2.3, 2.9, 0.1);
-    box(darkGlass, LX, 1.4, -arcade + 0.19, 1.9, 2.7, 0.04, { cast: false });
+    holed(litGlass, 0, LH + 2, -D / 2, W + 0.08, 1.8, D + 0.08, false);
+    holed(leafDark, 0, PH + 0.42, -D / 2, W - 1.2, 0.25, D - 1.2);
+    // The lift's hole is lined, so looking up from the lobby shows a shaft, not the podium's inside.
+    const hx = (hole.x0 + hole.x1) / 2;
+    const hz = (hole.z0 + holeZ1) / 2;
+    for (const s of [-1, 1]) {
+      box(cladding, hx + (s * (hole.x1 - hole.x0)) / 2, (LH + PH + 0.3) / 2, hz, 0.06, PH + 0.3 - LH, holeZ1 - hole.z0);
+      box(cladding, hx, (LH + PH + 0.3) / 2, hz + (s * (holeZ1 - hole.z0)) / 2, hole.x1 - hole.x0, PH + 0.3 - LH, 0.06);
+    }
+    if (hollow) {
+      // Only the back of the ground floor is solid; the level builds the lobby in front of it.
+      box(stone, 0, LH / 2, (L.lobbyBack - D) / 2, W, LH, D + L.lobbyBack);
+    } else {
+      box(stone, 0, LH / 2, -(D + arcade) / 2, W, LH, D - arcade);
+      // Lobby: tall glass with mullions and a bronze door.
+      box(lobbyGlass, LX, (LH - 0.3) / 2, -arcade + 0.06, lobbyW, LH - 0.3, 0.1);
+      for (let i = 0; i <= lobbyW; i++)
+        box(white, LX - lobbyW / 2 + i, (LH - 0.3) / 2, -arcade + 0.13, 0.08, LH - 0.3, 0.06, { cast: false });
+      box(bronze, LX, 1.45, -arcade + 0.13, 2.3, 2.9, 0.1);
+      box(darkGlass, LX, 1.4, -arcade + 0.19, 1.9, 2.7, 0.04, { cast: false });
+      // Doorman booth beside the lobby: a little kiosk with a lit window. (Hollow: he sits inside.)
+      box(stone, BX, 0.5, -0.95, 1.2, 1.0, 1.0);
+      box(lobbyGlass, BX, 1.55, -0.95, 1.1, 1.1, 0.9);
+      box(white, BX, 2.17, -0.95, 1.4, 0.14, 1.2);
+    }
+    // A cantilevered canopy over the door with a brass edge, hung from two tie rods.
     const CY = 3.6;
     const CD = 3.8;
     const CZ = -arcade + CD / 2;
@@ -150,10 +249,6 @@ export function condoTower(o: CondoOpts = {}, rep?: Repeats) {
         cast: false,
       });
     for (const x of columns) box(white, x, LH / 2, -0.35, 0.45, LH, 0.45);
-    // Doorman booth beside the lobby: a little kiosk with a lit window.
-    box(stone, BX, 0.5, -0.95, 1.2, 1.0, 1.0);
-    box(lobbyGlass, BX, 1.55, -0.95, 1.1, 1.1, 0.9);
-    box(white, BX, 2.17, -0.95, 1.4, 0.14, 1.2);
     // Stone planter with small trees, and the brass plaque on its street face.
     box(stone, PCX, 0.35, -0.4, PX1 - PX0, 0.7, 0.8);
     box(lawn, PCX, 0.74, -0.4, PX1 - PX0 - 0.15, 0.12, 0.65, { cast: false });
@@ -161,7 +256,9 @@ export function condoTower(o: CondoOpts = {}, rep?: Repeats) {
 
     // --- Tower ---
     // Core below and above the sky garden; the garden floor is open (a planted recess with trees).
-    box(cladding, TX, (PH + skyY) / 2, TZ, TW, skyY - PH, TD);
+    // Hollow: Papa's floor is left open for the level's rooms.
+    box(cladding, TX, (PH + (hollow ? papaY : UY)) / 2, TZ, TW, (hollow ? papaY : UY) - PH, TD);
+    box(cladding, TX, (UY + skyY) / 2, TZ, TW, skyY - UY, TD);
     box(cladding, TX, (skyY + L.floorH + L.roof) / 2, TZ, TW, L.roof - skyY - L.floorH, TD);
     box(leafDark, TX, skyY + L.floorH / 2, TZ, TW - 1.4, L.floorH, TD - 1.4);
     box(white, TX, skyY + 0.1, TZ, TW + 0.3, 0.2, TD + 0.3);
@@ -169,15 +266,17 @@ export function condoTower(o: CondoOpts = {}, rep?: Repeats) {
     box(white, TX, L.roof + 0.15, TZ, TW + 0.6, 0.3, TD + 0.6);
     box(lobbyGlass, TX, L.roof + 1.55, TB + 1.7, TW - 2.4, 2.5, 2.6);
     box(white, TX, L.roof + 2.9, TB + 1.7, TW - 1.8, 0.2, 3.2);
-    box(white, TX, L.roof + 0.55, TF - 2.2, TW - 1.0, 0.5, 3.6);
-    box(poolWater, TX, L.roof + 0.81, TF - 2.2, TW - 1.6, 0.04, 3.0, { cast: false });
+    box(white, TX - 1, L.roof + 0.55, TF - 2.2, TW - 3.0, 0.5, 3.6);
+    box(poolWater, TX - 1, L.roof + 0.81, TF - 2.2, TW - 3.6, 0.04, 3.0, { cast: false });
     box(bronze, TX + 1.6, L.roof + 4.6, TB + 1.7, 0.1, 3.2, 0.1, { cast: false });
     box(red, TX + 1.6, L.roof + 6.25, TB + 1.7, 0.16, 0.16, 0.16, { cast: false });
 
-    // Window bands: one per face per floor, about two thirds lit at night.
+    // Window bands: one per face per floor, about two thirds lit at night. Papa's floor, when
+    // hollow, goes to `facade` (the level's walls have real windows behind it).
     for (let n = 3; n <= L.topFloor; n++) {
       if (n === sky) continue;
       const y = L.floorY(n) + 1.55;
+      const into = hollow && n === papa ? rf : undefined;
       const faces: [number, number, number, number][] = [
         [TX, TF + 0.04, TW - 0.5, 0.12],
         [TX, TB - 0.04, TW - 0.5, 0.12],
@@ -185,12 +284,18 @@ export function condoTower(o: CondoOpts = {}, rep?: Repeats) {
         [TX - TW / 2 - 0.04, TZ, 0.12, TD - 0.5],
       ];
       faces.forEach(([x, z, w, d], f) => {
-        // On Papa's floor the street face is split: his half is his own warm window (below).
-        if (n === papa && f === 0) box(litGlass, TX + TW / 4, y, z, TW / 2 - 0.3, 2.0, d, { cast: false });
-        else box(rnd() < 0.65 ? litGlass : darkGlass, x, y, z, w, 2.0, d, { cast: false });
+        // On Papa's floor the street face is split: his half is his own warm window.
+        if (n === papa && f === 0) {
+          box(papaGlass, bal.x, y, z, bal.w - 0.3, 2.0, d, { cast: false, into });
+          box(litGlass, (bal.x + bal.w / 2 + L.towerX1) / 2, y, z, L.towerX1 - bal.x - bal.w / 2 - 0.4, 2.0, d, {
+            cast: false,
+            into,
+          });
+        } else box(rnd() < 0.65 ? litGlass : darkGlass, x, y, z, w, 2.0, d, { cast: false, into });
       });
     }
-    // Balconies: two on the street face per floor, one on each side face on alternate floors.
+    // Balconies: two on the street face per floor (the east one stops short of the lift), one on
+    // each side face on alternate floors.
     const balcony = (x: number, y: number, z: number, w: number, d: number, alongX: boolean) => {
       if (alongX) {
         box(white, x, y + 0.08, z, w, 0.16, d);
@@ -200,20 +305,22 @@ export function condoTower(o: CondoOpts = {}, rep?: Repeats) {
         box(railGlass, x + Math.sign(x - TX) * (d / 2 - 0.03), y + 0.66, z, 0.05, 1.0, w, { cast: false });
       }
     };
+    const eastX0 = TX + 0.45;
+    const eastX1 = lift.x - lift.w / 2 - 0.35;
     for (let n = 3; n <= L.topFloor; n++) {
       if (n === sky) continue;
       const y = L.floorY(n);
-      for (const s of [-1, 1])
-        if (n !== papa || s === 1) balcony(TX + (s * TW) / 4, y, TF + 0.65, TW / 2 - 0.5, 1.3, true);
+      if (n !== papa) balcony(bal.x, y, TF + 0.65, bal.w - 0.4, 1.3, true);
+      // (Not on Papa's floor: his big window looks straight down from there.)
+      if (n !== papa) balcony((eastX0 + eastX1) / 2, y, TF + 0.65, eastX1 - eastX0, 1.3, true);
       if (n % 2) balcony(TX + TW / 2 + 0.6, y, TZ - 0.5, 3.6, 1.2, false);
       else balcony(TX - TW / 2 - 0.6, y, TZ + 0.5, 3.6, 1.2, false);
     }
     // Corner fins running up into the crown, a spine down the street face, a brass crown ring and a
     // glass balustrade round the roof.
     for (const sx of [-1, 1])
-      for (const sz of [-1, 1])
-        box(white, TX + sx * (TW / 2 - 0.05), (PH + L.top) / 2, TZ + sz * (TD / 2 - 0.05), 0.4, L.top - PH, 0.4);
-    box(white, TX, (PH + L.roof) / 2, TF + 0.2, 0.5, L.roof - PH, 0.4);
+      for (const sz of [-1, 1]) tall(white, TX + sx * (TW / 2 - 0.05), PH, L.top, TZ + sz * (TD / 2 - 0.05), 0.4, 0.4);
+    tall(white, TX, PH, L.roof, TF + 0.2, 0.5, 0.4);
     const ring = (y: number, out: number, t: number, h: number, m: () => THREE.Material, cast: boolean) => {
       box(m, TX, y, TF + out, TW + 2 * out, h, t, { cast });
       box(m, TX, y, TB - out, TW + 2 * out, h, t, { cast });
@@ -223,9 +330,24 @@ export function condoTower(o: CondoOpts = {}, rep?: Repeats) {
     ring(L.top - 0.3, 0.15, 0.3, 0.6, brass, true);
     ring(L.roof + 0.85, 0.2, 0.05, 1.1, railGlass, false);
 
+    // --- The glass lift: four bronze rails from the lobby to above the roof, a white tie round
+    // them at every floor and a machine-room cap. The cabin itself is the level's (it moves).
+    const lx = lift.w / 2 + 0.06;
+    const lz = lift.d / 2 + 0.06;
+    const liftTop = L.roof + 1.2;
+    for (const sx of [-1, 1])
+      for (const sz of [-1, 1]) tall(bronze, lift.x + sx * lx, 0, liftTop, lift.z + sz * lz, 0.1, 0.1);
+    for (let n = 3; n <= L.topFloor + 1; n++) {
+      const y = n > L.topFloor ? L.roof + 0.2 : L.floorY(n) - 0.08;
+      box(white, lift.x, y, lift.z + lz, lift.w + 0.22, 0.12, 0.08, { cast: false });
+      box(white, lift.x - lx, y, lift.z, 0.08, 0.12, lift.d + 0.12, { cast: false });
+      box(white, lift.x + lx, y, lift.z, 0.08, 0.12, lift.d + 0.12, { cast: false });
+    }
+    box(white, lift.x, liftTop + 0.3, lift.z, lift.w + 0.4, 0.6, lift.d + 0.4);
+
     // Trees: in the sky garden, on the podium roof and in the street planter.
     const tree = (x: number, y: number, z: number, s: number) =>
-      r.add(
+      (y >= UY ? ru : r).add(
         "condoTree",
         () => blob(0.8),
         () => M.leaf("#ffffff"),
@@ -253,12 +375,12 @@ export function condoTower(o: CondoOpts = {}, rep?: Repeats) {
     }
 
     // --- Papa's balcony: deeper, a big plant, a table and two chairs, warm light ---
-    const y = L.floorY(papa);
-    const bw = TW / 2 + 0.2;
-    const bd = 2.2;
+    const y = papaY;
+    const papaX = bal.x;
+    const bw = bal.w;
+    const bd = bal.d;
     const zc = TF + bd / 2;
     box(white, papaX, y + 0.1, zc, bw, 0.22, bd);
-    box(papaGlass, papaX, y + 1.55, TF + 0.04, TW / 2 - 0.3, 2.0, 0.12, { cast: false });
     box(railGlass, papaX, y + 0.7, TF + bd - 0.03, bw, 1.0, 0.05, { cast: false });
     for (const s of [-1, 1]) box(railGlass, papaX + s * (bw / 2 - 0.03), y + 0.7, zc, 0.05, 1.0, bd, { cast: false });
     box(white, papaX, y + 1.22, TF + bd - 0.03, bw + 0.04, 0.06, 0.09);
@@ -280,8 +402,8 @@ export function condoTower(o: CondoOpts = {}, rep?: Repeats) {
         yx(px, y + 0.85, pz, (i / 11) * Math.PI * 2 + 0.3, -0.45 - (i % 3) * 0.32),
         [C.leaf, C.leafDark, C.leafLight][i % 3],
       );
-    // Little round table and two teak chairs.
-    const tx = papaX + 0.5;
+    // Little round table and two teak chairs at the east end, clear of the sliding door.
+    const tx = papaX + bw / 2 - 1.05;
     const tz = zc + 0.1;
     part(g, lowCyl(0.36, 0.36, 0.04, 8), white(), tx, y + 0.92, tz);
     box(bronze, tx, y + 0.56, tz, 0.07, 0.7, 0.07);
@@ -292,17 +414,39 @@ export function condoTower(o: CondoOpts = {}, rep?: Repeats) {
     }
     // A marigold parasol over the table: the one spot of color on the tower.
     box(bronze, tx, y + 1.5, tz, 0.05, 1.9, 0.05, { cast: false });
-    part(g, lowCyl(0.03, 1.15, 0.38, 8), M.cloth(C.marigold), tx, y + 2.45, tz);
+    part(g, lowCyl(0.03, 0.95, 0.32, 8), M.cloth(C.marigold), tx, y + 2.45, tz);
+
+    if (hollow) {
+      // She can walk out here: the floor, a wall to the ceiling behind the glass rails (and a lid),
+      // so she can't climb out, and the furniture.
+      solid(g, papaX, y + 0.11, zc, bw, 0.22, bd);
+      solid(g, papaX, y + 1.7, TF + bd - 0.03, bw + 0.1, 3.4, 0.1);
+      for (const s of [-1, 1]) solid(g, papaX + s * (bw / 2 - 0.03), y + 1.7, zc, 0.1, 3.4, bd);
+      solid(g, papaX, y + L.floorH + 0.1, zc, bw + 0.1, 0.2, bd + 0.1);
+      solid(g, TX, y + 1.6, TF + 0.2, 0.5, 3.2, 0.4);
+      // Furniture boxes reach up to head height so she can't jump onto them and up to the rail.
+      solid(g, px, y + 1.2, pz, 0.8, 2.4, 0.8);
+      solid(g, tx, y + 1.2, tz, 0.6, 2.4, 0.6);
+      for (const s of [-1, 1]) solid(g, tx + s * 0.8, y + 1.2, tz, 0.5, 2.4, 0.45);
+    }
   });
+  ru.flush(upper);
+  rf.flush(facade);
   part(g, new THREE.PlaneGeometry(1.1, 0.34), plaqueFace(), PX0 + 1.1, 0.38, 0.052, { shadow: false });
 
   // --- Colliders: the podium, its arcade columns, booth and planter; the tower above. ---
-  solid(g, 0, LH / 2, -(D + arcade) / 2 + 0.07, W, LH, D - arcade + 0.14);
+  if (hollow) solid(g, 0, LH / 2, (L.lobbyBack - D) / 2, W, LH, D + L.lobbyBack);
+  else {
+    solid(g, 0, LH / 2, -(D + arcade) / 2 + 0.07, W, LH, D - arcade + 0.14);
+    solid(g, BX, 1.1, -0.95, 1.4, 2.2, 1.2);
+  }
   solid(g, 0, (LH + PH) / 2, -D / 2, W, PH - LH, D);
   for (const x of columns) solid(g, x, LH / 2, -0.35, 0.45, LH, 0.45);
-  solid(g, BX, 1.1, -0.95, 1.4, 2.2, 1.2);
   solid(g, PCX, 0.95, -0.4, PX1 - PX0, 1.9, 0.8);
-  solid(g, TX, (PH + L.top) / 2, TZ, TW, L.top - PH, TD);
+  if (hollow) {
+    solid(g, TX, (PH + papaY) / 2, TZ, TW, papaY - PH, TD);
+    solid(g, TX, (UY + L.top) / 2, TZ, TW, L.top - UY, TD);
+  } else solid(g, TX, (PH + L.top) / 2, TZ, TW, L.top - PH, TD);
   return g;
 }
 

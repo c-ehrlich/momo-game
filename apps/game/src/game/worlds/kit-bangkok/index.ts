@@ -142,7 +142,7 @@ export function build(ctx: GameCtx): BuiltWorld {
     { name: "Ship ladder", g: shipStairs({ rise: 3.2, run: 3.3 }), x: 32, z: -6.5, budget: 300 },
     { name: "Back stairs", g: shipStairs({ rise: 6, run: 6.1, landing: 0.9 }), x: 36.5, z: -8, budget: 600 },
     // Papa's condo, off to the side so its 50 m don't hide the rest.
-    { name: "Condo tower", g: condoTower(), x: 37, z: -26, ry: -0.35, budget: 3000, labelUp: -44, view: 0.1 },
+    { name: "Condo tower", g: condoTower(), x: 37, z: -26, ry: -0.35, budget: 4000, labelUp: -44, view: 0.1 },
   ];
 
   const tenMeter: DevSpot[] = [];

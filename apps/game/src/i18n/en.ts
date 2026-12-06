@@ -62,6 +62,8 @@ export const en = {
   "act.stamp": "Stamp",
   "act.snowball": "Snowball",
   "act.honk": "Honk!",
+  "act.up": "Up",
+  "act.down": "Down",
 
   // --- Her house ---
   "home.bath": "Bath",

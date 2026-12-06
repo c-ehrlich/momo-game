@@ -131,6 +131,8 @@ export const BOAT_LANE = 38.6;
 /** Where the house's water deck is: the boat stops beside it. */
 export const WATER_DECK = { x0: 27, x1: 30.5, z0: 40.4, z1: 42.5, y: -1.65 };
 export const PORCH = { x0: 27, x1: 36, z0: 42.5, z1: 44.5, y: 0.55 };
+/** The timber house (#22) behind the porch: one room on posts, enterable (`interiors/house.ts`). */
+export const HOUSE = { x0: 27.5, x1: 35.5, z0: 44.5, z1: 49.5 };
 /** North: into the condo's arcade (z 4.4–6); everywhere else the backdrop row's colliders stop her at 6. */
 export const BOUNDS = { x0: 0.4, x1: 49.6, z0: 4.6, z1: 49.5 };
 
@@ -139,17 +141,18 @@ export const SPAWN = { x: 29, y: LAND_Y, z: 18.2 };
 /**
  * Papa's condo (#25), a kit piece (`condoTower` in kits/bangkok/condo.ts) in the north row. The
  * podium is flush with the row's street face and its lobby door faces the zebra crossing, so
- * crossing the road leads straight to it. The tower stands on the podium's east half, just past
- * the east end of the station roof (x 37), so from the bridge the trains pass in front of its lower
- * floors and from the landing it rises over the roof. `x` is the podium's middle; the rest are
- * `CondoOpts`, relative to it.
+ * crossing the road leads straight to it. The tower (10 × 10 m, x 36–46) stands on the podium's
+ * east part, just past the east end of the station roof (x 37), so from the bridge the trains pass
+ * in front of its lower floors and from the landing it rises over the roof. `x` is the podium's
+ * middle; the rest are `CondoOpts`, relative to it. Its lobby and Papa's floor are enterable
+ * (`interiors/condo.ts`).
  */
 export const CONDO = {
-  x: 36,
+  x: 37,
   z: SIDEWALK_N.z0,
-  podiumW: 16,
+  podiumW: 18,
   podiumD: 15,
-  lobbyX: 32 - 36,
+  lobbyX: 32 - 37,
   towerX: 4,
   towerFront: -5,
   floors: 12,
@@ -599,8 +602,6 @@ for (const x of [27.2, 30, 33, 35.8])
 box(WATER_DECK.x0, WATER_DECK.x1, WATER_DECK.z0, WATER_DECK.z1, BED_Y, WATER_DECK.y, "raised");
 // A step up out of the water along the deck's north and west sides.
 box(WATER_DECK.x0 - 0.3, WATER_DECK.x1, WATER_DECK.z0 - 0.3, WATER_DECK.z1, BED_Y, WATER_Y, "raised");
-box(27.5, 35.5, 44.5, 49.5, PORCH.y - 0.3, 3.4, "building");
-box(27, 36, 44, 50, 3.4, 4.6, "building");
 for (const x of [28, 31.5, 35])
   for (const z of [45, 49]) box(x - 0.15, x + 0.15, z - 0.15, z + 0.15, PATH_Y, PORCH.y - 0.3, "building");
 // More timber houses and plants as backdrop along the south bank.
@@ -808,7 +809,7 @@ export const POIS: Poi[] = [
   { n: 19, name: "Khlong", x: 12, z: 39.5, y: -0.6 },
   { n: 20, name: "Footbridge", x: 26, z: 38.2, y: 1.6 },
   { n: 21, name: "Canal boat", x: 10, z: BOAT_LANE, y: 0.6, moving: true },
-  { n: 22, name: "Timber house", x: 31.5, z: 47, y: 6 },
+  { n: 22, name: "Timber house", x: 31.5, z: 47, y: 8 },
   { n: 23, name: "Spirit house", x: 15, z: 32.7, y: 2.4 },
   { n: 24, name: "Plant pots", x: 28, z: 32.8, y: 1.8 },
   { n: 25, name: "Papa's condo", x: 32, z: 7.4, y: 5.2 },
