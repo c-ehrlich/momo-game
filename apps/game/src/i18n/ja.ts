@@ -19,6 +19,7 @@ export const ja: Catalog = {
   "level.kix": "くうこう",
   "level.home": "おうち",
   "level.bangkokBlock": "バンコク",
+  "level.kitBangkok": "バンコク キット",
 
   "stamp.konan.title": "こなん",
   "stamp.konan.sub": "えき",

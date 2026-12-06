@@ -33,6 +33,7 @@ const FRAG_HEAD = /* glsl */ `
   uniform float uGrainScale;
   uniform float uSplotch;
   uniform float uSplotchScale;
+  uniform float uGrime;
   uniform float uRim;
   uniform vec3 uRimColor;
   ${NOISE_GLSL}
@@ -43,7 +44,7 @@ const FRAG_HEAD = /* glsl */ `
     float g = (styleNoise(gp) - 0.5) * 2.0 * gAA;
     vec3 sp = wp * uSplotchScale;
     float s = (styleNoise(sp) * 0.65 + styleNoise(sp * 2.7 + 11.0) * 0.35 - 0.5) * 2.0;
-    c *= max(0.0, 1.0 + uGrain * g + uSplotch * s);
+    c *= max(0.0, 1.0 + (uGrain * g + uSplotch * s) * uGrime);
     // Hue rotation around the gray axis.
     if (uStyleHue != 0.0) {
       const vec3 k = vec3(0.57735);
@@ -284,11 +285,14 @@ export class Look {
     } else {
       v = base.clone();
     }
+    const grimeK = (base.userData.grime as number | undefined) ?? 1;
     const baseCompile = base.onBeforeCompile.bind(base);
     const baseKey = base.customProgramCacheKey();
     v.onBeforeCompile = (shader, renderer) => {
       baseCompile(shader, renderer);
       Object.assign(shader.uniforms, this.uniforms);
+      // Per material (see `grime` in kit.ts); every variant has its own uniform object.
+      shader.uniforms.uGrime = { value: grimeK };
       shader.vertexShader = shader.vertexShader
         .replace("#include <common>", "#include <common>\nvarying vec3 vStyleWP;")
         .replace(
