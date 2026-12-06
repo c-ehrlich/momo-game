@@ -6,7 +6,7 @@ import type { Sfx } from "../engine/audio";
 import type { Hud } from "../ui/hud";
 import type { HeldItem, Target, UseHandlers } from "./items";
 import type { Direction } from "./player";
-import type { LevelId } from "./worlds/types";
+import type { LevelId, WorldId } from "./worlds/types";
 import type { Player } from "./player";
 import type { CameraStage } from "../engine/camera";
 import type { MsgKey } from "../i18n";
@@ -18,6 +18,22 @@ export interface DoorTarget {
   /** Shown on the loading curtain and as a toast when she comes out the other side. */
   icon: string;
   label: string;
+}
+
+/**
+ * A ride to another world: the train between a city and its airport, or a plane between airports
+ * (she lands at the arrival gate).
+ */
+export interface Trip {
+  to: WorldId;
+  by: "train" | "plane";
+}
+
+/** The boarding pass she got at check-in: the city it flies to. Shown in the HUD until she boards. */
+export interface BoardingPass {
+  icon: string;
+  name: string;
+  color: string;
 }
 
 /** How she wears her feet: indoors she takes her shoes off; garden sandals wait by the veranda. */
@@ -96,8 +112,8 @@ export interface GameCtx {
   hold: (item: HeldItem) => void;
   /** Things water and snowballs can hit. */
   targets: Target[];
-  /** Open the travel picker (travel points call this). */
-  travel: () => void;
+  /** Ride a train or a plane to another world (travel points and gates call this). */
+  travel: (trip: Trip) => void;
   /** Go through a door: to a spot in another level (or in this one). She keeps what she holds. */
   goTo: (door: DoorTarget) => void;
   /** What Momo is wearing: the id of one of `MOMO_OUTFITS`. */

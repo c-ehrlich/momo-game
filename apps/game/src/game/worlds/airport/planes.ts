@@ -2,15 +2,8 @@ import * as THREE from "three";
 import { geo, glows, mat, part, group, m4, bakeStatic } from "../../../engine/kit";
 import type { GameCtx } from "../../context";
 
+/** A plane's colors: generic liveries, no real airlines. */
 export type Livery = { fin: string; stripe: string; engine: string };
-
-/** Planes at the gates and on the runway: generic liveries, no real airlines. */
-export const LIVERIES: Livery[] = [
-  { fin: "#ff6f91", stripe: "#ff6f91", engine: "#ffffff" },
-  { fin: "#2f7de1", stripe: "#2f7de1", engine: "#c3ccd5" },
-  { fin: "#ffb020", stripe: "#ff8a3c", engine: "#ffffff" },
-  { fin: "#29b38a", stripe: "#29b38a", engine: "#c3ccd5" },
-];
 
 /**
  * Merge a moving model's parts per material, in its own space, so it costs a few draw calls
@@ -143,39 +136,38 @@ export function airliner(parent: THREE.Object3D, liv: Livery, glowWindows = true
   return root;
 }
 
-/** Static colliders for a parked plane at (x, z) facing +z: body and engines (she walks under the wings). */
-function planeColliders(ctx: GameCtx, x: number, z: number) {
-  const S = 0.85;
-  ctx.physics.box(x, 2.4 * S, z + 0.5 * S, 1.25 * S, 1.25 * S, 7.5 * S);
-  for (const s of [-1, 1]) ctx.physics.cylinder(x + s * 3.3 * S, 1.05 * S, z + 1.9 * S, 0.62 * S, 0.62 * S);
-  for (const dx of [0, -1.7 * S, 1.7 * S])
-    ctx.physics.cylinder(x + dx, 0.4, z + (dx === 0 ? 5 * S : 0.2 * S), 0.4, 0.35);
-}
-
-/** Jet bridge from the terminal wall (z = wallZ) out to a plane's front door. */
-function jetBridge(ctx: GameCtx, x: number, wallZ: number, doorZ: number) {
-  const L = wallZ - doorZ;
+/**
+ * A jet bridge from the terminal's glass (a round rotunda at `from`, at the upper floor) sloping
+ * down to a plane's front door at `to`: a tunnel with a window strip, a cab, and a leg on wheels.
+ */
+function jetBridge(ctx: GameCtx, from: THREE.Vector3, to: THREE.Vector3) {
   const shell = mat("#b7c2cd", { rough: 0.45 });
-  const zc = (wallZ + doorZ) / 2;
-  part(ctx.scene, geo.rbox(1.7, 2.2, L, 0.1), shell, x, 3.1, zc);
+  part(ctx.scene, geo.cyl(1.3, 1.3, 2.6, 16), shell, from.x, from.y, from.z);
+  part(ctx.scene, geo.cyl(0.25, 0.3, from.y - 1.3, 10), mat("#5d6470"), from.x, (from.y - 1.3) / 2, from.z);
+  const d = to.clone().sub(from);
+  const L = d.length();
+  const tube = new THREE.Group();
+  tube.position.copy(from).addScaledVector(d, 0.5);
+  tube.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), d.clone().normalize());
+  ctx.scene.add(tube);
+  part(tube, geo.rbox(1.8, 2.2, L - 1.4, 0.1), shell, 0, 0, 0);
   part(
-    ctx.scene,
-    geo.box(0.04, 0.5, L - 0.6),
+    tube,
+    geo.box(0.04, 0.5, L - 2),
     glows(mat("#9fd2ee", { rough: 0.2, emissive: "#fff2d0", emissiveIntensity: 0.05 }), 1.2),
-    x + 0.86,
-    3.4,
-    zc,
+    0.91,
+    0.3,
+    0,
     { shadow: false },
   );
-  part(ctx.scene, geo.rbox(2.2, 2.6, 1.4, 0.12), shell, x + 0.3, 3.1, doorZ + 0.5);
-  part(ctx.scene, geo.cyl(1.2, 1.2, 2.6, 16), shell, x, 3.1, wallZ - 0.9);
-  // The leg on wheels.
-  part(ctx.scene, geo.box(0.25, 2.0, 0.25), mat("#5d6470"), x, 1.0, doorZ + 1.6);
-  part(ctx.scene, geo.box(1.4, 0.3, 0.6), mat("#5d6470"), x, 0.3, doorZ + 1.6);
+  part(ctx.scene, geo.rbox(2.2, 2.6, 1.6, 0.12), shell, to.x, to.y, to.z);
+  // The leg on wheels under the cab end.
+  const lx = to.x - d.x * 0.12;
+  const lz = to.z - d.z * 0.12;
+  part(ctx.scene, geo.box(0.25, to.y - 1.1, 0.25), mat("#5d6470"), lx, (to.y - 1.1) / 2, lz);
+  part(ctx.scene, geo.box(1.4, 0.3, 0.6), mat("#5d6470"), lx, 0.3, lz);
   for (const s of [-1, 1])
-    part(ctx.scene, geo.cyl(0.25, 0.25, 0.2, 12), mat("#2b2d33"), x + s * 0.55, 0.25, doorZ + 1.6, { rz: Math.PI / 2 });
-  ctx.physics.box(x, 0.6, doorZ + 1.6, 0.7, 0.6, 0.3);
-  ctx.physics.cylinder(x, 1.3, wallZ - 0.9, 1.3, 1.2);
+    part(ctx.scene, geo.cyl(0.25, 0.25, 0.2, 12), mat("#2b2d33"), lx + s * 0.55, 0.25, lz, { rz: Math.PI / 2 });
 }
 
 /** Baggage tug pulling two carts of suitcases. */
@@ -203,25 +195,16 @@ function baggageTrain(ctx: GameCtx, x: number, z: number, ry: number) {
         cz + (i % 2 ? 0.35 : -0.35),
       );
   }
-  const fwd = new THREE.Vector3(Math.sin(ry), 0, Math.cos(ry));
-  ctx.physics.box(
-    x - fwd.x * 2,
-    0.7,
-    z - fwd.z * 2,
-    Math.abs(fwd.z) * 0.7 + Math.abs(fwd.x) * 3.5,
-    0.7,
-    Math.abs(fwd.x) * 0.7 + Math.abs(fwd.z) * 3.5,
-  );
 }
 
 /** The control tower: a tall shaft and a glowing glass cab with a blinking light on top. */
-function controlTower(ctx: GameCtx, x: number, z: number) {
-  const H = 21;
+function controlTower(ctx: GameCtx, x: number, z: number, color: string) {
+  const H = 26;
   const white = mat("#eef2f5", { rough: 0.4 });
   part(ctx.scene, geo.cyl(2.2, 2.6, 2.4, 20), white, x, 1.2, z);
   part(ctx.scene, geo.cyl(1.0, 1.3, H, 16), white, x, H / 2, z);
   for (let y = 4; y < H - 2; y += 3)
-    part(ctx.scene, geo.cyl(1.05 + (1 - y / H) * 0.25, 1.05 + (1 - y / H) * 0.25, 0.12, 16), mat("#9fb0c0"), x, y, z, {
+    part(ctx.scene, geo.cyl(1.05 + (1 - y / H) * 0.25, 1.05 + (1 - y / H) * 0.25, 0.12, 16), mat(color), x, y, z, {
       shadow: false,
     });
   part(ctx.scene, geo.cyl(2.6, 1.6, 1.2, 8), white, x, H + 0.6, z);
@@ -243,12 +226,10 @@ function controlTower(ctx: GameCtx, x: number, z: number) {
   });
   part(ctx.scene, geo.sphere(0.2, 10, 8), beacon, x, H + 7.2, z, { shadow: false }).userData.dynamic = true;
   ctx.updaters.push((_dt, t) => (beacon.emissiveIntensity = Math.sin(t * 3) > 0.6 ? 3 : 0.2));
-  ctx.physics.cylinder(x, 1.2, z, 1.2, 2.6);
-  ctx.physics.cylinder(x, H / 2, z, H / 2, 1.3);
 }
 
-/** Runway along x at `rz` with markings and edge lights, and a low fence on the apron side. */
-function runway(ctx: GameCtx, rz: number, halfW: number, x0: number, x1: number, fenceZ: number) {
+/** Runway along x at `rz` with markings and edge lights. */
+function runway(ctx: GameCtx, rz: number, halfW: number, x0: number, x1: number) {
   const L = x1 - x0;
   const cx = (x0 + x1) / 2;
   part(ctx.scene, geo.box(L, 0.02, halfW * 2), mat("#5d626b", { rough: 0.95 }), cx, 0.01, rz, { shadow: false });
@@ -265,19 +246,14 @@ function runway(ctx: GameCtx, rz: number, halfW: number, x0: number, x1: number,
       if (k !== 0) ctx.inst.add("rwDash", m4(end, 0.025, rz + k * (halfW / 4), Math.PI / 2, 0.8, 1, 1));
   for (let x = x0 + 1; x <= x1 - 1; x += 4)
     for (const s of [-1, 1]) ctx.inst.add("rwLight", m4(x, 0.1, rz + s * (halfW + 0.3)));
-  // Low fence: posts and rails you can see over; the collider is taller so she stays on the apron.
-  ctx.inst.define("fencePost", geo.box(0.08, 1.3, 0.08), mat("#9aa3ad"));
-  for (let x = x0; x <= x1; x += 2.5) ctx.inst.add("fencePost", m4(x, 0.65, fenceZ));
-  for (const y of [0.5, 1.2]) part(ctx.scene, geo.box(L, 0.05, 0.05), mat("#9aa3ad"), cx, y, fenceZ, { shadow: false });
-  ctx.physics.box(cx, 1.5, fenceZ, L / 2, 1.5, 0.1);
 }
 
 /**
  * The plane that lands and takes off: it comes in from the east over the sea, touches down, rolls
  * to the west end, turns around, and roars off to the east again, climbing away.
  */
-function runwayTraffic(ctx: GameCtx, rz: number) {
-  const plane = bakeLocal(airliner(ctx.scene, { fin: "#7a5cff", stripe: "#7a5cff", engine: "#ffffff" }));
+function runwayTraffic(ctx: GameCtx, rz: number, liv: Livery) {
+  const plane = bakeLocal(airliner(ctx.scene, liv));
   plane.userData.dynamic = true;
   plane.rotation.order = "YXZ";
   type State = "away" | "land" | "roll" | "turn" | "hold" | "takeoff";
@@ -361,40 +337,61 @@ function runwayTraffic(ctx: GameCtx, rz: number) {
   });
 }
 
-/** Everything airside: runway, fence, planes at the gates with jet bridges, apron clutter, tower. */
-export function airside(ctx: GameCtx, o: { wallZ: number; runwayZ: number; fenceZ: number; x0: number; x1: number }) {
-  runway(ctx, o.runwayZ, 3.6, o.x0, o.x1, o.fenceZ);
-  runwayTraffic(ctx, o.runwayZ);
+/**
+ * Everything out on the apron, seen through the airside glass (nothing out there is walkable):
+ * a plane at each gate with a jet bridge sloping down from the upper floor, tugs and a fuel truck,
+ * a runway with a plane landing and taking off, and the control tower.
+ */
+export function apron(
+  ctx: GameCtx,
+  o: {
+    wallZ: number;
+    floor: number;
+    gates: number[];
+    arrival: number;
+    liveries: Livery[];
+    tower: string;
+    x0: number;
+    x1: number;
+  },
+) {
+  const runwayZ = o.wallZ - 34;
+  runway(ctx, runwayZ, 3.6, o.x0, o.x1);
+  runwayTraffic(ctx, runwayZ, o.liveries[o.liveries.length - 1]);
   ctx.inst.define("lead", geo.box(0.16, 0.01, 1), mat("#f2c230"), false);
   ctx.inst.define("cone", geo.cone(0.18, 0.5, 10), mat("#ff8a3c", { rough: 0.5 }));
-  const noseZ = o.wallZ - 1.5;
-  const S = 0.85;
-  const originZ = noseZ - 7.9 * S;
-  [-24, -8, 8, 24].forEach((px, i) => {
-    const p = airliner(ctx.scene, LIVERIES[i]);
-    p.position.set(px, 0, originZ);
-    planeColliders(ctx, px, originZ);
-    jetBridge(ctx, px - 2.1, o.wallZ, originZ + 4.0 * S);
-    // Yellow lead-in line and a stop bar.
-    const len = o.wallZ - 0.5 - (o.fenceZ + 0.5);
-    ctx.inst.add("lead", m4(px, 0.015, (o.wallZ - 0.5 + o.fenceZ + 0.5) / 2, 0, 1, 1, len));
-    ctx.inst.add("lead", m4(px, 0.015, noseZ + 0.3, Math.PI / 2, 1, 1, 3));
-    for (const s of [-1, 1]) ctx.inst.add("cone", m4(px + s * 8.2, 0.25, originZ - 1.5 * S));
+  // Departure gates park nose-in close; the plane she arrived on sits a little further out, so
+  // its wings clear its neighbor's.
+  const parked = [...o.gates.map((x) => ({ x, out: 5 })), { x: o.arrival, out: 11 }];
+  parked.forEach((p, i) => {
+    const noseZ = o.wallZ - p.out;
+    const originZ = noseZ - 6.7;
+    const plane = bakeLocal(airliner(ctx.scene, o.liveries[i % o.liveries.length]));
+    plane.position.set(p.x, 0, originZ);
+    // Front door on the left side (−x), a little behind the cockpit.
+    jetBridge(
+      ctx,
+      new THREE.Vector3(p.x - 3.2, o.floor + 1.2, o.wallZ - 1.4),
+      new THREE.Vector3(p.x - 2.0, 2.1, originZ + 3.57),
+    );
+    const len = o.wallZ - 1 - (runwayZ + 6);
+    ctx.inst.add("lead", m4(p.x, 0.015, (o.wallZ - 1 + runwayZ + 6) / 2, 0, 1, 1, len));
+    ctx.inst.add("lead", m4(p.x, 0.015, noseZ + 0.3, Math.PI / 2, 1, 1, 3));
+    for (const s of [-1, 1]) ctx.inst.add("cone", m4(p.x + s * 7.6, 0.25, originZ - 1.3));
   });
-  baggageTrain(ctx, -2.2, -13, 0.25);
+  baggageTrain(ctx, o.gates[0] + 6.5, o.wallZ - 13, 0.4);
   // Fuel truck.
-  const ft = group(ctx.scene, 16, 0, -15, -0.2);
+  const ft = group(ctx.scene, o.gates[1] + 5.5, 0, o.wallZ - 16, -0.2);
   part(ft, geo.rbox(1.8, 1.5, 1.6, 0.15), mat("#e94b4b"), 0, 1.05, 2.0);
   part(ft, geo.rbox(1.6, 0.6, 1.3, 0.1), mat("#cdeaf2", { rough: 0.2 }), 0, 1.6, 2.2);
   part(ft, geo.cyl(0.85, 0.85, 3.4, 16), mat("#eef2f5", { rough: 0.3 }), 0, 1.25, -0.4, { rx: Math.PI / 2 });
   for (const sz of [2.0, -0.2, -1.4])
     for (const sx of [-0.8, 0.8])
       part(ft, geo.cyl(0.35, 0.35, 0.25, 12), mat("#2b2d33"), sx, 0.35, sz, { rz: Math.PI / 2 });
-  ctx.physics.box(16, 1.1, -15, 1.0, 1.1, 2.6, -0.2);
   // Apron light masts.
-  for (const mx of [-16, 16]) {
-    part(ctx.scene, geo.cyl(0.18, 0.25, 12, 10), mat("#9aa3ad"), mx, 6, -19);
-    part(ctx.scene, geo.box(1.6, 0.5, 0.5), mat("#5d6470"), mx, 12.1, -19);
+  for (const mx of [o.x0 + 22, o.x1 - 22]) {
+    part(ctx.scene, geo.cyl(0.18, 0.25, 12, 10), mat("#9aa3ad"), mx, 6, o.wallZ - 22);
+    part(ctx.scene, geo.box(1.6, 0.5, 0.5), mat("#5d6470"), mx, 12.1, o.wallZ - 22);
     for (const dx of [-0.5, 0, 0.5])
       part(
         ctx.scene,
@@ -402,10 +399,9 @@ export function airside(ctx: GameCtx, o: { wallZ: number; runwayZ: number; fence
         glows(mat("#fff6dc", { emissive: "#fff0c0", emissiveIntensity: 0.4 }), 3),
         mx + dx,
         12.0,
-        -18.72,
+        o.wallZ - 21.72,
         { shadow: false },
       );
-    ctx.physics.cylinder(mx, 6, -19, 6, 0.25);
   }
-  controlTower(ctx, 36, -15);
+  controlTower(ctx, o.x1 - 6, o.wallZ - 26, o.tower);
 }

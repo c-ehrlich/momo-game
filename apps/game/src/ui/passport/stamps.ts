@@ -23,6 +23,8 @@ const ART: Record<string, Art> = {
   "bangkok-skytrain": { ink: "#e0702a", draw: bangkok },
   "vienna-tram": { ink: "#d43a55", draw: vienna },
   "kix-airport": { ink: "#2f66cc", draw: kix },
+  "bkk-airport": { ink: "#7a4fb5", draw: kix },
+  "vie-airport": { ink: "#c8102e", draw: kix },
 };
 
 /** The ink color of a stamp. */
@@ -321,7 +323,7 @@ function heart(g: G, x: number, y: number, r: number) {
   g.fill();
 }
 
-/** Kansai Airport: a rectangular stamp with a plane taking off. */
+/** An airport (Kansai, Bangkok, Vienna; each in its own ink): a rectangular stamp with a plane taking off. */
 function kix(g: G, d: StampDef) {
   g.lineWidth = 13;
   rrect(g, C - 238, C - 184, 476, 368, 44);

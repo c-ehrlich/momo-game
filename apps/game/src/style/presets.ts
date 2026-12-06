@@ -258,6 +258,56 @@ export const PRESETS: Style[] = [
     },
   }),
   def({
+    id: "airport-bkk",
+    name: "Bangkok airport",
+    // Warm and golden: hazy tropical sky, honey light through tall glass, soft warm shadows.
+    cycle: { algorithm: "relight", hour: 16, stretch: 0.55 },
+    shading: { model: "toon", bands: 3, shadowFloor: 0.58, bandSoftness: 0.25, rim: 0.2, rimColor: "#fff0cc" },
+    palette: { saturation: 1.1, lightness: 0.03 },
+    detail: { grain: 0.03, splotch: 0.05 },
+    light: {
+      sunColor: "#ffe7bf",
+      sunIntensity: 2.3,
+      sunElevation: 50,
+      sunAzimuth: 40,
+      shadowIntensity: 0.6,
+      skyColor: "#ffe6c0",
+      groundColor: "#c2a27a",
+      hemiIntensity: 1.6,
+    },
+    sky: { top: "#4f9fd6", mid: "#a8d4e6", horizon: "#ffe2b0", fogNear: 60, fogFar: 220, sunGlow: 0.35 },
+    post: {
+      exposure: 1.05,
+      outline: { enabled: true, width: 1.4, color: "#4a2f3a", tint: 0.4, wobble: 0.3 },
+      grade: { saturation: 1.04, contrast: 1.03, warmth: 0.05, vignette: 0.14 },
+    },
+  }),
+  def({
+    id: "airport-vie",
+    name: "Vienna airport",
+    // Crisp and clean: deep blue sky, white light, cool shadows, warm wood inside.
+    cycle: { algorithm: "relight", hour: 11, stretch: 0.55 },
+    shading: { model: "toon", bands: 3, shadowFloor: 0.55, bandSoftness: 0.2, rim: 0.16, rimColor: "#eef4ff" },
+    palette: { saturation: 1.04, lightness: 0.03 },
+    detail: { grain: 0.03, splotch: 0.04 },
+    light: {
+      sunColor: "#fffaf0",
+      sunIntensity: 2.4,
+      sunElevation: 52,
+      sunAzimuth: 25,
+      shadowIntensity: 0.7,
+      skyColor: "#c4d8ff",
+      groundColor: "#a8a49a",
+      hemiIntensity: 1.6,
+    },
+    sky: { top: "#2a66cc", mid: "#76a8e8", horizon: "#e2ecf8", fogNear: 70, fogFar: 240 },
+    post: {
+      exposure: 1.06,
+      outline: { enabled: true, width: 1.4, color: "#2e2f45", tint: 0.35, wobble: 0.25 },
+      grade: { saturation: 1.02, contrast: 1.04, warmth: 0.0, vignette: 0.12 },
+    },
+  }),
+  def({
     id: "home",
     name: "Home",
     // Indoors, no ceilings: a high, warm sun so walls don't throw long shadows into the rooms, soft

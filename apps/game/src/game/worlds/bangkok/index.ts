@@ -255,8 +255,8 @@ export function build(ctx: GameCtx): BuiltWorld {
     platformGift,
   );
   skytrain(ctx);
-  // Route map at the foot of the stairs: the travel point.
-  travelBoard(ctx, STAIRS.x1 + 1.9, 0, STAIRS.z1 + 2.2, -Math.PI / 2, {
+  // Route map at the foot of the stairs: the airport rail link.
+  travelBoard(ctx, STAIRS.x1 + 1.9, 0, STAIRS.z1 + 2.2, -Math.PI / 2, "bkk", {
     title: t("board.skytrain"),
     frame: "#1f5fbf",
     accent: "#2bb673",

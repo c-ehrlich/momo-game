@@ -1,6 +1,7 @@
 import type { Input } from "../engine/input";
 import type { Sfx } from "../engine/audio";
 import { t, onLocaleChange } from "../i18n";
+import type { BoardingPass } from "../game/context";
 
 /** DOM overlay: counters, buttons, toasts, the travel picker and the start screen. */
 export class Hud {
@@ -14,6 +15,7 @@ export class Hud {
   private current: { icon: string; label: string } | null = null;
   private debugEl: HTMLElement | null = null;
   private startNow: (() => void) | null = null;
+  private passEl: HTMLElement;
 
   constructor(
     private root: HTMLElement,
@@ -39,7 +41,9 @@ export class Hud {
       if (down) input.pressAction();
     });
 
-    root.append(counters, this.toastEl, jump, this.actionBtn);
+    this.passEl = el("div", "pass");
+
+    root.append(counters, this.passEl, this.toastEl, jump, this.actionBtn);
     if (new URLSearchParams(location.search).has("debug")) {
       this.debugEl = el("div", "debug");
       root.append(this.debugEl);
@@ -79,6 +83,23 @@ export class Hud {
     }
   }
 
+  /**
+   * The boarding pass from check-in, a little ticket under the counters with the city it flies to.
+   * `null` puts it away (boarding, or a new level).
+   */
+  setPass(p: BoardingPass | null) {
+    const e = this.passEl;
+    if (!p) {
+      e.classList.remove("show");
+      return;
+    }
+    e.style.setProperty("--card", p.color);
+    e.innerHTML = `<span class="pass-plane">✈</span><span class="pass-icon">${p.icon}</span><span class="pass-name">${p.name}</span>`;
+    e.classList.remove("show");
+    void e.offsetWidth;
+    e.classList.add("show");
+  }
+
   /** The stamp counter (the passport flies into it after a new stamp). */
   stampTarget = () => this.stampPill;
 
@@ -98,13 +119,14 @@ export class Hud {
   }
 
   /**
-   * The travel picker: one big card per destination (icon + short name). Resolves with the chosen
-   * id, or null if she closes it. The current world's card is marked and can't be picked.
+   * The destination picker (check-in): one big card per destination (icon + short name). Resolves
+   * with the chosen id, or null if she closes it. A card marked `here` can't be picked.
    */
   pickWorld(items: { id: string; name: string; icon: string; color: string; here: boolean }[]): Promise<string | null> {
     this.sfx.pop();
     const wrap = el("div", "picker");
     const cards = el("div", "picker-cards");
+    cards.style.setProperty("--n", String(Math.min(4, items.length)));
     const close = el("div", "picker-close");
     close.textContent = "✕";
     wrap.append(cards, close);
@@ -218,15 +240,53 @@ export class Hud {
 
   /** Full-screen curtain while a world loads: shows the destination's icon and name. */
   curtain(show: boolean, icon = "", name = ""): Promise<void> {
+    const c = this.curtainEl();
+    if (show) c.innerHTML = `<div class="curtain-icon">${icon}</div><div class="curtain-name">${name}</div>`;
+    c.classList.toggle("show", show);
+    return new Promise((r) => setTimeout(r, show ? 420 : 50));
+  }
+
+  /**
+   * The flight: the curtain comes down and a plane flies in an arc from one city's icon to the
+   * other's, over clouds. Resolves when the plane has landed (a tap hurries it); lift it with
+   * `curtain(false)`.
+   */
+  flight(from: string, to: string, name: string): Promise<void> {
+    const c = this.curtainEl();
+    c.innerHTML = `<div class="flight">
+      <div class="flight-cloud c1">☁️</div><div class="flight-cloud c2">☁️</div><div class="flight-cloud c3">☁️</div>
+      <div class="flight-end from">${from}</div>
+      <svg class="flight-path" viewBox="0 0 100 40" preserveAspectRatio="none"><path d="M6,34 Q50,-14 94,34" /></svg>
+      <div class="flight-x"><div class="flight-y">✈️</div></div>
+      <div class="flight-end to">${to}</div>
+    </div><div class="curtain-name">${name}</div>`;
+    c.classList.add("show");
+    const fl = c.querySelector<HTMLElement>(".flight")!;
+    return new Promise((resolve) => {
+      let done = false;
+      const finish = () => {
+        if (done) return;
+        done = true;
+        c.removeEventListener("pointerdown", hurry);
+        resolve();
+      };
+      const hurry = () => {
+        fl.classList.add("fast");
+        setTimeout(finish, 500);
+      };
+      setTimeout(() => c.addEventListener("pointerdown", hurry), 600);
+      setTimeout(finish, 3400);
+    });
+  }
+
+  private curtainEl() {
     let c = this.root.querySelector<HTMLElement>(".curtain");
     if (!c) {
       c = el("div", "curtain");
       this.root.append(c);
       void c.offsetWidth;
     }
-    if (show) c.innerHTML = `<div class="curtain-icon">${icon}</div><div class="curtain-name">${name}</div>`;
-    c.classList.toggle("show", show);
-    return new Promise((r) => setTimeout(r, show ? 420 : 50));
+    return c;
   }
 
   debug(text: string) {
