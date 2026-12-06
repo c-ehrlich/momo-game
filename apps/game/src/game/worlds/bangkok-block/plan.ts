@@ -31,6 +31,11 @@ export interface Box {
   y1: number;
   cat: Cat;
   solid?: boolean;
+  /**
+   * A kit piece stands here and brings its own mesh and colliders (`rooftops.ts`, `drains.ts`,
+   * `station.ts` place them); the box is only its footprint, for the map. The builder skips it.
+   */
+  kit?: boolean;
 }
 
 /**
@@ -48,6 +53,8 @@ export interface Ramp {
   thick: number;
   cat: Cat;
   solid?: boolean;
+  /** See `Box.kit`. */
+  kit?: boolean;
 }
 
 /** A numbered item from the brief (1–24, and 25: Papa's condo), at its spot. `y` is where the label floats. */
@@ -86,17 +93,34 @@ export const CANAL = { z0: 36, z1: 43 };
 export const LANDING = { x0: 16, x1: 30, z0: 16, z1: 22 };
 /** Down to the street: top at the landing's west edge, foot on the south sidewalk. */
 export const STAIRS = { x0: 8, x1: 16, z0: 18.3, z1: 20.7, steps: 20 };
-/** Up to the platform, behind the ticket gate (visual only). */
+/** Up to the station, behind the ticket gate: from the landing (5 m) to the stub (9.9 m). */
 export const UP_STAIRS = { x0: 20, x1: 28, z0: 20.3, z1: 21.9 };
-/** The ticket gate line across the foot of the up-stairs. */
+/** The ticket gate line across the foot of the up-stairs: three housings, two lanes with flaps. */
 export const GATE = { x0: 28.3, x1: 28.9 };
+export const GATE_LANES = [
+  { z0: 20.48, z1: 21.01 },
+  { z0: 21.19, z1: 21.72 },
+];
 /**
  * The platform is on the north side of the deck, so nothing but the low south parapet stands
- * between the canal and the trains. A short stub on the south side takes the up-stairs.
+ * between the canal and the trains. A short stub on the south side takes the up-stairs, and a
+ * skywalk crosses over both tracks from the stub to the platform (above the trains, under the
+ * station roof): stub → stairs up → skywalk → stairs down → platform.
  */
 export const PLATFORM = { x0: 4, x1: 36, z0: 6.2, z1: 9 };
 export const STUB = { x0: 14, x1: 20, z0: 17, z1: 21.9 };
 export const DECK = { z0: 9, z1: 17 };
+/** Platform and stub floor. */
+export const STATION_Y = DECK_Y + 0.9;
+/** Underside of the station roof, high enough for the skywalk under it. */
+export const ROOF_Y = DECK_Y + 7;
+/** The skywalk over the tracks: its floor clears the train roofs (12.6 m) with room to spare. */
+export const SKYWALK = { x0: 12, x1: 13.8, z0: 6.35, z1: 18.6, y: DECK_Y + 4.3 };
+/** Stairs up from the stub (rising west) and down to the platform (falling east), beside the skywalk. */
+export const SKY_STAIRS_S = { x0: 13.8, x1: 19, z0: 17, z1: 18.4 };
+export const SKY_STAIRS_N = { x0: 13.8, x1: 19, z0: 6.35, z1: 7.55 };
+/** Half-height platform screen doors along the platform edge. */
+export const SCREEN = { z0: 8.82, z1: 8.95, h: 1.3 };
 /** Traffic keeps left: eastbound on the north side, westbound on the south side. */
 export const TRACKS = { east: 11, west: 15 };
 export const LANES = { east: 10.3, west: 15.7 };
@@ -135,12 +159,31 @@ export const CONDO_X = { x0: CONDO.x - CONDO.podiumW / 2, x1: CONDO.x + CONDO.po
 
 const boxes: Box[] = [];
 const ramps: Ramp[] = [];
-const box = (x0: number, x1: number, z0: number, z1: number, y0: number, y1: number, cat: Cat, solid = true) =>
-  boxes.push({ x0, x1, z0, z1, y0, y1, cat, solid });
+const box = (x0: number, x1: number, z0: number, z1: number, y0: number, y1: number, cat: Cat, solid = true) => {
+  const b: Box = { x0, x1, z0, z1, y0, y1, cat, solid };
+  boxes.push(b);
+  return b;
+};
 
 /** A railing along a line: visual `h` high; the builder adds a taller collider. */
 const rail = (x0: number, x1: number, z0: number, z1: number, y: number, h = 0.7) =>
   box(x0, x1, z0, z1, y, y + h, "rail");
+/** A station screen or glass side: a rail to look at; a blocker (added beside it) does the stopping. */
+const screens: Box[] = [];
+const screen = (x0: number, x1: number, z0: number, z1: number, y: number, h: number) => {
+  const b = box(x0, x1, z0, z1, y, y + h, "rail");
+  b.solid = false;
+  screens.push(b);
+};
+
+/**
+ * See-through blockers: invisible walls where a fence must stop her for sure (the track side of the
+ * station). The builder puts them on a kinematic body, so the follow camera's ray passes through
+ * them, and she can't land on or climb them (ground and ledge probes only see static colliders).
+ */
+const blockers: Box[] = [];
+const blocker = (x0: number, x1: number, z0: number, z1: number, y0: number, y1: number) =>
+  blockers.push({ x0, x1, z0, z1, y0, y1, cat: "rail" });
 
 /** Seeded random for the backdrop rhythm, so the plan is the same every load. */
 function seeded(seed: number) {
@@ -243,15 +286,70 @@ for (const x of PIERS) {
   box(x - 1.5, x + 1.5, 12, 14, 0, DECK_Y - 2.1, "building"); // wide enough to hide a taxi (#2)
   box(x - 1.5, x + 1.5, DECK.z0 + 0.5, DECK.z1 - 0.5, DECK_Y - 2.1, DECK_Y - 1.1, "building");
 }
-box(PLATFORM.x0, PLATFORM.x1, PLATFORM.z0, PLATFORM.z1, DECK_Y - 0.4, DECK_Y + 0.9, "building", false);
-box(PLATFORM.x0, PLATFORM.x1, PLATFORM.z0, PLATFORM.z0 + 0.15, DECK_Y + 0.9, DECK_Y + 2, "building", false);
-box(STUB.x0, STUB.x1, STUB.z0, STUB.z1, DECK_Y - 0.4, DECK_Y + 0.9, "building", false);
-// Roof over both: tracks, platform and stub.
-box(PLATFORM.x0 - 1, PLATFORM.x1 + 1, PLATFORM.z0 - 0.4, DECK.z1 + 0.4, DECK_Y + 4.6, DECK_Y + 4.9, "building", false);
-box(STUB.x0 - 0.5, STUB.x1 + 0.5, DECK.z1 + 0.4, STUB.z1 + 0.3, DECK_Y + 3.6, DECK_Y + 3.9, "building", false);
-for (const x of [PLATFORM.x0 + 1, 14, 26, PLATFORM.x1 - 1])
+// Platform and stub: walkable at 9.9 m.
+box(PLATFORM.x0, PLATFORM.x1, PLATFORM.z0, PLATFORM.z1, DECK_Y - 0.4, STATION_Y, "building");
+box(PLATFORM.x0, PLATFORM.x1, PLATFORM.z0, PLATFORM.z0 + 0.15, STATION_Y, DECK_Y + 2, "building");
+box(STUB.x0, STUB.x1, STUB.z0, STUB.z1, DECK_Y - 0.4, STATION_Y, "building");
+// Roof over all of it: tracks, platform, skywalk and stub. Solid, so the camera stays under it.
+box(PLATFORM.x0 - 1, PLATFORM.x1 + 1, PLATFORM.z0 - 0.4, DECK.z1 + 0.4, ROOF_Y, ROOF_Y + 0.3, "building");
+box(SKYWALK.x0 - 0.5, STUB.x1 + 0.5, DECK.z1 + 0.4, STUB.z1 + 0.3, ROOF_Y, ROOF_Y + 0.3, "building");
+for (const x of [PLATFORM.x0 + 1, 11, 26, PLATFORM.x1 - 1])
   for (const z of [PLATFORM.z0 + 0.3, DECK.z1 - 0.15])
-    box(x - 0.15, x + 0.15, z - 0.15, z + 0.15, DECK_Y + 0.9, DECK_Y + 4.6, "building", false);
+    box(x - 0.15, x + 0.15, z - 0.15, z + 0.15, STATION_Y, ROOF_Y, "building");
+for (const x of [STUB.x0 + 0.25, STUB.x1 - 0.25])
+  box(x - 0.12, x + 0.12, STUB.z1 - 0.37, STUB.z1 - 0.13, STATION_Y, ROOF_Y, "building");
+// Platform screen doors along the edge, and end walls: half height to look at, but a blocker up to
+// the roof stands behind each, so she can never reach the tracks (and the train never has to care).
+screen(PLATFORM.x0, PLATFORM.x1, SCREEN.z0, SCREEN.z1, STATION_Y, SCREEN.h);
+screen(PLATFORM.x0 - 0.1, PLATFORM.x0, PLATFORM.z0, PLATFORM.z1, STATION_Y, SCREEN.h);
+screen(PLATFORM.x1, PLATFORM.x1 + 0.1, PLATFORM.z0, PLATFORM.z1, STATION_Y, SCREEN.h);
+// (Under the skywalk the screen's blocker stops at the skywalk's underside.)
+blocker(PLATFORM.x0 - 0.1, SKYWALK.x0, SCREEN.z0, SCREEN.z1, STATION_Y, ROOF_Y);
+blocker(SKYWALK.x0, SKYWALK.x1, SCREEN.z0, SCREEN.z1, STATION_Y, SKYWALK.y - 0.35);
+blocker(SKYWALK.x1, PLATFORM.x1 + 0.1, SCREEN.z0, SCREEN.z1, STATION_Y, ROOF_Y);
+blocker(PLATFORM.x0 - 0.1, PLATFORM.x0, PLATFORM.z0, PLATFORM.z1, STATION_Y, ROOF_Y);
+blocker(PLATFORM.x1, PLATFORM.x1 + 0.1, PLATFORM.z0, PLATFORM.z1, STATION_Y, ROOF_Y);
+blocker(PLATFORM.x0, PLATFORM.x1, PLATFORM.z0, PLATFORM.z0 + 0.15, STATION_Y, ROOF_Y);
+// The stub's track side: a screen like the platform's, its blocker up to the roof too (the skywalk
+// stairs climb beside it). The other two sides get a knee-high parapet she can hop: the south one
+// is where she jumps across to the shophouse roofs.
+screen(STUB.x0, STUB.x1 + 3, STUB.z0 - 0.15, STUB.z0, STATION_Y, SCREEN.h);
+blocker(SKYWALK.x1 - 0.1, STUB.x1 + 3, STUB.z0 - 0.15, STUB.z0, STATION_Y - 0.9, ROOF_Y);
+box(STUB.x0, STUB.x0 + 0.15, SKY_STAIRS_S.z1, STUB.z1, STATION_Y, STATION_Y + 0.45, "building");
+box(STUB.x0, STUB.x1, STUB.z1 - 0.15, STUB.z1, STATION_Y, STATION_Y + 0.45, "building");
+// The skywalk: a deck over both tracks, glass sides (rails to look at, blockers up to the roof).
+{
+  const { x0, x1, z0, z1, y } = SKYWALK;
+  box(x0, x1, z0, z1, y - 0.35, y, "raised");
+  screen(x0, x0 + 0.1, z0, z1, y, 1.1);
+  screen(x0, x1, z1 - 0.1, z1, y, 1.1);
+  screen(x1 - 0.1, x1, SKY_STAIRS_N.z1, SKY_STAIRS_S.z0, y, 1.1);
+  blocker(x0, x0 + 0.1, z0, z1, y, ROOF_Y);
+  blocker(x0, x1, z1 - 0.1, z1, y, ROOF_Y);
+  blocker(x1 - 0.1, x1, SKY_STAIRS_N.z1, SKY_STAIRS_S.z0, y, ROOF_Y);
+  // Two flights of 17 steps: up from the stub (rising west), down to the platform (falling east).
+  const n = 17;
+  const run = (SKY_STAIRS_S.x1 - SKY_STAIRS_S.x0) / n;
+  const rise = (y - STATION_Y) / n;
+  for (const st of [SKY_STAIRS_S, SKY_STAIRS_N])
+    for (let i = 0; i < n; i++)
+      box(st.x1 - (i + 1) * run, st.x1 - i * run, st.z0, st.z1, STATION_Y, STATION_Y + (i + 1) * rise, "raised");
+  // Handrails on the open side of each flight, stopping two steps short of the foot so she can walk
+  // round onto it.
+  const railEnd = SKY_STAIRS_S.x1 - 2 * run;
+  for (const z of [SKY_STAIRS_S.z1, SKY_STAIRS_N.z1 - 0.1])
+    ramps.push({
+      x0: SKY_STAIRS_S.x0,
+      x1: railEnd,
+      z0: z,
+      z1: z + 0.1,
+      axis: "x",
+      yA: y + 0.8,
+      yB: STATION_Y + 2 * rise + 0.8,
+      thick: 0.8,
+      cat: "rail",
+    });
+}
 
 // --- Elevated landing (#4) at 5 m, on columns ---
 box(LANDING.x0, LANDING.x1, LANDING.z0, LANDING.z1, LAND_Y - 0.4, LAND_Y, "raised");
@@ -264,8 +362,8 @@ rail(LANDING.x0, LANDING.x1, LANDING.z1 - 0.1, LANDING.z1, LAND_Y);
 rail(LANDING.x0, LANDING.x0 + 0.1, LANDING.z0, STAIRS.z0, LAND_Y);
 rail(LANDING.x0, LANDING.x0 + 0.1, STAIRS.z1, LANDING.z1, LAND_Y);
 
-// Up-stairs to the platform along the landing's south edge, rising west from the ticket gate:
-// visual only, walled off by a rail and the gate.
+// Up-stairs to the stub along the landing's south edge, rising west from the ticket gate. The south
+// side stays open: from the top steps she can jump across to the shophouse roofs.
 {
   const n = 20;
   const run = (UP_STAIRS.x1 - UP_STAIRS.x0) / n;
@@ -281,10 +379,14 @@ rail(LANDING.x0, LANDING.x0 + 0.1, STAIRS.z1, LANDING.z1, LAND_Y);
       "raised",
     );
   rail(UP_STAIRS.x0, GATE.x0, UP_STAIRS.z0 - 0.1, UP_STAIRS.z0, LAND_Y);
-  // Ticket gates: a row of waist-high boxes across the foot of the up-stairs. The builder adds one
-  // tall collider over the whole line, so she can't squeeze between them or hop over.
-  for (let z = UP_STAIRS.z0; z < UP_STAIRS.z1 - 0.1; z += 0.55)
-    box(GATE.x0, GATE.x1, z + 0.05, z + 0.3, LAND_Y, LAND_Y + 0.9, "prop");
+  // Ticket gates: three waist-high housings with a lane between each pair; the flaps in the lanes
+  // swing open as she comes (station.ts), so she just walks through.
+  for (const [z0, z1] of [
+    [UP_STAIRS.z0, GATE_LANES[0].z0],
+    [GATE_LANES[0].z1, GATE_LANES[1].z0],
+    [GATE_LANES[1].z1, UP_STAIRS.z1],
+  ])
+    box(GATE.x0, GATE.x1, z0, z1, LAND_Y, LAND_Y + 0.95, "prop");
 }
 
 // Covered stairs (#3) down to the street: 20 steps, open underneath, roofed.
@@ -350,8 +452,17 @@ for (const [x, z] of [
 box(26.8, 27.8, 21.7, 22.4, CURB, CURB + 0.7, "prop");
 // Concrete utility pole wound with cables (#5).
 box(34.4, 34.8, 18.3, 18.7, CURB, 9.2, "prop");
-// Storm drain (#12) at the curb.
-box(28.6, 29.4, 18.05, 18.45, CURB, CURB + 0.01, "prop", false);
+/** The pink lightbox (a kit piece, so it really is pink) whose glow the wet drain under it catches. */
+export const PINK_SIGN = { x: 13.5, y: 3.6, z: 22.5 };
+// Storm drains (#12): four decorated covers, each with its own picture (drains.ts places the kit
+// pieces). One sits under the pink lightbox at x 13.5, so its wet cover catches the sign's glow.
+export const DRAINS = [
+  { motif: "tuktuk", x: 35.3, y: 0, z: 17.66, round: false, inlet: true, wet: false }, // gutter by the zebra crossing
+  { motif: "elephant", x: 25.6, y: CURB, z: 19.6, round: true, inlet: false, wet: false }, // sidewalk by the carts
+  { motif: "lotus", x: PINK_SIGN.x, y: CURB, z: 22.1, round: true, inlet: false, wet: true }, // under the pink sign
+  { motif: "boat", x: 19.1, y: PATH_Y, z: 33.9, round: false, inlet: false, wet: false }, // canal path by the passage
+] as const;
+for (const d of DRAINS) box(d.x - 0.45, d.x + 0.45, d.z - 0.3, d.z + 0.3, d.y, d.y + 0.02, "prop", false).kit = true;
 // Motorbike taxi stand (#7) just inside the soi mouth, on its east side: a shelter and four bikes.
 {
   const soiY = (z: number) => CURB + ((z - ROW_S.z0) / (ROW_S.z1 - ROW_S.z0)) * (PATH_Y - CURB);
@@ -380,7 +491,7 @@ for (const [x, y] of [
   [44, 3.4],
   [48, 4.6],
 ])
-  box(x - 0.08, x + 0.08, 22, ROW_S.z0, y, y + 0.9, "prop", false);
+  box(x - 0.08, x + 0.08, 22, ROW_S.z0, y, y + 0.9, "prop", false).kit = x === PINK_SIGN.x;
 // Faded awnings (#15) over the shopfronts outside the landing.
 for (const [x0, x1] of [
   [0.2, 3.8],
@@ -518,7 +629,160 @@ for (const [x, z, s, h] of [
 ])
   box(x - s / 2, x + s / 2, z - s / 2, z + s / 2, PATH_Y, PATH_Y + h, "prop");
 
+// --- Rooftops (#26): a short route across the south row, a reward space up high ---
+/**
+ * From the top of the up-stairs (or the stub's parapet) she jumps across to the low roofs facing the
+ * bridge (x 19–31, 6 m). Those stay bare but for knee-high things, so from the footbridge the trains
+ * still show above them. West, a plank bridge crosses the passage to a laundry roof (12–16) and a
+ * steel ladder climbs to the tallest roof (8–12, 9.6 m): water tank, antenna, spirit house, pigeon
+ * coop, and the trains at eye level. East, one step up, a hangout with plastic chairs (31–36).
+ *
+ * Ways down, all of them meant: steel back stairs down the passage's east wall (also the second way
+ * up, from the street or the canal); a ladder from the hangout to the back extensions (3.5 m) and a
+ * lean-to and crates from there into the soi; and anywhere, a hop down to the back extensions and the
+ * canal path (no fall damage). Every roof has at least one of these, so she can't get stuck.
+ *
+ * Each piece is a kit piece (`kits/bangkok/rooftop.ts`, placed by `rooftops.ts`) with its own
+ * colliders; the boxes here are their footprints, for the map.
+ */
+export type RoofKit =
+  | "stairs" // steel back stairs / ship ladder: `rise`, `run` (rising along local +z from its foot)
+  | "plank" // plank bridge: `len` along local +z, rising `rise`
+  | "laundry"
+  | "garden"
+  | "tank"
+  | "antenna"
+  | "coop"
+  | "spirit"
+  | "hangout"
+  | "leanTo" // corrugated lean-to: `w` wide, `d` deep, `hi` at the wall, `lo` at the front
+  | "crates";
+export interface RoofPiece {
+  kit: RoofKit;
+  /** Where its origin stands (for stairs: the foot of the flight). */
+  x: number;
+  y: number;
+  z: number;
+  ry: number;
+  /** Footprint (world x and z extents) for the map. */
+  fx: [number, number];
+  fz: [number, number];
+  rise?: number;
+  run?: number;
+  len?: number;
+  w?: number;
+  d?: number;
+  hi?: number;
+  lo?: number;
+  /** Stairs: rails on local -x and +x (a side against a wall has none). */
+  rails?: [boolean, boolean];
+  /** Stairs: a flat landing this long past the top. */
+  landing?: number;
+}
+/** Roof heights of the route (the units' front heights in `UNITS`). */
+export const ROOF = { low: 6, hang: 6.4, laundry: 6.4, top: 9.6, back: BACK_H };
+/** The soi's ground height at z (it slopes from the sidewalk down to the canal path). */
+export const soiY = (z: number) => CURB + ((z - ROW_S.z0) / (ROW_S.z1 - ROW_S.z0)) * (PATH_Y - CURB);
+const leanZ = { z0: 28.2, z1: 31.2 };
+export const ROOF_PIECES: RoofPiece[] = [
+  // Back stairs down the passage's east wall: foot on the passage's first step down (z 30.2), top
+  // landing beside the low roofs' front corner.
+  {
+    kit: "stairs",
+    x: 18.57,
+    y: 0,
+    z: 30.2,
+    ry: Math.PI,
+    fx: [18.15, 19],
+    fz: [23.2, 30.2],
+    rise: ROOF.low,
+    run: 6.1,
+    w: 0.85,
+    rails: [false, true],
+    landing: 0.9,
+  },
+  // Plank bridge over the passage, from the low roofs (6 m) to the laundry roof (6.4 m), high above
+  // the back stairs.
+  {
+    kit: "plank",
+    x: 19.4,
+    y: ROOF.low,
+    z: 26.2,
+    ry: -Math.PI / 2,
+    fx: [15.6, 19.4],
+    fz: [25.8, 26.6],
+    len: 3.8,
+    rise: 0.4,
+  },
+  // Laundry along the roof's street edge, so it shows from the sidewalk too.
+  { kit: "laundry", x: 14, y: ROOF.laundry, z: 23.55, ry: 0, fx: [12.7, 15.3], fz: [23.35, 23.75], len: 2.6 },
+  // Ship ladder across the laundry roof, rising west straight onto the tall roof's edge.
+  {
+    kit: "stairs",
+    x: 15.3,
+    y: ROOF.laundry,
+    z: 24.8,
+    ry: -Math.PI / 2,
+    fx: [12, 15.3],
+    fz: [24.4, 25.2],
+    rise: ROOF.top - ROOF.laundry,
+    run: 3.3,
+    w: 0.8,
+    rails: [true, true],
+  },
+  // The top: water tank on its stand, antenna and dish, a spirit house facing the street, a pigeon coop.
+  { kit: "tank", x: 9.3, y: ROOF.top, z: 27.6, ry: 0, fx: [8.6, 10], fz: [26.9, 28.3] },
+  { kit: "antenna", x: 11.2, y: ROOF.top, z: 28.3, ry: -0.6, fx: [10.7, 11.7], fz: [27.8, 28.8] },
+  { kit: "spirit", x: 9.8, y: ROOF.top, z: 23.7, ry: Math.PI, fx: [9.35, 10.25], fz: [23.25, 24.15] },
+  { kit: "coop", x: 8.75, y: ROOF.top, z: 25.4, ry: Math.PI / 2, fx: [8.3, 9.2], fz: [24.8, 26] },
+  // Low roofs facing the bridge: only knee-high things (the bridge sightline).
+  { kit: "garden", x: 24.8, y: ROOF.low, z: 26.45, ry: 0, fx: [23.3, 26.3], fz: [26.1, 26.8] },
+  { kit: "garden", x: 28.9, y: ROOF.low, z: 26.45, ry: 0, fx: [27.4, 30.4], fz: [26.1, 26.8] },
+  // The hangout, one step up, and the ladder from it down to the back extensions.
+  { kit: "hangout", x: 33.2, y: ROOF.hang, z: 24.7, ry: 0.3, fx: [32, 34.6], fz: [23.7, 25.8] },
+  {
+    kit: "stairs",
+    x: 35.3,
+    y: ROOF.back,
+    z: 29.9,
+    ry: Math.PI,
+    fx: [34.9, 35.7],
+    fz: [27, 29.9],
+    rise: ROOF.hang - ROOF.back,
+    run: 2.9,
+    w: 0.8,
+    rails: [true, true],
+  },
+  // Lean-to on the soi's west side: from the back extension's edge (3.45 m) down to 2 m, then crates.
+  {
+    kit: "leanTo",
+    x: 36,
+    y: soiY((leanZ.z0 + leanZ.z1) / 2),
+    z: (leanZ.z0 + leanZ.z1) / 2,
+    ry: Math.PI / 2,
+    fx: [36, 37.9],
+    fz: [leanZ.z0, leanZ.z1],
+    w: leanZ.z1 - leanZ.z0,
+    d: 1.9,
+    hi: ROOF.back - 0.05,
+    lo: 2,
+  },
+  { kit: "crates", x: 38.15, y: soiY(29.7), z: 29.7, ry: Math.PI / 2, fx: [37.85, 38.85], fz: [29.4, 30] },
+];
+for (const p of ROOF_PIECES) {
+  const walk = p.kit === "stairs" || p.kit === "plank" || p.kit === "leanTo";
+  const top = p.kit === "stairs" ? p.y + (p.rise ?? 0) : p.y + 0.6;
+  box(p.fx[0], p.fx[1], p.fz[0], p.fz[1], p.kit === "stairs" ? p.y : p.y, top, walk ? "raised" : "prop", false).kit =
+    true;
+}
+/** A cat naps on the warm low roof. */
+export const ROOF_CAT = { x: 22.4, z: 26.2, y: ROOF.low, r: 0, nap: true, yaw: -2.4 };
+
 export const BOXES: readonly Box[] = boxes;
+/** See-through blockers (see `blocker`): the map can draw them dashed. */
+export const BLOCKERS: readonly Box[] = blockers;
+/** Station screens and glass sides (rails in `BOXES` too); the builder fills them with glass. */
+export const SCREENS: readonly Box[] = screens;
 export const RAMPS: readonly Ramp[] = ramps;
 
 /** The 24 items of the brief, and Papa's condo, where each one is. */
@@ -534,7 +798,7 @@ export const POIS: Poi[] = [
   { n: 9, name: "Tuk-tuk", x: 30, z: LANES.east, y: 2.6, moving: true },
   { n: 10, name: "City bus", x: 40, z: LANES.west, y: 4.2, moving: true },
   { n: 11, name: "Zebra crossing", x: 32, z: 17.4, y: 1.6 },
-  { n: 12, name: "Storm drain", x: 29, z: 18.25, y: 1.2 },
+  { n: 12, name: "Storm drains", x: PINK_SIGN.x - 0.9, z: 21.3, y: 1.6 },
   { n: 13, name: "AC units", x: 10, z: 22.8, y: 6.4 },
   { n: 14, name: "Folding gate", x: 14, z: 22.8, y: 1.8 },
   { n: 15, name: "Awning", x: 44, z: 22.3, y: 3.3 },
@@ -548,6 +812,7 @@ export const POIS: Poi[] = [
   { n: 23, name: "Spirit house", x: 15, z: 32.7, y: 2.4 },
   { n: 24, name: "Plant pots", x: 28, z: 32.8, y: 1.8 },
   { n: 25, name: "Papa's condo", x: 32, z: 7.4, y: 5.2 },
+  { n: 26, name: "Rooftops", x: 26, z: 24.5, y: 7.6 },
 ];
 
 /** The walking loop, for the map: landing → stairs → carts → passage → bridge → soi → back. */
@@ -583,4 +848,39 @@ export const ROUTE: [number, number][] = [
   [8.4, 19.5],
   [17, 19.5],
   [29, 18.2],
+];
+
+/** The rooftop route, for the map: up-stairs → jump → low roofs → plank → laundry roof → ladder → top, and the ways down. */
+export const ROOF_ROUTE: [number, number][][] = [
+  // In: the up-stairs, the jump across, the low roofs, the hangout.
+  [
+    [27, 21.1],
+    [23, 21.1],
+    [23, 23.8],
+    [20, 24.5],
+    [20, 26.2],
+    [15.6, 26.2],
+    [15.6, 24.8],
+    [12, 24.8],
+    [10.6, 25.4],
+  ],
+  [
+    [23, 23.8],
+    [33, 24],
+    [35.3, 26.6],
+  ],
+  // Out: the passage back stairs, the hangout ladder → lean-to → crates → soi.
+  [
+    [19.5, 23.6],
+    [18.57, 23.6],
+    [18.57, 30.4],
+    [17.5, 32],
+  ],
+  [
+    [35.3, 26.6],
+    [35.3, 30.2],
+    [36.5, 29.7],
+    [38.15, 29.7],
+    [39, 29.7],
+  ],
 ];

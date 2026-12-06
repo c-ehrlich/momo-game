@@ -8,6 +8,9 @@ import type { GameCtx } from "../../context";
 import { rectBounds } from "../../scenery";
 import { travelBoard } from "../../travel";
 import type { BuiltWorld } from "../types";
+import { drains } from "./drains";
+import { ROOF_CATS, ROOF_SPOTS, rooftops } from "./rooftops";
+import { station } from "./station";
 import {
   BOAT_LANE,
   BOUNDS,
@@ -29,8 +32,6 @@ import {
   WATER_DECK,
   WATER_Y,
   ZEBRA,
-  GATE,
-  UP_STAIRS,
   type Box,
   type Cat,
   type Poi,
@@ -77,6 +78,7 @@ export function build(ctx: GameCtx): BuiltWorld {
   const flat = new Set<Cat>(["road", "ground", "edge", "water"]);
 
   const addBox = (b: Box) => {
+    if (b.kit) return;
     const w = b.x1 - b.x0;
     const h = b.y1 - b.y0;
     const d = b.z1 - b.z0;
@@ -106,17 +108,10 @@ export function build(ctx: GameCtx): BuiltWorld {
     }
   };
   for (const b of BOXES) addBox(b);
-  for (const r of RAMPS) addRamp(ctx, r, unit, mats[r.cat]);
-
-  // Ticket gates: one collider across the visual gate boxes, so she can't squeeze through.
-  physics.box(
-    (GATE.x0 + GATE.x1) / 2,
-    LAND_Y + 0.95,
-    (UP_STAIRS.z0 + LANDING.z1) / 2,
-    0.3,
-    0.95,
-    (LANDING.z1 - UP_STAIRS.z0) / 2,
-  );
+  for (const r of RAMPS) if (!r.kit) addRamp(ctx, r, unit, mats[r.cat]);
+  station(ctx);
+  drains(ctx);
+  rooftops(ctx);
 
   // Papa's condo (#25): the one kit piece in the grey-box so far, colliders and all.
   const { x: condoX, z: condoZ, ...condoOpts } = CONDO;
@@ -153,6 +148,8 @@ export function build(ctx: GameCtx): BuiltWorld {
     bounds: rectBounds(BOUNDS.x0, BOUNDS.x1, BOUNDS.z0, BOUNDS.z1),
     surfaceAt,
     gifts: [],
+    cats: ROOF_CATS,
+    devSpots: [{ group: "Rooftops", spots: ROOF_SPOTS }],
   };
 }
 

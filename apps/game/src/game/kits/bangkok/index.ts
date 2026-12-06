@@ -12,6 +12,19 @@ import {
 } from "./street";
 import { footbridge, shophouse, shophouseRow, stationStairs, stiltHouse, viaduct } from "./buildings";
 import { condoTower } from "./condo";
+import { drainCover } from "./drains";
+import {
+  crates,
+  laundryLine,
+  leanTo,
+  pigeonCoop,
+  plankBridge,
+  roofAntenna,
+  roofHangout,
+  rooftopGarden,
+  shipStairs,
+  waterTank,
+} from "./rooftop";
 
 /**
  * The Bangkok kit: low-poly pieces built from primitives, each a `THREE.Group` facing +z in meters,
@@ -26,9 +39,11 @@ export * from "./vehicles";
 export * from "./street";
 export * from "./buildings";
 export * from "./condo";
+export * from "./drains";
+export * from "./rooftop";
 export { Repeats, sagCable, triCount } from "./shapes";
 
-export type KitRow = "street" | "vehicles" | "buildings" | "canal" | "skytrain";
+export type KitRow = "street" | "vehicles" | "buildings" | "canal" | "skytrain" | "rooftop";
 
 export interface KitPiece {
   id: string;
@@ -66,4 +81,43 @@ export const PIECES: KitPiece[] = [
   { id: "moto", name: "Motorbike stand", build: motorbikeStand, budget: 1500, row: "vehicles" },
   { id: "row", name: "Shophouse row ×4", build: () => shophouseRow(4, 3), budget: 10000, row: "buildings" },
   { id: "condo", name: "Condo tower", build: () => condoTower(), budget: 3000, row: "buildings" },
+  {
+    id: "drainTuk",
+    name: "Drain: tuk-tuk",
+    build: () => drainCover("tuktuk", { inlet: true }),
+    budget: 300,
+    row: "street",
+  },
+  {
+    id: "drainEle",
+    name: "Drain: elephant",
+    build: () => drainCover("elephant", { round: true }),
+    budget: 300,
+    row: "street",
+  },
+  {
+    id: "drainLotus",
+    name: "Drain: lotus",
+    build: () => drainCover("lotus", { round: true, wet: true }),
+    budget: 300,
+    row: "street",
+  },
+  { id: "drainBoat", name: "Drain: boat", build: () => drainCover("boat"), budget: 300, row: "street" },
+  { id: "tank", name: "Water tank", build: waterTank, budget: 300, row: "rooftop" },
+  { id: "laundry", name: "Laundry line", build: () => laundryLine(), budget: 300, row: "rooftop" },
+  { id: "garden", name: "Rooftop garden", build: () => rooftopGarden(), budget: 300, row: "rooftop" },
+  { id: "antenna", name: "Dish + antenna", build: roofAntenna, budget: 300, row: "rooftop" },
+  { id: "coop", name: "Pigeon coop", build: () => pigeonCoop(), budget: 300, row: "rooftop" },
+  { id: "hangout", name: "Rooftop hangout", build: () => roofHangout(), budget: 300, row: "rooftop" },
+  { id: "leanTo", name: "Lean-to", build: () => leanTo(), budget: 300, row: "rooftop" },
+  { id: "crates", name: "Crates", build: () => crates(), budget: 300, row: "rooftop" },
+  { id: "plank", name: "Plank bridge", build: () => plankBridge(3.6, 0.4), budget: 300, row: "rooftop" },
+  { id: "ladder", name: "Ship ladder", build: () => shipStairs({ rise: 3.2, run: 3.3 }), budget: 300, row: "rooftop" },
+  {
+    id: "backStairs",
+    name: "Back stairs",
+    build: () => shipStairs({ rise: 6, run: 6.1, landing: 0.9 }),
+    budget: 600,
+    row: "rooftop",
+  },
 ];

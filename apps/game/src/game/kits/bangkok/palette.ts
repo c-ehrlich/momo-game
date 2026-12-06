@@ -105,6 +105,8 @@ export const M = {
   /** Car paint and plastic: clean. */
   paint: (c: string) => grime(mat(c, { rough: 0.4 }), 0.25),
   plastic: (c: string) => grime(mat(c, { rough: 0.5 }), 0.35),
+  /** White styrofoam and sun-bleached plastic (garden boxes, a cooler, a satellite dish). */
+  foam: () => grime(mat("#f1efe8", { rough: 0.95 }), 0.5),
   cloth: (c: string) => grime(mat(c, { rough: 0.95 }), 0.8),
   tire: () => grime(mat(C.tire, { rough: 0.8 }), 0.4),
   glass: () => grime(mat(C.glassDark, { rough: 0.2 }), 0),
