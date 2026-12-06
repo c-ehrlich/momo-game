@@ -8,8 +8,9 @@ import { t } from "../i18n";
  * A bakery counter in front of a shop window: a baker behind it, bread on trays, and a picture
  * bubble showing what's on offer. Using it puts a croissant in her hand. (x, z) = the middle of the
  * shop front; the counter faces +z, or `rot` turned from it (around Y), standing on ground at `y`.
+ * `onGive` runs each time the baker hands bread over (a world can give a gift the first time).
  */
-export function bakery(ctx: GameCtx, x: number, z: number, o: { y?: number; rot?: number } = {}) {
+export function bakery(ctx: GameCtx, x: number, z: number, o: { y?: number; rot?: number; onGive?: () => void } = {}) {
   const y = o.y ?? 0;
   const rot = o.rot ?? 0;
   const g = group(ctx.scene, x, y, z, rot);
@@ -65,6 +66,7 @@ export function bakery(ctx: GameCtx, x: number, z: number, o: { y?: number; rot?
     ctx.sfx.pop();
     ctx.sfx.yum();
     ctx.hold({ kind: "bread", bites: 3 });
+    o.onGive?.();
   };
   ctx.interactables.push({
     pos: () => at,

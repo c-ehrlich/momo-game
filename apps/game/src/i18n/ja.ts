@@ -18,7 +18,6 @@ export const ja: Catalog = {
   "level.vienna": "ウィーン",
   "level.kix": "くうこう",
   "level.home": "おうち",
-  "level.viennaBlock": "ウィーン",
   "level.kitVienna": "ウィーン キット",
 
   "stamp.konan.title": "こなん",

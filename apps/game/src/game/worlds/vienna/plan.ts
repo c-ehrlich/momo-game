@@ -1,7 +1,11 @@
 /**
- * The grey-box plan of the Vienna block: every box, ramp, column and point of interest as plain
- * data, so the builder (`index.ts`) and the dev map (generated from this module) agree. No imports,
- * so it also runs as a plain script (`node plan.ts` strips the types).
+ * The plan of the Vienna level: every box, ramp, prop and point of interest as plain data, so the
+ * builder (`index.ts`), its grey-box mode (`?greybox`) and the dev map agree. No imports, so it also
+ * runs as a plain script (`node plan.ts` strips the types). It started as the grey-box layout spike.
+ *
+ * Boxes are the level's colliders and its grey-box. The builder dresses each building box with kit
+ * façade rows on its open sides (see `Face`), or builds a special piece from its own data (the
+ * Kaffeehaus, the arches, the cathedral); `PROPS` are the street furniture and stands.
  *
  * Coordinates are the block's own: x runs east, z runs south (north is -z), origin at the block's NW
  * corner. The playable block runs 0..50 east-west and from the cathedral's south wall (z -24) to the
@@ -45,6 +49,63 @@ export interface Box {
   cat: Cat;
   solid?: boolean;
   ry?: number;
+  face?: Face;
+}
+
+/** A side of a box, in its own frame: n = -z, s = +z, w = -x, e = +x. */
+export type Side = "n" | "s" | "e" | "w";
+
+/**
+ * How the level dresses a building or backdrop box. By default it gets kit façade rows on every side
+ * that faces open ground (`rows`); `special` boxes are only colliders and grey-box, because a piece
+ * built from the plan's own data stands there (the Kaffeehaus, the arches, the Baroque house, the
+ * cathedral); `plain` boxes are a plain plastered mass (the low courtyard wing).
+ */
+export interface Face {
+  kind?: "rows" | "special" | "plain";
+  /** Upper floors for every house of the rows (default: three or four, varying). */
+  floors?: number;
+  /** Only these sides get rows (default: every side that faces open ground). */
+  sides?: Side[];
+  /** How deep the rows reach into the box (default: all of it, or half when both opposite sides have rows). */
+  depth?: number;
+  seed?: number;
+}
+
+/** Street furniture, stands and small things, each built by the level (a proxy in the grey-box). */
+export type PropKind =
+  | "lamp"
+  | "bollard"
+  | "tree"
+  | "bench"
+  | "posterColumn"
+  | "streetSign"
+  | "shelter"
+  | "stopSign"
+  | "wurst"
+  | "kiosk"
+  | "flowers"
+  | "maroni"
+  | "musician"
+  | "balloons"
+  | "trinkbrunnen"
+  | "trough"
+  | "terrace"
+  | "newspapers"
+  | "pastryCase"
+  | "timberDoor"
+  | "ironGate"
+  | "snow";
+
+/** A prop at (x, z), on ground at `y` (default: a curb up), turned `ry` (it faces +z unturned). */
+export interface Prop {
+  kind: PropKind;
+  x: number;
+  z: number;
+  y?: number;
+  ry?: number;
+  /** Size, for trees and snow piles. */
+  s?: number;
 }
 
 /** A slab whose top runs from `yA` at the low end of `axis` to `yB` at the high end, `thick` deep. */
@@ -183,6 +244,8 @@ export const STOP_E = { x0: WALK_E.x0, x1: WALK_E.x1, z0: 15, z1: 23 };
 /** The little plaza on the outer corner, where the tram swings round. */
 export const CORNER = { x0: 31, x1: 40, z0: 36.5, z1: 40 };
 export const KAFFEE = { x0: 28, x1: 40, z0: 16, z1: 28, h: 16, r: 2.4 };
+/** The narrow Baroque house's slot in the square's west row (the kit house is 6.6 m wide). */
+export const BAROQUE = { z0: 5, z1: 11.6 };
 export const STOP = { x0: 4, x1: 15, z0: WALK_S.z0, z1: WALK_S.z1 };
 /** The cathedral: she can walk right up to its south wall now. */
 export const CATHEDRAL = { x0: -6, x1: 36, z0: -40, z1: -24, eaves: 17, ridge: 43 };
@@ -241,8 +304,24 @@ export const SPAWN = { x: 9.5, y: CURB, z: 41.2 };
 const boxes: Box[] = [];
 const ramps: Ramp[] = [];
 const cyls: Cyl[] = [];
-const box = (x0: number, x1: number, z0: number, z1: number, y0: number, y1: number, cat: Cat, solid = true) =>
-  boxes.push({ x0, x1, z0, z1, y0, y1, cat, solid });
+const props: Prop[] = [];
+const box = (
+  x0: number,
+  x1: number,
+  z0: number,
+  z1: number,
+  y0: number,
+  y1: number,
+  cat: Cat,
+  solid = true,
+  face?: Face,
+) => {
+  const b: Box = { x0, x1, z0, z1, y0, y1, cat, solid, face };
+  boxes.push(b);
+  return b;
+};
+const prop = (kind: PropKind, x: number, z: number, o: { y?: number; ry?: number; s?: number } = {}) =>
+  props.push({ kind, x, z, ...o });
 
 /**
  * A box along the line a→b on one side of it (`side` +1 = right of the direction of travel, -1 = left),
@@ -258,6 +337,7 @@ function along(
   y0: number,
   y1: number,
   cat: Cat,
+  face?: Face,
 ) {
   const dx = b.x - a.x;
   const dz = b.z - a.z;
@@ -278,6 +358,7 @@ function along(
     y1,
     cat,
     ry: Math.atan2(dx, dz),
+    face,
   });
 }
 
@@ -394,22 +475,20 @@ box(0, LANE_A.x0, 24, 32, CURB, 13.5, "building");
 // The low house at the end of the lane (outside of the bend): two floors, so the cathedral roof
 // shows above it from the stop. Its south-east face runs along the lane's bend.
 // Its diagonal end pokes into the square's south-west corner.
-box(0, 7.9, 16, 24, CURB, 8.6, "building");
-box(7.8, SQUARE.x0, 15.9, 18.3, CURB, 8.6, "building");
-along(LANE_B.a, LANE_B.b, -1, LANE_B.half, 4, 0, CURB, 8.6, "building");
+const LOW: Face = { floors: 1, seed: 21 };
+box(0, 7.9, 16, 24, CURB, 8.6, "building", true, LOW);
+box(7.8, SQUARE.x0, 15.9, 18.3, CURB, 8.6, "building", true, LOW);
+along(LANE_B.a, LANE_B.b, -1, LANE_B.half, 4, 0, CURB, 8.6, "building", LOW);
 // Inner building (inside the bend), between lane B, the square and the passage.
 box(20.5, PASSAGE.x0, 16, ARCH.z0, CURB, 14, "building");
 along(pointOnB(24.2), LANE_B.b, 1, LANE_B.half, 3.8, 0, CURB, 14, "building");
 box(LANE_A.x1, 16.5, 26.3, COURT.z0, CURB, 14, "building");
 
 // --- The square: west row (with the narrow Baroque gable house), east row (double windows) ---
-box(0, SQUARE.x0, 10, 16, CURB, 13, "building");
-// Narrow Baroque house (#3): a tall curling gable over a narrow front.
-box(6.6, SQUARE.x0, 6, 10, CURB, 12, "building");
-box(SQUARE.x0 - 0.4, SQUARE.x0, 6.6, 9.4, 12, 15.6, "building");
-box(SQUARE.x0 - 0.4, SQUARE.x0, 7.3, 8.7, 15.6, 16.6, "building");
-box(0, 6.6, 6, 10, CURB, 13.5, "building");
-box(0, SQUARE.x0, -6, 6, CURB, 15.5, "building");
+box(0, SQUARE.x0, BAROQUE.z1, 16, CURB, 13, "building");
+// Narrow Baroque house (#3): a tall curling gable over a narrow front (the kit's, facing east).
+box(0, SQUARE.x0, BAROQUE.z0, BAROQUE.z1, CURB, 15, "building", true, { kind: "special" });
+box(0, SQUARE.x0, -6, BAROQUE.z0, CURB, 15.5, "building");
 box(0, SQUARE.x0, -16, -6, CURB, 13, "building");
 // East row: Gründerzeit fronts on the square and precinct, backs on the tram street; it stops short
 // of the cathedral to leave the lane past the porch.
@@ -420,8 +499,10 @@ box(SQUARE.x1, WALK_E.x0, LANE_N.z1, -4, CURB, 14, "building");
 // --- Kaffeehaus: the rounded corner building (#4) on the square's south-east corner ---
 {
   const { x0, x1, z0, z1, h, r } = KAFFEE;
-  box(x0 + r, x1, z0, z1, CURB, h, "building");
-  box(x0, x0 + r, z0 + r, z1, CURB, h, "building");
+  // The kit's corner building stands on the corner (its square wings fill most of the block);
+  // rows fill the rest along the street and the courtyard.
+  box(x0 + r, x1, z0, z1, CURB, h, "building", true, { sides: ["e", "s"], depth: 2.6 });
+  box(x0, x0 + r, z0 + r, z1, CURB, h, "building", true, { kind: "special" });
   cyls.push({ x: x0 + r, z: z0 + r, r, y0: CURB, y1: h, cat: "building", segments: 12 });
   // Patinated copper cap over the rounded corner.
   cyls.push({ x: x0 + r, z: z0 + r, r: r * 0.85, y0: h, y1: h + 3.4, cat: "landmark", segments: 12, solid: false });
@@ -430,228 +511,87 @@ box(SQUARE.x1, WALK_E.x0, LANE_N.z1, -4, CURB, 14, "building");
 // --- Passage, carriage arch (#8), courtyard (#9), gateway (#10) ---
 // The arch building spans the passage; the arch itself is the gap under it.
 box(16.5, ARCH.x0, ARCH.z0, ARCH.z1, CURB, 15, "building");
-box(ARCH.x0, ARCH.x1, ARCH.z0, ARCH.z1, ARCH_H, 15, "building");
+box(ARCH.x0, ARCH.x1, ARCH.z0, ARCH.z1, ARCH_H, 15, "building", false, { kind: "special" });
 // Courtyard wings: west (along lane A) and the low gap wing on the east.
 box(LANE_A.x1, COURT.x0, COURT.z0, COURT.z1, CURB, 13.5, "building");
 // The low wing, with the gate (B) through it to the east street: open iron leaves you can see through.
-box(GAP.x0, GAP.x1, GAP.z0, COURT_GATE.z0, CURB, GAP.h, "building");
-box(GAP.x0, GAP.x1, COURT_GATE.z1, GAP.z1, CURB, GAP.h, "building");
-box(GAP.x0, GAP.x1, COURT_GATE.z0, COURT_GATE.z1, 2.9, GAP.h, "building", false);
-box(GAP.x0 + 0.2, GAP.x0 + 1.6, COURT_GATE.z0 + 0.02, COURT_GATE.z0 + 0.08, CURB, 2.6, "rail", false);
-box(GAP.x0 + 0.2, GAP.x0 + 1.6, COURT_GATE.z1 - 0.08, COURT_GATE.z1 - 0.02, CURB, 2.6, "rail", false);
+const PLAIN: Face = { kind: "plain" };
+box(GAP.x0, GAP.x1, GAP.z0, COURT_GATE.z0, CURB, GAP.h, "building", true, PLAIN);
+box(GAP.x0, GAP.x1, COURT_GATE.z1, GAP.z1, CURB, GAP.h, "building", true, PLAIN);
+box(GAP.x0, GAP.x1, COURT_GATE.z0, COURT_GATE.z1, 2.9, GAP.h, "building", false, PLAIN);
+prop("ironGate", GAP.x0, (COURT_GATE.z0 + COURT_GATE.z1) / 2, { ry: Math.PI / 2 });
 // The Durchhaus between the courtyard and the tram street, with its gateway.
 box(LANE_A.x1, GATE.x0, GATE.z0, GATE.z1, CURB, 15, "building");
-box(GATE.x0, GATE.x1, GATE.z0, GATE.z1, GATE_H, 15, "building");
+box(GATE.x0, GATE.x1, GATE.z0, GATE.z1, GATE_H, 15, "building", false, { kind: "special" });
 box(GATE.x1, CORNER.x0, GATE.z0, GATE.z1, CURB, 15.5, "building");
 // A shallow house front closes the courtyard's south-east corner above the corner plaza.
 box(CORNER.x0, GAP.x0, GATE.z0, CORNER.z0, CURB, 15, "building");
-// The heavy timber door (#10), one leaf swung open against the gateway's side.
-box(GATE.x0 + 0.05, GATE.x0 + 0.2, GATE.z1 - 1.7, GATE.z1 - 0.2, CURB, CURB + 3.6, "prop");
-box(GATE.x1 - 1.5, GATE.x1 - 0.05, GATE.z1 - 0.35, GATE.z1 - 0.2, CURB, CURB + 3.6, "prop");
-// A tree and two benches in the quiet courtyard.
-cyls.push({ x: 21.7, z: 29.8, r: 0.25, y0: CURB, y1: 3, cat: "prop" });
-cyls.push({ x: 21.7, z: 29.8, r: 1.6, y0: 3, y1: 5.6, cat: "prop", solid: false, segments: 8 });
-box(26.5, 28.1, 34.2, 34.8, CURB, CURB + 0.45, "prop");
-box(33.4, 34, 33, 34.6, CURB, CURB + 0.45, "prop");
+// The heavy timber door (#10) in the gateway, swung open.
+prop("timberDoor", (GATE.x0 + GATE.x1) / 2, GATE.z1 - 0.3);
+// A tree, two benches and some old snow in the quiet courtyard.
+prop("tree", 21.7, 29.8);
+prop("bench", 27.3, 34.4, { ry: Math.PI });
+prop("bench", 33.6, 33.8, { ry: -Math.PI / 2 });
+prop("snow", 34.6, 29.4, { s: 1.3 });
+prop("snow", 20.9, 33.9, { s: 1 });
 
 // --- Tram stop: shelter, sign pole, the enamel street sign on the corner ---
-box(STOP.x0 + 0.5, STOP.x0 + 3.5, WALK_S.z0 + 0.3, WALK_S.z0 + 0.5, CURB, 2.5, "prop");
-box(STOP.x0 + 0.4, STOP.x0 + 3.6, WALK_S.z0 + 0.2, WALK_S.z0 + 1.5, 2.5, 2.65, "prop", false);
-box(18.6, 18.8, 41.4, 41.6, CURB, 3, "prop");
-box(18.3, 19.1, 41.45, 41.55, 2.4, 3, "prop", false);
+prop("shelter", STOP.x0 + 2, WALK_S.z0 + 0.35);
+prop("stopSign", 18.7, 41.5);
 // Enamel street sign (#7) on the corner where lane A leaves the tram street.
-box(LANE_A.x0 - 1.4, LANE_A.x0 - 0.3, WALK_S.z0 - 0.05, WALK_S.z0, 3.2, 3.6, "prop", false);
+prop("streetSign", LANE_A.x0 - 0.85, WALK_S.z0, { y: 3.2 });
 
 // --- Along the walk ---
 // Poster column (#12) at the bend, in front of the low house.
-cyls.push({ x: 8, z: 24.7, r: 0.6, y0: TERRACE, y1: TERRACE + 3.25, cat: "prop" });
-cyls.push({ x: 8, z: 24.7, r: 0.72, y0: TERRACE + 3.25, y1: TERRACE + 3.65, cat: "prop", solid: false });
-// The bakery's front (the counter and baker are the game's own bakery builder, see index.ts):
-// a shop window and an awning on the west house.
-{
-  const { x, z } = BAKERY;
-  box(x, x + 0.06, z - 1.8, z + 1.8, TERRACE + 0.3, TERRACE + 2.3, "backdrop", false);
-  box(x, x + 1.5, z - 1.9, z + 1.9, TERRACE + 2.5, TERRACE + 2.62, "prop", false);
-}
-// Trinkbrunnen: a green column with a little basin, water when she presses it (index.ts).
-cyls.push({ x: FOUNTAIN.x, z: FOUNTAIN.z, r: 0.17, y0: TERRACE, y1: TERRACE + 1.15, cat: "landmark", segments: 8 });
-cyls.push({
-  x: FOUNTAIN.x - 0.25,
-  z: FOUNTAIN.z,
-  r: 0.22,
-  y0: TERRACE,
-  y1: TERRACE + 0.35,
-  cat: "landmark",
-  segments: 8,
-});
-// The cat's flower trough, against the courtyard wing.
-box(CAT.x - 0.4, LANE_A.x1, CAT.z - 1.1, CAT.z + 1.1, TERRACE, CAT.y, "prop");
+prop("posterColumn", 8, 24.7, { y: TERRACE });
+// The bakery (index.ts builds it at BAKERY), the Trinkbrunnen and the cat's flower trough.
+prop("trinkbrunnen", FOUNTAIN.x, FOUNTAIN.z, { y: TERRACE, ry: -Math.PI / 2 });
+prop("trough", CAT.x, CAT.z, { y: TERRACE });
 // Street lamps.
-for (const [x, z] of [
-  [11.5, 37],
-  [7.3, 33.6],
-  [14, 13],
-  [24, 3.4],
-  [33.4, 10.5],
-  [21, 39.2],
-  [41.8, 26.6],
-  [41.5, 14],
-  [41.5, -10],
-  [26, -9],
-  [16, -15.5],
-  [55, 28],
+for (const [x, z, y] of [
+  [11.5, 37.2, CURB],
+  [7.3, 33.6, TERRACE],
+  [14, 13, CURB],
+  [24, 3.4, CURB],
+  [33.4, 10.5, CURB],
+  [21, 39.2, CURB],
+  [41.8, 26.6, CURB],
+  [41.5, 14, CURB],
+  [41.5, -10, CURB],
+  [26, -9, CURB],
+  [16, -15.5, CURB],
+  [55, 28, CURB],
+  [56, 36, CURB],
 ])
-  box(x - 0.08, x + 0.08, z - 0.08, z + 0.08, CURB, 4.2, "prop");
+  prop("lamp", x, z, { y });
 
-// --- Square: Kaffeehaus terrace, Würstelstand, Fiaker stand ---
-// Oxblood awning (#13) wrapping the corner: along the north face and the passage face.
-box(KAFFEE.x0 + KAFFEE.r, SQUARE.x1, KAFFEE.z0 - 1.6, KAFFEE.z0, 3.3, 3.45, "prop", false);
-box(KAFFEE.x0 - 1.6, KAFFEE.x0, KAFFEE.z0 + KAFFEE.r, PASSAGE.z1, 3.3, 3.45, "prop", false);
-cyls.push({
-  x: KAFFEE.x0 + KAFFEE.r,
-  z: KAFFEE.z0 + KAFFEE.r,
-  r: KAFFEE.r + 1.6,
-  y0: 3.3,
-  y1: 3.45,
-  cat: "prop",
-  solid: false,
-  segments: 12,
-});
-// Round marble tables (#14) with bentwood chairs (#15) on the square in front of it.
-export const TABLES: [number, number][] = [
-  [29.6, 13.6],
-  [31.6, 12.6],
-  [33, 14.4],
-  [30.4, 11.2],
-];
-for (const [x, z] of TABLES) {
-  cyls.push({ x, z, r: 0.35, y0: CURB, y1: CURB + 0.75, cat: "prop", segments: 8 });
-  for (const a of [0.6, 2.2, 3.8, 5.4])
-    box(
-      x + Math.sin(a) * 0.7 - 0.2,
-      x + Math.sin(a) * 0.7 + 0.2,
-      z + Math.cos(a) * 0.7 - 0.2,
-      z + Math.cos(a) * 0.7 + 0.2,
-      CURB,
-      CURB + 0.9,
-      "prop",
-      false,
-    );
-}
-// Newspaper holder (#16) by the door at the corner; the pastry case (#18) in the north window.
-box(28.3, 28.7, 15.2, 15.6, CURB, CURB + 1.3, "prop");
-box(31, 33, 15.75, 16, CURB + 0.6, CURB + 1.8, "prop", false);
-// Caryatids holding the balcony (#5) over the Kaffeehaus's square front.
-box(35, 38.4, 14.9, 16, 6.6, 6.9, "prop", false);
-for (const x of [35.4, 38]) box(x - 0.25, x + 0.25, 15.5, 16, 4.6, 6.6, "prop", false);
-// One tall double window standing open (#6) on the east row.
-box(SQUARE.x1 - 0.7, SQUARE.x1, 8.6, 8.66, 7.6, 9.8, "prop", false);
+// --- Square: the Kaffeehaus terrace and the café's things (the kit's café front has the awning,
+// the caryatids are on the corner building, one window in each façade row stands open) ---
+prop("terrace", 33.5, 16, { ry: Math.PI });
+prop("pastryCase", 29.4, 15, { ry: Math.PI });
 
 // --- Precinct: the Fiaker's stand between two rows of bollards, a Maroni stand, a musician, trees ---
-for (let x = 18; x < 27.5; x += 1.8)
-  for (const z of [-14.6, -10.4]) box(x - 0.12, x + 0.12, z - 0.12, z + 0.12, CURB, CURB + 0.8, "prop");
-// Maroni (roast chestnut) stand: a little cart with a stovepipe.
-box(29, 31, -8, -6.8, CURB, CURB + 1.1, "prop");
-box(30.6, 30.8, -7.6, -7.4, CURB + 1.1, CURB + 2.2, "prop", false);
-// A street musician by the tower.
-box(14.6, 15.1, -19.6, -19.1, CURB, CURB + 1.7, "prop");
-// Trees along the west side, between the square and the precinct.
-for (const z of [-9, -3, 3]) {
-  cyls.push({ x: 12.4, z, r: 0.25, y0: CURB, y1: 3, cat: "prop" });
-  cyls.push({ x: 12.4, z, r: 1.6, y0: 3, y1: 6, cat: "prop", solid: false, segments: 8 });
-}
+for (let x = 18; x < 27.5; x += 1.8) for (const z of [-14.6, -10.4]) prop("bollard", x, z);
+prop("maroni", 30, -7.4, { ry: -Math.PI / 2 });
+prop("musician", 14.85, -19.35, { ry: 0.4 });
+for (const z of [-9, -3, 3]) prop("tree", 12.4, z);
+prop("snow", 12.6, -13, { s: 1.4 });
+prop("snow", 31.6, -2, { s: 1.1 });
 
 // --- Corner plaza (A): Würstelstand (#22), newspaper kiosk, flower stall, a chestnut tree ---
-box(31.3, 33.7, 36.7, 38.3, CURB, 2.6, "prop");
-box(31.3, 33.7, 38.3, 38.7, CURB + 1.05, CURB + 1.15, "prop", false);
-box(31.1, 33.9, 36.5, 38.9, 2.6, 2.75, "prop", false);
-box(38, 39.8, 35.2, 37.4, CURB, 2.6, "prop");
-box(37.8, 40, 35, 37.6, 2.6, 2.75, "prop", false);
-box(35.6, 37.4, 36.8, 37.6, CURB, CURB + 1, "prop");
-box(35.4, 37.6, 36.6, 38.4, 2.2, 2.3, "prop", false);
-cyls.push({ x: 39.2, z: 39.2, r: 0.3, y0: CURB, y1: 3, cat: "prop" });
-cyls.push({ x: 39.2, z: 39.2, r: 2.2, y0: 3, y1: 6.5, cat: "prop", solid: false, segments: 8 });
+prop("wurst", 32.5, 37.5);
+prop("kiosk", 38.9, 36.2);
+prop("flowers", 36.5, 37.3);
+prop("tree", 39.2, 39.2, { s: 1.2 });
 
 // --- Prater stop on the east street: shelter against the wall, sign pole ---
-box(STOP_E.x0 + 0.05, STOP_E.x0 + 0.25, 17, 20, CURB, 2.5, "prop");
-box(STOP_E.x0 + 0.05, STOP_E.x0 + 1.3, 16.8, 20.2, 2.5, 2.65, "prop", false);
-box(41.5, 41.7, 15.5, 15.7, CURB, 3, "prop");
-box(41.55, 41.65, 15.2, 16, 2.4, 3, "prop", false);
+prop("shelter", STOP_E.x0 + 0.35, 18.5, { ry: Math.PI / 2 });
+prop("stopSign", 41.6, 15.6);
 
 // --- Prater side street (D): a balloon seller and a bench at the end, bollards where it runs out ---
-box(57.6, 58.2, 28.4, 29, CURB, CURB + 1.7, "prop");
-cyls.push({ x: 57.9, z: 28.7, r: 0.7, y0: 2.6, y1: 3.8, cat: "landmark", solid: false, segments: 8 });
-box(54.5, 56.1, 35.6, 36.2, CURB, CURB + 0.45, "prop");
-for (let z = PRATER_ST.z0 + 0.8; z < PRATER_ST.z1; z += 1.7)
-  box(PRATER_ST.x1 + 0.4, PRATER_ST.x1 + 0.64, z - 0.12, z + 0.12, CURB, CURB + 0.8, "prop");
-
-// --- Tram rails (#21): two rails per track, straight runs and the corner curve ---
-const GAUGE = 1.435 / 2;
-for (const t of [TRACK_IN, TRACK_OUT]) {
-  for (const g of [-GAUGE, GAUGE]) {
-    box(SLAB.x0, CURVE.x, t + g - 0.04, t + g + 0.04, 0, 0.03, "rail", false);
-    box(t + g - 0.04, t + g + 0.04, SLAB.z0, CURVE.z, 0, 0.03, "rail", false);
-    const r = t - CURVE.x + g;
-    const n = 14;
-    for (let i = 0; i < n; i++) {
-      const a = ((i + 0.5) / n) * (Math.PI / 2);
-      const seg = (r * (Math.PI / 2)) / n + 0.04;
-      const cx = CURVE.x + Math.cos(a) * r;
-      const cz = CURVE.z + Math.sin(a) * r;
-      boxes.push({
-        x0: cx - 0.04,
-        x1: cx + 0.04,
-        z0: cz - seg / 2,
-        z1: cz + seg / 2,
-        y0: 0,
-        y1: 0.03,
-        cat: "rail",
-        solid: false,
-        ry: -a,
-      });
-    }
-  }
-}
-// Overhead wires (#20) over each track, on span wires hung from the façades on both sides.
-for (const t of [TRACK_IN, TRACK_OUT]) {
-  box(SLAB.x0, CURVE.x, t - 0.02, t + 0.02, WIRE_Y, WIRE_Y + 0.04, "rail", false);
-  box(t - 0.02, t + 0.02, SLAB.z0, CURVE.z, WIRE_Y, WIRE_Y + 0.04, "rail", false);
-  const r = t - CURVE.x;
-  const n = 8;
-  for (let i = 0; i < n; i++) {
-    const a = ((i + 0.5) / n) * (Math.PI / 2);
-    const seg = (r * (Math.PI / 2)) / n + 0.05;
-    const cx = CURVE.x + Math.cos(a) * r;
-    const cz = CURVE.z + Math.sin(a) * r;
-    boxes.push({
-      x0: cx - 0.02,
-      x1: cx + 0.02,
-      z0: cz - seg / 2,
-      z1: cz + seg / 2,
-      y0: WIRE_Y,
-      y1: WIRE_Y + 0.04,
-      cat: "rail",
-      solid: false,
-      ry: -a,
-    });
-  }
-}
-for (let x = -6; x < CURVE.x; x += 12)
-  box(x - 0.02, x + 0.02, WALK_S.z0, 52, WIRE_Y + 0.4, WIRE_Y + 0.44, "rail", false);
-for (let z = -46; z < CURVE.z; z += 12)
-  box(WALK_E.x0, 52, z - 0.02, z + 0.02, WIRE_Y + 0.4, WIRE_Y + 0.44, "rail", false);
-// One span wire across the corner, from the corner building to the far corner.
-boxes.push({
-  x0: 45 - 0.02,
-  x1: 45 + 0.02,
-  z0: 45 - 7.5,
-  z1: 45 + 7.5,
-  y0: WIRE_Y + 0.4,
-  y1: WIRE_Y + 0.44,
-  cat: "rail",
-  solid: false,
-  ry: Math.PI / 4,
-});
+prop("balloons", 57.9, 28.9);
+prop("bench", 55.3, 36.2, { ry: Math.PI });
+for (let z = PRATER_ST.z0 + 0.8; z < PRATER_ST.z1; z += 1.7) prop("bollard", PRATER_ST.x1 + 0.5, z);
 
 // --- Edges: backdrop rows that close the diorama, with no gaps ---
 // West, behind the lane's west flank and the square's west row.
@@ -672,7 +612,9 @@ box(CATHEDRAL.x0, CATHEDRAL.x1, SLAB.z0, CATHEDRAL.z0, CURB, 9, "backdrop");
 // --- The cathedral (#1, #2): walls, the steep roof, apse, tower base, buttresses, and the porch ---
 {
   const { x0, x1, z0, z1, eaves, ridge } = CATHEDRAL;
-  box(x0, x1, z0, z1, CURB, eaves, "backdrop");
+  const SPECIAL: Face = { kind: "special" };
+  // Walls and buttresses as one solid block (the kit nave has its own buttresses).
+  box(x0, x1, z0, z1 + 1.3, CURB, eaves, "backdrop", true, SPECIAL);
   const mid = (z0 + z1) / 2;
   ramps.push({ x0, x1, z0: mid, z1, axis: "z", yA: ridge, yB: eaves, thick: 0.6, cat: "landmark", solid: false });
   ramps.push({ x0, x1, z0, z1: mid, axis: "z", yA: eaves, yB: ridge, thick: 0.6, cat: "landmark", solid: false });
@@ -682,23 +624,18 @@ box(CATHEDRAL.x0, CATHEDRAL.x1, SLAB.z0, CATHEDRAL.z0, CURB, 9, "backdrop");
     const y0 = eaves + (ridge - eaves) * k;
     const y1 = eaves + (ridge - eaves) * (k + 1 / 6);
     const hw = ((z1 - z0) / 2) * (1 - k - 1 / 6);
-    box(x0, x1, mid - hw, mid + hw, y0, y1, "backdrop", false);
+    box(x0, x1, mid - hw, mid + hw, y0, y1, "backdrop", false, SPECIAL);
   }
   // Apse at the east end, beside the tram street.
   cyls.push({ x: x1, z: mid, r: 5.8, y0: CURB, y1: eaves, cat: "backdrop", segments: 10 });
   cyls.push({ x: x1, z: mid, r: 5, y0: eaves, y1: eaves + 9, cat: "landmark", solid: false, segments: 10 });
-  // Buttresses along the south wall: the rhythm at her eye level.
-  for (let x = x0 + 16; x < x1 - 1; x += 6)
-    if (x < PORCH.x0 - 1 || x > PORCH.x1 + 1) box(x - 0.6, x + 0.6, z1, z1 + 1.2, CURB, eaves - 1.5, "backdrop");
   // The porch (Gothic tracery, #2) with the portal: a door for later, when she can go inside.
   box(PORCH.x0, PORCH.x1, PORCH.z0, PORCH.z1, CURB, PORCH.h, "landmark");
-  box(PORCH.x0 + 1.2, PORCH.x1 - 1.2, PORCH.z1, PORCH.z1 + 0.15, 5.4, PORCH.h - 1.5, "backdrop", false);
-  box(26.4, 28.6, PORCH.z1, PORCH.z1 + 0.1, CURB, CURB + 4.4, "prop");
   // The base of the south tower, stepping in as it rises (the rest is far out of frame).
   const t = TOWER;
-  box(t.x0, t.x1, t.z0, t.z1, CURB, 30, "backdrop");
-  box(t.x0 + 1, t.x1 - 1, t.z0 + 1, t.z1 - 1, 30, 46, "backdrop", false);
-  box(t.x0 + 2, t.x1 - 2, t.z0 + 2, t.z1 - 2, 46, 60, "backdrop", false);
+  box(t.x0, t.x1, t.z0, t.z1, CURB, 30, "backdrop", true, SPECIAL);
+  box(t.x0 + 1, t.x1 - 1, t.z0 + 1, t.z1 - 1, 30, 46, "backdrop", false, SPECIAL);
+  box(t.x0 + 2, t.x1 - 2, t.z0 + 2, t.z1 - 2, 46, 60, "backdrop", false, SPECIAL);
   cyls.push({
     x: (t.x0 + t.x1) / 2,
     z: (t.z0 + t.z1) / 2,
@@ -716,6 +653,7 @@ box(WHEEL.x - 1, WHEEL.x + 1, WHEEL.z - 6, WHEEL.z - 5, -8, WHEEL.y, "landmark",
 box(WHEEL.x - 1, WHEEL.x + 1, WHEEL.z + 5, WHEEL.z + 6, -8, WHEEL.y, "landmark", false);
 
 export const BOXES: readonly Box[] = boxes;
+export const PROPS: readonly Prop[] = props;
 export const RAMPS: readonly Ramp[] = ramps;
 export const CYLS: readonly Cyl[] = cyls;
 
@@ -723,7 +661,7 @@ export const CYLS: readonly Cyl[] = cyls;
 export const POIS: Poi[] = [
   { n: 1, name: "Stephansdom roof", x: 16, z: -22, y: 38 },
   { n: 2, name: "Gothic tracery", x: 27.5, z: -21.5, y: 14.4 },
-  { n: 3, name: "Baroque gable", x: 9.6, z: 8, y: 17.6 },
+  { n: 3, name: "Baroque gable", x: 9.6, z: (BAROQUE.z0 + BAROQUE.z1) / 2, y: 21 },
   { n: 4, name: "Copper corner", x: 30.4, z: 18.4, y: 20.5 },
   { n: 5, name: "Caryatids", x: 36.7, z: 15.6, y: 7.8 },
   { n: 6, name: "Open window", x: 33.6, z: 8.6, y: 10.8 },

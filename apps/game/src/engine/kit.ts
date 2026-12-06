@@ -274,6 +274,76 @@ export function damp(current: number, target: number, rate: number, dt: number) 
 }
 
 /**
+ * Join static `InstancedMesh`es under `root` that draw the same thing (same material, shadow flag and
+ * geometry shape) into one per kind, added to `root`. Kit builders instance their repeated parts per
+ * building (windows, sills, chimneys), so a street of them would otherwise cost a draw call per
+ * building per part. Geometries count as the same when their vertex data match, even if each
+ * builder made its own copy. Anything with `userData.dynamic` (or under it) is left alone.
+ */
+export function mergeInstances(root: THREE.Object3D) {
+  root.updateMatrixWorld(true);
+  const toRoot = root.matrixWorld.clone().invert();
+  const shapes = new Map<string, string>();
+  const shapeOf = (g: THREE.BufferGeometry) => {
+    let id = shapes.get(g.uuid);
+    if (id === undefined) {
+      const p = g.attributes.position.array;
+      let h = 0;
+      for (let i = 0; i < p.length; i += 7) h = (h * 31 + Math.round(p[i] * 1000)) | 0;
+      id = `${p.length}|${g.index?.count ?? 0}|${Object.keys(g.attributes).sort().join(",")}|${h}`;
+      shapes.set(g.uuid, id);
+    }
+    return id;
+  };
+  const kinds = new Map<string, THREE.InstancedMesh[]>();
+  const visit = (o: THREE.Object3D) => {
+    if (o.userData.dynamic) return;
+    const im = o as THREE.InstancedMesh;
+    if (im.isInstancedMesh && !Array.isArray(im.material) && im.count > 0) {
+      const key = `${im.material.uuid}|${im.castShadow}|${shapeOf(im.geometry)}`;
+      let list = kinds.get(key);
+      if (!list) kinds.set(key, (list = []));
+      list.push(im);
+    }
+    for (const c of o.children) visit(c);
+  };
+  visit(root);
+  let before = 0;
+  let after = 0;
+  const m = new THREE.Matrix4();
+  const local = new THREE.Matrix4();
+  const color = new THREE.Color();
+  for (const list of kinds.values()) {
+    before += list.length;
+    after++;
+    if (list.length < 2) continue;
+    const total = list.reduce((n, im) => n + im.count, 0);
+    const first = list[0];
+    const out = new THREE.InstancedMesh(first.geometry, first.material, total);
+    out.castShadow = first.castShadow;
+    out.receiveShadow = true;
+    const colored = list.some((im) => im.instanceColor);
+    let k = 0;
+    for (const im of list) {
+      local.multiplyMatrices(toRoot, im.matrixWorld);
+      for (let i = 0; i < im.count; i++, k++) {
+        im.getMatrixAt(i, m);
+        out.setMatrixAt(k, m.premultiply(local));
+        if (colored) {
+          if (im.instanceColor) im.getColorAt(i, color);
+          else color.set(0xffffff);
+          out.setColorAt(k, color);
+        }
+      }
+      im.removeFromParent();
+    }
+    out.computeBoundingSphere();
+    root.add(out);
+  }
+  return { before, after };
+}
+
+/**
  * Merge every static mesh under `root` that shares a material into a single mesh.
  * Turns hundreds of draw calls into a few dozen, which matters a lot on iPad.
  * Anything with `userData.dynamic = true` (or under such a parent) is left alone.
