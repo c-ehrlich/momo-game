@@ -4,6 +4,8 @@ import { damp, geo, mat, part } from "../../../engine/kit";
 import type { Surface } from "../../../engine/audio";
 import type { GameCtx } from "../../context";
 import { travelBoard } from "../../travel";
+import { bakery } from "../../bakery";
+import { t } from "../../../i18n";
 import type { BuiltWorld, DevSpot } from "../types";
 import {
   BOUNDS,
@@ -12,7 +14,10 @@ import {
   CURVE,
   CYLS,
   ARM,
+  BAKERY,
+  CAT,
   EXTRAS,
+  FOUNTAIN,
   FIAKER_IN,
   FIAKER_OUT,
   PIGEONS,
@@ -24,6 +29,7 @@ import {
   SPAWN,
   STOP,
   STOP_E,
+  TERRACE,
   TRACK_IN,
   TRACK_OUT,
   VIEWS,
@@ -118,6 +124,10 @@ export function build(ctx: GameCtx): BuiltWorld {
   // The tram stop's sign doubles as the travel point, so she can leave.
   travelBoard(ctx, STOP.x1 - 1.9, CURB, WALK_S.z0 + 0.45, 0, { title: "1", accent: "#c8352e" });
 
+  // The bakery on the bend's rise: bread for the pigeons up at the cathedral.
+  bakery(ctx, BAKERY.x, BAKERY.z, { y: TERRACE, rot: BAKERY.rot });
+  fountain(ctx);
+
   if (flag("labels")) labels(ctx);
   hazeCards(ctx);
   const traffic: Traffic = { tram: [], tramSouth: false, fiaker: [] };
@@ -148,11 +158,51 @@ export function build(ctx: GameCtx): BuiltWorld {
     surfaceAt,
     gifts: [],
     birds: [{ area: { x: PIGEONS.x, z: PIGEONS.z, r: PIGEONS.r }, count: PIGEONS.count }],
+    cats: [{ x: CAT.x, z: CAT.z, y: CAT.y, r: 1, perch: true, nap: true, yaw: -Math.PI / 2 }],
     devSpots: [
       { group: "Key views (follow camera)", spots: views },
       { group: "Orbit views", spots: orbit },
     ],
   };
+}
+
+/**
+ * The Trinkbrunnen at the bend: pressing it sends an arc of water from the spout into the basin for a
+ * couple of seconds.
+ */
+function fountain(ctx: GameCtx) {
+  const spout = new THREE.Vector3(FOUNTAIN.x - 0.14, TERRACE + 1.02, FOUNTAIN.z);
+  const at = new THREE.Vector3(FOUNTAIN.x - 0.7, TERRACE, FOUNTAIN.z);
+  let running = 0;
+  const vel = new THREE.Vector3();
+  ctx.updaters.push((dt) => {
+    if (running <= 0) return;
+    running -= dt;
+    for (let i = 0; i < 3; i++) {
+      vel.set(-0.55 - Math.random() * 0.15, 0.6 + Math.random() * 0.2, (Math.random() - 0.5) * 0.08);
+      ctx.fx.sparkle.spawn(spout, vel, {
+        life: 0.5,
+        size: 0.03,
+        grav: 9,
+        drag: 0,
+        color: i ? "#8fd8ff" : "#ffffff",
+      });
+    }
+  });
+  const drink = () => {
+    if (running <= 0) ctx.sfx.noise(2.2, { vol: 0.05, freq: 1800, q: 0.6 });
+    running = 2.2;
+    ctx.sfx.splash(0.3);
+  };
+  ctx.interactables.push({
+    pos: () => at,
+    radius: 1.2,
+    icon: "💧",
+    label: t("act.drink"),
+    enabled: () => true,
+    act: drink,
+    onUse: { bread: null, squirtGun: null, snowball: null },
+  });
 }
 
 /** Keeps her inside any of the rects: outside them all, she goes to the nearest point of the nearest. */

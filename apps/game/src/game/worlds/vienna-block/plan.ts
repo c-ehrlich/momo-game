@@ -144,6 +144,21 @@ export const R_OUT = TRACK_OUT - CURVE.x;
 
 /** Lane from the stop, straight north... */
 export const LANE_A = { x0: 7, x1: 12, z0: 25, z1: 40 };
+/**
+ * The bend sits on a little rise: steps up out of lane A (`STEPS_A.z1` down to `z0`, going north)
+ * onto a terrace round the bend, and steps down again where lane B opens onto the square (from
+ * `STEPS_B.s0` to `s1` meters along lane B from its start). Five risers of 15 cm each way.
+ */
+export const RISER = 0.15;
+export const TERRACE = CURB + RISER * 5;
+export const STEPS_A = { z0: 34.5, z1: 36.5 };
+export const STEPS_B = { s0: 9.4, s1: 11.4 };
+/** The bakery in the lane's west house, its counter facing east across the terrace (y = TERRACE). */
+export const BAKERY = { x: 7, z: 29.6, rot: Math.PI / 2 };
+/** A Trinkbrunnen (Vienna's green drinking fountain) at the bend, against the inner building. */
+export const FOUNTAIN = { x: 11.55, z: 26.9 };
+/** A cat napping on a stone flower trough opposite the bakery. */
+export const CAT = { x: 11.6, z: 31.6, y: TERRACE + 0.85 };
 /** ...then bending right (north-east, sharp enough that the low house closes the view from the stop) between the low house and the inner building to the square. */
 export const LANE_B = { a: { x: 9.5, z: 25 }, b: { x: 19, z: 17.5 }, half: 2.5 };
 export const SQUARE = { x0: 10, x1: 34, z0: 1, z1: 16 };
@@ -273,6 +288,32 @@ function pointOnB(z: number) {
   return { x: a.x + (b.x - a.x) * k, z };
 }
 
+/** Lane B's direction (unit) and length. */
+function laneBDir() {
+  const { a, b } = LANE_B;
+  const len = Math.hypot(b.x - a.x, b.z - a.z);
+  return { x: (b.x - a.x) / len, z: (b.z - a.z) / len, len };
+}
+
+/** A box straddling lane B's center line from `s0` to `s1` meters along it, `width` across. */
+function acrossB(s0: number, s1: number, width: number, y0: number, y1: number, cat: Cat) {
+  const d = laneBDir();
+  const sm = (s0 + s1) / 2;
+  const cx = LANE_B.a.x + d.x * sm;
+  const cz = LANE_B.a.z + d.z * sm;
+  const L = s1 - s0;
+  boxes.push({
+    x0: cx - width / 2,
+    x1: cx + width / 2,
+    z0: cz - L / 2,
+    z1: cz + L / 2,
+    y0,
+    y1,
+    cat,
+    ry: Math.atan2(d.x, d.z),
+  });
+}
+
 /** Seeded random for backdrop rhythm, so the plan is the same every load. */
 function seeded(seed: number) {
   let s = seed >>> 0;
@@ -317,6 +358,15 @@ box(50, ARM.x1, PRATER_ST.z0, PRATER_ST.z1, 0, CURB, "ground");
 // Zebra crossing from the courtyard gate to the side street: bars along the traffic.
 for (let x = CROSSING.x0 + 0.3; x < CROSSING.x1 - 0.3; x += 0.9)
   box(x, x + 0.45, CROSSING.z0, CROSSING.z1, 0, 0.012, "ground", false);
+// The rise round the bend: terrace over lane A's upper part and lane B, steps up and down.
+box(LANE_A.x0 - 0.1, LANE_A.x1 + 1, 22.5, STEPS_A.z0, CURB, TERRACE, "ground");
+acrossB(-2.5, STEPS_B.s0, LANE_B.half * 2 + 0.4, CURB, TERRACE, "ground");
+for (let k = 0; k < 4; k++) {
+  const z1 = STEPS_A.z1 - k * 0.5;
+  box(LANE_A.x0 - 0.1, LANE_A.x1 + 0.1, z1 - 0.5, z1, CURB, CURB + RISER * (k + 1), "ground");
+  const s0 = STEPS_B.s0 + k * 0.5;
+  acrossB(s0, s0 + 0.5, LANE_B.half * 2 + 0.2, CURB, TERRACE - RISER * (k + 1), "ground");
+}
 // Fan-patterned setts around the bend (#11): darker arcs laid in the lane's paving.
 for (let i = 0; i < 4; i++)
   for (let j = -2; j <= 2; j++) {
@@ -329,8 +379,8 @@ for (let i = 0; i < 4; i++)
       x1: cx + 0.45,
       z0: cz - 0.05,
       z1: cz + 0.05,
-      y0: CURB,
-      y1: CURB + 0.01,
+      y0: TERRACE,
+      y1: TERRACE + 0.01,
       cat: "rail",
       solid: false,
       ry: a + Math.PI / 2,
@@ -414,12 +464,32 @@ box(LANE_A.x0 - 1.4, LANE_A.x0 - 0.3, WALK_S.z0 - 0.05, WALK_S.z0, 3.2, 3.6, "pr
 
 // --- Along the walk ---
 // Poster column (#12) at the bend, in front of the low house.
-cyls.push({ x: 8, z: 24.7, r: 0.6, y0: CURB, y1: 3.4, cat: "prop" });
-cyls.push({ x: 8, z: 24.7, r: 0.72, y0: 3.4, y1: 3.8, cat: "prop", solid: false });
+cyls.push({ x: 8, z: 24.7, r: 0.6, y0: TERRACE, y1: TERRACE + 3.25, cat: "prop" });
+cyls.push({ x: 8, z: 24.7, r: 0.72, y0: TERRACE + 3.25, y1: TERRACE + 3.65, cat: "prop", solid: false });
+// The bakery's front (the counter and baker are the game's own bakery builder, see index.ts):
+// a shop window and an awning on the west house.
+{
+  const { x, z } = BAKERY;
+  box(x, x + 0.06, z - 1.8, z + 1.8, TERRACE + 0.3, TERRACE + 2.3, "backdrop", false);
+  box(x, x + 1.5, z - 1.9, z + 1.9, TERRACE + 2.5, TERRACE + 2.62, "prop", false);
+}
+// Trinkbrunnen: a green column with a little basin, water when she presses it (index.ts).
+cyls.push({ x: FOUNTAIN.x, z: FOUNTAIN.z, r: 0.17, y0: TERRACE, y1: TERRACE + 1.15, cat: "landmark", segments: 8 });
+cyls.push({
+  x: FOUNTAIN.x - 0.25,
+  z: FOUNTAIN.z,
+  r: 0.22,
+  y0: TERRACE,
+  y1: TERRACE + 0.35,
+  cat: "landmark",
+  segments: 8,
+});
+// The cat's flower trough, against the courtyard wing.
+box(CAT.x - 0.4, LANE_A.x1, CAT.z - 1.1, CAT.z + 1.1, TERRACE, CAT.y, "prop");
 // Street lamps.
 for (const [x, z] of [
   [11.5, 37],
-  [7.3, 31],
+  [7.3, 33.6],
   [14, 13],
   [24, 3.4],
   [33.4, 10.5],
@@ -693,6 +763,10 @@ export const EXTRAS: Poi[] = [
   { n: "L", name: "Musician", x: 14.85, z: -19.35, y: 2.6 },
   { n: "M", name: "Pigeons", x: PIGEONS.x, z: PIGEONS.z, y: 1.6 },
   { n: "N", name: "Porch lane", x: 38, z: -20.5, y: 3 },
+  { n: "O", name: "Bakery", x: 7.6, z: BAKERY.z, y: TERRACE + 3.2 },
+  { n: "P", name: "Trinkbrunnen", x: FOUNTAIN.x, z: FOUNTAIN.z, y: TERRACE + 1.9 },
+  { n: "Q", name: "Cat", x: CAT.x, z: CAT.z, y: CAT.y + 1.1 },
+  { n: "R", name: "Steps", x: 9.5, z: 35.5, y: TERRACE + 0.9 },
 ];
 
 /**
@@ -779,6 +853,14 @@ export const VIEWS: View[] = [
   { name: "Innenhof", x: 24, z: 30.8, yaw: Math.PI / 2 + 0.12, r: 1.8, pitch: 0.08, note: "the Riesenrad in the gap" },
   { name: "Riesenrad gap", x: 31, z: 31.6, yaw: Math.PI / 2, r: 1.6, pitch: 0.02, note: "the wheel framed by the gap" },
   { name: "Gateway", x: 23.5, z: 33.2, yaw: 0, r: 1.2, note: "out through the timber door to the stop" },
+  {
+    name: "Up the steps",
+    x: 9.5,
+    z: 37.6,
+    yaw: Math.PI,
+    r: 1.4,
+    note: "steps up onto the bend: bakery, cat, fountain, poster column, the roof over the low house",
+  },
   {
     name: "Precinct",
     x: 19,
