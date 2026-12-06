@@ -4,7 +4,7 @@ import { Instancer, bakeStatic, disposeTree } from "../engine/kit";
 import type { Sfx } from "../engine/audio";
 import type { CameraStage } from "../engine/camera";
 import type { Hud } from "../ui/hud";
-import type { DoorTarget, Fx, GameCtx, GiftInfo, Interactable, Progress } from "./context";
+import type { DoorTarget, Fx, GameCtx, GiftInfo, Interactable, Progress, Trip } from "./context";
 import { Player, type Direction } from "./player";
 import { buildAvatar, type AvatarConfig } from "./avatar";
 import { Cat, PigeonFlock, Butterflies, type CatHome } from "./critters";
@@ -35,7 +35,7 @@ export interface SessionDeps {
     hasStamp(id: string): boolean;
     stamp(id: string): boolean;
   };
-  travel: () => void;
+  travel: (trip: Trip) => void;
   goTo: (door: DoorTarget) => void;
   /** The game camera: walls that cut away (`cutaway.ts`) follow where it is. */
   camera: THREE.Camera;
@@ -43,7 +43,7 @@ export interface SessionDeps {
   stageCamera: (o: CameraStage | null) => void;
 }
 
-/** How she comes into a level: at the spawn, at the travel point (`arriving`), or through a door (`entry`). */
+/** How she comes into a level: at the spawn, at the travel point (`arriving`), or at a named spot (`entry`: a door, an airport's station or arrival gate). */
 export interface SessionStart {
   arriving?: boolean;
   entry?: string;

@@ -1,41 +1,52 @@
 import * as THREE from "three";
 import { geo, glows, mat, part, group } from "../engine/kit";
-import type { GameCtx } from "./context";
-import { WORLDS } from "./worlds";
-import { t, translate, locale, type Locale } from "../i18n";
+import type { GameCtx, Trip } from "./context";
+import { airportById, flightsFrom, type AirportId } from "./worlds";
+import { t, translate, locale, type Locale, type MsgKey } from "../i18n";
 
 /**
- * Travel points: walking up to one shows the action button, and pressing it opens the travel
- * picker (big destination cards). Every world has one: a timetable at the Japan station, a route
- * map at the Skytrain stairs, the tram stop timetable, the airport departure board.
+ * Travel points: walking up to one shows the action button, and pressing it takes her there. Each
+ * city has one, the train to its airport (the timetable at Konan station, the route map at the
+ * Skytrain stairs, the tram stop timetable); the airport's train goes back to the city.
  */
-export function travelPoint(ctx: GameCtx, at: THREE.Vector3, radius = 1.3) {
+export function travelPoint(
+  ctx: GameCtx,
+  at: THREE.Vector3,
+  trip: Trip,
+  o: { icon?: string; label?: string; radius?: number } = {},
+) {
   ctx.interactables.push({
     onUse: { bread: null, squirtGun: null, snowball: null },
     pos: () => at,
-    radius,
-    icon: "🗺️",
-    label: t("travel.go"),
+    radius: o.radius ?? 1.3,
+    icon: o.icon ?? "🚆",
+    label: o.label ?? t("travel.airport"),
     enabled: () => true,
-    act: () => ctx.travel(),
+    act: () => ctx.travel(trip),
   });
 }
 
+/** A row on a destinations board: a colored disc with an icon, and a name. `sub` rows are smaller and indented. */
+export type BoardRow = { icon: string; name: MsgKey; color: string; sub?: boolean };
+
+/** The rows of a city's board: its airport, and under it the cities the planes go to from there. */
+export function airportRows(id: AirportId): BoardRow[] {
+  const a = airportById(id);
+  return [
+    { icon: a.icon, name: a.name, color: a.color },
+    ...flightsFrom(id).map((c) => ({ icon: c.icon, name: c.name, color: c.color, sub: true })),
+  ];
+}
+
 /**
- * A board listing every destination: one row per world with its icon and name. Drawn on a canvas,
- * so it can be any color scheme (station timetable, tram stop, route map). Names are in `locale`
- * (default: the player's language; boards in Japan pass "ja").
+ * A board listing destinations, one row each with its icon and name. Drawn on a canvas, so it can
+ * be any color scheme (station timetable, tram stop, route map). Names are in `locale` (default:
+ * the player's language; boards in Japan pass "ja").
  */
-export function destinationsTexture(o: {
-  title: string;
-  bg: string;
-  fg: string;
-  row: string;
-  accent: string;
-  w?: number;
-  h?: number;
-  locale?: Locale;
-}) {
+export function destinationsTexture(
+  rows: BoardRow[],
+  o: { title: string; bg: string; fg: string; row: string; accent: string; w?: number; h?: number; locale?: Locale },
+) {
   const lang = o.locale ?? locale();
   const W = o.w ?? 512;
   const H = o.h ?? 640;
@@ -55,24 +66,32 @@ export function destinationsTexture(o: {
   g.textAlign = "center";
   g.textBaseline = "middle";
   g.fillText(o.title, W / 2, head / 2 + 4);
-  const rowH = (H - head - 16) / WORLDS.length;
-  WORLDS.forEach((w, i) => {
+  const rowH = Math.min((H - head - 16) / rows.length, H * 0.2);
+  rows.forEach((w, i) => {
     const y = head + 8 + i * rowH;
+    const x0 = w.sub ? 14 + rowH * 0.7 : 14;
+    if (w.sub) {
+      // A little plane leading to each city the airport's planes fly to.
+      g.fillStyle = o.fg;
+      g.font = emoji(rowH * 0.34);
+      g.textAlign = "center";
+      g.fillText("✈", 14 + rowH * 0.36, y + rowH / 2 + 3);
+    }
     g.fillStyle = o.row;
     g.beginPath();
-    g.roundRect(14, y + 6, W - 28, rowH - 12, 18);
+    g.roundRect(x0, y + 6, W - 14 - x0, rowH - 12, 18);
     g.fill();
     g.fillStyle = w.color;
     g.beginPath();
-    g.arc(14 + rowH * 0.55, y + rowH / 2, rowH * 0.4, 0, Math.PI * 2);
+    g.arc(x0 + rowH * 0.55, y + rowH / 2, rowH * 0.4, 0, Math.PI * 2);
     g.fill();
     g.font = emoji(rowH * 0.56);
     g.textAlign = "center";
-    g.fillText(w.icon, 14 + rowH * 0.55, y + rowH / 2 + 3);
+    g.fillText(w.icon, x0 + rowH * 0.55, y + rowH / 2 + 3);
     g.fillStyle = o.fg;
-    g.font = font(rowH * 0.36);
+    g.font = font(rowH * (w.sub ? 0.32 : 0.36));
     g.textAlign = "left";
-    g.fillText(translate(lang, w.name), 14 + rowH * 1.1, y + rowH / 2 + 3, W - 28 - rowH * 1.2);
+    g.fillText(translate(lang, w.name), x0 + rowH * 1.1, y + rowH / 2 + 3, W - 14 - x0 - rowH * 1.2);
   });
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
@@ -81,10 +100,10 @@ export function destinationsTexture(o: {
 }
 
 /**
- * A freestanding board on two posts, facing +z before rotation, with the travel point in front of
- * it. `y` is the floor height. Used for the Japan station timetable; other worlds can reuse it with
- * their own colors or build their own and call `travelPoint`. `locale` fixes the board's language
- * (a sign in Japan stays Japanese); by default it's the player's.
+ * A freestanding board on two posts, facing +z before rotation, showing the train to the city's
+ * airport (and where planes go from there), with the travel point in front of it. `y` is the floor
+ * height. `locale` fixes the board's language (a sign in Japan stays Japanese); by default it's the
+ * player's.
  */
 export function travelBoard(
   ctx: GameCtx,
@@ -92,6 +111,7 @@ export function travelBoard(
   y: number,
   z: number,
   rot: number,
+  airport: AirportId,
   o: {
     title?: string;
     frame?: string;
@@ -110,7 +130,7 @@ export function travelBoard(
   const frame = mat(o.frame ?? "#5d6470");
   for (const s of [-1, 1]) part(g, geo.cyl(0.04, 0.04, 1.0 + h, 8), frame, (s * w) / 2, (1.0 + h) / 2, 0);
   part(g, geo.rbox(w + 0.1, h + 0.1, 0.06, 0.02), frame, 0, 0.95 + h / 2, 0);
-  const tex = destinationsTexture({
+  const tex = destinationsTexture(airportRows(airport), {
     title: o.title ?? translate(o.locale ?? locale(), "board.timetable"),
     locale: o.locale,
     bg: o.bg ?? "#ffffff",
@@ -138,6 +158,6 @@ export function travelBoard(
     (w / 2) * Math.abs(Math.sin(rot)) + 0.05,
   );
   const at = new THREE.Vector3(x + Math.sin(rot) * 0.8, y, z + Math.cos(rot) * 0.8);
-  travelPoint(ctx, at);
+  travelPoint(ctx, at, { to: airport, by: "train" });
   return g;
 }

@@ -152,8 +152,8 @@ export function build(ctx: GameCtx): BuiltWorld {
   const refs: PropRefs = {};
   for (const p of PROPS) buildProp(ctx, p, refs);
 
-  // The tram stop's board is the travel point; the passport stamp waits beside it.
-  travelBoard(ctx, STOP.x1 - 1.9, CURB, WALK_S.z0 + 0.45, 0, {
+  // The tram stop's board is the travel point (the train to Vienna Airport); the passport stamp waits beside it.
+  travelBoard(ctx, STOP.x1 - 1.9, CURB, WALK_S.z0 + 0.45, 0, "vie", {
     title: t("board.timetable"),
     frame: "#c8102e",
     accent: "#c8102e",

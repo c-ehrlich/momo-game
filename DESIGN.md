@@ -14,11 +14,13 @@ The game also works well as a goal-free toy. Most of the "doing stuff" is the wo
 | Island          | Notes                                                                                                                             |
 | --------------- | --------------------------------------------------------------------------------------------------------------------------------- |
 | Konan, Shiga    | Home base. Grandparents' house with the omiyage shelf, her house, her street.                                                     |
-| Kansai Airport  | An airport on an actual island. The hub for flying everywhere else.                                                               |
+| Kansai Airport  | An airport on an actual island, the train from Konan. Ramen, takoyaki, a model plane over check-in.                               |
 | Bangkok         | Where Papa lives. Tuk-tuks, street food, Skytrain, soi cats, Papa's apartment. A "Papa" NPC lives here (later: real multiplayer). |
-| Bangkok Airport | Big curved roof, a souvenir shop.                                                                                                 |
+| Bangkok Airport | Big roof on trusses, a golden serpent, pad thai and coconut ice, a skytrain to the city.                                          |
 | Vienna          | Where the family lived. Tiled cathedral roof, Riesenrad, red-white trams, Würstelstand.                                           |
-| Vienna Airport  | Tower, train to the city.                                                                                                         |
+| Vienna Airport  | Box roof, a little Riesenrad, Würstel and wafers, fields and wind turbines, the train to the city.                                |
+
+Every trip goes through airports: the train from a city to its airport, check in for one of the other cities (a boarding pass), security, the gate with that city on it, a flight, then passport control, the baggage carousel and the train into the new city. The three airports share one floor plan and differ in theme, food and the view outside.
 
 Islands are cozy miniatures of personal places, not accurate maps. Each island is its own scene, loaded when she lands, to keep iPad memory in check.
 

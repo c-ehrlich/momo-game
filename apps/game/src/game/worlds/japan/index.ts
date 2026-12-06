@@ -247,9 +247,9 @@ export function build(ctx: GameCtx): BuiltWorld {
     onStamp: () => ctx.progress.stamp("konan-station"),
     stamped: ctx.progress.hasStamp("konan-station"),
   });
-  // Timetable on the platform: the travel point to the other islands.
+  // Timetable on the platform: the train to Kansai Airport.
   const PLATFORM_Z = RAIL_Z + 2.65;
-  travelBoard(ctx, 14.7, 0.9, PLATFORM_Z + 0.95, Math.PI, { locale: "ja" });
+  travelBoard(ctx, 14.7, 0.9, PLATFORM_Z + 0.95, Math.PI, "kix", { locale: "ja" });
 
   // --- Utility poles and wires everywhere, as in every Japanese town ---
   utilityPoles(ctx, [
