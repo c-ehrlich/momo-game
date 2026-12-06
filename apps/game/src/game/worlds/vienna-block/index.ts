@@ -3,7 +3,6 @@ import { RAPIER } from "../../../engine/physics";
 import { damp, geo, mat, part } from "../../../engine/kit";
 import type { Surface } from "../../../engine/audio";
 import type { GameCtx } from "../../context";
-import { rectBounds } from "../../scenery";
 import { travelBoard } from "../../travel";
 import type { BuiltWorld, DevSpot } from "../types";
 import {
@@ -12,7 +11,11 @@ import {
   CURB,
   CURVE,
   CYLS,
-  FIAKER,
+  ARM,
+  EXTRAS,
+  FIAKER_IN,
+  FIAKER_OUT,
+  PIGEONS,
   POIS,
   RAMPS,
   R_IN,
@@ -20,6 +23,7 @@ import {
   SLAB,
   SPAWN,
   STOP,
+  STOP_E,
   TRACK_IN,
   TRACK_OUT,
   VIEWS,
@@ -28,16 +32,19 @@ import {
   type Box,
   type Cat,
   type Cyl,
+  type PathSpec,
   type Poi,
   type Ramp,
 } from "./plan";
 
 /**
  * Vienna block: a grey-box layout spike for a new Vienna level. One closed, diorama-like block
- * built around a walking loop: from the tram stop up a lane that bends onto a small square under the
- * cathedral roof, past the Kaffeehaus on its corner, through a carriage arch and an Innenhof (where
- * the Riesenrad turns in the one gap in the roofs) and back out to the stop. Plain boxes in a few
- * flat colors by category, with a small numbered label for each item of the brief (see `plan.ts`).
+ * built around a few walking loops: from the tram stop up a lane that bends onto a small square under
+ * the cathedral roof, on up to the cathedral itself, out past its porch to the east tram street, down
+ * to the crossing into the Prater side street, through a gate into the Innenhof (where the Riesenrad
+ * turns in the one gap in the roofs) and back out to the stop; the Kaffeehaus passage and carriage
+ * arch link the square and the Innenhof. Plain boxes in a few flat colors by category, with a small
+ * numbered label for each item of the brief and a lettered one for extras (see `plan.ts`).
  * The art kit replaces all of it later; only the layout, the views and the colliders matter here.
  *
  * URL switches for screenshots: `?labels=0` hides the item labels, `?zones=0` turns off the trial
@@ -57,6 +64,7 @@ const COLORS: Record<Cat, string> = {
 };
 const VEHICLE = "#d8423b";
 const MARKER = "#ff3fb4";
+const EXTRA = "#2f7fe0";
 
 function flag(name: string) {
   return new URLSearchParams(location.search).get(name) !== "0";
@@ -112,8 +120,9 @@ export function build(ctx: GameCtx): BuiltWorld {
 
   if (flag("labels")) labels(ctx);
   hazeCards(ctx);
-  tram(ctx);
-  fiaker(ctx);
+  const traffic: Traffic = { tram: [], tramSouth: false, fiaker: [] };
+  tram(ctx, traffic);
+  fiaker(ctx, traffic);
   riesenrad(ctx);
   if (flag("zones")) cameraZones(ctx);
 
@@ -121,9 +130,10 @@ export function build(ctx: GameCtx): BuiltWorld {
 
   const views: DevSpot[] = VIEWS.map((v) => ({ name: v.name, x: v.x, z: v.z, yaw: v.yaw }));
   const orbit: DevSpot[] = [
-    { name: "Overview", x: SPAWN.x, z: SPAWN.z, yaw: Math.PI, cam: [-22, 46, 88], target: [24, 4, 22] },
-    { name: "Oblique SE", x: SPAWN.x, z: SPAWN.z, yaw: Math.PI, cam: [66, 62, 70], target: [22, 2, 18] },
-    { name: "Top", x: SPAWN.x, z: SPAWN.z, yaw: Math.PI, cam: [26, 78, 18.1], target: [26, 0, 18] },
+    { name: "Overview", x: SPAWN.x, z: SPAWN.z, yaw: Math.PI, cam: [-22, 56, 92], target: [26, 4, 10] },
+    { name: "Oblique SE", x: SPAWN.x, z: SPAWN.z, yaw: Math.PI, cam: [84, 70, 80], target: [28, 2, 8] },
+    { name: "Oblique NE", x: SPAWN.x, z: SPAWN.z, yaw: Math.PI, cam: [80, 60, -50], target: [26, 2, 6] },
+    { name: "Top", x: SPAWN.x, z: SPAWN.z, yaw: Math.PI, cam: [32, 105, 8.1], target: [32, 0, 8] },
     { name: "Eye: stop", x: 9.5, z: 39.6, yaw: Math.PI, cam: [9.5, 1.1, 41], target: [11, 9, 20] },
     { name: "Eye: bend", x: 18.6, z: 17.4, yaw: Math.PI, cam: [17.9, 1.1, 19.2], target: [24, 10, -4] },
     { name: "Eye: gap", x: 31, z: 31.6, yaw: Math.PI / 2, cam: [30, 1.1, 31.6], target: [60, 6, 32] },
@@ -134,13 +144,36 @@ export function build(ctx: GameCtx): BuiltWorld {
     // Camera south of her, so she faces north up the lane.
     spawnYaw: 0,
     arrival: { pos: new THREE.Vector3(SPAWN.x, SPAWN.y, SPAWN.z), yaw: 0 },
-    bounds: rectBounds(BOUNDS.x0, BOUNDS.x1, BOUNDS.z0, BOUNDS.z1),
+    bounds: unionBounds(BOUNDS),
     surfaceAt,
     gifts: [],
+    birds: [{ area: { x: PIGEONS.x, z: PIGEONS.z, r: PIGEONS.r }, count: PIGEONS.count }],
     devSpots: [
       { group: "Key views (follow camera)", spots: views },
       { group: "Orbit views", spots: orbit },
     ],
+  };
+}
+
+/** Keeps her inside any of the rects: outside them all, she goes to the nearest point of the nearest. */
+function unionBounds(rects: { x0: number; x1: number; z0: number; z1: number }[]) {
+  return (p: THREE.Vector3) => {
+    let bx = p.x;
+    let bz = p.z;
+    let best = Infinity;
+    for (const r of rects) {
+      const x = Math.min(r.x1, Math.max(r.x0, p.x));
+      const z = Math.min(r.z1, Math.max(r.z0, p.z));
+      const d = (x - p.x) ** 2 + (z - p.z) ** 2;
+      if (d < best) {
+        best = d;
+        bx = x;
+        bz = z;
+      }
+      if (d === 0) return;
+    }
+    p.x = bx;
+    p.z = bz;
   };
 }
 
@@ -174,13 +207,17 @@ function addRamp(ctx: GameCtx, r: Ramp, unit: THREE.BufferGeometry, m: THREE.Mat
   ctx.physics.world.createCollider(RAPIER.ColliderDesc.cuboid(half.x, half.y, half.z), body);
 }
 
-/** Canvas tag "12 Poster column", small and constant size on screen. Dev only, so no translation. */
+/**
+ * Canvas tag "12 Poster column" (pink for the brief's items, blue for lettered extras), small and
+ * constant size on screen. Dev only, so no translation.
+ */
 function labelSprite(p: Poi) {
+  const color = typeof p.n === "number" ? MARKER : EXTRA;
   const c = document.createElement("canvas");
   c.width = 320;
   c.height = 72;
   const g = c.getContext("2d")!;
-  g.fillStyle = MARKER;
+  g.fillStyle = color;
   g.beginPath();
   g.roundRect(2, 2, 316, 68, 18);
   g.fill();
@@ -188,7 +225,7 @@ function labelSprite(p: Poi) {
   g.beginPath();
   g.arc(38, 36, 26, 0, Math.PI * 2);
   g.fill();
-  g.fillStyle = MARKER;
+  g.fillStyle = color;
   g.font = "900 30px sans-serif";
   g.textAlign = "center";
   g.textBaseline = "middle";
@@ -208,10 +245,10 @@ function labelSprite(p: Poi) {
 }
 
 /** One floating label per item of the brief (moving ones ride their mover). */
-const moverLabels = new Map<number, THREE.Sprite>();
+const moverLabels = new Map<number | string, THREE.Sprite>();
 function labels(ctx: GameCtx) {
   moverLabels.clear();
-  for (const p of POIS) {
+  for (const p of [...POIS, ...EXTRAS]) {
     const s = labelSprite(p);
     if (p.moving) {
       moverLabels.set(p.n, s);
@@ -242,7 +279,7 @@ function hazeCards(ctx: GameCtx) {
   const cards: [number, number, number, number, number][] = [
     // x, z, ry, width, height
     [SLAB.x0 + 0.5, 50, Math.PI / 2, 26, 26],
-    [SLAB.x1 - 0.5, 32, -Math.PI / 2, 12, 14],
+    [ARM.x1 - 0.5, 32, -Math.PI / 2, 14, 14],
     [46, SLAB.z0 + 0.5, 0, 14, 26],
   ];
   for (const [x, z, ry, w, h] of cards) {
@@ -262,10 +299,7 @@ function hazeCards(ctx: GameCtx) {
 const STEP = 0.5;
 class Path {
   readonly pts: THREE.Vector2[] = [];
-  constructor(
-    corners: [number, number][],
-    arcs: { at: number; cx: number; cz: number; r: number; a0: number; a1: number }[],
-  ) {
+  constructor({ corners, arcs }: PathSpec) {
     const raw: THREE.Vector2[] = [];
     corners.forEach(([x, z], i) => {
       raw.push(new THREE.Vector2(x, z));
@@ -342,12 +376,20 @@ function moverGroup(ctx: GameCtx, parts: [number, number, number, number, number
   return group;
 }
 
+/** Where the movers are this frame, so they wait for each other (ground points, empty when hidden). */
+interface Traffic {
+  tram: THREE.Vector3[];
+  tramSouth: boolean;
+  fiaker: THREE.Vector3[];
+}
+
 /**
  * The tram (#19): one red-and-cream car, alternating between the two tracks every 25 s or so.
- * Southbound it rounds the corner on the block-side track and stops at the stop; northbound it
- * rounds it on the outer track. It stops for her whenever she's on the track ahead of it.
+ * Southbound it stops at the Prater stop, rounds the corner on the block-side track and stops at the
+ * stop; northbound it rounds it on the outer track. It stops for her (and the Fiaker) on the track
+ * ahead of it.
  */
-function tram(ctx: GameCtx) {
+function tram(ctx: GameCtx, traffic: Traffic) {
   const LEN = 12;
   const W = 2.4;
   const group = moverGroup(ctx, [
@@ -367,58 +409,62 @@ function tram(ctx: GameCtx) {
   }
   group.name = "tram";
   const body = kinematic(ctx, W / 2, 1.7, LEN / 2);
-  const south = new Path(
-    [
+  const south = new Path({
+    corners: [
       [TRACK_IN, SLAB.z0 - 12],
       [TRACK_IN, CURVE.z],
       [CURVE.x, TRACK_IN],
       [SLAB.x0 - 14, TRACK_IN],
     ],
-    [{ at: 1, cx: CURVE.x, cz: CURVE.z, r: R_IN, a0: 0, a1: Math.PI / 2 }],
-  );
-  const north = new Path(
-    [
+    arcs: [{ at: 1, cx: CURVE.x, cz: CURVE.z, r: R_IN, a0: 0, a1: Math.PI / 2 }],
+  });
+  const north = new Path({
+    corners: [
       [SLAB.x0 - 14, TRACK_OUT],
       [CURVE.x, TRACK_OUT],
       [TRACK_OUT, CURVE.z],
       [TRACK_OUT, SLAB.z0 - 12],
     ],
-    [{ at: 1, cx: CURVE.x, cz: CURVE.z, r: R_OUT, a0: Math.PI / 2, a1: 0 }],
-  );
-  // Where the southbound car stops: its middle door at the stop's sign.
-  let stopS = 0;
-  for (let s = south.length; s > 0; s -= STEP) {
-    if (south.at(s, tmpP).x >= (STOP.x0 + STOP.x1) / 2) {
-      stopS = s;
-      break;
-    }
-  }
+    arcs: [{ at: 1, cx: CURVE.x, cz: CURVE.z, r: R_OUT, a0: Math.PI / 2, a1: 0 }],
+  });
+  // Where the southbound car stops, in order: its middle at the Prater stop, then at the stop's sign.
+  const first = (f: (q: THREE.Vector2) => boolean) => {
+    for (let s = 0; s < south.length; s += STEP) if (f(south.at(s, tmpP))) return s;
+    return south.length;
+  };
+  const stops = [
+    first((q) => q.y >= (STOP_E.z0 + STOP_E.z1) / 2),
+    first((q) => q.y >= TRACK_IN - 0.01 && q.x <= (STOP.x0 + STOP.x1) / 2),
+  ];
   const VMAX = 7;
   let path = south;
   let s = 30;
   let v = VMAX;
   let dwell = 0;
-  let served = false;
+  let next = 0;
   let gap = 0;
+  const ends = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
   ctx.updaters.push((dt) => {
     if (gap > 0) {
       gap -= dt;
       group.visible = false;
+      traffic.tram = [];
       if (gap <= 0) {
         path = path === south ? north : south;
         s = 0;
         v = VMAX;
-        served = false;
+        next = 0;
       }
       return;
     }
-    const p = ctx.playerPos;
     let want = VMAX;
-    if (p.y < 1.2 && path.near(p, s + LEN / 2, s + LEN / 2 + 4.5, W / 2 + 0.7)) want = 0;
-    if (path === south && !served) {
-      const toStop = stopS - s;
+    // Stop for her, or the Fiaker, on the track just ahead.
+    const blocked = (q: THREE.Vector3) => q.y < 1.2 && path.near(q, s + LEN / 2, s + LEN / 2 + 4.5, W / 2 + 0.7);
+    if (blocked(ctx.playerPos) || traffic.fiaker.some(blocked)) want = 0;
+    if (path === south && next < stops.length) {
+      const toStop = stops[next] - s;
       if (toStop <= 0) {
-        served = true;
+        next++;
         dwell = 6;
       } else if (toStop < 16) want = Math.min(want, 0.6 + toStop * 0.45);
     }
@@ -442,28 +488,24 @@ function tram(ctx: GameCtx) {
     group.position.set(at.x, 0, at.y);
     group.rotation.y = ry;
     placeBody(body, at.x, 0, at.y, ry);
+    ends.forEach((e, i) => {
+      const q = path.at(s + (i - 1) * (LEN / 2), tmpA);
+      e.set(q.x, 0, q.y);
+    });
+    traffic.tram = ends;
+    traffic.tramSouth = path === south;
   });
 }
 
 /**
- * The Fiaker (#23): two horses and a carriage waiting at the square's north edge. Every so often it
- * walks a slow loop out through the precinct and back to its stand, stopping for her if she's ahead.
+ * The Fiaker (#23): two horses and a carriage waiting at their stand in the precinct. Now and then it
+ * drives out past the porch and north up the tram street into the haze, and some time later comes
+ * back the same way and turns round onto its stand. It stops for her, and for the tram, ahead of it,
+ * and leaves (or comes back) while the tram is on the other track.
  */
-function fiaker(ctx: GameCtx) {
-  const { x, z, len, r } = FIAKER;
-  const path = new Path(
-    [
-      [x, z],
-      [x + len, z],
-      [x + len, z - r * 2],
-      [x, z - r * 2],
-      [x, z],
-    ],
-    [
-      { at: 1, cx: x + len, cz: z - r, r, a0: Math.PI / 2, a1: -Math.PI / 2 },
-      { at: 3, cx: x, cz: z - r, r, a0: -Math.PI / 2, a1: -Math.PI * 1.5 },
-    ],
-  );
+function fiaker(ctx: GameCtx, traffic: Traffic) {
+  const out = new Path(FIAKER_OUT);
+  const back = new Path(FIAKER_IN);
   const horses = moverGroup(
     ctx,
     [
@@ -491,42 +533,76 @@ function fiaker(ctx: GameCtx) {
   horses.name = "fiaker";
   const bodyH = kinematic(ctx, 0.75, 1, 1.15);
   const bodyC = kinematic(ctx, 0.8, 1.2, 1.4);
+  // The path's reference point is the middle: horses ahead of it, carriage behind.
   const HORSE = 1.7;
   const CARRIAGE = -1.4;
-  let s = 0;
+  const S0 = 1.5;
+  const VMAX = 1.8;
+  const pts = [new THREE.Vector3(), new THREE.Vector3()];
+  let path = back;
+  let s = back.length - 1.8;
   let v = 0;
-  let wait = 8;
+  let wait = 10;
+  let away = false;
   const place = () => {
-    for (const [g, b, off] of [
-      [horses, bodyH, HORSE],
-      [carriage, bodyC, CARRIAGE],
+    for (const [i, g, b, off] of [
+      [0, horses, bodyH, HORSE],
+      [1, carriage, bodyC, CARRIAGE],
     ] as const) {
-      const ss = (((s + off) % path.length) + path.length) % path.length;
-      const at = path.at(ss, tmpP);
-      const ry = path.heading(ss, 1.6);
-      g.position.set(at.x, CURB, at.y);
+      const at = path.at(s + off, tmpP);
+      const ry = path.heading(s + off, 1.6);
+      // On the road (the tram street) it drives a curb lower than on the paving.
+      const y = at.x > 42.3 ? 0 : CURB;
+      g.position.set(at.x, y, at.y);
       g.rotation.y = ry;
-      placeBody(b, at.x, CURB, at.y, ry);
+      placeBody(b, at.x, y, at.y, ry);
+      pts[i].set(at.x, y, at.y);
     }
   };
   place();
+  traffic.fiaker = pts;
   ctx.updaters.push((dt) => {
-    let want = 1.5;
     if (wait > 0) {
-      wait -= dt;
-      want = 0;
-    }
-    const p = ctx.playerPos;
-    const ahead = s + HORSE + 1.1;
-    if (path.near(p, ahead % path.length, (ahead % path.length) + 2.5, 1.4)) want = 0;
-    v = damp(v, want, want < v ? 6 : 0.8, dt);
-    s += v * dt;
-    if (s >= path.length) {
-      s -= path.length;
-      wait = 18;
+      // Leave the stand, or come back out of the haze, only while the tram is on the other track.
+      // (Out goes north on the outer track, back comes south on the block-side one.)
+      const clear = traffic.tram.length === 0 || traffic.tramSouth === !away;
+      if (wait - dt > 0 || clear) wait -= dt;
+      if (wait > 0) return;
+      if (away) {
+        path = back;
+        s = S0;
+        away = false;
+        horses.visible = carriage.visible = true;
+        traffic.fiaker = pts;
+      } else {
+        path = out;
+        s = S0;
+      }
       v = 0;
     }
-    if (v > 0.001 || wait > 0) place();
+    let want = VMAX;
+    const ahead = s + HORSE + 1.1;
+    const blocked = (q: THREE.Vector3) => path.near(q, ahead, ahead + 2.5, 1.4);
+    if (blocked(ctx.playerPos) || traffic.tram.some((q) => path.near(q, ahead, ahead + 3, 2))) want = 0;
+    // Slow into the bends and onto the stand.
+    if (path === back && path.length - 1.8 - s < 6) want = Math.min(want, 0.4 + (path.length - 1.8 - s) * 0.25);
+    v = damp(v, want, want < v ? 6 : 0.8, dt);
+    s += v * dt;
+    if (path === out && s >= out.length - HORSE - 0.5) {
+      // Gone into the haze up the tram street.
+      away = true;
+      wait = 20;
+      horses.visible = carriage.visible = false;
+      traffic.fiaker = [];
+      for (const b of [bodyH, bodyC]) placeBody(b, 0, -20, 0, 0);
+      return;
+    }
+    if (path === back && s >= back.length - 1.8) {
+      s = back.length - 1.8;
+      wait = 25;
+      v = 0;
+    }
+    place();
   });
 }
 
