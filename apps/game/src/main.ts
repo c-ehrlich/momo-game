@@ -4,6 +4,7 @@ import RAPIER from "@dimforge/rapier3d-compat";
 import { createRenderer } from "./engine/renderer";
 import { Input } from "./engine/input";
 import { FollowCamera } from "./engine/camera";
+import { CameraZones } from "./engine/cameraZones";
 import { Sfx } from "./engine/audio";
 import { Particles, heartGeometry } from "./engine/particles";
 import { Hud } from "./ui/hud";
@@ -138,6 +139,7 @@ async function main() {
   const photoAllowed = () => started && !busy && !passport && !(host.dev?.ownsCamera ?? false);
   let look: Look;
   let session: WorldSession;
+  let zones: CameraZones | null = null;
   let busy = false;
   /** The title screen has been dismissed. */
   let started = false;
@@ -146,6 +148,8 @@ async function main() {
   const enter = async (def: LevelDef, start: SessionStart = {}) => {
     const mod = await def.load();
     photo.abort();
+    zones?.dispose();
+    zones = null;
     session?.dispose();
     look?.dispose();
     look = new Look(loadActiveStyle(def.id, def.style));
@@ -174,6 +178,10 @@ async function main() {
     cam.frame(session.world.camera);
     cam.setSubject(session.player.avatar.height);
     cam.yaw = session.startSpot(start).yaw;
+    if (session.world.zones?.length) {
+      zones = new CameraZones(cam, session.world.zones);
+      zones.update(0, session.player.pos, true);
+    }
     cam.snap(session.player.visualPos);
     if (!isKit(def)) {
       save.world = def.id;
@@ -272,6 +280,7 @@ async function main() {
       session.player.teleport(spot.pos.x, spot.pos.y, spot.pos.z);
       session.player.yaw = spot.yaw + Math.PI;
       cam.yaw = spot.yaw;
+      zones?.update(0, session.player.pos, true);
       cam.snap(session.player.visualPos);
     } else {
       await hud.curtain(true, def.icon, t(def.name));
@@ -400,6 +409,7 @@ async function main() {
     hud.setAction(action);
     if (presses.action && action) session.press(it);
 
+    zones?.update(dt, player.pos);
     if (!started) cam.yaw += dt * 0.08; // gentle idle orbit behind the title screen
     if (frozen) dev!.camera(dt, t);
     else cam.update(dt, t, player.visualPos, player.vel, shooting ? still : input.look, castCam);
@@ -467,6 +477,9 @@ async function main() {
         return session.pickups;
       },
       cam,
+      get zones() {
+        return zones;
+      },
       photo,
       viewfinder,
       host,

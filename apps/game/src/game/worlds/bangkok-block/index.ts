@@ -8,6 +8,9 @@ import type { GameCtx } from "../../context";
 import { rectBounds } from "../../scenery";
 import { travelBoard } from "../../travel";
 import type { BuiltWorld } from "../types";
+import { condoInteriors } from "./interiors/condo";
+import { timberHouse } from "./interiors/house";
+import { streetViews } from "./views";
 import {
   BOAT_LANE,
   BOUNDS,
@@ -27,6 +30,8 @@ import {
   LAND_Y,
   TRACKS,
   WATER_DECK,
+  HOUSE,
+  CONDO_X,
   WATER_Y,
   ZEBRA,
   GATE,
@@ -118,12 +123,15 @@ export function build(ctx: GameCtx): BuiltWorld {
     (LANDING.z1 - UP_STAIRS.z0) / 2,
   );
 
-  // Papa's condo (#25): the one kit piece in the grey-box so far, colliders and all.
+  // Papa's condo (#25): the one kit piece in the grey-box so far, colliders and all. Its lobby, lift
+  // and Papa's floor are enterable, and so is the timber house (#22).
   const { x: condoX, z: condoZ, ...condoOpts } = CONDO;
-  const condo = condoTower(condoOpts);
+  const condo = condoTower({ ...condoOpts, hollow: true });
   condo.position.set(condoX, CURB, condoZ);
   scene.add(condo);
   addSolids(physics, condo);
+  const papa = condoInteriors(ctx, condo, { x: condoX, y: CURB, z: condoZ }, condoOpts);
+  const house = timberHouse(ctx, HOUSE, PORCH);
 
   // Route map on the landing: the travel point, so she can leave.
   travelBoard(ctx, 26.6, LAND_Y, LANDING.z0 + 0.45, 0, { title: "BTS", accent: "#1f5fbf" });
@@ -134,7 +142,9 @@ export function build(ctx: GameCtx): BuiltWorld {
   train(ctx);
   boat(ctx);
 
+  const street = rectBounds(BOUNDS.x0, BOUNDS.x1, BOUNDS.z0, BOUNDS.z1);
   const surfaceAt = (x: number, z: number, y: number): Surface => {
+    if (house.inside(x, z) && y > 0) return "wood";
     if (z > CANAL.z0 && z < CANAL.z1 && y < WATER_Y + 0.1) return "paddy";
     if (x > PORCH.x0 - 1 && x < PORCH.x1 && z > WATER_DECK.z0 - 0.4 && z < PORCH.z1 && y > WATER_DECK.y - 0.1)
       return "wood";
@@ -150,9 +160,13 @@ export function build(ctx: GameCtx): BuiltWorld {
     arrival: { pos: new THREE.Vector3(26.6, SPAWN.y, LANDING.z0 + 1.6), yaw: -Math.PI / 2 },
     // Outside Papa's lobby door, for a doorway to lead to once the condo has an inside.
     entries: { papa: { pos: new THREE.Vector3(CONDO.x + CONDO.lobbyX, CURB, CONDO.z + 1.3), yaw: 0 } },
-    bounds: rectBounds(BOUNDS.x0, BOUNDS.x1, BOUNDS.z0, BOUNDS.z1),
+    // North of the sidewalk only inside the condo (its lobby, and Papa's floor above it).
+    bounds: (p) => (p.z < BOUNDS.z0 && p.x > CONDO_X.x0 && p.x < CONDO_X.x1 ? (p.z = Math.max(p.z, -9.5)) : street(p)),
     surfaceAt,
     gifts: [],
+    cats: house.cats,
+    zones: [...papa.zones, ...house.zones, ...streetViews()],
+    devSpots: [{ group: "Inside", spots: [...house.spots, ...papa.spots] }],
   };
 }
 

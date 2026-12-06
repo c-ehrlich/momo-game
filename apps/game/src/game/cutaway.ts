@@ -40,6 +40,11 @@ interface Wall {
  */
 export class Cutaway {
   private walls: Wall[] = [];
+  /**
+   * While false, every wall stays (or fades back) in. A camera zone switches it on while she's
+   * indoors (see `engine/cameraZones.ts`), for interiors that stand in an outdoor level.
+   */
+  enabled = true;
 
   constructor(private ctx: GameCtx) {
     ctx.updaters.push((dt) => this.update(dt));
@@ -72,7 +77,8 @@ export class Cutaway {
     for (const w of this.walls) {
       if (w.dirty) this.adopt(w);
       const blocks =
-        hides(cam, p.x, y, p.z, w) || hides(cam, p.x + sx, y, p.z + sz, w) || hides(cam, p.x - sx, y, p.z - sz, w);
+        this.enabled &&
+        (hides(cam, p.x, y, p.z, w) || hides(cam, p.x + sx, y, p.z + sz, w) || hides(cam, p.x - sx, y, p.z - sz, w));
       w.clear = blocks ? 0 : w.clear + dt;
       const want = w.clear < LINGER ? 0 : 1;
       if (w.show === want) continue;

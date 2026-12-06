@@ -107,7 +107,7 @@ export function build(ctx: GameCtx): BuiltWorld {
     { name: "BTS car", g: btsCar(), x: -4, z: -40, y: RAIL_Y, ry: Math.PI / 2, budget: 2000, view: -0.5 },
     { name: "Station stairs", g: stationStairs(), x: 12, z: -38, ry: Math.PI / 2, budget: 2500, view: 0.6 },
     // Papa's condo, off to the side so its 50 m don't hide the rest.
-    { name: "Condo tower", g: condoTower(), x: 37, z: -26, ry: -0.35, budget: 3000, labelUp: -44, view: 0.1 },
+    { name: "Condo tower", g: condoTower(), x: 37, z: -26, ry: -0.35, budget: 4000, labelUp: -44, view: 0.1 },
   ];
 
   const tenMeter: DevSpot[] = [];

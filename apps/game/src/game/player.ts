@@ -123,6 +123,8 @@ export class Player {
   private seatBlend = 0;
   private script: Direction | null = null;
   private scriptAge = 0;
+  /** Where something carries her (`ride`), or null. */
+  private riding: THREE.Vector3 | null = null;
   private spawn: THREE.Vector3;
   private wish = new THREE.Vector3();
   private belt = new THREE.Vector3();
@@ -213,6 +215,31 @@ export class Player {
     this.vel.set(0, 0, 0);
     this.pos.set(x, y, z);
     this.visualY = y;
+  }
+
+  /**
+   * Carry her (a lift cabin): she stands at `at` (her feet), the stick and jump do nothing, and
+   * physics leaves her alone. Call every frame while it moves, after the physics step (from an
+   * updater): her model and `visualPos` follow at once, so she never lags behind the cabin. `null`
+   * puts her down where she is.
+   */
+  ride(at: THREE.Vector3 | null) {
+    if (!at) {
+      if (this.riding) this.teleport(this.riding.x, this.riding.y, this.riding.z);
+      this.riding = null;
+      return;
+    }
+    this.seat = null;
+    this.stopRising();
+    this.riding = (this.riding ?? new THREE.Vector3()).copy(at);
+    this.teleport(at.x, at.y, at.z);
+    this.grounded = true;
+    this.visualPos.copy(at);
+    this.avatar.root.position.copy(at);
+  }
+
+  get carried() {
+    return this.riding !== null;
   }
 
   /** Bounce her straight up (a fountain jet, a trampoline). */
@@ -433,6 +460,13 @@ export class Player {
     const t = this.body.translation();
     this.surface = this.surfaceAt(t.x, t.z, t.y - this.centerY);
 
+    if (this.riding) {
+      const r = this.riding;
+      this.vel.set(0, 0, 0);
+      this.grounded = true;
+      this.body.setNextKinematicTranslation({ x: r.x, y: r.y + this.centerY, z: r.z });
+      return;
+    }
     if (this.seat) {
       // Any push on the stick (or jump) stands her back up (out of bed, with a hop).
       if (move.lengthSq() > 0.06 || jumpPressed) {
@@ -636,7 +670,7 @@ export class Player {
     const t = this.body.translation();
     this.pos.set(t.x, t.y - this.centerY, t.z);
     // Ease up/down steps while walking; follow exactly in the air.
-    this.visualY = this.grounded ? damp(this.visualY, this.pos.y, 20, dt) : this.pos.y;
+    this.visualY = this.grounded && !this.riding ? damp(this.visualY, this.pos.y, 20, dt) : this.pos.y;
     if (Math.abs(this.visualY - this.pos.y) > 0.6) this.visualY = this.pos.y;
     this.visualPos.set(this.pos.x, this.visualY, this.pos.z);
     const a = this.avatar;
