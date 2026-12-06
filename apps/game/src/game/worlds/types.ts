@@ -3,16 +3,20 @@ import type { GameCtx, GiftInfo } from "../context";
 import type { SurfaceFn } from "../player";
 import type { BirdStyle, CatHome } from "../critters";
 import type { MsgKey } from "../../i18n";
+import type { CameraZone } from "../../engine/cameraZones";
 
 /** Cities she lives in and visits. Each has its own airport, reached by train. */
 export type CityId = "japan" | "bangkok" | "vienna";
 /** Airports: one per city, all built from the same level with a theme (`worlds/airport`). */
 export type AirportId = "kix" | "bkk" | "vie";
 export type WorldId = CityId | AirportId;
-/** Places inside a world (houses, shops), entered through a door rather than the travel picker. */
-export type PlaceId = "home";
+/**
+ * Places inside a world (houses, shops), entered through a door rather than the travel picker.
+ * `bangkok-block` is a grey-box layout spike, reached only from the dev panel or `?world=`.
+ */
+export type PlaceId = "home" | "bangkok-block";
 /** Dev-only levels: kit sheets that lay out a world's art kit for review. Not in the travel picker or the save. */
-export type KitId = "kit-vienna";
+export type KitId = "kit-bangkok" | "kit-vienna";
 /** Anything she can be in: a world (island), a place or a kit sheet. Each is its own scene, loaded on entry. */
 export type LevelId = WorldId | PlaceId | KitId;
 
@@ -67,6 +71,12 @@ export interface BuiltWorld {
    * between it and her are cut down instead (`cutaway.ts`).
    */
   camera?: CameraFrame;
+  /**
+   * Boxes that change the camera and the scene while she's inside (`engine/cameraZones.ts`):
+   * framing, a view that eases in when she stands still, things that fade in or out, cutaway walls
+   * that only work indoors.
+   */
+  zones?: CameraZone[];
   bounds: Bounds;
   /** Ground type under a point, for footstep sounds and wading. */
   surfaceAt: SurfaceFn;

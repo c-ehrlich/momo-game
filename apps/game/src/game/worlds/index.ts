@@ -121,6 +121,16 @@ export const PLACES: PlaceDef[] = [
     world: "japan",
     load: () => import("./home"),
   },
+  // Grey-box layout spike for a new Bangkok (plain boxes, no art yet). Only the dev panel's Travel
+  // row and `?world=bangkok-block` lead here; the old Bangkok stays as it is for comparison.
+  {
+    id: "bangkok-block",
+    name: "level.bangkokBlock",
+    icon: "🚝",
+    style: "bangkok",
+    world: "bangkok",
+    load: () => import("./bangkok-block"),
+  },
 ];
 
 /**
@@ -128,6 +138,14 @@ export const PLACES: PlaceDef[] = [
  * Listed in the dev panel's Travel, opened with `?world=<id>`; never in the travel picker or the save.
  */
 export const KITS: KitDef[] = [
+  {
+    id: "kit-bangkok",
+    name: "level.kitBangkok",
+    icon: "🧰",
+    style: "bangkok",
+    world: "bangkok",
+    load: () => import("./kit-bangkok"),
+  },
   {
     id: "kit-vienna",
     name: "level.kitVienna",

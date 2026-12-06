@@ -24,6 +24,8 @@ export const en = {
   "level.bkk": "Bangkok Airport",
   "level.vie": "Vienna Airport",
   "level.home": "Home",
+  "level.bangkokBlock": "Bangkok block",
+  "level.kitBangkok": "Bangkok kit",
   "level.kitVienna": "Vienna kit",
 
   // --- Stamps (title on top, word underneath) ---
@@ -67,6 +69,11 @@ export const en = {
   "act.stamp": "Stamp",
   "act.snowball": "Snowball",
   "act.honk": "Honk!",
+  "act.lift": "Lift",
+  "act.rest": "Rest",
+  "lift.lobby": "Lobby",
+  "lift.pool": "Pool",
+  "lift.papa": "Papa",
   "act.checkIn": "Check in",
   "act.fly": "Fly!",
   "act.ticket": "Ticket?",
