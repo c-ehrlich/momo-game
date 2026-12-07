@@ -6,6 +6,8 @@ import type { AirportTheme, FoodKind, Stall } from "./themes";
 import { airliner, bakeLocal } from "./planes";
 import { counter, seatSpot, signPlane, signText } from "./kit";
 
+import { FLOOR } from "./layout";
+
 const BOX_COLS = ["#ff8a5c", "#ffd166", "#7ec8ff", "#ff9fd2", "#a0e57c", "#c79bff", "#ffffff", "#ff6b6b"];
 
 /** Little puffs of steam rising from a point now and then (ramen pots, woks, coffee). */
@@ -170,7 +172,7 @@ export function foodStall(ctx: GameCtx, th: AirportTheme, s: Stall, x: number, y
   signPlane(ctx, signText(th, s.sign), x, y + 2.35, front + 0.36, 2.4, 0.5, s.color, "#ffffff");
   const skin = th.staff.skin[(i + 1) % th.staff.skin.length];
   const hair = th.staff.hair[(i + 1) % th.staff.hair.length];
-  shopkeeper(ctx, x - 0.3, y, z - 0.25, 0, {
+  shopkeeper(ctx, x - 0.3, y, z, 0, {
     skin,
     hair,
     shirt: "#ffffff",
@@ -217,7 +219,7 @@ export function cafe(ctx: GameCtx, th: AirportTheme, cx: number, y: number, cz: 
   part(ctx.scene, geo.box(0.1, 1.2, 1.4), mat(c.color), cx - 0.9, y + 1.8, cz + 2.4);
   part(ctx.scene, geo.box(0.06, 1.5, 0.06), mat("#5d6470"), cx - 0.9, y + 0.75, cz + 2.4);
   signPlane(ctx, signText(th, c.sign), cx - 0.84, y + 1.95, cz + 2.4, 1.3, 0.5, c.color, "#fff3d6", Math.PI / 2);
-  shopkeeper(ctx, cx - 0.7, y, cz + 0.1, Math.PI / 2, {
+  shopkeeper(ctx, cx - 0.8, y, cz + 0.1, Math.PI / 2, {
     skin: th.staff.skin[0],
     hair: th.staff.hair[1 % th.staff.hair.length],
     shirt: "#ffffff",
@@ -599,12 +601,12 @@ export function plants(ctx: GameCtx, th: AirportTheme, spots: [number, number][]
 /** People waiting outside the arrivals doors, with picture signs. */
 export function greeters(ctx: GameCtx, th: AirportTheme, spots: { x: number; z: number; ry: number; pic: string }[]) {
   spots.forEach((s, i) => {
-    shopkeeper(ctx, s.x, 0, s.z, s.ry, {
+    shopkeeper(ctx, s.x, FLOOR, s.z, s.ry, {
       skin: th.staff.skin[i % th.staff.skin.length],
       hair: th.staff.hair[(i + 1) % th.staff.hair.length],
       shirt: BOX_COLS[(i * 3 + 1) % BOX_COLS.length],
       hat: "none",
     });
-    pictureBubble(ctx, s.x, 1.9, s.z, [s.pic]);
+    pictureBubble(ctx, s.x, FLOOR + 2.25, s.z, [s.pic]);
   });
 }

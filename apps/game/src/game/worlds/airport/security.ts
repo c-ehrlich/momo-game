@@ -247,7 +247,9 @@ export function passportBooth(ctx: GameCtx, th: AirportTheme, x: number, y: numb
   const o = new THREE.Vector3(x, y, z);
   const body = mat("#5f7590", { rough: 0.5 });
   part(g, geo.rbox(1.6, 1.15, 1.3, 0.08), body, 0, 0.58, 0.3);
-  part(g, geo.box(1.6, 0.7, 0.05), mat("#cdeaf2", { rough: 0.15 }), 0, 1.5, 0.92, { shadow: false });
+  // Side panes leave the service window open in front of the officer.
+  for (const side of [-1, 1])
+    part(g, geo.box(0.35, 0.7, 0.05), mat("#cdeaf2", { rough: 0.15 }), side * 0.625, 1.5, 0.92, { shadow: false });
   part(g, geo.rbox(1.75, 0.12, 1.9, 0.04), mat("#3a4350"), 0, 2.4, 0.1);
   for (const s of [-1, 1]) part(g, geo.box(0.08, 2.4, 0.08), mat("#3a4350"), s * 0.8, 1.2, -0.75);
   part(
@@ -261,7 +263,7 @@ export function passportBooth(ctx: GameCtx, th: AirportTheme, x: number, y: numb
   signPlane(ctx, "🛂", x + Math.sin(ry) * 0.95, y + 2.7, z + Math.cos(ry) * 0.95, 0.5, 0.25, "#9be3b4", "#2f3a4a", ry);
   localBox(ctx, o, ry, 0, 0.6, 0.3, 0.8, 0.6, 0.65);
   localBox(ctx, o, ry, 0, 1.2, -0.5, 0.8, 1.2, 0.3);
-  shopkeeper(ctx, x - Math.sin(ry) * 0.25, y + 0.2, z - Math.cos(ry) * 0.25, ry, {
+  shopkeeper(ctx, x - Math.sin(ry) * 0.66, y, z - Math.cos(ry) * 0.66, ry, {
     skin: th.staff.skin[0],
     hair: th.staff.hair[0],
     shirt: th.staff.uniform,

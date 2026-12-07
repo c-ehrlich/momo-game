@@ -25,7 +25,14 @@ export function shopkeeper(
   root.userData.dynamic = true;
   const skin = mat(o.skin ?? "#f2c6a6", { rough: 0.7 });
   const shirt = mat(o.shirt ?? "#ffffff");
-  const body = group(root, 0, 0, 0);
+  const hipHeight = 0.51;
+  const trousers = mat("#394457");
+  const shoes = mat("#353238");
+  for (const side of [-1, 1]) {
+    part(root, geo.cyl(0.096, 0.085, hipHeight, 12), trousers, side * 0.12, 0.31, 0);
+    part(root, geo.rbox(0.19, 0.12, 0.28, 0.04), shoes, side * 0.12, 0.06, 0.035);
+  }
+  const body = group(root, 0, hipHeight, 0);
   part(body, geo.cyl(0.2, 0.28, 0.7, 16), shirt, 0, 0.35, 0);
   if (o.apron !== undefined || o.hat === "chef")
     part(body, geo.cyl(0.205, 0.285, 0.5, 16), mat(o.apron ?? "#f6efe4"), 0, 0.27, 0.012, { sx: 1.02, sz: 1.02 });
@@ -66,7 +73,7 @@ export function shopkeeper(
   let blink = 2;
   const near = new THREE.Vector3();
   ctx.updaters.push((dt, t) => {
-    body.position.y = Math.sin(t * 2) * 0.012;
+    body.position.y = hipHeight + Math.sin(t * 2) * 0.012;
     head.rotation.z = Math.sin(t * 0.9) * 0.06;
     root.getWorldPosition(near);
     const d = Math.hypot(ctx.playerPos.x - near.x, ctx.playerPos.z - near.z);
