@@ -32,8 +32,8 @@ type Helper = { kind: "person"; npc: Npc; layers: Layer[]; gap: number } | { kin
 
 /**
  * おおきなかぶ, the giant turnip. She grabs the leaves and pulls (one press per heave). It won't
- * budge, so after each heave someone comes to help and takes hold of the one in front: Jiji, Papa,
- * Mama, Omi, a cat, and last of all a little mouse. With everyone pulling together it pops out,
+ * budge, so after each heave someone comes to help and takes hold of the one in front: Jiji, Baba,
+ * Papa, Mama, Omi, a cat, and last of all a little mouse. With everyone pulling together it pops out,
  * everyone falls over backwards, and the giant turnip lies there. After a cheer the helpers wave
  * and go home.
  */
@@ -87,8 +87,9 @@ export function giantTurnip(env: FieldEnv, x: number, z: number) {
   const facing = Math.PI / 2; // everyone faces +x, toward the turnip
   const spot = (gapSum: number) => new THREE.Vector3(x - R - 0.48 - gapSum, 0, z);
 
-  const order: { who: "jiji" | "papa" | "mama" | "omi" | "cat" | "mouse"; gap: number }[] = [
+  const order: { who: "jiji" | "baba" | "papa" | "mama" | "omi" | "cat" | "mouse"; gap: number }[] = [
     { who: "jiji", gap: 0.5 },
+    { who: "baba", gap: 0.55 },
     { who: "papa", gap: 0.62 },
     { who: "mama", gap: 0.6 },
     { who: "omi", gap: 0.6 },

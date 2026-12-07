@@ -143,6 +143,39 @@ const JIJI_LOOK: PersonLook = {
   body: { shoulders: 0.215, hips: 0.17, waist: 0.97, legs: 0.58, build: 1.0 },
 };
 
+/** ばあば: Momo's grandmother in Konan. Small and slim, with a dark brown chin-length bob swept to one side and a kind, squinty smile. */
+const BABA_LOOK: PersonLook = {
+  height: 1.55,
+  skin: "#efc8a6",
+  head: { size: 0.98, width: 0.95, length: 1.05, jaw: 0.6, ears: false, blush: 0.45, blushColor: "#e9a08c" },
+  eyes: {
+    style: "smile",
+    size: 0.78,
+    spacing: 0.33,
+    y: -0.08,
+    tilt: 0.02,
+    color: "#3a2a22",
+    lashes: false,
+    shine: false,
+  },
+  brows: { thick: 0.75, y: 0.21, tilt: -0.06, arch: 0.4, length: 0.95, color: "#3d2c24" },
+  nose: { style: "button", size: 0.95, y: -0.2 },
+  mouth: { style: "smile", width: 1.0, y: -0.45 },
+  hair: {
+    style: "bob",
+    color: "#47302a",
+    volume: 1.1,
+    length: 0,
+    fringe: 0.4,
+    part: 0.6,
+    mess: 0.65,
+    hairline: 0.42,
+  },
+  glasses: { style: "none", color: "#2b2b30", size: 1, thick: 1 },
+  beard: { style: "none", color: "#3e2b22", amount: 0 },
+  body: { shoulders: 0.18, hips: 0.17, waist: 0.92, legs: 0.57, build: 0.9 },
+};
+
 export const FAMILY: Person[] = [
   {
     id: "papa",
@@ -258,6 +291,31 @@ export const FAMILY: Person[] = [
         layer: { kind: "coat", color: "#25272c", inner: "#e8ecef", length: 0.25 },
         bottom: { kind: "trousers", color: "#6f7350", length: 1 },
         shoes: { kind: "loafers", color: "#2f3f63", sole: "#f2efe8" },
+      }),
+    ],
+  },
+  {
+    id: "baba",
+    name: "ばあば",
+    icon: "🧣",
+    look: BABA_LOOK,
+    outfits: [
+      // A long grey knit with a turtleneck.
+      outfit("knit", "グレー", {
+        top: { kind: "sweater", color: "#6f6c6a", sleeves: "long", collar: "turtle" },
+        bottom: { kind: "trousers", color: "#2c3550", length: 1 },
+        shoes: { kind: "flats", color: "#3a3a3f", sole: "#2a2a2e" },
+      }),
+      outfit("black", "おでかけ", {
+        top: { kind: "sweater", color: "#232326", sleeves: "long" },
+        bottom: { kind: "trousers", color: "#2a2a2e", length: 1 },
+        shoes: { kind: "loafers", color: "#2e2622", sole: "#1f1a17" },
+      }),
+      // Her red check top at home.
+      outfit("check", "チェック", {
+        top: { kind: "sweater", color: "#7e2c35", sleeves: "long" },
+        bottom: { kind: "trousers", color: "#2c3550", length: 1 },
+        shoes: { kind: "flats", color: "#3a3a3f", sole: "#2a2a2e" },
       }),
     ],
   },
