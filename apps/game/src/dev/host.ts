@@ -1,3 +1,4 @@
+import type { AirportId, CityId } from "../game/worlds/types";
 import type * as THREE from "three";
 import type { Input } from "../engine/input";
 import type { FollowCamera } from "../engine/camera";
@@ -44,9 +45,15 @@ export interface DevHost {
   wear(id: string): void;
   /** Play the passport stamp moment with her next stamp, without saving it. */
   previewPassport(): void;
+  /** Play a train ride (a city and its airport, either way) or a flight over the game, without traveling. */
+  previewTrip(trip: TripPreview): Promise<void>;
   /** The game calls these every frame while the dev panel is loaded. */
   dev: DevHooks | null;
 }
+
+export type TripPreview =
+  | { by: "train"; city: CityId; toAirport: boolean }
+  | { by: "plane"; from: AirportId; to: CityId };
 
 export interface DevHooks {
   /** True while the panel moves the camera itself (orbit camera, face close-ups). Her controls pause. */

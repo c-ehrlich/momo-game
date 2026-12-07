@@ -13,6 +13,8 @@ export const en = {
   // --- Passport ---
   "flight.yay": "YAY!",
   "flight.look": "LOOK!",
+  "trip.sea": "SEA!",
+  "trip.airport": "AIRPORT",
   "passport.title": "PASSPORT",
   "passport.name": "Name",
   "passport.signature": "Signature",

@@ -4,11 +4,11 @@ import type { Sfx } from "../../engine/audio";
 import type { Outfit } from "../../game/family/types";
 import { t as tr } from "../../i18n";
 import { THEMES } from "../../game/worlds/airport/themes";
-import { Compositor, type Shot } from "./fx";
-import { Toon } from "./models";
+import { Compositor, type Shot } from "../cutscene/fx";
+import { Toon } from "../cutscene/models";
 import { CAB, Cabin, RINGS, Slalom } from "./scenes";
-import { E, seg } from "./ease";
-import { type, tape, sparkle, heart, INK } from "./draw";
+import { E, seg } from "../cutscene/ease";
+import { type, tape, sparkle, heart, INK } from "../cutscene/draw";
 
 export interface FlightShowOpts {
   renderer: THREE.WebGLRenderer;

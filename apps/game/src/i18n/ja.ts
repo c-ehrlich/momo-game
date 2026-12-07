@@ -10,6 +10,8 @@ export const ja: Catalog = {
 
   "flight.yay": "やったー！",
   "flight.look": "みて！",
+  "trip.sea": "うみ！",
+  "trip.airport": "くうこう",
   "passport.title": "パスポート",
   "passport.name": "なまえ",
   "passport.signature": "サイン",

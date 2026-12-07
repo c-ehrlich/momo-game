@@ -76,6 +76,11 @@ export interface PoseOpts {
   lean?: number;
   /** Happy, half-closed eyes. */
   squint?: number;
+  /** Head turned left or right (radians). */
+  look?: number;
+  /** Right arm up and waving, 0..1, wiggling with `phase`. */
+  wave?: number;
+  phase?: number;
 }
 
 const L = THREE.MathUtils.lerp;
@@ -97,11 +102,14 @@ export function pose(a: Momo, o: PoseOpts) {
   const pt = o.point ?? 0;
   rx = L(rx, -2.0, pt);
   rz = L(rz, -0.2, pt);
+  const wave = o.wave ?? 0;
+  rz = L(rz, -2.5 + Math.sin((o.phase ?? 0) * 3) * 0.35, wave);
+  rx = L(rx, 0, wave);
   a.armL.rotation.set(lx, 0, lz);
   a.armR.rotation.set(rx, 0, rz);
   a.body.position.y = a.hipY;
   a.body.rotation.set((o.lean ?? 0) * (1 - sit), 0, 0);
-  a.head.rotation.set(-(o.lean ?? 0) * 0.6, 0, 0);
+  a.head.rotation.set(-(o.lean ?? 0) * 0.6, o.look ?? 0, 0);
   const sq = o.squint ?? 0;
   a.eyes.forEach((e, i) => (e.scale.y = a.eyeY[i] * (1 - sq * 0.75)));
 }
