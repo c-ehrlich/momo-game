@@ -30,6 +30,8 @@ export interface Shot {
   oval?: [number, number, number, number];
   /** Dithered dissolve: 0 = solid, 1 = gone. */
   fade?: number;
+  /** Runs just before the scene renders (two shots of one scene can show different things). */
+  before?: () => void;
 }
 
 const VERT = /* glsl */ `
@@ -193,6 +195,7 @@ export class Compositor {
       r.setRenderTarget(rt);
       r.setClearColor(0x000000, 0);
       r.clear();
+      s.before?.();
       r.render(s.scene, s.camera);
       r.setRenderTarget(null);
       u.tColor.value = rt.texture;

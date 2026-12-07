@@ -98,56 +98,136 @@ const VZ = 26;
 const px = (t: number) => 5 * Math.sin(1.4 * t);
 const py = (t: number) => 1.2 * Math.sin(0.9 * t + 1);
 
-/** Where her window is, in the cabin scene (the hole in the wall at z = 0.05). */
+/** Her window: the hole in the cabin wall (inner face at z = 0.05, facing +z into the cabin). */
 export const WINDOW = { x: 0, y: 1.0, rx: 0.32, ry: 0.45, z: 0.05 };
+/** The plane around her is drawn bigger than the airport's, so her wall fits inside the round body. */
+const PLANE_SCALE = 1.6;
+/** Fuselage axis (runs along x) and radius. The skin outside her window is at z = SKIN. */
+const AXIS = { y: 1.03, z: 1.5 };
+const RADIUS = 1.25 * 0.85 * PLANE_SCALE;
+const SKIN = AXIS.z - Math.sqrt(RADIUS ** 2 - (WINDOW.y - AXIS.y) ** 2);
+/** Where she sits, and where her face is (the camera keeps finding it). */
+const SEAT_X = -0.12;
+const FACE = V(SEAT_X, 0.98, 0.5);
+
+/** The camera's path into the cabin: outside, through her window, round to the aisle beside her. */
+const IN_PATH = new THREE.CatmullRomCurve3([
+  V(0, 1.0, SKIN - 0.25),
+  V(0.06, 1.0, 0.1),
+  V(0.6, 1.03, 0.3),
+  V(0.88, 1.05, 0.66),
+  V(0.62, 1.02, 0.98),
+]);
+/** And back out: from the aisle, through the window, out past the wing. */
+const OUT_PATH = new THREE.CatmullRomCurve3([
+  V(0.62, 1.02, 0.98),
+  V(0.55, 1.1, 0.45),
+  V(0.08, 1.02, 0.1),
+  V(0, 1.0, -0.6),
+]);
+
+/** Cabin timeline (seconds from the cut). */
+export const CAB = {
+  /** Flying at her plane from outside until the window fills the picture. */
+  approach: 1.5,
+  /** Through the glass and round to the aisle. */
+  inside: 2.3,
+  /** She turns to the camera ("LOOK!") and points. */
+  look: 2.4,
+  lookEnd: 3.3,
+  /** The camera follows her finger back out through the window. */
+  exit: 4.3,
+  /** The destination's name. */
+  name: 4.7,
+  end: 6.2,
+};
 
 /**
- * Part two: inside the cabin in soft halftone, she sits at the window in sunset light, hands on the
- * glass, then turns and points. The camera pushes out through the window into full colour, past
- * the wing and down to the city below.
+ * Part two, her window seat. A flash cut to her plane from outside at sunset, and the camera flies
+ * at one window: she's in it, hands on the glass. Through the glass and round to the aisle beside
+ * her; she turns to the camera and points outside, and the camera follows her finger back out
+ * through the window, past the wingtip and down to the city below.
+ *
+ * From outside, the plane's skin hides the window, so while the camera is outside the frame is
+ * drawn twice: the whole plane, then (clipped to her window's oval) the same view with the plane's
+ * body hidden, which shows the cabin through the hole.
  */
 export class Cabin {
   readonly scene = new THREE.Scene();
   readonly camera = new THREE.PerspectiveCamera(45, 1, 0.1, 400);
   private momo: Momo;
+  private hull: THREE.Group;
+  /** Everything aboard her plane, which flies on ahead once the camera has left it. */
+  private ship: THREE.Group;
   private clouds: THREE.Group;
   private city: THREE.Group;
 
   constructor(toon: Toon, outfit: Outfit | undefined, livery: Livery) {
-    const s = this.scene;
-    lights(s, "#ffd9b0", "#5a4a8a", 2.0);
-    // The cabin wall with an oval window, facing +z (inside).
+    lights(this.scene, "#ffd9b0", "#5a4a8a", 2.0);
+    this.ship = group(this.scene);
+    const s = this.ship;
+    // The cabin wall with her window, just inside the skin.
     const shape = new THREE.Shape();
-    shape.moveTo(-3, -1);
-    shape.lineTo(3, -1);
-    shape.lineTo(3, 3);
-    shape.lineTo(-3, 3);
+    shape.moveTo(-3.5, 0.15);
+    shape.lineTo(3.5, 0.15);
+    shape.lineTo(3.5, 1.85);
+    shape.lineTo(-3.5, 1.85);
     const hole = new THREE.Path();
     hole.absellipse(WINDOW.x, WINDOW.y, WINDOW.rx, WINDOW.ry, 0, TAU, true, 0);
     shape.holes.push(hole);
     const wallG = new THREE.ExtrudeGeometry(shape, { depth: 0.12, bevelEnabled: false, curveSegments: 32 });
+    toon.owned.push(wallG);
     const wall = new THREE.Mesh(wallG, mat("#f3ead8"));
     wall.position.z = WINDOW.z;
     s.add(wall);
     const rimG = new THREE.TorusGeometry(1, 0.06, 10, 40);
-    const rim = new THREE.Mesh(rimG, mat("#cfc4b0"));
-    rim.scale.set(0.34, 0.47, 1);
-    rim.position.set(WINDOW.x, WINDOW.y, 0.18);
+    toon.owned.push(rimG);
+    const rimM = mat("#cfc4b0");
+    const rim = new THREE.Mesh(rimG, rimM);
+    rim.scale.set(WINDOW.rx + 0.02, WINDOW.ry + 0.02, 1);
+    rim.position.set(WINDOW.x, WINDOW.y, WINDOW.z + 0.13);
     s.add(rim);
+    part(s, geo.box(7, 0.04, 2.6), mat("#6b5a8e"), 0, 0.14, 1.35);
     const seat = mat("#2c3a7a");
-    part(s, geo.rbox(0.7, 0.12, 0.6, 0.05), seat, -0.28, 0.4, 0.55);
-    part(s, geo.rbox(0.7, 0.8, 0.14, 0.06), seat, -0.28, 0.8, 0.95);
-    part(s, geo.rbox(0.12, 0.08, 0.5, 0.03), seat, 0.1, 0.62, 0.6);
+    part(s, geo.rbox(0.7, 0.12, 0.6, 0.05), seat, SEAT_X, 0.4, 0.55);
+    part(s, geo.rbox(0.7, 0.8, 0.14, 0.06), seat, SEAT_X, 0.8, 0.95);
+    part(s, geo.rbox(0.12, 0.08, 0.5, 0.03), seat, SEAT_X + 0.38, 0.62, 0.6);
     toon.apply(s);
-    // Her own plane around her: from inside its skin is culled, outside it shows.
-    const plane = group(s);
+    // Her own plane around her, nose toward +x, the wing just ahead of her window. Everything on
+    // the outside of the skin is in `hull`, which the look-through shot hides.
+    const hull = group(s);
+    const plane = group(hull);
     airliner(plane, livery, false);
-    toon.apply(plane);
+    // Its painted window strip would sit above her real window and its livery stripe across it (seen
+    // from inside, through the glass): hide both and paint a row of windows at her height.
+    plane.traverse((o) => {
+      const p = ((o as THREE.Mesh).geometry as THREE.BoxGeometry | undefined)?.parameters;
+      if (p && ((p.height === 0.2 && p.depth === 9.5) || (p.height === 0.16 && p.depth === 11))) o.visible = false;
+    });
+    plane.scale.setScalar(PLANE_SCALE);
     plane.rotation.y = Math.PI / 2;
-    // The wing sits just ahead of her window: a tip shows as the camera leaves, not a wall of wing.
-    plane.position.set(3, -1.01, 1.06);
+    plane.position.set(3.6, AXIS.y - 2.4 * 0.85 * PLANE_SCALE, AXIS.z);
+    const glass = mat("#3b4a6b");
+    for (let x = -7; x <= 4; x++) {
+      if (x === 0) continue;
+      const wx = x * 1.05;
+      // On the round body, a little in from where the skin is at her window's height.
+      part(hull, geo.sphere(1, 12, 8), glass, wx, WINDOW.y, SKIN, {
+        sx: WINDOW.rx * 0.85,
+        sy: WINDOW.ry * 0.85,
+        sz: 0.03,
+        shadow: false,
+      });
+    }
+    // The real window's frame, on the outside of the skin.
+    const outer = new THREE.Mesh(rimG, rimM);
+    outer.scale.set(WINDOW.rx + 0.04, WINDOW.ry + 0.04, 1);
+    outer.position.set(WINDOW.x, WINDOW.y, SKIN - 0.02);
+    hull.add(outer);
+    toon.apply(hull);
+    this.hull = hull;
     this.momo = momo(s, outfit, toon);
-    this.momo.root.position.set(-0.28, 0.16, 0.5);
+    this.momo.root.position.set(SEAT_X, 0.16, 0.5);
     this.momo.root.rotation.y = Math.PI;
     // Outside: the low sun, clouds below, the city further down.
     const sunG = new THREE.SphereGeometry(4, 20, 14);
@@ -155,99 +235,97 @@ export class Cabin {
     toon.owned.push(sunG, sunM);
     const sun = new THREE.Mesh(sunG, sunM);
     sun.position.set(8, 6, -60);
-    s.add(sun);
+    this.scene.add(sun);
     const white = toon.apply(new THREE.Mesh(geo.box(1, 1, 1), mat("#ffffff", { rough: 1 }))).material as THREE.Material;
-    this.clouds = group(s);
+    this.clouds = group(this.scene);
     for (let i = 0; i < 24; i++)
       cloud(this.clouds, 3 + (i % 3), i + 9, white).position.set(
         ((i * 53) % 120) - 60,
         -10 - (i % 3) * 2,
         -((i * 29) % 70) - 6,
       );
-    this.city = blocks(s, 120, 120, ["#ff8a9a", "#ffd166", "#8fa8ff", "#7bd389"], 11);
+    this.city = blocks(this.scene, 120, 120, ["#ff8a9a", "#ffd166", "#8fa8ff", "#7bd389"], 11);
     toon.apply(this.city);
     this.city.position.set(0, -40, -40);
   }
 
-  frame(t: number, aspect: number): Shot {
+  /** The shots for cabin time `t`: one, or two while the camera is outside looking in. */
+  frame(t: number, aspect: number): Shot[] {
     const m = this.momo;
     const cam = this.camera;
     this.clouds.position.x = -t * 6;
     this.clouds.position.y = t > 4 ? (t - 4) * 4 : 0;
     this.city.position.x = -t * 2;
+    this.ship.position.x = t > CAB.exit ? (t - CAB.exit) ** 2 * 28 : 0;
     let fov = 45;
-    if (t < 2.2) {
-      const k = seg(t, 0, 2.2);
-      pose(m, { sit: 1, reach: E.inOut(seg(t, 0.5, 1.4)) * 0.75, lean: 0.15 * E.inOut(seg(t, 0.5, 1.4)) });
-      aim(cam, V(lerp(1.0, 0.8, k), lerp(1.2, 1.12, k), lerp(1.25, 1.0, k)), V(-0.12, 0.98, 0.15), 0.04);
-      fov = 42;
-    } else if (t < 3.0) {
-      const k = E.out(seg(t, 2.2, 2.45));
-      pose(m, { sit: 1, point: 0.9, squint: k, lean: 0.1 });
+    if (t < CAB.approach) {
+      // From outside her plane, flying at her window. She has her hands on the glass.
+      const k = E.inOut(seg(t, 0, CAB.approach));
+      pose(m, { sit: 1, reach: 0.8, lean: 0.15, squint: seg(t, 0.9, 1.3) });
+      const from = V(3.2, 2.2, -6.5);
+      const to = IN_PATH.getPoint(0);
+      aim(
+        cam,
+        from.lerp(to, k),
+        V(lerp(0.8, FACE.x, k), lerp(0.6, FACE.y, k), lerp(0.05, FACE.z, k)),
+        lerp(0.12, 0, k),
+      );
+      fov = lerp(50, 45, k);
+    } else if (t < CAB.inside) {
+      // Through the glass and round beside her.
+      const k = E.inOut(seg(t, CAB.approach, CAB.inside));
+      pose(m, { sit: 1, reach: 0.8 * (1 - k), lean: 0.15, squint: 1 - k });
+      aim(cam, IN_PATH.getPoint(k), FACE.clone(), 0);
+    } else if (t < CAB.lookEnd) {
+      // She turns to us and points outside.
+      const k = E.out(seg(t, CAB.look - 0.1, CAB.look + 0.15));
+      pose(m, { sit: 1, point: 0.9 * k, squint: k, lean: 0.1 });
       m.head.rotation.y = -1.45 * k;
-      aim(cam, V(0.55, 1.0, 0.95), V(-0.2, 0.95, 0.35), -0.1);
-      fov = 40;
+      const drift = seg(t, CAB.inside, CAB.lookEnd);
+      aim(cam, IN_PATH.getPoint(1).add(V(0, 0, -0.08 * drift)), FACE.clone().add(V(0, -0.03, 0)), 0);
+      fov = 42;
     } else {
       pose(m, { sit: 1, point: 0.9, squint: 1, lean: 0.1 });
-      m.head.rotation.y = -1.45 * (1 - seg(t, 3.0, 3.3));
-      const k = E.inOut(seg(t, 3.0, 4.2));
-      const out = E.inOut(seg(t, 4.2, 6));
-      if (t < 4.2) {
-        aim(
-          cam,
-          V(lerp(0.55, 0, Math.min(1, k * 1.8)), 1.0, lerp(0.95, -0.9, k)),
-          V(lerp(-0.2, 0, k), lerp(0.95, 0.7, k), -3),
-          0,
-        );
-        fov = lerp(40, 60, k);
+      m.head.rotation.y = -1.45 * (1 - E.inOut(seg(t, CAB.lookEnd, CAB.lookEnd + 0.35)));
+      if (t < CAB.exit) {
+        // Follow her finger: the gaze slides steadily from her face to far outside the window.
+        const k = E.inOut(seg(t, CAB.lookEnd, CAB.exit));
+        aim(cam, OUT_PATH.getPoint(k), FACE.clone().lerp(V(0, 0.8, -4), k), 0);
+        fov = lerp(42, 55, k);
       } else {
+        // Out over the clouds, past the wingtip and down to the city.
+        const out = E.inOut(seg(t, CAB.exit, CAB.end));
+        const p0 = OUT_PATH.getPoint(1);
         aim(
           cam,
-          V(lerp(0, -12, out), lerp(1.0, 11, out), lerp(-0.9, -20, out)),
-          V(lerp(0, 3, out), lerp(0.7, -12, out), lerp(-3, -8, out)),
+          V(lerp(p0.x, -12, out), lerp(p0.y, 11, out), lerp(p0.z, -20, out)),
+          V(lerp(0, 3, out), lerp(0.8, -12, out), lerp(-4, -8, out)),
           out * 0.25,
         );
-        fov = 60;
+        fov = 55;
       }
     }
     fit(cam, fov, aspect);
-    const outside = t > 3.55;
-    return {
+    const shot: Shot = {
       scene: this.scene,
       camera: cam,
-      look: outside ? "ink" : "halftone",
+      look: "ink",
       pal: ["#1d1a4a", "#ff5a7a", "#ffb36b", "#fff4e0"],
-      cell: 4.5,
       ink: 1.4,
-      sky: outside ? ["#6d6bd8", "#ff9fb0", "#ffd9a0"] : ["#4b4aa8", "#ff8fa3", "#ffcf8a"],
-      flash: pulse(t, 3.62, 0.3),
+      sky: ["#6d6bd8", "#ff9fb0", "#ffd9a0"],
+      flash: pulse(t, 0, 0.3),
+      before: () => (this.hull.visible = true),
     };
+    if (cam.position.z > SKIN - 0.02) return [shot];
+    // Outside: her window shows the cabin through the skin.
+    return [shot, { ...shot, oval: this.windowOval(), before: () => (this.hull.visible = false) }];
   }
 
-  /**
-   * Starts nose-up against the window and eases back to where `frame` put the camera, so the
-   * picture before seems to shrink into her window.
-   */
-  pullBack(k: number) {
-    if (k >= 1) return;
-    const cam = this.camera;
-    const end = cam.quaternion.clone();
-    const fov = cam.fov;
-    // Back away from the glass while the gaze slides from the window to her, so the window stays
-    // in the picture the whole way (it's where part one is still playing).
-    const at = (cam.userData.at as THREE.Vector3).clone();
-    cam.position.lerpVectors(V(WINDOW.x, WINDOW.y, 0.75), cam.position, k);
-    cam.lookAt(at.lerpVectors(V(WINDOW.x, WINDOW.y, WINDOW.z), at, k));
-    cam.quaternion.slerp(end, k * k * k);
-    cam.fov = lerp(Math.min(fov, 40), fov, k);
-    cam.updateProjectionMatrix();
-  }
-
-  /** The window as an ellipse on screen (fractions of width and height), for clipping part one into it. */
-  windowOval(): [number, number, number, number] {
+  /** Her window (the frame on the skin) as an ellipse on screen, in fractions of width and height. */
+  private windowOval(): [number, number, number, number] {
     const cam = this.camera;
     cam.updateMatrixWorld();
-    const p = (x: number, y: number) => V(x, y, WINDOW.z).project(cam);
+    const p = (x: number, y: number) => V(x, y, SKIN).project(cam);
     const l = p(WINDOW.x - WINDOW.rx, WINDOW.y);
     const r = p(WINDOW.x + WINDOW.rx, WINDOW.y);
     const b = p(WINDOW.x, WINDOW.y - WINDOW.ry);

@@ -71,7 +71,7 @@ export interface PoseOpts {
   sit?: number;
   /** Both hands forward, on the window. */
   reach?: number;
-  /** Right arm pointing ahead. */
+  /** Right arm pointing ahead and up. */
   point?: number;
   lean?: number;
   /** Happy, half-closed eyes. */
@@ -95,7 +95,7 @@ export function pose(a: Momo, o: PoseOpts) {
   rz = L(rz, 0.15, rc);
   lz = L(lz, -0.15, rc);
   const pt = o.point ?? 0;
-  rx = L(rx, -1.55, pt);
+  rx = L(rx, -2.0, pt);
   rz = L(rz, -0.2, pt);
   a.armL.rotation.set(lx, 0, lz);
   a.armR.rotation.set(rx, 0, rz);

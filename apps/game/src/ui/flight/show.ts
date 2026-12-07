@@ -6,7 +6,7 @@ import { t as tr } from "../../i18n";
 import { THEMES } from "../../game/worlds/airport/themes";
 import { Compositor, type Shot } from "./fx";
 import { Toon } from "./models";
-import { Cabin, RINGS, Slalom } from "./scenes";
+import { CAB, Cabin, RINGS, Slalom } from "./scenes";
 import { E, seg } from "./ease";
 import { type, tape, sparkle, heart, INK } from "./draw";
 
@@ -26,16 +26,14 @@ export interface FlightShowOpts {
   name: string;
 }
 
-/** Part one ends and the picture shrinks into her window. */
+/** Part one ends after the YAY, with a flash cut to her plane from outside. */
 const SWITCH = 4.3;
-/** Where the cabin's timeline starts at the switch (it skips her first reach). */
-const CABIN0 = 0.6;
-/** The cabin's timeline runs to 6 s; the show ends with it. */
-const END = SWITCH + (6 - CABIN0);
+/** The show ends with the cabin's timeline. */
+const END = SWITCH + CAB.end;
 /** The last moment dissolves away to the arrival gate behind it. */
 const FADE = 0.45;
-/** A tap jumps to here: she points, and the camera pushes out through the window. */
-const HURRY = SWITCH + (3.0 - CABIN0);
+/** A tap jumps to here: she has just pointed, and the camera follows her finger out. */
+const HURRY = SWITCH + CAB.lookEnd;
 
 /**
  * The flight, played over the game while the next airport loads. Part one, a chase camera: her
@@ -105,7 +103,8 @@ export class FlightShow {
     RINGS.forEach((rt, i) => crossed(rt) && this.o.sfx.twinkle(i));
     if (crossed(RINGS[RINGS.length - 1] + 0.05)) this.o.sfx.pop();
     if (crossed(SWITCH)) this.o.sfx.tone(660, 0.3, { type: "triangle", vol: 0.06, slideTo: 990 });
-    if (crossed(HURRY + 0.6)) this.o.sfx.whoosh();
+    if (crossed(SWITCH + CAB.approach - 0.3)) this.o.sfx.whoosh();
+    if (crossed(SWITCH + CAB.exit - 0.5)) this.o.sfx.whoosh();
     if (now >= END) {
       this.finished = true;
       this.resolveDone();
@@ -119,19 +118,7 @@ export class FlightShow {
     const aspect = size.x / Math.max(1, size.y);
     const t = this.time;
     const out = seg(t, END - FADE, END);
-    const shots: Shot[] = [];
-    if (t < SWITCH) shots.push(this.slalom.frame(t, aspect));
-    else {
-      const cabin = this.cabin.frame(CABIN0 + (t - SWITCH), aspect);
-      this.cabin.pullBack(E.inOut(seg(t, SWITCH, SWITCH + 1.3)));
-      shots.push(cabin);
-      const fade = seg(t, SWITCH + 0.9, SWITCH + 1.6);
-      if (fade < 1) {
-        // Part one keeps flying inside her window, then dissolves into the real sky.
-        const inner = this.slalom.frame(Math.min(4.95, t), aspect);
-        shots.push({ ...inner, oval: this.cabin.windowOval(), fade, impact: 0, flash: 0 });
-      }
-    }
+    const shots: Shot[] = t < SWITCH ? [this.slalom.frame(t, aspect)] : this.cabin.frame(t - SWITCH, aspect);
     for (const s of shots) s.fade = Math.max(s.fade ?? 0, out);
     this.comp.draw(shots, t);
     this.drawOverlay(t, out);
@@ -156,7 +143,7 @@ export class FlightShow {
     g.setTransform(k, 0, 0, k, 0, 0);
     g.globalAlpha = 1 - out;
     if (t < SWITCH) this.slalomOverlay(g, t, W);
-    else this.cabinOverlay(g, CABIN0 + (t - SWITCH), W);
+    else this.cabinOverlay(g, t - SWITCH, W);
   }
 
   private slalomOverlay(g: CanvasRenderingContext2D, t: number, W: number) {
@@ -212,18 +199,24 @@ export class FlightShow {
   }
 
   private cabinOverlay(g: CanvasRenderingContext2D, t: number, W: number) {
-    if (t >= 2.25 && t < 3.0)
+    if (t >= CAB.look && t < CAB.lookEnd)
       type(g, tr("flight.look"), W - 90, 200, 100, "#ffffff", {
         align: "right",
         angle: -0.1,
-        scale: E.back(seg(t, 2.25, 2.45)),
+        scale: E.back(seg(t, CAB.look, CAB.look + 0.2)),
       });
-    if (t > 4.4) {
-      const k = seg(t, 4.4, 4.8);
+    if (t > CAB.name) {
+      const k = seg(t, CAB.name, CAB.name + 0.4);
       type(g, this.o.name, W / 2, 600, 120, "#ffd23f", { align: "center", angle: -0.04, scale: E.elastic(k) });
       tape(g, W, `${this.o.to}  ${this.o.name}  ✈  `, 60, 0.03, t * 220, "#ff4fa0", "#ffffff", 30);
       for (let i = 0; i < 7; i++)
-        heart(g, ((i + 0.5) * W) / 7, 720 - (((t - 4.4) * 160 + i * 47) % 720), 1.3, i % 2 ? "#ff4f8b" : "#ffffff");
+        heart(
+          g,
+          ((i + 0.5) * W) / 7,
+          720 - (((t - CAB.name) * 160 + i * 47) % 720),
+          1.3,
+          i % 2 ? "#ff4f8b" : "#ffffff",
+        );
     }
   }
 
