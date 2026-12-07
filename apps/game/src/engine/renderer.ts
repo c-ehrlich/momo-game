@@ -63,9 +63,27 @@ export function createRenderer(canvas: HTMLCanvasElement) {
   resize();
 
   const sunDir = new THREE.Vector3(0.55, 1, 0.4).normalize();
+  // The shadow camera moves in whole shadow-map texels (across the light, not along it), so shadow
+  // edges stay put while she walks instead of crawling and flickering. Its axes are the ones
+  // `lookAt` gives it: x = up × dir, y = dir × x.
+  const texel = (sc.right - sc.left) / sun.shadow.mapSize.x;
+  const ax = new THREE.Vector3();
+  const ay = new THREE.Vector3();
+  const snapped = new THREE.Vector3();
   const follow = (focus: THREE.Vector3, cam: THREE.Camera = camera) => {
-    sun.target.position.copy(focus);
-    sun.position.copy(focus).addScaledVector(sunDir, 60);
+    ax.crossVectors(sc.up, sunDir);
+    if (ax.lengthSq() < 1e-8) ax.set(1, 0, 0);
+    ax.normalize();
+    ay.crossVectors(sunDir, ax);
+    const snap = (v: number) => Math.round(v / texel) * texel;
+    const x = focus.dot(ax);
+    const y = focus.dot(ay);
+    snapped
+      .copy(focus)
+      .addScaledVector(ax, snap(x) - x)
+      .addScaledVector(ay, snap(y) - y);
+    sun.target.position.copy(snapped);
+    sun.position.copy(snapped).addScaledVector(sunDir, 60);
     sky.position.copy(cam.position);
   };
   const env: Env = { scene, hemi, sun, sky, fog, sunDir, follow };

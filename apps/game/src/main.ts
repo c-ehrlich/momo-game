@@ -2,6 +2,7 @@ import "./style.css";
 import * as THREE from "three";
 import RAPIER from "@dimforge/rapier3d-compat";
 import { createRenderer } from "./engine/renderer";
+import { DynamicResolution, qualityLabel } from "./engine/dynres";
 import { Input } from "./engine/input";
 import { FollowCamera } from "./engine/camera";
 import { CameraZones } from "./engine/cameraZones";
@@ -50,6 +51,13 @@ async function main() {
   const { renderer, scene, camera, env } = createRenderer(canvas);
   const styler = new StyleRenderer(renderer, env);
   renderer.info.autoReset = false;
+  // Render quality follows the frame rate (engine/dynres.ts). ?quality=2 holds rung 2 instead.
+  const dynres = new DynamicResolution((q) => {
+    renderer.setPixelRatio(q.pixelRatio);
+    styler.samples = q.samples;
+  });
+  const qualityParam = params.get("quality");
+  if (qualityParam !== null && qualityParam !== "auto") dynres.pin(Number(qualityParam) || 0);
   const sfx = new Sfx();
   const input = new Input(canvas, hudRoot);
   const hud = new Hud(hudRoot, input, sfx);
@@ -225,6 +233,7 @@ async function main() {
     fx,
     renderer,
     styler,
+    dynres,
     setStyle: (style: Style) => {
       const h = look.hour;
       look.dispose();
@@ -394,9 +403,12 @@ async function main() {
   let frames = 0;
   const tick = (now: number) => {
     timer.update(now);
+    const rawDt = timer.getDelta();
+    dynres.paused = busy;
+    dynres.update(rawDt);
     // Clamp: the first delta can be negative (Timer starts after the rAF timestamp), and a long
     // pause (tab in background) shouldn't launch her across the map.
-    const dt = THREE.MathUtils.clamp(timer.getDelta(), 0, 1 / 30);
+    const dt = THREE.MathUtils.clamp(rawDt, 0, 1 / 30);
     if (dt === 0) {
       requestAnimationFrame(tick);
       return;
@@ -470,10 +482,10 @@ async function main() {
     }
 
     frames++;
-    fpsT += dt;
+    fpsT += Math.min(rawDt, 0.25);
     if (fpsT > 0.5) {
       hud.debug(
-        `${Math.round(frames / fpsT)} fps · ${renderer.info.render.calls} calls · ${Math.round(renderer.info.render.triangles / 1000)}k tris`,
+        `${Math.round(frames / fpsT)} fps · ${renderer.info.render.calls} calls · ${Math.round(renderer.info.render.triangles / 1000)}k tris · ${qualityLabel(dynres.quality)}${dynres.pinned === null ? "" : " (held)"}`,
       );
       frames = 0;
       fpsT = 0;
@@ -516,6 +528,7 @@ async function main() {
       input,
       hud,
       renderer,
+      dynres,
       travel: (id: string, entry?: string) => {
         const def = levelById(id);
         return def ? enter(def, entry ? { entry } : { arriving: true }) : Promise.reject(new Error(`no world ${id}`));

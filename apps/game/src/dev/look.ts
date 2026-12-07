@@ -4,6 +4,7 @@ import { styleLibrary } from "../style/library";
 import { formatHour } from "../style/cycle";
 import type { Style } from "../style/types";
 import type { Rect } from "../style/render";
+import { qualityLabel } from "../engine/dynres";
 import type { DevHost } from "./host";
 import { t } from "../i18n";
 import type { Tab } from "./panel";
@@ -179,6 +180,18 @@ export function lookTab(host: DevHost): Tab {
           "The top-left view is this world's style (the one the editor below changes). Pick presets for the others on the views; ⬆ makes one this world's style.",
         ),
       );
+
+    controls.append(heading("Resolution"));
+    const dr = host.dynres;
+    const res = el("select");
+    res.add(new Option("Auto (follows the frame rate)", ""));
+    dr.levels.forEach((q, i) => res.add(new Option(`Hold ${qualityLabel(q)}`, String(i), false, dr.pinned === i)));
+    res.onchange = () => dr.pin(res.value === "" ? null : Number(res.value));
+    const now = hint("");
+    const show = () => (now.textContent = `Now: ${qualityLabel(dr.quality)}`);
+    dr.onChange = show;
+    show();
+    controls.append(row(res), now);
 
     controls.append(heading(`Edit · ${cur.name}`));
   };

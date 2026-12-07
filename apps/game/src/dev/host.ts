@@ -7,6 +7,7 @@ import type { Fx } from "../game/context";
 import type { WorldSession } from "../game/session";
 import type { LevelDef } from "../game/worlds";
 import type { Look } from "../style/look";
+import type { DynamicResolution } from "../engine/dynres";
 import type { StyleRenderer } from "../style/render";
 import type { Style } from "../style/types";
 
@@ -29,6 +30,8 @@ export interface DevHost {
   fx: Fx;
   renderer: THREE.WebGLRenderer;
   styler: StyleRenderer;
+  /** Render quality that follows the frame rate; the Look tab can hold one rung. */
+  dynres: DynamicResolution;
   /** Swap the current world's look for one with this style. */
   setStyle(style: Style): void;
   /** The style this world would use now (URL, dev choice, world default). */
