@@ -4,6 +4,7 @@ import type { Instancer } from "../engine/kit";
 import type { Particles } from "../engine/particles";
 import type { Sfx } from "../engine/audio";
 import type { Hud } from "../ui/hud";
+import type { DrawingDeskPort } from "./drawing";
 import type { HeldItem, Target, UseHandlers } from "./items";
 import type { Direction } from "./player";
 import type { LevelId, WorldId } from "./worlds/types";
@@ -96,6 +97,7 @@ export interface GameCtx {
   fx: Fx;
   sfx: Sfx;
   hud: Hud;
+  drawingDesk: DrawingDeskPort;
   interactables: Interactable[];
   /** Per-frame callbacks for animated props. */
   updaters: ((dt: number, t: number) => void)[];

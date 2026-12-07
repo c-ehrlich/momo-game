@@ -6,6 +6,7 @@ import { MOMO_OUTFITS } from "../../outfits";
 import { hanger, hangingClothes } from "../../clothes";
 import { Spring, glyphStream, later, play, press } from "./bits";
 import { t } from "../../../i18n";
+import { CRAYONS, PAPER } from "../../drawing";
 
 const FUTON = { x: 5.0, z: -3.2 };
 /**
@@ -304,9 +305,8 @@ function closet(ctx: GameCtx) {
 type Stroke = { color: string; width: number; pts: [number, number][] };
 
 /**
- * Her desk by the east wall, with a red randoseru beside it. Pressing draws a new picture on the
- * paper, stroke by stroke, with a crayon scratching; when it's done it goes up on the wall, where
- * the last three drawings hang.
+ * Her desk by the east wall, with a red randoseru beside it. The paper holds her draft,
+ * and the frames show the last three pictures she chose to hang.
  */
 function desk(ctx: GameCtx, shell: Shell) {
   const s = ctx.scene;
@@ -322,11 +322,11 @@ function desk(ctx: GameCtx, shell: Shell) {
   part(s, geo.cyl(0.16, 0.16, 0.04, 16), mat("#7fc8a9"), x - 0.55, FLOOR + 0.3, z);
   part(s, geo.cyl(0.03, 0.03, 0.3, 8), mat("#7fc8a9"), x - 0.55, FLOOR + 0.15, z);
   part(s, geo.cyl(0.04, 0.035, 0.08, 10), mat("#7aa6ff"), x + 0.12, top + 0.06, z - 0.38);
-  for (const [i, c] of ["#ff5b5b", "#ffd23f", "#4ecdc4", "#a67bff"].entries())
+  for (const [i, { color }] of CRAYONS.entries())
     part(
       s,
       geo.cyl(0.006, 0.006, 0.1, 5),
-      mat(c),
+      mat(color),
       x + 0.1 + (i % 2) * 0.03,
       top + 0.11,
       z - 0.39 + Math.floor(i / 2) * 0.03,
@@ -358,12 +358,21 @@ function desk(ctx: GameCtx, shell: Shell) {
   paperMesh.position.set(x - 0.04, top + 0.022, z + 0.05);
   paperMesh.userData.dynamic = true;
   s.add(paperMesh);
-  blank(paper.g, SIZE);
-  paper.t.needsUpdate = true;
+  const paint = (target: ReturnType<typeof mk>, source: HTMLCanvasElement) => {
+    target.g.fillStyle = PAPER;
+    target.g.fillRect(0, 0, target.c.width, target.c.height);
+    target.g.drawImage(source, 0, 0, target.c.width, target.c.height);
+    target.t.needsUpdate = true;
+  };
+  paint(paper, ctx.drawingDesk.draft);
   const frames = [-0.5, 0, 0.5].map((dz, i) => {
     const f = mk();
-    drawAll(f.g, SIZE, DOODLES[i * 2](), 1);
-    f.t.needsUpdate = true;
+    const saved = ctx.drawingDesk.frame(i);
+    if (saved) paint(f, saved);
+    else {
+      drawAll(f.g, SIZE, DOODLES[i * 2]());
+      f.t.needsUpdate = true;
+    }
     const g = new THREE.Group();
     g.position.set(6.92, FLOOR + 1.35 + (i % 2) * 0.12, z + dz);
     g.rotation.y = -Math.PI / 2;
@@ -377,94 +386,46 @@ function desk(ctx: GameCtx, shell: Shell) {
     shell.mount(g);
     return f;
   });
-  let next = 0;
-  let strokes: Stroke[] | null = null;
-  let prog = 0;
-  let last = -1;
-  let scratch = 0;
-  ctx.updaters.push((dt) => {
-    if (!strokes) return;
-    prog = Math.min(1, prog + dt / 2.4);
-    blank(paper.g, SIZE);
-    drawAll(paper.g, SIZE, strokes, prog);
-    paper.t.needsUpdate = true;
-    scratch -= dt;
-    if (scratch <= 0 && prog < 1) {
-      scratch = 0.09 + Math.random() * 0.08;
-      ctx.sfx.noise(0.06, { vol: 0.04, freq: 3000 + Math.random() * 1500, q: 2 });
-    }
-    if (prog >= 1) {
-      // Done: up on the wall it goes.
-      const f = frames[next];
-      next = (next + 1) % frames.length;
-      f.g.drawImage(paper.c, 0, 0);
-      f.t.needsUpdate = true;
-      strokes = null;
-      ctx.sfx.chime();
-      for (let i = 0; i < 10; i++)
-        ctx.fx.sparkle.spawn(
-          new THREE.Vector3(x - 0.05, top + 0.1, z),
-          new THREE.Vector3((Math.random() - 0.5) * 1.5, 1 + Math.random(), (Math.random() - 0.5) * 1.5),
-          {
-            life: 0.8,
-            size: 0.03,
-            grav: 3,
-            color: ["#ff5b5b", "#ffd23f", "#4ecdc4", "#a67bff"][i % 4],
-          },
-        );
-    }
-  });
   press(
     ctx,
     new THREE.Vector3(x - 0.62, FLOOR, z),
     "🖍️",
     t("home.draw"),
-    () => {
-      if (strokes) return;
-      let k = Math.floor(Math.random() * DOODLES.length);
-      if (k === last) k = (k + 1) % DOODLES.length;
-      last = k;
-      strokes = DOODLES[k]();
-      prog = 0;
-    },
+    () =>
+      ctx.drawingDesk.open({
+        camera: { at: new THREE.Vector3(x, top, z), yaw: -Math.PI / 2, pitch: 1.16, height: 0, zoom: 0.26 },
+        closed: (hung) => {
+          paint(paper, ctx.drawingDesk.draft);
+          if (hung === null) return;
+          const source = ctx.drawingDesk.frame(hung);
+          if (source) paint(frames[hung], source);
+          ctx.sfx.chime();
+          const frame = new THREE.Vector3(6.82, FLOOR + 1.35 + (hung % 2) * 0.12, z + (hung - 1) * 0.5);
+          for (let i = 0; i < 10; i++)
+            ctx.fx.sparkle.spawn(
+              frame,
+              new THREE.Vector3((Math.random() - 0.5) * 1.2, 0.2 + Math.random(), (Math.random() - 0.5) * 1.2),
+              { life: 0.95, size: 0.035, grav: 2, color: CRAYONS[i % CRAYONS.length].color },
+            );
+        },
+      }),
     { radius: 0.75 },
   );
 }
 
-function blank(g: CanvasRenderingContext2D, size: number) {
-  g.fillStyle = "#fffdf6";
-  g.fillRect(0, 0, size, size);
-}
-
-/** Draw the first `prog` (0..1, by length) of the strokes, in crayon. Points are in 0..100 × 0..72. */
-function drawAll(g: CanvasRenderingContext2D, size: number, strokes: Stroke[], prog: number) {
+/** The starter pictures on the wall, in the same 100 × 72 proportions as the drawing paper. */
+function drawAll(g: CanvasRenderingContext2D, size: number, strokes: Stroke[]) {
   const k = size / 100;
-  let total = 0;
-  for (const s of strokes)
-    for (let i = 1; i < s.pts.length; i++)
-      total += Math.hypot(s.pts[i][0] - s.pts[i - 1][0], s.pts[i][1] - s.pts[i - 1][1]);
-  let budget = total * prog;
+  g.fillStyle = PAPER;
+  g.fillRect(0, 0, g.canvas.width, g.canvas.height);
   g.lineCap = "round";
   g.lineJoin = "round";
   for (const s of strokes) {
-    if (budget <= 0) break;
     g.strokeStyle = s.color;
     g.lineWidth = s.width * k;
     g.beginPath();
     g.moveTo(s.pts[0][0] * k, s.pts[0][1] * k);
-    for (let i = 1; i < s.pts.length; i++) {
-      const [ax, ay] = s.pts[i - 1];
-      const [bx, by] = s.pts[i];
-      const l = Math.hypot(bx - ax, by - ay);
-      if (budget < l) {
-        const f = budget / l;
-        g.lineTo((ax + (bx - ax) * f) * k, (ay + (by - ay) * f) * k);
-        budget = 0;
-        break;
-      }
-      g.lineTo(bx * k, by * k);
-      budget -= l;
-    }
+    for (const [x, y] of s.pts.slice(1)) g.lineTo(x * k, y * k);
     g.stroke();
   }
 }

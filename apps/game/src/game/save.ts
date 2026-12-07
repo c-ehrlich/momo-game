@@ -1,3 +1,5 @@
+import { readDrawingSave, type DrawingSave } from "./drawing";
+
 /** Progress saved in the browser. Every access is guarded: storage can be missing or blocked. */
 
 const KEY = "momo.save.v1";
@@ -7,6 +9,7 @@ export interface SaveData {
   stamps: string[];
   /** The world she was in last. */
   world?: string;
+  drawing?: DrawingSave;
   /** What she is wearing: an id from `MOMO_OUTFITS` (saves from before her closet have none). */
   outfit?: string;
 }
@@ -20,6 +23,7 @@ export function loadSave(): SaveData {
         gifts: Array.isArray(d.gifts) ? d.gifts : [],
         stamps: Array.isArray(d.stamps) ? d.stamps : [],
         world: typeof d.world === "string" ? d.world : undefined,
+        drawing: readDrawingSave(d.drawing),
         outfit: typeof d.outfit === "string" ? d.outfit : undefined,
       };
     }
