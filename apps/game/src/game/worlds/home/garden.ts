@@ -171,9 +171,11 @@ function koiPond(ctx: GameCtx) {
   const ripples = Array.from({ length: 5 }, () => {
     const m = new THREE.Mesh(
       geo.torus(1, 0.04),
-      new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0 }),
+      // No depth: the outline pass draws ink from depth, so a faded ring would still get outlined.
+      new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0, depthWrite: false }),
     );
     m.rotation.x = Math.PI / 2;
+    m.visible = false;
     m.userData.dynamic = true;
     ctx.scene.add(m);
     return { m, age: 99 };
@@ -183,6 +185,7 @@ function koiPond(ctx: GameCtx) {
     const r = ripples[nextRipple];
     nextRipple = (nextRipple + 1) % ripples.length;
     r.age = 0;
+    r.m.visible = true;
     r.m.position.set(x, POND.water + 0.01, z);
   };
   // Where she stands by the pond (the nearest point on the rim), and where the koi gather.
@@ -232,9 +235,14 @@ function koiPond(ctx: GameCtx) {
       }
     }
     for (const r of ripples) {
+      if (!r.m.visible) continue;
       r.age += dt;
       const k = r.age / 1.2;
-      (r.m.material as THREE.MeshBasicMaterial).opacity = k < 1 ? 0.6 * (1 - k) : 0;
+      if (k >= 1) {
+        r.m.visible = false;
+        continue;
+      }
+      (r.m.material as THREE.MeshBasicMaterial).opacity = 0.6 * (1 - k);
       r.m.scale.setScalar(0.05 + k * 0.35);
     }
   });
