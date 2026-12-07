@@ -54,7 +54,7 @@ export const CITIES: CityDef[] = [
     style: "bangkok",
     airport: "bkk",
     stamp: { id: "bangkok-skytrain", title: "stamp.bangkok.title", sub: "stamp.bangkok.sub" },
-    load: () => import("./bangkok"),
+    load: () => import("./bangkok-block"),
   },
   {
     id: "vienna",
@@ -121,16 +121,6 @@ export const PLACES: PlaceDef[] = [
     world: "japan",
     load: () => import("./home"),
   },
-  // Grey-box layout spike for a new Bangkok (plain boxes, no art yet). Only the dev panel's Travel
-  // row and `?world=bangkok-block` lead here; the old Bangkok stays as it is for comparison.
-  {
-    id: "bangkok-block",
-    name: "level.bangkokBlock",
-    icon: "🚝",
-    style: "bangkok",
-    world: "bangkok",
-    load: () => import("./bangkok-block"),
-  },
 ];
 
 /**
@@ -169,6 +159,8 @@ export function worldById(id: string | null | undefined): WorldDef | undefined {
 }
 
 export function levelById(id: string | null | undefined): LevelDef | undefined {
+  // Old dev links and saves opened the block under a separate id.
+  if (id === "bangkok-block") return cityById("bangkok");
   return LEVELS.find((w) => w.id === id);
 }
 

@@ -4,7 +4,7 @@ import { RAPIER } from "../../../engine/physics";
 import { bakeStatic, geo, glows, mat, part, group, m4, seeded } from "../../../engine/kit";
 import { worldUVBox } from "../../../engine/textures";
 import type { Surface } from "../../../engine/audio";
-import type { GameCtx, GiftInfo, Rect } from "../../context";
+import type { GameCtx, Rect } from "../../context";
 import { buildTerrain, buildWater, buildClouds, circleBounds, plantGrass, startSway, isBlocked } from "../../scenery";
 import { tree } from "../../props";
 import { travelBoard } from "../../travel";
@@ -49,18 +49,10 @@ import { shophouse, temple, convenienceStore, skytrainLine } from "./buildings";
 import { tukTuks, parkedTukTuk, skytrain, canalBoat } from "./vehicles";
 import { soiCat, monitorLizard, geckos } from "./critters";
 import { squirtTargets } from "./squirt";
+import { GIFTS } from "./gifts";
 import { t } from "../../../i18n";
 
 export { squirtTargets } from "./squirt";
-
-const GIFTS = {
-  mango: { id: "bkk-mango", name: "gift.mangoRice", box: "#ffc23a", ribbon: "#3fa37a" },
-  tea: { id: "bkk-tea", name: "gift.thaiTea", box: "#f08a2c", ribbon: "#ffffff" },
-  snack: { id: "bkk-snack", name: "gift.snacks", box: "#2fbf8f", ribbon: "#ff7a1a" },
-  elephant: { id: "bkk-elephant", name: "gift.elephant", box: "#a8c8f0", ribbon: "#f2c23a" },
-  train: { id: "bkk-train", name: "gift.toyTrain", box: "#2bb673", ribbon: "#1f5fbf" },
-  garland: { id: "bkk-garland", name: "gift.garland", box: "#ff8fb8", ribbon: "#ffffff" },
-} satisfies Record<string, GiftInfo>;
 
 const COATS = [
   { body: "#f2a65a", accent: "#ffffff" },
