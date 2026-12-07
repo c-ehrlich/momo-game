@@ -326,6 +326,7 @@ async function main() {
         hudRoot,
         outfit: session.outfit,
         airport: from.id,
+        city: dest.id,
         from: origin.icon,
         to: dest.icon,
         name: t(dest.name),

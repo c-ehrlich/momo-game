@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { geo, mat, part, group } from "../../engine/kit";
+import { geo, part, group } from "../../engine/kit";
 import { buildAvatar, DEFAULT_AVATAR, type Avatar } from "../../game/avatar";
 import type { Outfit } from "../../game/family/types";
 
@@ -121,22 +121,5 @@ export function cloud(parent: THREE.Object3D, s: number, seed: number, m: THREE.
     });
   }
   g.scale.setScalar(s);
-  return g;
-}
-
-/** City blocks with window bands, scattered over a square. */
-export function blocks(parent: THREE.Object3D, n: number, spread: number, colors: string[], seed: number) {
-  let r = seed;
-  const rnd = () => (r = (r * 9301 + 49297) % 233280) / 233280;
-  const g = group(parent);
-  const windows = mat("#fff1b8", { emissive: "#ffe28a", emissiveIntensity: 0.25 });
-  for (let i = 0; i < n; i++) {
-    const w = 2 + rnd() * 3;
-    const h = 3 + rnd() * 9;
-    const b = group(g, (rnd() - 0.5) * spread, 0, (rnd() - 0.5) * spread);
-    part(b, geo.box(w, h, w), mat(colors[i % colors.length]), 0, h / 2, 0, { shadow: false });
-    for (let y = 1.2; y < h - 0.5; y += 1.3)
-      part(b, geo.box(w + 0.04, 0.45, w + 0.04), windows, 0, y, 0, { shadow: false });
-  }
   return g;
 }

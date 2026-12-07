@@ -19,6 +19,8 @@ export interface FlightShowOpts {
   outfit?: Outfit;
   /** The airport she leaves from: her plane wears its colours. */
   airport: string;
+  /** The city she flies to: it's down below at the end. */
+  city: string;
   /** Icons of the city she leaves and the one she flies to, for the progress bar. */
   from: string;
   to: string;
@@ -67,7 +69,7 @@ export class FlightShow {
     const themes: Partial<Record<string, (typeof THEMES)["kix"]>> = THEMES;
     const livery = (themes[o.airport] ?? THEMES.kix).liveries[0];
     this.slalom = new Slalom(this.toon, livery);
-    this.cabin = new Cabin(this.toon, o.outfit, livery);
+    this.cabin = new Cabin(this.toon, o.outfit, livery, o.city);
     this.overlay = document.createElement("canvas");
     this.overlay.className = "flight-overlay";
     this.g = this.overlay.getContext("2d")!;

@@ -3,7 +3,8 @@ import { geo, mat, part, group } from "../../engine/kit";
 import type { Outfit } from "../../game/family/types";
 import { airliner, type Livery } from "../../game/worlds/airport/planes";
 import { fit, type Shot } from "./fx";
-import { blocks, cloud, lights, momo, pose, Toon, type Momo } from "./models";
+import { cloud, lights, momo, pose, Toon, type Momo } from "./models";
+import { cityBelow } from "./below";
 import { E, seg, pulse } from "./ease";
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -118,13 +119,19 @@ const IN_PATH = new THREE.CatmullRomCurve3([
   V(0.88, 1.05, 0.66),
   V(0.62, 1.02, 0.98),
 ]);
-/** And back out: from the aisle, through the window, out past the wing. */
-const OUT_PATH = new THREE.CatmullRomCurve3([
-  V(0.62, 1.02, 0.98),
-  V(0.55, 1.1, 0.45),
-  V(0.08, 1.02, 0.1),
-  V(0, 1.0, -0.6),
-]);
+/**
+ * And back out: a straight line from the aisle through her window, so the window only ever moves
+ * toward the middle of the picture (it passes her head and the hole's edge with room to spare).
+ */
+const OUT_FROM = V(0.62, 1.02, 0.98);
+const OUT_TO = V(-0.15, 1.0, -0.6);
+const outAt = (k: number) => OUT_FROM.clone().lerp(OUT_TO, k);
+/** Far along that line: where the camera ends up looking. */
+const OUT_FAR = OUT_FROM.clone().lerp(OUT_TO, 3);
+
+/** The city below drifts slowly; the clouds between drift faster, and rise as the plane comes down. */
+const cityAt = (t: number) => V(-2 * t, -36, -40);
+const cloudsAt = (t: number) => V(-6 * t, t > 4 ? (t - 4) * 4 : 0, 0);
 
 /** Cabin timeline (seconds from the cut). */
 export const CAB = {
@@ -141,6 +148,8 @@ export const CAB = {
   name: 4.7,
   end: 6.2,
 };
+/** Where the city's landmark is when the show ends. */
+const CITY_END = cityAt(CAB.end);
 
 /**
  * Part two, her window seat. A flash cut to her plane from outside at sunset, and the camera flies
@@ -162,7 +171,7 @@ export class Cabin {
   private clouds: THREE.Group;
   private city: THREE.Group;
 
-  constructor(toon: Toon, outfit: Outfit | undefined, livery: Livery) {
+  constructor(toon: Toon, outfit: Outfit | undefined, livery: Livery, city: string) {
     lights(this.scene, "#ffd9b0", "#5a4a8a", 2.0);
     this.ship = group(this.scene);
     const s = this.ship;
@@ -206,7 +215,7 @@ export class Cabin {
     });
     plane.scale.setScalar(PLANE_SCALE);
     plane.rotation.y = Math.PI / 2;
-    plane.position.set(3.6, AXIS.y - 2.4 * 0.85 * PLANE_SCALE, AXIS.z);
+    plane.position.set(5.5, AXIS.y - 2.4 * 0.85 * PLANE_SCALE, AXIS.z);
     const glass = mat("#3b4a6b");
     for (let x = -7; x <= 4; x++) {
       if (x === 0) continue;
@@ -225,6 +234,16 @@ export class Cabin {
     outer.position.set(WINDOW.x, WINDOW.y, SKIN - 0.02);
     hull.add(outer);
     toon.apply(hull);
+    // The window's depth: a short tube from the wall's hole out to the skin, so there's no gap to
+    // see the sky through between the two frames.
+    const tubeG = new THREE.CylinderGeometry(1, 1, WINDOW.z - SKIN + 0.04, 40, 1, true);
+    const tubeM = new THREE.MeshStandardMaterial({ color: "#e6dcc8", roughness: 0.85, side: THREE.DoubleSide });
+    toon.owned.push(tubeG, tubeM);
+    const tube = new THREE.Mesh(tubeG, tubeM);
+    tube.rotation.x = Math.PI / 2;
+    tube.scale.set(WINDOW.rx, 1, WINDOW.ry);
+    tube.position.set(WINDOW.x, WINDOW.y, (WINDOW.z + SKIN - 0.02) / 2);
+    s.add(toon.apply(tube));
     this.hull = hull;
     this.momo = momo(s, outfit, toon);
     this.momo.root.position.set(SEAT_X, 0.16, 0.5);
@@ -237,26 +256,30 @@ export class Cabin {
     sun.position.set(8, 6, -60);
     this.scene.add(sun);
     const white = toon.apply(new THREE.Mesh(geo.box(1, 1, 1), mat("#ffffff", { rough: 1 }))).material as THREE.Material;
+    // A layer of clouds with a hole in it, right where the city is below at the end.
     this.clouds = group(this.scene);
-    for (let i = 0; i < 24; i++)
-      cloud(this.clouds, 3 + (i % 3), i + 9, white).position.set(
-        ((i * 53) % 120) - 60,
-        -10 - (i % 3) * 2,
-        -((i * 29) % 70) - 6,
-      );
-    this.city = blocks(this.scene, 120, 120, ["#ff8a9a", "#ffd166", "#8fa8ff", "#7bd389"], 11);
+    const gap = CITY_END.clone().sub(cloudsAt(CAB.end));
+    for (let x = -90; x <= 110; x += 14)
+      for (let z = -110; z <= 70; z += 14) {
+        const i = (x * 7 + z * 13) & 0xffff;
+        const cx = x + ((i * 37) % 9) - 4;
+        const cz = z + ((i * 53) % 9) - 4;
+        if (Math.hypot(cx - gap.x, cz - gap.z) < 32) continue;
+        cloud(this.clouds, 3 + (i % 3), i, white).position.set(cx, -10 - (i % 3) * 2, cz);
+      }
+    this.city = cityBelow(this.scene, city);
     toon.apply(this.city);
-    this.city.position.set(0, -40, -40);
   }
 
   /** The shots for cabin time `t`: one, or two while the camera is outside looking in. */
   frame(t: number, aspect: number): Shot[] {
     const m = this.momo;
     const cam = this.camera;
-    this.clouds.position.x = -t * 6;
-    this.clouds.position.y = t > 4 ? (t - 4) * 4 : 0;
-    this.city.position.x = -t * 2;
+    this.clouds.position.copy(cloudsAt(t));
+    this.city.position.copy(cityAt(t));
     this.ship.position.x = t > CAB.exit ? (t - CAB.exit) ** 2 * 28 : 0;
+    // Once it has flown on, it's gone (its tail would cross the top of the picture).
+    this.ship.visible = t < CAB.exit + 0.25;
     let fov = 45;
     if (t < CAB.approach) {
       // From outside her plane, flying at her window. She has her hands on the glass.
@@ -290,17 +313,18 @@ export class Cabin {
       if (t < CAB.exit) {
         // Follow her finger: the gaze slides steadily from her face to far outside the window.
         const k = E.inOut(seg(t, CAB.lookEnd, CAB.exit));
-        aim(cam, OUT_PATH.getPoint(k), FACE.clone().lerp(V(0, 0.8, -4), k), 0);
+        aim(cam, outAt(k), FACE.clone().lerp(OUT_FAR, E.out(Math.min(1, k * 1.6))), 0);
         fov = lerp(42, 55, k);
       } else {
-        // Out over the clouds, past the wingtip and down to the city.
+        // Her plane flies on; the camera rises and looks down through the hole in the clouds at
+        // the city's landmark.
         const out = E.inOut(seg(t, CAB.exit, CAB.end));
-        const p0 = OUT_PATH.getPoint(1);
+        const look = cityAt(t).add(V(0, 4, 0));
         aim(
           cam,
-          V(lerp(p0.x, -12, out), lerp(p0.y, 11, out), lerp(p0.z, -20, out)),
-          V(lerp(0, 3, out), lerp(0.8, -12, out), lerp(-4, -8, out)),
-          out * 0.25,
+          outAt(1).lerp(CITY_END.clone().add(V(-4, 41, 22)), out),
+          OUT_FAR.clone().lerp(look, E.inOut(Math.min(1, out * 1.3))),
+          0,
         );
         fov = 55;
       }
