@@ -1,5 +1,6 @@
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import type { DevHost } from "./host";
+import { AIRPORTS, CITIES } from "../game/worlds";
 import type { DevSpot } from "../game/worlds";
 import { clearSave } from "../game/save";
 import { LOCALES, locale, setLocale, t, type Locale } from "../i18n";
@@ -181,6 +182,36 @@ export function worldTab(host: DevHost): Tab & { setCamera(mode: "follow" | "orb
         ),
       ),
     );
+
+    root.append(heading("Trips"));
+    root.append(hint("Plays a ride over the game without going anywhere. Tap it to skip ahead."));
+    for (const c of CITIES)
+      root.append(
+        row(
+          button(
+            `🚃 ${c.icon} → ${c.airport.toUpperCase()}`,
+            false,
+            () => void host.previewTrip({ by: "train", city: c.id, toAirport: true }),
+          ),
+          button(
+            `🚃 ${c.airport.toUpperCase()} → ${c.icon}`,
+            false,
+            () => void host.previewTrip({ by: "train", city: c.id, toAirport: false }),
+          ),
+        ),
+      );
+    for (const a of AIRPORTS)
+      root.append(
+        row(
+          ...CITIES.filter((c) => c.id !== a.city).map((c) =>
+            button(
+              `✈ ${a.id.toUpperCase()} → ${c.icon}`,
+              false,
+              () => void host.previewTrip({ by: "plane", from: a.id, to: c.id }),
+            ),
+          ),
+        ),
+      );
 
     root.append(heading("Progress"));
     root.append(

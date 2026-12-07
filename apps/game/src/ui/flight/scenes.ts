@@ -2,10 +2,10 @@ import * as THREE from "three";
 import { geo, mat, part, group } from "../../engine/kit";
 import type { Outfit } from "../../game/family/types";
 import { airliner, type Livery } from "../../game/worlds/airport/planes";
-import { fit, type Shot } from "./fx";
-import { cloud, lights, momo, pose, Toon, type Momo } from "./models";
-import { cityBelow } from "./below";
-import { E, seg, pulse } from "./ease";
+import { fit, type Shot } from "../cutscene/fx";
+import { cloud, lights, momo, pose, Toon, type Momo } from "../cutscene/models";
+import { cityBelow } from "../cutscene/below";
+import { E, seg, pulse } from "../cutscene/ease";
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const TAU = Math.PI * 2;

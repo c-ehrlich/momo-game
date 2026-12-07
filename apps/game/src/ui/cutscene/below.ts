@@ -6,13 +6,22 @@ import { geo, mat, part, group } from "../../engine/kit";
  * streets, its river (and the sea), buildings standing on their blocks and one big landmark in the
  * middle that reads from the air. The landmark is at the origin; the camera ends looking down at it.
  * Unknown cities get the generic streets and towers.
+ *
+ * `corridor` keeps a strip along x (at that z) clear of buildings and trees, for a railway to run
+ * through (the train ride ends here too); Konan's own track and parked train are left out then.
  */
-export function cityBelow(parent: THREE.Object3D, city: string): THREE.Group {
+export function cityBelow(parent: THREE.Object3D, city: string, o: { corridor?: number } = {}): THREE.Group {
   const g = group(parent);
   const build = BUILDERS[city] ?? generic;
+  corridor = o.corridor ?? null;
   build(g, rng(city.length * 977 + 13));
+  corridor = null;
   return g;
 }
+
+/** The clear strip of the city being built (see `cityBelow`), or null. */
+let corridor: number | null = null;
+const inCorridor = (z: number, margin: number) => corridor !== null && Math.abs(z - corridor) < margin;
 
 type Rnd = () => number;
 type Pt = [number, number];
@@ -65,7 +74,7 @@ function lots(clear: number, water: Pt[][], widths: number[], reach = 64) {
   const out: Pt[] = [];
   for (let x = -reach; x <= reach; x += 16)
     for (let z = -reach; z <= reach; z += 16) {
-      if (Math.hypot(x, z) < clear) continue;
+      if (Math.hypot(x, z) < clear || inCorridor(z, 9)) continue;
       if (water.some((w, i) => distTo(w, x, z) < widths[i] / 2 + 7)) continue;
       out.push([x, z]);
     }
@@ -77,7 +86,10 @@ function trees(g: THREE.Group, rnd: Rnd, n: number, spots: Pt[], spread = 5, col
   for (let i = 0; i < n; i++) {
     const [x, z] = spots[i % spots.length];
     const s = 1.4 + rnd() * 1.2;
-    part(g, geo.sphere(1, 8, 6), m, x + (rnd() - 0.5) * spread * 2, s, z + (rnd() - 0.5) * spread * 2, {
+    const tx = x + (rnd() - 0.5) * spread * 2;
+    const tz = z + (rnd() - 0.5) * spread * 2;
+    if (inCorridor(tz, 4 + s)) continue;
+    part(g, geo.sphere(1, 8, 6), m, tx, s, tz, {
       sx: s,
       sy: s,
       sz: s,
@@ -252,14 +264,14 @@ function japan(g: THREE.Group, rnd: Rnd) {
       if (distTo(water, x, z) < 20) continue;
       part(g, geo.box(10, 0.2, 10), greens[n++ % greens.length], x, 0.1, z, { shadow: false });
     }
-  // The railway and the station at the middle, with a train in it.
-  part(g, geo.box(320, 0.4, 3), mat("#8c8f96"), 0, 0.2, 10, { shadow: false });
+  // The railway and the station at the middle, with a train in it (unless a real train is coming).
+  if (corridor === null) part(g, geo.box(320, 0.4, 3), mat("#8c8f96"), 0, 0.2, 10, { shadow: false });
   part(g, geo.box(18, 4, 7), mat("#f1ece1"), 0, 2, 2);
   part(g, geo.box(19, 0.8, 8), mat("#5c6b82"), 0, 4.4, 2);
   part(g, geo.box(30, 0.9, 3), mat("#cfc9bc"), 0, 0.45, 13.5);
   const green = mat("#3f9a5c");
   const cream = mat("#f4efe0");
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < (corridor === null ? 4 : 0); i++) {
     const x = -15 + i * 10;
     part(g, geo.box(9.4, 2.6, 2.6), cream, x, 1.7, 10);
     part(g, geo.box(9.5, 0.8, 2.7), green, x, 1.2, 10);
@@ -270,7 +282,7 @@ function japan(g: THREE.Group, rnd: Rnd) {
   for (let i = 0; i < 70; i++) {
     const x = (rnd() - 0.5) * 84;
     const z = (rnd() - 0.5) * 84;
-    if (Math.abs(z - 8) < 9 || Math.hypot(x + 24, z + 24) < 9) continue;
+    if (Math.abs(z - 8) < 9 || inCorridor(z, 7) || Math.hypot(x + 24, z + 24) < 9) continue;
     const w = 4 + rnd() * 2;
     const ry = rnd() < 0.5 ? 0 : Math.PI / 2;
     part(g, geo.box(w, 2.6, w * 0.8), walls[i % 3], x, 1.3, z, { ry, shadow: false });
