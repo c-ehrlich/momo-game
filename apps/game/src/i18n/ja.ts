@@ -98,8 +98,6 @@ export const ja: Catalog = {
   "drawing.tools": "クレヨンとけしゴム",
   "drawing.hang": "かざる",
   "drawing.undo": "ひとつもどす",
-  "drawing.trayLeft": "クレヨンをひだりへ",
-  "drawing.trayRight": "クレヨンをみぎへ",
   "drawing.coral": "あかいクレヨン",
   "drawing.gold": "きいろいクレヨン",
   "drawing.mint": "みどりのクレヨン",

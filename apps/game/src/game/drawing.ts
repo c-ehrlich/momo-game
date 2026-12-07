@@ -17,7 +17,6 @@ export interface DrawingSave {
   draft: string | null;
   frames: (string | null)[];
   next: number;
-  right: boolean;
 }
 
 /** The bedroom supplies the in-world camera and updates its paper and frames when the desk closes. */
@@ -39,7 +38,6 @@ export function readDrawingSave(value: unknown): DrawingSave {
     draft: png(d?.draft),
     frames: Array.from({ length: FRAMES }, (_, i) => png(Array.isArray(d?.frames) ? d.frames[i] : null)),
     next: typeof d?.next === "number" && Number.isInteger(d.next) && d.next >= 0 && d.next < FRAMES ? d.next : 0,
-    right: d?.right === true,
   };
 }
 
@@ -121,15 +119,6 @@ export class DrawingPaper {
     return this.undoStack.length > 0;
   }
 
-  get right() {
-    return this.saved.right;
-  }
-
-  flip() {
-    this.saved.right = !this.saved.right;
-    this.flush();
-  }
-
   frame(i: number) {
     return this.frames[i];
   }
@@ -201,7 +190,7 @@ export class DrawingPaper {
   }
 
   reset() {
-    this.saved = readDrawingSave({ right: this.right });
+    this.saved = readDrawingSave(null);
     this.frames.fill(null);
     this.blank();
     this.flush();

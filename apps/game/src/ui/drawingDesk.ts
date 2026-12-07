@@ -28,7 +28,6 @@ export class DrawingDeskView {
   private readonly title: HTMLElement;
   private readonly hang: HTMLButtonElement;
   private readonly undo: HTMLButtonElement;
-  private readonly flip: HTMLButtonElement;
   private readonly cursor: HTMLElement;
   private readonly eraserRing: HTMLElement;
   private selected = 0;
@@ -54,7 +53,6 @@ export class DrawingDeskView {
           <div class="drawing-tray" role="group"></div>
           <div class="drawing-sheet"></div>
           <div class="drawing-controls">
-            <button class="drawing-puck drawing-flip" type="button">${icon('<path d="M4 8h16m-4-4 4 4-4 4M20 16H4m4-4-4 4 4 4"/>')}</button>
             <button class="drawing-puck drawing-undo" type="button">${icon('<path d="m9 5-5 5 5 5M5 10h9.4c6.2 0 6.2 8.5 0 8.5H12"/>')}</button>
           </div>
         </div>
@@ -65,7 +63,6 @@ export class DrawingDeskView {
     this.closeButton = dialog.querySelector(".drawing-close")!;
     this.hang = dialog.querySelector(".drawing-hang")!;
     this.undo = dialog.querySelector(".drawing-undo")!;
-    this.flip = dialog.querySelector(".drawing-flip")!;
     this.sheet = dialog.querySelector(".drawing-sheet")!;
     this.tray = dialog.querySelector(".drawing-tray")!;
     this.cursor = dialog.querySelector(".drawing-cursor")!;
@@ -98,13 +95,6 @@ export class DrawingDeskView {
       if (slot !== null) this.close(slot);
     });
     this.undo.addEventListener("click", this.undoStroke);
-    this.flip.addEventListener("click", () => {
-      this.finish();
-      this.hideIndicators();
-      paper.flip();
-      this.positionTray();
-      sfx.pop();
-    });
     dialog.addEventListener("cancel", (e) => {
       e.preventDefault();
       this.close();
@@ -141,7 +131,6 @@ export class DrawingDeskView {
     this.hang.querySelector("span")!.textContent = t("drawing.hang");
     this.undo.setAttribute("aria-label", t("drawing.undo"));
     this.buttons.forEach((button, i) => button.setAttribute("aria-label", t(CRAYONS[i]?.label ?? "drawing.eraser")));
-    this.positionTray();
     this.select(this.selected, false);
     this.updateButtons();
     this.dialog.showModal();
@@ -156,13 +145,6 @@ export class DrawingDeskView {
     this.interaction = null;
     this.dialog.close();
     interaction.closed(hung);
-  }
-
-  private positionTray() {
-    this.dialog.classList.toggle("drawing-right", this.paper.right);
-    const label = t(this.paper.right ? "drawing.trayLeft" : "drawing.trayRight");
-    this.flip.setAttribute("aria-label", label);
-    this.flip.title = label;
   }
 
   private select(tool: number, sound = true) {

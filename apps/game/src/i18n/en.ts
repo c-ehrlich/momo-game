@@ -107,8 +107,6 @@ export const en = {
   "drawing.tools": "Crayons and eraser",
   "drawing.hang": "Hang it up",
   "drawing.undo": "Undo last stroke",
-  "drawing.trayLeft": "Move crayons to the left",
-  "drawing.trayRight": "Move crayons to the right",
   "drawing.coral": "Coral crayon",
   "drawing.gold": "Gold crayon",
   "drawing.mint": "Mint crayon",
