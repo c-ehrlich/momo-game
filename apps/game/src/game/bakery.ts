@@ -57,7 +57,7 @@ export function bakery(ctx: GameCtx, x: number, z: number, o: { y?: number; rot?
     hair: "#4b3328",
   });
   // Beside the baker's head, under the awning.
-  const bubble = world(0.85, 1.6, 0.95);
+  const bubble = world(0.85, 2.05, 0.95);
   pictureBubble(ctx, bubble.x, bubble.y, bubble.z, ["🥐"]);
 
   const at = world(0, 0, cz + 0.75);

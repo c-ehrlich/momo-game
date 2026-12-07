@@ -28,11 +28,11 @@ export function checkIn(ctx: GameCtx, th: AirportTheme, booking: Booking) {
   const { x0, x1, z } = CHECKIN;
   const flights = flightsFrom(th.id);
   // Back panel with the sign, and the belt in front of it.
-  const backZ = z - 1.7;
+  const backZ = z - 2.05;
   part(ctx.scene, geo.box(x1 - x0 + 2.4, 2.6, 0.3), mat(C.wall), (x0 + x1) / 2 - 0.6, 1.3, backZ);
   part(ctx.scene, geo.box(x1 - x0 + 2.4, 0.4, 0.34), mat(C.accent, { rough: 0.4 }), (x0 + x1) / 2 - 0.6, 2.6, backZ);
   signPlane(ctx, `🧳 ${signText(th, "sign.checkIn")}`, (x0 + x1) / 2, 2.2, backZ + 0.16, 4.2, 0.62, C.signBg, C.signFg);
-  const beltZ = z - 1.05;
+  const beltZ = z - 1.4;
   const beltX0 = x0 - 1.5;
   part(
     ctx.scene,
@@ -88,7 +88,7 @@ export function checkIn(ctx: GameCtx, th: AirportTheme, booking: Booking) {
     signPlane(ctx, String(i + 1), x, 1.85, backZ + 0.17, 0.4, 0.4, C.accent, "#ffffff");
     const skin = th.staff.skin[i % th.staff.skin.length];
     const hair = th.staff.hair[i % th.staff.hair.length];
-    shopkeeper(ctx, x, 0, z - 0.6, 0, {
+    shopkeeper(ctx, x, FLOOR, z - 0.69, 0, {
       skin,
       hair,
       shirt: th.staff.uniform,
