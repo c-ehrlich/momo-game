@@ -421,7 +421,8 @@ function buildHair(head: THREE.Group, f: HeadFrame, L: PersonLook, hr: number, h
       : 0;
   const isFace = (k: THREE.Vector3) => faceAmt(k) > 0.5;
   const shortCut = h.style === "messy" || h.style === "short";
-  const longCut = h.style === "bob" || h.style === "halfUp" || h.style === "shoulder" || h.style === "long";
+  const wavy = h.style === "wavy";
+  const longCut = h.style === "bob" || wavy || h.style === "halfUp" || h.style === "shoulder" || h.style === "long";
 
   // The cap: a shell of the head with the face (and for short cuts, the ears and neck) left out.
   // Under a hat it lies flat so nothing pokes through.
@@ -482,8 +483,9 @@ function buildHair(head: THREE.Group, f: HeadFrame, L: PersonLook, hr: number, h
     return new THREE.Vector3(-h.part * 0.55, 0.1, -1).normalize();
   };
 
-  if (shortCut) {
-    const messy = h.style === "messy";
+  // Short cuts are all tufts; a wavy perm has curly tufts over the crown above its curtain.
+  if (shortCut || wavy) {
+    const messy = h.style === "messy" || wavy;
     const mess = messy ? h.mess : h.mess * 0.3;
     const vol = (messy ? 0.8 : 0.6) + 0.3 * h.volume;
     const d = new THREE.Vector3();
@@ -495,13 +497,14 @@ function buildHair(head: THREE.Group, f: HeadFrame, L: PersonLook, hr: number, h
         const rr = Math.sqrt(Math.max(0, 1 - y * y));
         const ph = i * 2.39996 + (rnd() - 0.5) * mess;
         d.set(rr * Math.sin(ph), y, rr * Math.cos(ph)).normalize();
+        if (wavy && d.y < 0.05) continue;
         if (isFace(d) || !keep(c.clone().add(new THREE.Vector3(d.x * r.x, d.y * r.y, d.z * r.z)))) continue;
         const k = (0.8 + rnd() * 0.4) * vol * hr;
         tuft(d, comb(d), 0.22 * k, 0.3 * k, 0.1 * k, (messy ? 0.08 : 0.02) + rnd() * 0.32 * mess, (rnd() - 0.5) * mess);
       }
     }
     // A row along the hairline makes the fringe.
-    if (h.fringe > 0.03 && !hatted) {
+    if (shortCut && h.fringe > 0.03 && !hatted) {
       const n = 4 + Math.round(h.fringe * 3);
       for (let i = 0; i < n; i++) {
         const u = -0.62 + (i / (n - 1)) * 1.24 + (rnd() - 0.5) * 0.08;
@@ -593,15 +596,23 @@ function buildHair(head: THREE.Group, f: HeadFrame, L: PersonLook, hr: number, h
 /**
  * Longer hair: a curtain around the head, open at the front for the face. Its top melts into the
  * cap, it thins out toward the open edges (so no flat slab shows beside the face), has a few soft
- * ridges like strands, and ends in a curl (bob), a flip (shoulder) or straight (long).
+ * ridges like strands, and ends in a curl (bob), a flip (shoulder), straight (long), or waves that
+ * fan out and tuck under (wavy).
  */
 function buildCurtain(head: THREE.Group, f: HeadFrame, h: PersonLook["hair"], grow: number, m: THREE.Material) {
   const { c, r } = f;
+  const wavy = h.style === "wavy";
   const len =
-    h.style === "bob" ? 0.25 + h.length * 0.5 : h.style === "long" ? 0.6 + h.length * 0.8 : 0.4 + h.length * 0.7;
+    h.style === "bob"
+      ? 0.25 + h.length * 0.5
+      : wavy
+        ? h.length * 0.5
+        : h.style === "long"
+          ? 0.6 + h.length * 0.8
+          : 0.4 + h.length * 0.7;
   const bottom = -(0.95 + len);
   const top = 0.7;
-  const bulge = 0.03 + 0.05 * h.volume;
+  const bulge = wavy ? 0.06 + 0.07 * h.volume : 0.03 + 0.05 * h.volume;
   const thick = 0.12;
   const outerAt = (y: number) => {
     const yy = Math.min(Math.max(y, 0), grow * 0.999);
@@ -610,6 +621,8 @@ function buildCurtain(head: THREE.Group, f: HeadFrame, h: PersonLook["hair"], gr
     o -= 0.09 * smooth(-0.35, -1.15, y);
     if (h.style === "shoulder") o += 0.12 * smooth(bottom + 0.45, bottom + 0.04, y);
     else if (h.style === "bob") o -= 0.05 * smooth(bottom + 0.35, bottom + 0.02, y);
+    // A perm fans out toward the jaw, then tucks under at the ends.
+    else if (wavy) o += 0.11 * h.volume * smooth(top - 0.3, bottom + 0.2, y) - 0.05 * smooth(bottom + 0.2, bottom, y);
     else o += 0.03 * smooth(bottom + 0.6, bottom, y);
     return o;
   };
@@ -631,7 +644,7 @@ function buildCurtain(head: THREE.Group, f: HeadFrame, h: PersonLook["hair"], gr
   }
   const ob = outerAt(bottom + 0.07);
   const tb = thickAt(bottom);
-  const curl = h.style === "bob" ? 0.04 : 0;
+  const curl = h.style === "bob" ? 0.04 : wavy ? 0.03 : 0;
   add(ob - tb * 0.85 - curl, bottom + 0.03 + curl, ob - tb / 2);
   add(ob - tb * 0.5 - curl * 0.5, bottom - curl * 0.2, ob - tb / 2);
   add(ob - tb * 0.1, bottom + 0.025, ob - tb / 2);
@@ -643,11 +656,11 @@ function buildCurtain(head: THREE.Group, f: HeadFrame, h: PersonLook["hair"], gr
 
   const seg = 48;
   // Open for the face; longer cuts open further below the chin so the front falls behind the shoulders.
-  const gapAt = (y: number) => 1.62 + (h.style === "bob" ? 0 : 0.5 * smooth(-0.6, bottom + 0.2, y));
+  const gapAt = (y: number) => 1.62 + (h.style === "bob" || wavy ? 0 : 0.5 * smooth(-0.6, bottom + 0.2, y));
   const g = new THREE.LatheGeometry(pts, seg);
   const pos = g.attributes.position;
   const P = pts.length;
-  const bobFront = h.style === "bob" ? 0.14 : 0.06;
+  const bobFront = h.style === "bob" ? 0.14 : wavy ? 0.1 : 0.06;
   for (let i = 0; i < pos.count; i++) {
     const s = Math.floor(i / P);
     const j = i % P;
@@ -659,10 +672,17 @@ function buildCurtain(head: THREE.Group, f: HeadFrame, h: PersonLook["hair"], gr
     const w = Math.sqrt(smooth(0, 0.6, d));
     let rho = mids[j] + (pts[j].x - mids[j]) * w;
     // Soft ridges, like strands, on the hanging part.
-    rho += 0.024 * Math.sin(phi * 19 + 0.7) * smooth(top - 0.35, top - 0.9, y0);
+    if (wavy) {
+      // Waves: ridges that slant as they fall, crossed by finer ones.
+      const hang = smooth(top - 0.15, top - 0.6, y0);
+      rho += (0.032 * Math.sin(phi * 9 + y0 * 5) + 0.012 * Math.sin(phi * 21 - y0 * 9)) * hang * (0.6 + 0.6 * h.mess);
+    } else rho += 0.024 * Math.sin(phi * 19 + 0.7) * smooth(top - 0.35, top - 0.9, y0);
     // A little longer toward the face, and uneven tips.
     const ends = smooth(bottom + 0.5, bottom, y0);
-    const tips = (0.045 * Math.sin(phi * 7 + 1) + 0.03 * Math.sin(phi * 17 + 2)) * smooth(bottom + 0.3, bottom, y0);
+    const tips =
+      (0.045 * Math.sin(phi * 7 + 1) + 0.03 * Math.sin(phi * 17 + 2)) *
+      smooth(bottom + 0.3, bottom, y0) *
+      (wavy ? 1.8 : 1);
     const y = y0 - bobFront * ((1 + Math.cos(phi)) / 2) * ends + tips;
     pos.setXYZ(i, c.x + rho * Math.sin(phi) * r.x, c.y + y * r.y, c.z + rho * Math.cos(phi) * r.z);
   }

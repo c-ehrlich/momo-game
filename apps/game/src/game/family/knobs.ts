@@ -82,7 +82,7 @@ export const KNOBS: Knob[] = [
   pick("mouth", "style", "mouth", "face", ["smile", "soft", "grin"]),
   num("mouth", "width", "mouth width", "face", 0.6, 1.6),
   num("mouth", "y", "mouth height", "face", -0.58, -0.3),
-  pick("hair", "style", "haircut", "hair", ["messy", "short", "bob", "bun", "halfUp", "shoulder", "long"]),
+  pick("hair", "style", "haircut", "hair", ["messy", "short", "bob", "wavy", "bun", "halfUp", "shoulder", "long"]),
   color("hair", "color", "hair"),
   num("hair", "volume", "hair volume", "hair", 0, 1.5),
   num("hair", "length", "hair length", "hair", 0, 1),
@@ -173,8 +173,8 @@ function applies(look: PersonLook, k: Knob) {
   if (k.section === "glasses" && k.key !== "style") return look.glasses.style !== "none";
   if (k.section === "beard" && k.key !== "style") return look.beard.style !== "none";
   if (k.section === "hair" && k.key === "length")
-    return ["bob", "halfUp", "shoulder", "long"].includes(look.hair.style);
-  if (k.section === "hair" && k.key === "mess") return ["messy", "short"].includes(look.hair.style);
+    return ["bob", "wavy", "halfUp", "shoulder", "long"].includes(look.hair.style);
+  if (k.section === "hair" && k.key === "mess") return ["messy", "short", "wavy"].includes(look.hair.style);
   if (k.section === "eyes" && k.key === "color") return look.eyes.style === "iris";
   return true;
 }

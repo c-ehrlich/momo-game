@@ -143,37 +143,40 @@ const JIJI_LOOK: PersonLook = {
   body: { shoulders: 0.215, hips: 0.17, waist: 0.97, legs: 0.58, build: 1.0 },
 };
 
-/** ばあば: Momo's grandmother in Konan. Small and slim, with a dark brown chin-length bob swept to one side and a kind, squinty smile. */
+/**
+ * ばあば: Momo's grandmother in Konan. Small and a little round, with a soft, wavy perm in warm
+ * brown (fluffy on top, fanning out to the jaw), a kind squint, and high-necked knits.
+ */
 const BABA_LOOK: PersonLook = {
-  height: 1.55,
+  height: 1.5,
   skin: "#efc8a6",
-  head: { size: 0.98, width: 0.95, length: 1.05, jaw: 0.6, ears: false, blush: 0.45, blushColor: "#e9a08c" },
+  head: { size: 0.98, width: 0.97, length: 1.06, jaw: 0.62, ears: false, blush: 0.35, blushColor: "#e9a08c" },
   eyes: {
     style: "smile",
-    size: 0.78,
-    spacing: 0.33,
-    y: -0.08,
-    tilt: 0.02,
+    size: 0.72,
+    spacing: 0.32,
+    y: -0.09,
+    tilt: -0.06,
     color: "#3a2a22",
     lashes: false,
     shine: false,
   },
-  brows: { thick: 0.75, y: 0.21, tilt: -0.06, arch: 0.4, length: 0.95, color: "#3d2c24" },
-  nose: { style: "button", size: 0.95, y: -0.2 },
-  mouth: { style: "smile", width: 1.0, y: -0.45 },
+  brows: { thick: 0.75, y: 0.19, tilt: -0.1, arch: 0.35, length: 0.95, color: "#4a3a30" },
+  nose: { style: "button", size: 1.0, y: -0.21 },
+  mouth: { style: "smile", width: 0.95, y: -0.45 },
   hair: {
-    style: "bob",
-    color: "#47302a",
+    style: "wavy",
+    color: "#5e4334",
     volume: 1.1,
-    length: 0,
-    fringe: 0.4,
-    part: 0.6,
-    mess: 0.65,
-    hairline: 0.42,
+    length: 0.1,
+    fringe: 0.45,
+    part: 0.7,
+    mess: 0.7,
+    hairline: 0.45,
   },
   glasses: { style: "none", color: "#2b2b30", size: 1, thick: 1 },
-  beard: { style: "none", color: "#3e2b22", amount: 0 },
-  body: { shoulders: 0.18, hips: 0.17, waist: 0.92, legs: 0.57, build: 0.9 },
+  beard: { style: "none", color: "#5e4334", amount: 0 },
+  body: { shoulders: 0.185, hips: 0.19, waist: 1.0, legs: 0.56, build: 1.0 },
 };
 
 export const FAMILY: Person[] = [
@@ -300,7 +303,19 @@ export const FAMILY: Person[] = [
     icon: "🧣",
     look: BABA_LOOK,
     outfits: [
-      // A long grey knit with a turtleneck.
+      // High-necked knits: burgundy, oatmeal (with her shoulder bag), grey; black to go out.
+      outfit("burgundy", "えんじ", {
+        top: { kind: "sweater", color: "#7b2f37", sleeves: "long", collar: "turtle" },
+        bottom: { kind: "trousers", color: "#2c3550", length: 1 },
+        shoes: { kind: "flats", color: "#3a3a3f", sole: "#2a2a2e" },
+      }),
+      outfit("oatmeal", "ベージュ", {
+        top: { kind: "sweater", color: "#d8d0c2", sleeves: "long", collar: "turtle" },
+        bottom: { kind: "trousers", color: "#3b3a40", length: 1 },
+        shoes: { kind: "flats", color: "#3a3a3f", sole: "#2a2a2e" },
+        extras: ["tote"],
+        accent: "#3a3330",
+      }),
       outfit("knit", "グレー", {
         top: { kind: "sweater", color: "#6f6c6a", sleeves: "long", collar: "turtle" },
         bottom: { kind: "trousers", color: "#2c3550", length: 1 },
@@ -310,12 +325,6 @@ export const FAMILY: Person[] = [
         top: { kind: "sweater", color: "#232326", sleeves: "long" },
         bottom: { kind: "trousers", color: "#2a2a2e", length: 1 },
         shoes: { kind: "loafers", color: "#2e2622", sole: "#1f1a17" },
-      }),
-      // Her red check top at home.
-      outfit("check", "チェック", {
-        top: { kind: "sweater", color: "#7e2c35", sleeves: "long" },
-        bottom: { kind: "trousers", color: "#2c3550", length: 1 },
-        shoes: { kind: "flats", color: "#3a3a3f", sole: "#2a2a2e" },
       }),
     ],
   },

@@ -71,9 +71,9 @@ export function peopleTab(host: DevHost): Tab {
     playAs: "momo" as Who,
     edit: "papa" as Id,
     family: "off" as FamilyMode,
-    outfit: { papa: "everyday", mama: "knit", omi: "navy", jiji: "field", baba: "knit" } as Record<Id, string>,
+    outfit: { papa: "everyday", mama: "knit", omi: "navy", jiji: "field", baba: "burgundy" } as Record<Id, string>,
   });
-  ui.outfit = { ...{ papa: "everyday", mama: "knit", omi: "navy", jiji: "field", baba: "knit" }, ...ui.outfit };
+  ui.outfit = { ...{ papa: "everyday", mama: "knit", omi: "navy", jiji: "field", baba: "burgundy" }, ...ui.outfit };
   const saveUi = () => saveJson(UI_KEY, ui);
 
   // --- Data: looks and outfits from code, with this browser's edits on top ---
