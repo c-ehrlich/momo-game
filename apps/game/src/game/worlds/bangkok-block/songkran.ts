@@ -7,7 +7,7 @@ import { t } from "../../../i18n";
 
 /**
  * A Songkran toy stand: a tub of colourful water guns. Taking one puts a squirt gun in her hand;
- * squirting cats, the noodle pot, stools and flowers makes them react (see squirt.ts).
+ * nearby cats react when squirted through the world's shared held-item targets.
  * Faces +z before rotation; (x, z) is the middle of the table.
  */
 export function waterGunStand(ctx: GameCtx, x: number, z: number, rot: number, y = 0) {

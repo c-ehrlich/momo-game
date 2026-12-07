@@ -1,10 +1,10 @@
 import * as THREE from "three";
 import { t } from "../../../i18n";
 import type { GameCtx } from "../../context";
-import { GIFTS } from "../bangkok/gifts";
-import { waterGunStand } from "../bangkok/songkran";
 import type { BuiltWorld } from "../types";
+import { GIFTS } from "./gifts";
 import { CURB, PATH_Y, PORCH, STATION_Y } from "./plan";
+import { waterGunStand } from "./songkran";
 
 /** Keep the original city's omiyage and Songkran toys available on the new block. */
 export function streetActivities(ctx: GameCtx): BuiltWorld["gifts"] {
