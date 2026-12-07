@@ -7,7 +7,7 @@ import { FIELD_CLIPS } from "./clips";
 import { Hold } from "./flow";
 import type { FieldEnv } from "./index";
 import { writeField } from "./state";
-import { flatten } from "./veg";
+import { carrot, flatten } from "./veg";
 
 /** Seconds after watering until it's a sprout with leaves, and until it's ready to pull. */
 const LEAFY = 40;
@@ -15,9 +15,11 @@ const READY = 120;
 const GAP = 1.1;
 
 /**
- * The planting bed. Ask Jiji (🌱 at the end of the row) and he hoes a hole at each bare plot; she
- * drops a seed in each hole, then waters it. Sprouts come up at once, and the carrots keep growing
- * by the clock (saved, so they grow while she's off traveling). Ready ones she pulls up.
+ * The planting bed. Ask Jiji (🌱 at any bare plot, or at the end of the row) and he hoes a hole at
+ * each bare plot, starting where she is; she drops a seed in each hole, then waters it. Sprouts come
+ * up at once, and the carrots keep growing by the clock (saved, so they grow while she's off
+ * traveling). Ready ones she pulls up with both hands: two tugs, then a yank that pops the carrot
+ * out and sits her down, and she holds it up.
  */
 export function plantingBed({ ctx, flow, jiji, harvest }: FieldEnv, x: number, z0: number, signZ: number) {
   const save = harvest.save;
@@ -69,9 +71,27 @@ export function plantingBed({ ctx, flow, jiji, harvest }: FieldEnv, x: number, z
   };
   plots.forEach((_, i) => show(i));
 
+  // The 🌱 prompt sits at whichever bare plot is nearest her (or the end of the row).
+  const sign = new THREE.Vector3(x, 0, signZ);
+  const plantAt = sign.clone();
+  const placePlant = () => {
+    const p = ctx.playerPos;
+    plantAt.copy(sign);
+    let best = Math.hypot(p.x - sign.x, p.z - sign.z);
+    views.forEach((v, i) => {
+      if (plots[i].state !== "empty") return;
+      const d = Math.hypot(p.x - x, p.z - v.z);
+      if (d < best) {
+        best = d;
+        plantAt.set(x, 0, v.z);
+      }
+    });
+  };
+
   // The clock moves on: check each plot's stage now and then.
   let check = 0;
   ctx.updaters.push((dt, time) => {
+    placePlant();
     check -= dt;
     if (check <= 0) {
       check = 1;
@@ -91,15 +111,23 @@ export function plantingBed({ ctx, flow, jiji, harvest }: FieldEnv, x: number, z
   // Ask Jiji to dig: he hoes a hole at every bare plot, and she follows him with seeds.
   press(
     ctx,
-    new THREE.Vector3(x, 0, signZ),
+    plantAt,
     "🌱",
     t("field.plant"),
     () => {
-      // From the near end (by the sign), so she can follow him down the row.
-      const todo = plots
-        .map((p, i) => (p.state === "empty" ? i : -1))
-        .filter((i) => i >= 0)
-        .reverse();
+      // Starting from the plot nearest her, then always the nearest one left, so he works along
+      // the row and she can follow him with seeds.
+      const left = plots.map((p, i) => (p.state === "empty" ? i : -1)).filter((i) => i >= 0);
+      const todo: number[] = [];
+      let from = ctx.playerPos.z;
+      while (left.length) {
+        let k = 0;
+        for (let j = 1; j < left.length; j++)
+          if (Math.abs(views[left[j]].z - from) < Math.abs(views[left[k]].z - from)) k = j;
+        const [i] = left.splice(k, 1);
+        todo.push(i);
+        from = views[i].z;
+      }
       if (!todo.length) return;
       void jiji.job(async () => {
         jiji.say(["🕳️", "🫘"], 1.6);
@@ -121,8 +149,8 @@ export function plantingBed({ ctx, flow, jiji, harvest }: FieldEnv, x: number, z
       });
     },
     {
-      radius: 1.0,
-      enabled: () => !jiji.busy && plots.some((p) => p.state === "empty"),
+      radius: 0.9,
+      enabled: () => !busy && !jiji.busy && plots.some((p) => p.state === "empty"),
       onUse: PLAIN,
     },
   );
@@ -148,6 +176,150 @@ export function plantingBed({ ctx, flow, jiji, harvest }: FieldEnv, x: number, z
     }
     hold.release();
     busy = false;
+  };
+
+  /**
+   * Pull up the carrot at plot `i`: she squats facing it and grips the leaves with both hands. Two
+   * tugs only lift it a little (the leaves stretch, the soil cracks), then a yank pops it out: it
+   * flies up over her and drops into her hand as she lands on her bottom, and she stands and holds
+   * it up before it goes to the crate.
+   */
+  const pull = async (i: number) => {
+    const player = ctx.player?.();
+    if (!player || busy) return;
+    busy = true;
+    const v = views[i];
+    const plot = plots[i];
+    const hold = new Hold(player, new THREE.Vector3(x - 0.36, player.pos.y, v.z), Math.PI / 2);
+    await flow.until(() => hold.there, 3);
+    if (hold.canceled) {
+      busy = false;
+      return;
+    }
+    // In close, low and from her front, so the strain and the pop read.
+    ctx.stageCamera?.({ at: new THREE.Vector3(x - 0.3, 0.35, v.z), yaw: 0.9, pitch: 0.28, zoom: 0.5 });
+    player.rig.reach.R.target.set(x - 0.03, 0.36, v.z - 0.05);
+    player.rig.reach.L.target.set(x - 0.03, 0.36, v.z + 0.05);
+    // How far it has come up so far, eased so each tug lifts it with a jolt.
+    let rise = 0;
+    let shown = 0;
+    let popped = false;
+    let finish = () => {};
+    const done = new Promise<void>((resolve) => (finish = resolve));
+    let tugs = 0;
+    const layer = player.play(FIELD_CLIPS.yank, {
+      onEvent: (e) => {
+        if (e.name === "tug") {
+          tugs++;
+          rise = tugs * 0.04;
+          v.pop = 0.5 + tugs * 0.2;
+          dirt(ctx, groundAt(i), 4 + tugs * 4);
+          ctx.sfx.noise(0.16, { vol: 0.07, freq: 240, filter: "lowpass" });
+          ctx.sfx.tone(140 + tugs * 30, 0.16, { type: "triangle", vol: 0.05, slideTo: 110 + tugs * 30 });
+          player.bounce(-1.5);
+        } else if (e.name === "pop") {
+          popped = true;
+          layer.stop(0.12);
+          plot.state = "empty";
+          plot.watered = 0;
+          show(i);
+          save$();
+          void popOut(i, player).then(finish);
+        }
+      },
+      onDone: () => {
+        if (!popped) finish();
+      },
+    });
+    const lift = (dt: number) => {
+      // She walked off before it came out: let go, and it sinks back.
+      if (hold.canceled && !popped) {
+        layer.stop(0.2);
+        finish();
+      }
+      shown += (rise - shown) * Math.min(1, dt * 18);
+      v.head.position.y = 0.02 + shown;
+      v.plant.position.y = shown;
+    };
+    ctx.updaters.push(lift);
+    await done;
+    const k = ctx.updaters.indexOf(lift);
+    if (k >= 0) ctx.updaters.splice(k, 1);
+    v.head.position.y = 0.02;
+    v.plant.position.y = 0;
+    ctx.stageCamera?.(null);
+    hold.release();
+    busy = false;
+  };
+
+  /** Pop! The carrot flies up out of plot `i` and drops into her hand while she sits down hard. */
+  const popOut = async (i: number, player: NonNullable<ReturnType<NonNullable<typeof ctx.player>>>) => {
+    const from = groundAt(i).setY(0.2);
+    const c = carrot();
+    c.scale.setScalar(2);
+    c.userData.dynamic = true;
+    c.position.copy(from);
+    ctx.scene.add(c);
+    ctx.sfx.pop();
+    ctx.sfx.boing();
+    ctx.sfx.whoosh();
+    dirt(ctx, groundAt(i), 22);
+    // She sits down hard, a little behind where she squatted.
+    player.direct(null);
+    const back = new THREE.Vector3(Math.sin(player.yaw), 0, Math.cos(player.yaw));
+    player.sit(
+      new THREE.Vector3(player.pos.x - back.x * 0.2, player.pos.y + 0.1, player.pos.z - back.z * 0.2),
+      player.yaw,
+      "sit",
+    );
+    player.bounce(-6);
+    // Up over her head, spinning, and down into her hand.
+    const hand = new THREE.Vector3();
+    const T = 0.85;
+    let u = 0;
+    await new Promise<void>((landed) => {
+      const fly = (dt: number) => {
+        u = Math.min(1, u + dt / T);
+        player.hand.root.getWorldPosition(hand);
+        c.position.lerpVectors(from, hand, u);
+        c.position.y += 4 * u * (1 - u) * 1.1;
+        c.rotation.z += dt * 14 * (1 - u);
+        if (u >= 1) {
+          ctx.updaters.splice(ctx.updaters.indexOf(fly), 1);
+          landed();
+        }
+      };
+      ctx.updaters.push(fly);
+    });
+    // Caught: it hangs from her hand by its leaves, swinging a little.
+    let swing = 0.6;
+    const held = (dt: number, time: number) => {
+      swing = Math.max(0.12, swing - dt * 0.8);
+      player.hand.root.getWorldPosition(hand);
+      c.position.set(hand.x, hand.y - 0.2, hand.z);
+      c.rotation.set(Math.sin(time * 9) * swing * 0.5, 0, Math.sin(time * 7) * swing);
+    };
+    ctx.updaters.push(held);
+    ctx.sfx.twinkle(2);
+    burst(ctx, hand);
+    await flow.sleep(0.45);
+    if (player.seated) player.stand();
+    // Turn to the camera to show it off.
+    const cam = ctx.camPos;
+    const face = new Hold(player, player.pos.clone(), Math.atan2(cam.x - player.pos.x, cam.z - player.pos.z));
+    player.play(FIELD_CLIPS.showOff);
+    ctx.sfx.chime();
+    if (!jiji.busy)
+      void jiji.react(player.pos.clone(), () => {
+        jiji.player.play(CLIPS.cheer);
+        jiji.say(["🥕", "😆"], 1.6);
+      });
+    await flow.sleep(1.4);
+    face.release();
+    ctx.updaters.splice(ctx.updaters.indexOf(held), 1);
+    c.getWorldPosition(hand);
+    c.removeFromParent();
+    harvest.add("carrot", hand);
   };
 
   views.forEach((v, i) => {
@@ -225,19 +397,7 @@ export function plantingBed({ ctx, flow, jiji, harvest }: FieldEnv, x: number, z
               };
             },
           );
-        } else {
-          const top = groundAt(i).setY(0.3);
-          void tend(i, FIELD_CLIPS.pluck, top, (e) => {
-            if (e !== "pluck") return;
-            plot.state = "empty";
-            plot.watered = 0;
-            show(i);
-            save$();
-            ctx.sfx.pop();
-            dirt(ctx, groundAt(i), 10);
-            harvest.add("carrot", top);
-          });
-        }
+        } else void pull(i);
       },
       onUse: PLAIN,
     };
@@ -265,6 +425,15 @@ function dirt(ctx: FieldEnv["ctx"], at: THREE.Vector3, n: number) {
       color: i % 2 ? "#8a6448" : "#a57e5c",
     });
   }
+}
+
+function burst(ctx: FieldEnv["ctx"], at: THREE.Vector3) {
+  for (let i = 0; i < 10; i++)
+    ctx.fx.sparkle.spawn(
+      at.clone(),
+      new THREE.Vector3((Math.random() - 0.5) * 2, 1 + Math.random(), (Math.random() - 0.5) * 2),
+      { life: 0.6, size: 0.04, grav: 5, color: i % 2 ? "#ffa53c" : "#ffffff" },
+    );
 }
 
 /** A seed drops from her hand into the hole. */

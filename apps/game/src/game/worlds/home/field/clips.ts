@@ -97,6 +97,62 @@ export const FIELD_CLIPS = {
     b.event(0.48, "pluck").event(0.6, "bounce", 3);
   }),
 
+  /**
+   * Pull up a carrot with both hands: crouch and grip the leaves, two tugs that won't shift it
+   * (`tug`, trembling with the strain), then wind up and yank (`pop`, leaning right back).
+   */
+  yank: clip("yank", (b) => {
+    b.additive("body.rx", "body.rz", "head.rx");
+    b.keys("reachR", [0, 0], [0.35, 1, "outCubic"], [1.72, 1], [1.9, 0, "out"]);
+    b.keys("reachL", [0, 0], [0.35, 1, "outCubic"], [1.72, 1], [1.9, 0, "out"]);
+    b.keys("look", [0, 0], [0.25, 1], [1.72, 1], [2.0, 0]);
+    b.keys(
+      "crouch",
+      [0, 0],
+      [0.35, 0.5, "outCubic"],
+      [0.6, 0.38],
+      [0.8, 0.48],
+      [1.15, 0.34],
+      [1.35, 0.46],
+      [1.55, 0.58, "inOut"],
+      [1.75, 0.2, "out"],
+      [2.2, 0],
+    );
+    b.keys(
+      "body.rx",
+      [0, 0],
+      [0.35, 0.18],
+      [0.6, -0.14, "out"],
+      [0.8, 0.12],
+      [1.15, -0.22, "out"],
+      [1.35, 0.1],
+      [1.55, 0.24, "inOut"],
+      [1.75, -0.5, "outBack"],
+      [2.2, 0],
+    );
+    b.wave("body.rz", 0.45, 1.5, { amp: 0.035, cycles: 7 });
+    b.keys("head.rx", [0.45, 0], [0.6, -0.2], [1.1, -0.25], [1.5, 0.1], [1.75, -0.35, "out"], [2.2, 0]);
+    // Eyes squeezed with the effort.
+    b.keys("smile", [0.4, 0], [0.55, 1], [1.8, 1], [2.1, 0]);
+    b.event(0.6, "tug").event(1.15, "tug").event(1.72, "pop");
+  }),
+
+  /**
+   * Hold out what she just pulled, in the right hand, out in front and to the side (above her
+   * shoulder her big head would hide it), with a hop and a little shake: look what I got!
+   */
+  showOff: clip("showOff", (b) => {
+    b.keys("armR.rx", [0, 0], [0.3, -1.75, "outBack"], [1.35, -1.75], [1.65, 0, "inOut"]);
+    b.keys("armR.rz", [0, -0.18], [0.3, -0.75, "outBack"]);
+    b.wave("armR.rz", 0.35, 1.35, { amp: 0.12, cycles: 3, mid: -0.75 });
+    b.keys("armR.rz", [1.35, -0.75], [1.65, -0.18, "inOut"]);
+    b.keys("armL.rz", [0, 0.18], [0.3, 0.6, "outBack"], [1.35, 0.6], [1.65, 0.18]);
+    b.keys("tiptoe", [0, 0], [0.3, 0.6, "out"], [0.55, 0.2], [0.8, 0.6], [1.35, 0.3], [1.65, 0]);
+    b.keys("head.rz", [0, 0], [0.3, 0.1, "out"], [1.35, 0.1], [1.65, 0]);
+    b.keys("smile", [0, 0], [0.2, 1], [1.4, 1], [1.65, 0]);
+    b.event(0.3, "bounce", 4).event(0.8, "bounce", 3);
+  }),
+
   /** A gentle tug at something that won't come: reach, tug tug, let go. */
   tug: clip("tug", (b) => {
     b.additive("body.rx");
