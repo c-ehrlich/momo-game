@@ -4,6 +4,7 @@ import { Instancer, bakeStatic, disposeTree } from "../engine/kit";
 import type { Sfx } from "../engine/audio";
 import type { CameraStage } from "../engine/camera";
 import type { Hud } from "../ui/hud";
+import type { DrawingDeskPort } from "./drawing";
 import type { DoorTarget, Fx, GameCtx, GiftInfo, Interactable, Progress, Trip } from "./context";
 import { Player, type Direction } from "./player";
 import { buildAvatar, type AvatarConfig } from "./avatar";
@@ -23,6 +24,7 @@ export interface SessionDeps {
   fx: Fx;
   sfx: Sfx;
   hud: Hud;
+  drawingDesk: DrawingDeskPort;
   avatar: AvatarConfig;
   /** What Momo wears when she comes in. */
   outfit: Outfit;
@@ -110,6 +112,7 @@ export class WorldSession {
       fx: deps.fx,
       sfx: deps.sfx,
       hud: deps.hud,
+      drawingDesk: deps.drawingDesk,
       interactables: [],
       updaters: [],
       dynamics: [],

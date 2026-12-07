@@ -71,6 +71,18 @@ export class Input {
     document.addEventListener("dblclick", (e) => e.preventDefault());
   }
 
+  /** Drop any walking, looking or button press carried into or out of an activity. */
+  reset() {
+    this.keys.clear();
+    this.move.set(0, 0);
+    this.look.set(0, 0);
+    this.lookId = null;
+    this.joyId = null;
+    this.joyVec.set(0, 0);
+    this.jumpHeld = this.jumpQueued = this.actionQueued = false;
+    this.resetJoystickVisual();
+  }
+
   pressJump(down: boolean) {
     if (down && !this.jumpHeld) this.jumpQueued = true;
     this.jumpHeld = down;

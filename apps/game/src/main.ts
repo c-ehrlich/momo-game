@@ -39,6 +39,8 @@ import type { PassportShow, StampDef } from "./ui/passport/show";
 import { t, onLocaleChange } from "./i18n";
 import { PhotoMode } from "./game/photo";
 import { Viewfinder } from "./ui/viewfinder";
+import { DrawingPaper, readDrawingSave, type DrawingDeskPort } from "./game/drawing";
+import { DrawingDeskView } from "./ui/drawingDesk";
 
 async function main() {
   await RAPIER.init();
@@ -79,6 +81,10 @@ async function main() {
   // --- Progress, saved in the browser ---
   maybeReset();
   const save = loadSave();
+  const paper = new DrawingPaper(save.drawing ?? readDrawingSave(null), (drawing) => {
+    save.drawing = drawing;
+    writeSave(save);
+  });
   const stampTotal = WORLDS.length;
   const counts = () => {
     const [got, total] = session.giftCount();
@@ -114,6 +120,7 @@ async function main() {
     const wasBusy = busy;
     busy = true;
     input.enabled = false;
+    drawingView.close();
     photo.abort();
     const { PassportShow } = await import("./ui/passport/show");
     passport = new PassportShow({
@@ -142,6 +149,27 @@ async function main() {
   };
 
   const cam = new FollowCamera(camera);
+  const drawingView = new DrawingDeskView(paper, sfx);
+  const drawingDesk: DrawingDeskPort = {
+    draft: paper.canvas,
+    frame: (i) => paper.frame(i),
+    open: (interaction) => {
+      if (!started || busy || drawingView.active || photo.active || host.dev?.ownsCamera) return;
+      input.enabled = false;
+      input.reset();
+      hud.setAction(null);
+      cam.stage(interaction.camera);
+      drawingView.open({
+        ...interaction,
+        closed: (hung) => {
+          cam.stage(null);
+          input.reset();
+          input.enabled = started && !busy;
+          interaction.closed(hung);
+        },
+      });
+    },
+  };
 
   // --- The camera mode: 📷 in the top-right corner, first person or selfie, and photos ---
   const photo = new PhotoMode(camera, cam, scene, sfx);
@@ -156,7 +184,7 @@ async function main() {
   });
   photo.onShot = () => viewfinder.shot();
   /** Not on the title screen, while traveling, during the passport or while the dev panel drives the camera. */
-  const photoAllowed = () => started && !busy && !passport && !(host.dev?.ownsCamera ?? false);
+  const photoAllowed = () => started && !busy && !passport && !drawingView.active && !(host.dev?.ownsCamera ?? false);
   let look: Look;
   let session: WorldSession;
   let zones: CameraZones | null = null;
@@ -166,6 +194,7 @@ async function main() {
 
   /** Build a level, put her in it and point the camera. Disposes the previous level first. */
   const enter = async (def: LevelDef, start: SessionStart = {}) => {
+    drawingView.close();
     const mod = await def.load();
     photo.abort();
     zones?.dispose();
@@ -184,6 +213,7 @@ async function main() {
         fx,
         sfx,
         hud,
+        drawingDesk,
         avatar: DEFAULT_AVATAR,
         outfit: momoOutfit(save.outfit),
         dressUp,
@@ -252,7 +282,8 @@ async function main() {
     resetProgress: async () => {
       save.gifts = [];
       save.stamps = [];
-      writeSave(save);
+      drawingView.close();
+      paper.reset();
       await enter(session.def);
     },
     wear: (id: string) => wear(id),
@@ -271,6 +302,7 @@ async function main() {
     if (!def) throw new Error(`no world ${trip.to}`);
     busy = true;
     input.enabled = false;
+    drawingView.close();
     const from = worldOf(session.def);
     const start: SessionStart = isAirport(def.id)
       ? { entry: trip.by === "plane" ? "gate" : "station" }
@@ -309,6 +341,7 @@ async function main() {
     if (!def) throw new Error(`no level ${door.to}`);
     busy = true;
     input.enabled = false;
+    drawingView.close();
     // Sliding door: a wooden rumble and a little clack.
     sfx.noise(0.35, { vol: 0.08, freq: 500, q: 0.8, filter: "lowpass" });
     sfx.tone(180, 0.08, { vol: 0.08, type: "triangle", delay: 0.32 });
@@ -381,6 +414,7 @@ async function main() {
   // ?world=vienna (or ?world=home) opens that level; otherwise she continues where she left off.
   // A new game starts at home, asleep in her bedroom.
   const first = levelById(params.get("world")) ?? levelById(save.world) ?? levelById(DEFAULT_LEVEL)!;
+  await paper.load();
   await enter(first);
   Object.assign(window, { __game: debugHandles() });
   devButton(host);
@@ -427,7 +461,7 @@ async function main() {
       if (presses.jump || presses.action) shoot();
     }
     const move = frozen ? still : shooting ? photo.move(input.move, still) : input.move;
-    const jumping = !frozen && !shooting;
+    const jumping = !frozen && !shooting && !drawingView.active;
 
     // input.move is zeroed until the title screen is dismissed, so she just stands there.
     player.update(
@@ -445,7 +479,7 @@ async function main() {
     session.update(dt, t);
 
     photo.update(dt);
-    const free = started && !busy && !frozen && !photo.active;
+    const free = started && !busy && !frozen && !photo.active && !drawingView.active;
     const it = free ? session.nearest() : null;
     const action = free ? session.action(it) : null;
     hud.setAction(action);

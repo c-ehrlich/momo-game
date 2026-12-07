@@ -151,7 +151,7 @@ export class FollowCamera {
       if (Math.abs(this.pitchGoal - this.pitch) < 0.004) this.pitchGoal = null;
     }
     if (st) {
-      if (now - this.lastManual > 1.5) {
+      if (st.at || now - this.lastManual > 1.5) {
         if (st.yaw !== undefined) this.yaw += wrapAngle(st.yaw - this.yaw) * ease;
         if (st.pitch !== undefined) this.pitch += (st.pitch - this.pitch) * ease;
       }
@@ -170,14 +170,15 @@ export class FollowCamera {
     // Horizontal follow is tight; vertical lags so jumps feel bouncy instead of jerky.
     const kx = 1 - Math.exp(-dt * 12);
     const ky = 1 - Math.exp(-dt * 5);
-    this.focus.x += (target.x - this.focus.x) * kx;
-    this.focus.z += (target.z - this.focus.z) * kx;
+    const at = st?.at ?? target;
+    this.focus.x += (at.x - this.focus.x) * kx;
+    this.focus.z += (at.z - this.focus.z) * kx;
     const ks = 1 - Math.exp(-dt * 3);
     const lh = 1 + ((this.look?.height ?? 1) - 1) * lw;
     const lz = 1 + ((this.look?.zoom ?? 1) - 1) * lw;
     this.height += (this.want.height * (st?.height ?? 1) * lh - this.height) * ks;
     this.distance += (this.want.distance * (st?.zoom ?? 1) * lz - this.distance) * ks;
-    this.focus.y += (target.y + this.height - this.focus.y) * ky;
+    this.focus.y += (at.y + this.height - this.focus.y) * ky;
 
     this.offsetDir(this.dir);
     const hit = this.collide ? ray(this.focus, this.dir, this.distance) : null;
@@ -242,6 +243,8 @@ function smooth(x: number) {
 
 /** See `FollowCamera.stage`. `zoom` and `height` multiply the usual distance and focus height. */
 export interface CameraStage {
+  /** Look at this world-space point instead of following her. */
+  at?: THREE.Vector3;
   yaw?: number;
   /** Tilt to this pitch while it lasts. */
   pitch?: number;
