@@ -51,6 +51,7 @@ export class Viewfinder {
     tap(this.btn, () => on.toggle());
 
     const root = (this.root = el("div", "vf", hudRoot));
+    root.inert = true;
     // The picture is what's inside the frame; the strip on the right holds the buttons.
     this.frame = el("div", "vf-frame", root);
     el("div", "vf-grid", this.frame);
@@ -117,6 +118,7 @@ export class Viewfinder {
     this.root.classList.toggle("selfie", view === "selfie");
     if (open === this.open) return;
     this.open = open;
+    this.root.inert = !open;
     this.root.classList.toggle("show", open);
   }
 
