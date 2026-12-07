@@ -4,10 +4,14 @@ import { damp, geo, mat, part } from "../../../engine/kit";
 import { addSolids } from "../../../engine/solids";
 import { condoTower } from "../../kits/bangkok";
 import type { Surface } from "../../../engine/audio";
+import { t } from "../../../i18n";
 import type { GameCtx } from "../../context";
+import { stampPodium } from "../../props";
 import { rectBounds } from "../../scenery";
 import { travelBoard } from "../../travel";
+import { cityById } from "../index";
 import type { BuiltWorld } from "../types";
+import { streetActivities } from "./activities";
 import { drains } from "./drains";
 import { poolDeckLevel } from "./pool";
 import { condoInteriors } from "./interiors/condo";
@@ -45,11 +49,10 @@ import {
 } from "./plan";
 
 /**
- * Bangkok block: a grey-box layout spike for a new Bangkok level. One dense 50 × 50 m block built
+ * Bangkok: one dense 50 × 50 m block built
  * around a walk and three views: a Skytrain station landing over the road, the street with its food
- * carts, and a khlong behind the shophouses with a footbridge and a timber house on posts. Plain
- * boxes in a few flat colors by category, with a numbered label for each item of the brief (see
- * `plan.ts`). The art kit replaces all of it later; only the layout and the colliders matter here.
+ * carts, and a khlong behind the shophouses with a footbridge and a timber house on posts.
+ * The layout is in `plan.ts`. Show the brief's numbered markers with `?labels=1`.
  */
 
 /** Flat colors by category. */
@@ -119,8 +122,7 @@ export function build(ctx: GameCtx): BuiltWorld {
   drains(ctx);
   rooftops(ctx);
 
-  // Papa's condo (#25): the one kit piece in the grey-box so far, colliders and all. Its lobby, lift
-  // and Papa's floor are enterable, and so is the timber house (#22).
+  // Papa's condo (#25): its lobby, lift and Papa's floor are enterable, as is the timber house (#22).
   const { x: condoX, z: condoZ, ...condoOpts } = CONDO;
   const condo = condoTower({ ...condoOpts, hollow: true, poolDeck: true });
   condo.position.set(condoX, CURB, condoZ);
@@ -131,14 +133,32 @@ export function build(ctx: GameCtx): BuiltWorld {
   // The pool deck on the condo's podium roof (#27): the lift's middle stop.
   const pool = poolDeckLevel(ctx, { x: condoX, y: CURB, z: condoZ }, condoOpts);
 
-  // Route map on the landing: the train to the airport, so she can leave.
-  travelBoard(ctx, 26.6, LAND_Y, LANDING.z0 + 0.45, 0, "bkk", { title: "BTS", accent: "#1f5fbf" });
+  // The route map boards the airport train. Coming back, she gets off on the same landing.
+  const city = cityById("bangkok");
+  const boardX = 26.6;
+  const boardZ = LANDING.z0 + 0.45;
+  travelBoard(ctx, boardX, LAND_Y, boardZ, 0, city.airport, {
+    title: t("board.skytrain"),
+    accent: "#1f5fbf",
+  });
+  stampPodium(
+    ctx,
+    boardX - 2.1,
+    LAND_Y,
+    boardZ,
+    0,
+    () => ctx.progress.stamp(city.stamp.id),
+    ctx.progress.hasStamp(city.stamp.id),
+    "📕",
+  );
+  const gifts = streetActivities(ctx);
 
-  labels(ctx);
+  const moverLabels =
+    new URLSearchParams(location.search).get("labels") === "1" ? labels(ctx) : new Map<number, THREE.Sprite>();
   hazeCards(ctx);
-  vehicles(ctx);
-  train(ctx);
-  boat(ctx);
+  vehicles(ctx, moverLabels);
+  train(ctx, moverLabels.get(1));
+  boat(ctx, moverLabels.get(21));
 
   const street = rectBounds(BOUNDS.x0, BOUNDS.x1, BOUNDS.z0, BOUNDS.z1);
   const surfaceAt = (x: number, z: number, y: number): Surface => {
@@ -157,13 +177,13 @@ export function build(ctx: GameCtx): BuiltWorld {
     spawn: new THREE.Vector3(SPAWN.x, SPAWN.y, SPAWN.z),
     // Facing east, over the rail: the zebra crossing, the soi mouth and the road under the viaduct.
     spawnYaw: -Math.PI / 2,
-    arrival: { pos: new THREE.Vector3(26.6, SPAWN.y, LANDING.z0 + 1.6), yaw: -Math.PI / 2 },
-    // Outside Papa's lobby door, for a doorway to lead to once the condo has an inside.
+    arrival: { pos: new THREE.Vector3(boardX, LAND_Y, boardZ + 1.65), yaw: 0 },
+    // Outside Papa's lobby door.
     entries: { papa: { pos: new THREE.Vector3(CONDO.x + CONDO.lobbyX, CURB, CONDO.z + 1.3), yaw: 0 } },
     // North of the sidewalk only inside the condo (its lobby, and Papa's floor above it).
     bounds: (p) => (p.z < BOUNDS.z0 && p.x > CONDO_X.x0 && p.x < CONDO_X.x1 ? (p.z = Math.max(p.z, -9.5)) : street(p)),
     surfaceAt,
-    gifts: [],
+    gifts,
     cats: [...ROOF_CATS, ...house.cats],
     zones: [...papa.zones, ...pool.zones, ...house.zones, ...streetViews()],
     devSpots: [
@@ -242,9 +262,8 @@ function labelSprite(p: Poi) {
 }
 
 /** One floating label with a short stalk per item of the brief (moving ones ride their mover). */
-const moverLabels = new Map<number, THREE.Sprite>();
 function labels(ctx: GameCtx) {
-  moverLabels.clear();
+  const moverLabels = new Map<number, THREE.Sprite>();
   const stalk = mat(MARKER, { rough: 0.6 });
   for (const p of POIS) {
     const s = labelSprite(p);
@@ -256,6 +275,7 @@ function labels(ctx: GameCtx) {
     ctx.scene.add(s);
     part(ctx.scene, geo.box(0.06, 1.2, 0.06), stalk, p.x, p.y - 0.85, p.z, { shadow: false });
   }
+  return moverLabels;
 }
 
 /**
@@ -296,17 +316,16 @@ function hazeCards(ctx: GameCtx) {
 function moverGroup(
   ctx: GameCtx,
   parts: [number, number, number, number, number, number][],
-  label?: number,
+  label?: THREE.Sprite,
   labelY = 2.6,
 ) {
   const group = new THREE.Group();
   group.userData.dynamic = true;
   const m = mat(VEHICLE, { rough: 0.7 });
   for (const [w, h, d, x, y, z] of parts) part(group, geo.box(w, h, d), m, x, y, z);
-  const s = label !== undefined ? moverLabels.get(label) : undefined;
-  if (s) {
-    s.position.set(0, labelY, 0);
-    group.add(s);
+  if (label) {
+    label.position.set(0, labelY, 0);
+    group.add(label);
   }
   ctx.scene.add(group);
   return group;
@@ -319,7 +338,7 @@ function moverGroup(
  * controller doesn't get shoved by kinematic bodies, so a vehicle driving on would trap her inside
  * it). It brakes when she's within a few meters ahead and stops dead within a meter of its bumper.
  */
-function vehicles(ctx: GameCtx) {
+function vehicles(ctx: GameCtx, labels: Map<number, THREE.Sprite>) {
   const X0 = SLAB.x0 - 3;
   const X1 = SLAB.x1 + 3;
   const LOOP = X1 - X0;
@@ -349,7 +368,7 @@ function vehicles(ctx: GameCtx) {
           [wid * 0.9, hgt * 0.45, len * 0.5, 0, 0.25 + hgt * 0.72, -len * 0.05],
         ]
       : [[wid, hgt, len, 0, 0.25 + hgt / 2, 0]];
-    const group = moverGroup(ctx, parts, label, hgt + 1.1);
+    const group = moverGroup(ctx, parts, labels.get(label), hgt + 1.1);
     group.rotation.y = dir > 0 ? Math.PI / 2 : -Math.PI / 2;
     const body = ctx.physics.world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased());
     const q = new THREE.Quaternion().setFromEuler(group.rotation);
@@ -398,7 +417,7 @@ function vehicles(ctx: GameCtx) {
  * The Skytrain: three cars on the viaduct, one every 20 s. Eastbound trains (north track) stop at
  * the platform for a few seconds; westbound ones (south track, nearest the canal) glide through.
  */
-function train(ctx: GameCtx) {
+function train(ctx: GameCtx, label?: THREE.Sprite) {
   const CAR = 10;
   const parts: [number, number, number, number, number, number][] = [-1, 0, 1].map((i) => [
     CAR,
@@ -408,7 +427,7 @@ function train(ctx: GameCtx) {
     DECK_Y + 0.3 + 1.65,
     0,
   ]);
-  const group = moverGroup(ctx, parts, 1, DECK_Y + 5.2);
+  const group = moverGroup(ctx, parts, label, DECK_Y + 5.2);
   group.name = "bts-train";
   const stopX = (PLATFORM.x0 + PLATFORM.x1) / 2;
   // When she's on the platform and the follow camera has swung out over the tracks, the train is
@@ -442,7 +461,7 @@ function train(ctx: GameCtx) {
  * The commuter boat: putters east along the canal, stops at the timber house's water deck. Like the
  * road traffic it has a kinematic collider and stops for her when she wades in front of it.
  */
-function boat(ctx: GameCtx) {
+function boat(ctx: GameCtx, label?: THREE.Sprite) {
   const W = WATER_Y;
   const group = moverGroup(
     ctx,
@@ -454,7 +473,7 @@ function boat(ctx: GameCtx) {
       [0.1, 1.0, 0.1, 3.2, W + 0.9, 0.9],
       [0.1, 1.0, 0.1, 3.2, W + 0.9, -0.9],
     ],
-    21,
+    label,
     W + 2.6,
   );
   group.rotation.y = Math.PI / 2;

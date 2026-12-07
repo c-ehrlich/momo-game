@@ -7,11 +7,11 @@ import { t } from "../../../i18n";
 
 /**
  * A Songkran toy stand: a tub of colourful water guns. Taking one puts a squirt gun in her hand;
- * squirting cats, the noodle pot, stools and flowers makes them react (see squirt.ts).
+ * nearby cats react when squirted through the world's shared held-item targets.
  * Faces +z before rotation; (x, z) is the middle of the table.
  */
-export function waterGunStand(ctx: GameCtx, x: number, z: number, rot: number) {
-  const g = group(ctx.scene, x, 0, z, rot);
+export function waterGunStand(ctx: GameCtx, x: number, z: number, rot: number, y = 0) {
+  const g = group(ctx.scene, x, y, z, rot);
   part(g, geo.box(1.6, 0.08, 0.8), mat("#ffd23f"), 0, 0.8, 0);
   part(g, geo.box(1.5, 0.76, 0.7), mat("#ff6fa8"), 0, 0.39, 0);
   // Striped canopy on four poles.
@@ -46,16 +46,16 @@ export function waterGunStand(ctx: GameCtx, x: number, z: number, rot: number) {
   }
   ctx.physics.box(
     x,
-    0.5,
+    y + 0.5,
     z,
     Math.abs(Math.cos(rot)) * 0.8 + Math.abs(Math.sin(rot)) * 0.4,
     0.5,
     Math.abs(Math.sin(rot)) * 0.8 + Math.abs(Math.cos(rot)) * 0.4,
   );
   ctx.blocked.push({ x0: x - 1.1, x1: x + 1.1, z0: z - 1.1, z1: z + 1.1 });
-  pictureBubble(ctx, x, 2.8, z, ["💦"]);
+  pictureBubble(ctx, x, y + 2.8, z, ["💦"]);
 
-  const at = new THREE.Vector3(x + Math.sin(rot) * 1.0, 0, z + Math.cos(rot) * 1.0);
+  const at = new THREE.Vector3(x + Math.sin(rot) * 1.0, y, z + Math.cos(rot) * 1.0);
   const take = () => {
     ctx.sfx.pop();
     ctx.sfx.splash(0.6);

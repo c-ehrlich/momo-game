@@ -20,7 +20,6 @@ export const ja: Catalog = {
   "level.bkk": "バンコク くうこう",
   "level.vie": "ウィーン くうこう",
   "level.home": "おうち",
-  "level.bangkokBlock": "バンコク",
   "level.kitBangkok": "バンコク キット",
   "level.kitVienna": "ウィーン キット",
 

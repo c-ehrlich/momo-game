@@ -20,8 +20,8 @@ const BUILT_IN: Record<string, Spot[]> = {
     { name: "Park", x: 11, z: 8, yaw: Math.PI * 0.75, cam: [6, 4, 3.5], target: [15, 1, 12] },
     { name: "Vending", x: 16.4, z: 1.5, yaw: Math.PI, cam: [17, 1.5, 3.2], target: [16.4, 1, -2.2] },
   ],
-  // The grey-box Bangkok block: the key views of its walk (see worlds/bangkok-block/plan.ts).
-  "bangkok-block": [
+  // The Bangkok block: the key views of its walk (see worlds/bangkok-block/plan.ts).
+  bangkok: [
     { name: "Landing", x: 29, y: 5, z: 18.2, yaw: Math.PI / 2, cam: [22, 9, 21], target: [34, 3, 16] },
     { name: "Stairs foot", x: 7.4, y: 0.15, z: 19.6, yaw: 1.23 },
     { name: "Carts", x: 24, y: 0.15, z: 20.2, yaw: -1.42 },

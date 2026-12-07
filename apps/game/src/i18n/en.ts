@@ -24,7 +24,6 @@ export const en = {
   "level.bkk": "Bangkok Airport",
   "level.vie": "Vienna Airport",
   "level.home": "Home",
-  "level.bangkokBlock": "Bangkok block",
   "level.kitBangkok": "Bangkok kit",
   "level.kitVienna": "Vienna kit",
 

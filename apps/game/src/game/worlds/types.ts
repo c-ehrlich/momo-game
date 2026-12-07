@@ -10,11 +10,8 @@ export type CityId = "japan" | "bangkok" | "vienna";
 /** Airports: one per city, all built from the same level with a theme (`worlds/airport`). */
 export type AirportId = "kix" | "bkk" | "vie";
 export type WorldId = CityId | AirportId;
-/**
- * Places inside a world (houses, shops), entered through a door rather than the travel picker.
- * `bangkok-block` is a grey-box layout spike, reached only from the dev panel or `?world=`.
- */
-export type PlaceId = "home" | "bangkok-block";
+/** Places inside a world (houses, shops), entered through a door rather than the travel picker. */
+export type PlaceId = "home";
 /** Dev-only levels: kit sheets that lay out a world's art kit for review. Not in the travel picker or the save. */
 export type KitId = "kit-bangkok" | "kit-vienna";
 /** Anything she can be in: a world (island), a place or a kit sheet. Each is its own scene, loaded on entry. */
