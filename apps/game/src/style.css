@@ -1306,3 +1306,125 @@ body {
   object-fit: cover;
   border-radius: 2px;
 }
+
+/* --- one photo, big (tap a print in the album) --- */
+.vf-view {
+  position: absolute;
+  inset: 0;
+  background: color-mix(in srgb, #4a3b36 82%, transparent);
+  pointer-events: auto;
+  touch-action: none;
+  opacity: 0;
+  transition: opacity 0.25s;
+}
+.vf-view.show {
+  opacity: 1;
+}
+.vf-view-stage {
+  position: absolute;
+  inset: calc(100px + var(--safe-t)) calc(120px + var(--safe-r)) calc(64px + var(--safe-b)) calc(120px + var(--safe-l));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.vf-view-print {
+  position: absolute;
+  padding: 14px 14px 46px;
+  border-radius: 8px;
+  background: #fffdf7;
+  box-shadow: 0 10px 0 rgba(0, 0, 0, 0.22);
+  max-width: 100%;
+  max-height: 100%;
+  display: flex;
+  box-sizing: border-box;
+}
+.vf-view-print img {
+  display: block;
+  max-width: 100%;
+  max-height: calc(100vh - 100px - 64px - 60px - var(--safe-t) - var(--safe-b));
+  object-fit: contain;
+  border-radius: 3px;
+  pointer-events: none;
+}
+.vf-view-arrow {
+  position: absolute;
+  top: 50%;
+  width: 84px;
+  height: 84px;
+  margin-top: -42px;
+  border-radius: 50%;
+  background: var(--paper);
+  box-shadow: 0 5px 0 rgba(0, 0, 0, 0.2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 64px;
+  font-weight: 900;
+  line-height: 1;
+  padding-bottom: 8px;
+  box-sizing: border-box;
+  transition:
+    opacity 0.2s,
+    transform 0.1s;
+}
+.vf-view-arrow.prev {
+  left: calc(20px + var(--safe-l));
+}
+.vf-view-arrow.next {
+  right: calc(20px + var(--safe-r));
+}
+.vf-view-arrow.down {
+  transform: translateY(4px) scale(0.94);
+}
+.vf-view-arrow.off {
+  opacity: 0;
+  pointer-events: none;
+}
+.vf-view-dots {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(22px + var(--safe-b));
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 0 120px;
+}
+.vf-view-dots.hide {
+  display: none;
+}
+.vf-view-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: rgba(255, 250, 240, 0.35);
+  transition:
+    background 0.2s,
+    transform 0.2s;
+}
+.vf-view-dot.on {
+  background: var(--paper);
+  transform: scale(1.3);
+}
+@media (max-width: 700px) {
+  .vf-view-stage {
+    left: calc(16px + var(--safe-l));
+    right: calc(16px + var(--safe-r));
+  }
+  .vf-view-arrow {
+    top: auto;
+    bottom: calc(12px + var(--safe-b));
+    margin-top: 0;
+    width: 64px;
+    height: 64px;
+    font-size: 48px;
+  }
+  .vf-view-stage {
+    bottom: calc(92px + var(--safe-b));
+  }
+  .vf-view-dots {
+    bottom: calc(38px + var(--safe-b));
+    padding: 0 96px;
+  }
+}
