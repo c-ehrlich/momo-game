@@ -7,7 +7,8 @@
 export type EyeStyle = "dot" | "iris" | "smile" | "sleepy";
 export type NoseStyle = "none" | "dot" | "button" | "long";
 export type MouthStyle = "smile" | "soft" | "grin";
-export type HairCut = "messy" | "short" | "bob" | "bun" | "halfUp" | "shoulder" | "long";
+/** `wavy`: a soft perm, curly on top, fanning out to the jaw. */
+export type HairCut = "messy" | "short" | "bob" | "wavy" | "bun" | "halfUp" | "shoulder" | "long";
 export type GlassesStyle = "none" | "round" | "panto" | "square";
 export type BeardStyle = "none" | "stubble" | "short";
 
@@ -106,7 +107,7 @@ export interface Outfit {
 }
 
 export interface Person {
-  id: "papa" | "mama" | "omi";
+  id: "papa" | "mama" | "omi" | "jiji" | "baba";
   name: string;
   icon: string;
   look: PersonLook;

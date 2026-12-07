@@ -8,6 +8,7 @@ import { rock, tree } from "../../props";
 import { buildTerrain } from "../../scenery";
 import { PLAIN, later, press } from "./bits";
 import { DOOR_X } from "./shell";
+import { SIDE_GATE } from "./field";
 import { t } from "../../../i18n";
 
 /** The koi pond: an oval hollow in the ground, water a little below the rim. */
@@ -22,7 +23,7 @@ export const pondD = (x: number, z: number) => ((x - POND.x) / POND.rx) ** 2 + (
 /**
  * The garden behind the veranda: moss, a koi pond (call the koi, or feed them bread), a bamboo
  * water clacker (shishi-odoshi), a stone lantern, a pine and a maple, hydrangeas, a bamboo fence
- * with a gate out to the street, and the neighbors' roofs beyond. Returns the garden sandals that
+ * with a gate out to the street and a gap out to Jiji's field, and the neighbors' roofs beyond. Returns the garden sandals that
  * wait on the stepping stone by the veranda (the genkan hides them while she wears them).
  */
 export function garden(ctx: GameCtx, rnd: () => number) {
@@ -397,7 +398,10 @@ function fence(ctx: GameCtx, rnd: () => number) {
     ctx.physics.box((ax + bx) / 2, H / 2, (az + bz) / 2, L / 2 + 0.03, H / 2, 0.06, rot);
   };
   const { x0, x1, z1 } = GARDEN;
-  run(x0, 3.5, x0, z1);
+  // The west side has a gap by the front path, out to Jiji's field.
+  run(x0, 3.5, x0, SIDE_GATE.z0);
+  run(x0, SIDE_GATE.z1, x0, z1);
+  for (const gz of [SIDE_GATE.z0, SIDE_GATE.z1]) part(ctx.scene, geo.box(0.12, 1.8, 0.12), mat("#6b4a33"), x0, 0.9, gz);
   run(x1, 3.5, x1, z1);
   run(x0, z1, gate.x0, z1);
   run(gate.x1, z1, x1, z1);
@@ -465,11 +469,11 @@ function neighbors(ctx: GameCtx, rnd: () => number) {
   minka(ctx, -13, 18, { w: 8, d: 6, rot: Math.PI, twoStory: true });
   minka(ctx, 1.5, 19.5, { w: 7, d: 6, rot: Math.PI, twoStory: false });
   minka(ctx, 15, 17.5, { w: 7.5, d: 6, rot: Math.PI, twoStory: true });
-  minka(ctx, -15.5, 1, { w: 7, d: 6, rot: Math.PI / 2, twoStory: false });
+  minka(ctx, -22.5, 1, { w: 7, d: 6, rot: Math.PI / 2, twoStory: false });
   minka(ctx, 15.5, -1, { w: 7, d: 6, rot: -Math.PI / 2, twoStory: true });
   minka(ctx, 0, -12.5, { w: 9, d: 6, rot: 0, twoStory: true });
   for (const [x, z] of [
-    [-9.5, 12],
+    [-19.5, 14],
     [9.5, 13],
     [-10, -6],
     [10.5, 7],

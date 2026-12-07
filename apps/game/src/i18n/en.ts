@@ -116,6 +116,15 @@ export const en = {
   "home.xylophone": "Plink!",
   "home.luckyCat": "Come here!",
 
+  // --- Jiji's field ---
+  "field.pick": "Pick",
+  "field.pull": "Pull!",
+  "field.plant": "Plant",
+  "field.seed": "Seed",
+  "field.water": "Water",
+  "field.catch": "Catch",
+  "field.dig": "Dig",
+
   // --- Momo's closet ---
   "outfit.everyday": "Everyday",
   "outfit.summer": "Summer",

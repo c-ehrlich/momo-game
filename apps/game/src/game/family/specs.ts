@@ -110,6 +110,75 @@ const OMI_LOOK: PersonLook = {
   body: { shoulders: 0.19, hips: 0.18, waist: 0.9, legs: 0.6, build: 0.95 },
 };
 
+/** じいじ: Momo's grandfather in Konan. Shorter, with a full head of white, wavy hair and a kind, squinty smile. */
+const JIJI_LOOK: PersonLook = {
+  height: 1.66,
+  skin: "#eec3a0",
+  head: { size: 1.02, width: 1.0, length: 1.04, jaw: 0.55, ears: true, blush: 0.5, blushColor: "#e9a08c" },
+  eyes: {
+    style: "smile",
+    size: 0.8,
+    spacing: 0.33,
+    y: -0.08,
+    tilt: -0.04,
+    color: "#3a2a22",
+    lashes: false,
+    shine: false,
+  },
+  brows: { thick: 1.1, y: 0.2, tilt: -0.12, arch: 0.3, length: 1.05, color: "#b9b4ab" },
+  nose: { style: "button", size: 1.05, y: -0.2 },
+  mouth: { style: "smile", width: 1.1, y: -0.44 },
+  hair: {
+    style: "messy",
+    color: "#e9e6df",
+    volume: 0.95,
+    length: 0,
+    fringe: 0.3,
+    part: 0.3,
+    mess: 0.7,
+    hairline: 0.5,
+  },
+  glasses: { style: "none", color: "#2b2b30", size: 1, thick: 1 },
+  beard: { style: "none", color: "#d9d6cf", amount: 0 },
+  body: { shoulders: 0.215, hips: 0.17, waist: 0.97, legs: 0.58, build: 1.0 },
+};
+
+/**
+ * ばあば: Momo's grandmother in Konan. Small and a little round, with a soft, wavy perm in warm
+ * brown (fluffy on top, fanning out to the jaw), a kind squint, and high-necked knits.
+ */
+const BABA_LOOK: PersonLook = {
+  height: 1.5,
+  skin: "#efc8a6",
+  head: { size: 0.98, width: 0.97, length: 1.06, jaw: 0.62, ears: false, blush: 0.35, blushColor: "#e9a08c" },
+  eyes: {
+    style: "smile",
+    size: 0.72,
+    spacing: 0.32,
+    y: -0.09,
+    tilt: -0.06,
+    color: "#3a2a22",
+    lashes: false,
+    shine: false,
+  },
+  brows: { thick: 0.75, y: 0.19, tilt: -0.1, arch: 0.35, length: 0.95, color: "#4a3a30" },
+  nose: { style: "button", size: 1.0, y: -0.21 },
+  mouth: { style: "smile", width: 0.95, y: -0.45 },
+  hair: {
+    style: "wavy",
+    color: "#5e4334",
+    volume: 1.1,
+    length: 0.1,
+    fringe: 0.45,
+    part: 0.7,
+    mess: 0.7,
+    hairline: 0.45,
+  },
+  glasses: { style: "none", color: "#2b2b30", size: 1, thick: 1 },
+  beard: { style: "none", color: "#5e4334", amount: 0 },
+  body: { shoulders: 0.185, hips: 0.19, waist: 1.0, legs: 0.56, build: 1.0 },
+};
+
 export const FAMILY: Person[] = [
   {
     id: "papa",
@@ -203,6 +272,59 @@ export const FAMILY: Person[] = [
         shoes: { kind: "boots", color: "#3a2a22", sole: "#241a15" },
         extras: ["pearls", "scarf"],
         accent: "#b23a48",
+      }),
+    ],
+  },
+  {
+    id: "jiji",
+    name: "じいじ",
+    icon: "🍅",
+    look: JIJI_LOOK,
+    outfits: [
+      // In the field: navy tee, olive work trousers, a white tenugui towel round his neck.
+      outfit("field", "はたけ", {
+        top: { kind: "tee", color: "#2c3a5c" },
+        bottom: { kind: "trousers", color: "#6f7350", length: 1 },
+        shoes: { kind: "sneakers", color: "#2f3f63", sole: "#f2efe8" },
+        extras: ["scarf"],
+        accent: "#f6f3ec",
+      }),
+      outfit("jacket", "おでかけ", {
+        top: { kind: "shirt", color: "#e8ecef", collar: "camp", print: "" },
+        layer: { kind: "coat", color: "#25272c", inner: "#e8ecef", length: 0.25 },
+        bottom: { kind: "trousers", color: "#6f7350", length: 1 },
+        shoes: { kind: "loafers", color: "#2f3f63", sole: "#f2efe8" },
+      }),
+    ],
+  },
+  {
+    id: "baba",
+    name: "ばあば",
+    icon: "🧣",
+    look: BABA_LOOK,
+    outfits: [
+      // High-necked knits: burgundy, oatmeal (with her shoulder bag), grey; black to go out.
+      outfit("burgundy", "えんじ", {
+        top: { kind: "sweater", color: "#7b2f37", sleeves: "long", collar: "turtle" },
+        bottom: { kind: "trousers", color: "#2c3550", length: 1 },
+        shoes: { kind: "flats", color: "#3a3a3f", sole: "#2a2a2e" },
+      }),
+      outfit("oatmeal", "ベージュ", {
+        top: { kind: "sweater", color: "#d8d0c2", sleeves: "long", collar: "turtle" },
+        bottom: { kind: "trousers", color: "#3b3a40", length: 1 },
+        shoes: { kind: "flats", color: "#3a3a3f", sole: "#2a2a2e" },
+        extras: ["tote"],
+        accent: "#3a3330",
+      }),
+      outfit("knit", "グレー", {
+        top: { kind: "sweater", color: "#6f6c6a", sleeves: "long", collar: "turtle" },
+        bottom: { kind: "trousers", color: "#2c3550", length: 1 },
+        shoes: { kind: "flats", color: "#3a3a3f", sole: "#2a2a2e" },
+      }),
+      outfit("black", "おでかけ", {
+        top: { kind: "sweater", color: "#232326", sleeves: "long" },
+        bottom: { kind: "trousers", color: "#2a2a2e", length: 1 },
+        shoes: { kind: "loafers", color: "#2e2622", sole: "#1f1a17" },
       }),
     ],
   },

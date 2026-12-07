@@ -3,6 +3,8 @@ import { readDrawingSave, type DrawingSave } from "./drawing";
 /** Progress saved in the browser. Every access is guarded: storage can be missing or blocked. */
 
 const KEY = "momo.save.v1";
+/** Progress kept under its own key by the part of the game that owns it (Jiji's field). A new game wipes these too. */
+export const FIELD_KEY = "momo.field.v1";
 
 export interface SaveData {
   gifts: string[];
@@ -41,10 +43,11 @@ export function writeSave(d: SaveData) {
   }
 }
 
-/** Forget all progress: gifts, stamps, her outfit and where she was. */
+/** Forget all progress: gifts, stamps, her outfit, where she was, and what grows in the field. */
 export function clearSave() {
   try {
     localStorage.removeItem(KEY);
+    localStorage.removeItem(FIELD_KEY);
   } catch {
     // Ignore.
   }

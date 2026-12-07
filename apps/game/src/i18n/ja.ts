@@ -107,6 +107,15 @@ export const ja: Catalog = {
   "home.xylophone": "ポロン",
   "home.luckyCat": "おいで",
 
+  // --- Jiji's field ---
+  "field.pick": "とる",
+  "field.pull": "ひっぱる",
+  "field.plant": "うえる",
+  "field.seed": "たね",
+  "field.water": "みず",
+  "field.catch": "キャッチ",
+  "field.dig": "ほる",
+
   "outfit.everyday": "いつも",
   "outfit.summer": "なつ",
   "outfit.play": "あそび",
