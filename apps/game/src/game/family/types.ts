@@ -106,7 +106,7 @@ export interface Outfit {
 }
 
 export interface Person {
-  id: "papa" | "mama" | "omi";
+  id: "papa" | "mama" | "omi" | "jiji";
   name: string;
   icon: string;
   look: PersonLook;

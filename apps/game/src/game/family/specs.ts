@@ -110,6 +110,39 @@ const OMI_LOOK: PersonLook = {
   body: { shoulders: 0.19, hips: 0.18, waist: 0.9, legs: 0.6, build: 0.95 },
 };
 
+/** じいじ: Momo's grandfather in Konan. Shorter, with a full head of white, wavy hair and a kind, squinty smile. */
+const JIJI_LOOK: PersonLook = {
+  height: 1.66,
+  skin: "#eec3a0",
+  head: { size: 1.02, width: 1.0, length: 1.04, jaw: 0.55, ears: true, blush: 0.5, blushColor: "#e9a08c" },
+  eyes: {
+    style: "smile",
+    size: 0.8,
+    spacing: 0.33,
+    y: -0.08,
+    tilt: -0.04,
+    color: "#3a2a22",
+    lashes: false,
+    shine: false,
+  },
+  brows: { thick: 1.1, y: 0.2, tilt: -0.12, arch: 0.3, length: 1.05, color: "#b9b4ab" },
+  nose: { style: "button", size: 1.05, y: -0.2 },
+  mouth: { style: "smile", width: 1.1, y: -0.44 },
+  hair: {
+    style: "messy",
+    color: "#e9e6df",
+    volume: 0.95,
+    length: 0,
+    fringe: 0.3,
+    part: 0.3,
+    mess: 0.7,
+    hairline: 0.5,
+  },
+  glasses: { style: "none", color: "#2b2b30", size: 1, thick: 1 },
+  beard: { style: "none", color: "#d9d6cf", amount: 0 },
+  body: { shoulders: 0.215, hips: 0.17, waist: 0.97, legs: 0.58, build: 1.0 },
+};
+
 export const FAMILY: Person[] = [
   {
     id: "papa",
@@ -203,6 +236,28 @@ export const FAMILY: Person[] = [
         shoes: { kind: "boots", color: "#3a2a22", sole: "#241a15" },
         extras: ["pearls", "scarf"],
         accent: "#b23a48",
+      }),
+    ],
+  },
+  {
+    id: "jiji",
+    name: "じいじ",
+    icon: "🍅",
+    look: JIJI_LOOK,
+    outfits: [
+      // In the field: navy tee, olive work trousers, a white tenugui towel round his neck.
+      outfit("field", "はたけ", {
+        top: { kind: "tee", color: "#2c3a5c" },
+        bottom: { kind: "trousers", color: "#6f7350", length: 1 },
+        shoes: { kind: "sneakers", color: "#2f3f63", sole: "#f2efe8" },
+        extras: ["scarf"],
+        accent: "#f6f3ec",
+      }),
+      outfit("jacket", "おでかけ", {
+        top: { kind: "shirt", color: "#e8ecef", collar: "camp", print: "" },
+        layer: { kind: "coat", color: "#25272c", inner: "#e8ecef", length: 0.25 },
+        bottom: { kind: "trousers", color: "#6f7350", length: 1 },
+        shoes: { kind: "loafers", color: "#2f3f63", sole: "#f2efe8" },
       }),
     ],
   },

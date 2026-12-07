@@ -11,12 +11,13 @@ import { living, CAT_SPOT } from "./living";
 import { bedroom, BED } from "./bedroom";
 import { bath, TUB } from "./bath";
 import { garden, pondD } from "./garden";
+import { field, FIELD } from "./field";
 
 /**
  * Momo's house in Konan, entered through its front door on the bakery's street. A traditional
  * Japanese house, bigger inside than out: the genkan where shoes come off, a kitchen, a living
- * room with a kotatsu, her bedroom, the bathroom and toilet, a veranda, and a garden with a koi
- * pond. There are no ceilings: the camera looks down from above and the walls in front of it fade
+ * room with a kotatsu, her bedroom, the bathroom and toilet, a veranda, a garden with a koi
+ * pond, and next door Jiji's vegetable field (`field/`). There are no ceilings: the camera looks down from above and the walls in front of it fade
  * away (`cutaway.ts`).
  */
 export function build(ctx: GameCtx): BuiltWorld {
@@ -35,6 +36,7 @@ export function build(ctx: GameCtx): BuiltWorld {
   living(ctx, shell);
   bedroom(ctx, shell);
   bath(ctx, shell);
+  field(ctx);
   buildClouds(ctx, rnd);
   buildMountains(ctx, rnd);
   inst.flush(ctx.scene);
@@ -60,7 +62,8 @@ export function build(ctx: GameCtx): BuiltWorld {
     wake: { seat: BED.seat, yaw: BED.yaw },
     // Just inside the front door, on the doma, facing into the house.
     entries: { front: { pos: new THREE.Vector3(DOOR_X, 0, 2.45), yaw: 0 } },
-    bounds: rectBounds(-7.35, 7.35, -4.85, 11.25),
+    // The house and garden, plus Jiji's field to the west.
+    bounds: rectBounds(FIELD.x0, 7.35, -4.85, 11.25),
     surfaceAt,
     gifts: [],
     cats: [

@@ -18,8 +18,8 @@ type Who = Id | "momo";
 /** off: only whoever she plays. follow: everyone walks after her. stay: everyone is there and stays put. */
 type FamilyMode = "off" | "follow" | "stay";
 
-const NAMES: Record<Who, string> = { papa: "パパ", mama: "ママ", omi: "オミ", momo: "もも" };
-const ORDER: Who[] = ["papa", "mama", "omi", "momo"];
+const NAMES: Record<Who, string> = { papa: "パパ", mama: "ママ", omi: "オミ", jiji: "じいじ", momo: "もも" };
+const ORDER: Who[] = ["papa", "mama", "omi", "jiji", "momo"];
 const EXTRAS: Extra[] = ["pearls", "goldChain", "scarf", "sunHat", "beanie", "cap", "tote"];
 // The family workshop's keys, so its edits carry over.
 const LOOKS_KEY = "momo.family.looks.v1";
@@ -31,6 +31,7 @@ const SLOTS = [
   [-1.0, -0.5],
   [1.0, -0.5],
   [-1.9, -0.9],
+  [1.9, -0.9],
 ];
 
 /** Saved values over code defaults, so fields added later get their defaults. */
@@ -53,7 +54,7 @@ function assignLook(dst: PersonLook, src: PersonLook) {
 }
 
 /**
- * People: play as Papa, Mama or Omi in the real world, dress Momo, bring the family along, and edit them live
+ * People: play as Papa, Mama, Omi or Jiji in the real world, dress Momo, bring the family along, and edit them live
  * (every knob, outfits, reference photos, face variations). Edits save in this browser; "Copy JSON"
  * exports a person to paste into `game/family/specs.ts`.
  */
@@ -62,9 +63,9 @@ export function peopleTab(host: DevHost): Tab {
     playAs: "momo" as Who,
     edit: "papa" as Id,
     family: "off" as FamilyMode,
-    outfit: { papa: "everyday", mama: "knit", omi: "navy" } as Record<Id, string>,
+    outfit: { papa: "everyday", mama: "knit", omi: "navy", jiji: "field" } as Record<Id, string>,
   });
-  ui.outfit = { ...{ papa: "everyday", mama: "knit", omi: "navy" }, ...ui.outfit };
+  ui.outfit = { ...{ papa: "everyday", mama: "knit", omi: "navy", jiji: "field" }, ...ui.outfit };
   const saveUi = () => saveJson(UI_KEY, ui);
 
   // --- Data: looks and outfits from code, with this browser's edits on top ---
@@ -81,7 +82,7 @@ export function peopleTab(host: DevHost): Tab {
       ),
     );
   }
-  const history: Record<Id, PersonLook[]> = { papa: [], mama: [], omi: [] };
+  const history: Record<Id, PersonLook[]> = { papa: [], mama: [], omi: [], jiji: [] };
   let saveTimer = 0;
   const persist = () => {
     clearTimeout(saveTimer);
@@ -274,7 +275,9 @@ export function peopleTab(host: DevHost): Tab {
     controls.replaceChildren(
       heading("Play as"),
       row(
-        ...(["momo", "papa", "mama", "omi"] as Who[]).map((w) => button(NAMES[w], ui.playAs === w, () => setPlayAs(w))),
+        ...(["momo", "papa", "mama", "omi", "jiji"] as Who[]).map((w) =>
+          button(NAMES[w], ui.playAs === w, () => setPlayAs(w)),
+        ),
       ),
       heading("Momo wears"),
       row(
