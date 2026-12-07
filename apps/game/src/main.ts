@@ -177,14 +177,20 @@ async function main() {
   const viewfinder = new Viewfinder(hudRoot, sfx, {
     toggle: () => {
       if (photo.active) photo.close();
-      else if (photoAllowed() && !session.player.directed) photo.open(session.player);
+      else if (photoAllowed()) photo.open(session.player);
     },
     shoot,
     flip: () => photo.flip(),
   });
   photo.onShot = () => viewfinder.shot();
   /** Not on the title screen, while traveling, during the passport or while the dev panel drives the camera. */
-  const photoAllowed = () => started && !busy && !passport && !drawingView.active && !(host.dev?.ownsCamera ?? false);
+  const photoAllowed = () =>
+    started &&
+    !busy &&
+    !passport &&
+    !drawingView.active &&
+    !session.player.directed &&
+    !(host.dev?.ownsCamera ?? false);
   let look: Look;
   let session: WorldSession;
   let zones: CameraZones | null = null;
