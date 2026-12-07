@@ -1,5 +1,6 @@
 import type { Sfx } from "../engine/audio";
 import type { PhotoView } from "../game/photo";
+import { PhotoViewer } from "./photoViewer";
 
 export interface ViewfinderHandlers {
   /** The 📷 button (✕ while the camera is up). */
@@ -34,6 +35,7 @@ export class Viewfinder {
   private frame: HTMLElement;
   private blades: HTMLElement[];
   private album: HTMLElement | null = null;
+  private viewer: PhotoViewer | null = null;
   private pending = false;
   private open = false;
   private flipping = false;
@@ -72,6 +74,21 @@ export class Viewfinder {
     this.blink = el("div", "vf-blink", hudRoot);
     this.blades = [el("div", "vf-blade top", hudRoot), el("div", "vf-blade bottom", hudRoot)];
 
+    // Capture phase: with a photo enlarged, the arrow keys flip photos instead of walking.
+    window.addEventListener(
+      "keydown",
+      (e) => {
+        if (isTyping(e.target)) return;
+        if (this.viewer) {
+          if (!this.viewer.key(e.code)) return;
+        } else if (this.album && e.code === "Escape") {
+          this.closeAlbum();
+        } else return;
+        e.preventDefault();
+        e.stopImmediatePropagation();
+      },
+      true,
+    );
     window.addEventListener("keydown", (e) => {
       if (e.repeat || isTyping(e.target)) return;
       if (e.code === "KeyC") on.toggle();
@@ -234,18 +251,27 @@ export class Viewfinder {
     }
   }
 
-  /** Every photo from this visit, newest first. Tap anywhere to close. */
+  /** Every photo from this visit, newest first. Tap one to see it big; tap beside them to close. */
   private showAlbum() {
     if (this.album || !this.photos.length) return;
     this.sfx.pop();
     const a = (this.album = el("div", "vf-album", this.hudRoot));
     const grid = el("div", "vf-album-grid", a);
-    for (const url of this.photos.slice().reverse()) {
+    const list = this.photos.slice().reverse();
+    list.forEach((url, i) => {
       const card = el("div", "vf-album-print", grid);
       const img = el("img", "", card) as HTMLImageElement;
       img.src = url;
+      img.draggable = false;
       card.style.setProperty("--tilt", `${(Math.random() - 0.5) * 6}deg`);
-    }
+      // On release, and only if the finger didn't scroll the grid.
+      let downY = 0;
+      card.addEventListener("pointerdown", (e) => (downY = e.clientY));
+      card.addEventListener("click", (e) => {
+        if (Math.abs(e.clientY - downY) > 10 || this.viewer) return;
+        this.viewer = new PhotoViewer(this.hudRoot, list, i, this.sfx, () => (this.viewer = null));
+      });
+    });
     const close = el("div", "picker-close", a);
     close.textContent = "✕";
     requestAnimationFrame(() => a.classList.add("show"));
@@ -257,6 +283,7 @@ export class Viewfinder {
   }
 
   private closeAlbum() {
+    this.viewer?.close();
     const a = this.album;
     if (!a) return;
     this.album = null;
