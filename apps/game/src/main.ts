@@ -36,6 +36,7 @@ import type { Style } from "./style/types";
 import type { DevHost } from "./dev/host";
 import { devButton } from "./dev/button";
 import type { PassportShow, StampDef } from "./ui/passport/show";
+import type { FlightShow } from "./ui/flight/show";
 import { t, onLocaleChange } from "./i18n";
 import { PhotoMode } from "./game/photo";
 import { Viewfinder } from "./ui/viewfinder";
@@ -110,6 +111,8 @@ async function main() {
 
   // --- The passport moment: plays over the game, then the counter goes up ---
   let passport: PassportShow | null = null;
+  /** The flight between airports, drawn over the game while the next airport loads. */
+  let flight: FlightShow | null = null;
   /** `newIndex` = which stamp is new (it gets stamped in), or null to just look through it. */
   const showPassport = async (ids: string[], newIndex: number | null) => {
     if (passport) return;
@@ -316,13 +319,26 @@ async function main() {
     if (trip.by === "plane") {
       const dest = isAirport(def.id) ? cityById(airportById(def.id).city) : def;
       const origin = isAirport(from.id) ? cityById(airportById(from.id).city) : from;
-      sfx.jet(0.5, 4);
-      const flight = hud.flight(origin.icon, dest.icon, t(def.name));
-      await new Promise((r) => setTimeout(r, 450));
+      const { FlightShow } = await import("./ui/flight/show");
+      const show = new FlightShow({
+        renderer,
+        sfx,
+        hudRoot,
+        outfit: session.outfit,
+        airport: from.id,
+        from: origin.icon,
+        to: dest.icon,
+        name: t(dest.name),
+      });
+      flight = show;
+      // Its first frame holds while the next airport builds behind it, then it flies.
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
       await enter(def, start);
       await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
-      await flight;
-      await hud.curtain(false);
+      show.start();
+      await show.done;
+      show.dispose();
+      flight = null;
     } else {
       sfx.whoosh();
       await hud.curtain(true, "🚆", t(def.name));
@@ -512,13 +528,18 @@ async function main() {
         camera.aspect = aspect;
         camera.updateProjectionMatrix();
       }
-      styler.render(look, camera, session.player.visualPos);
+      // Under the flight there's nothing to see.
+      if (!flight?.covers) styler.render(look, camera, session.player.visualPos);
     }
     // A photo is copied from the canvas right after the frame is drawn.
     viewfinder.afterRender(canvas);
     if (passport) {
       passport.update(dt);
       passport.render();
+    }
+    if (flight) {
+      flight.update(dt);
+      flight.render();
     }
 
     frames++;

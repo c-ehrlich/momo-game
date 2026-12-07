@@ -11,6 +11,8 @@ export const en = {
   "ui.thanks": "Thank you!",
 
   // --- Passport ---
+  "flight.yay": "YAY!",
+  "flight.look": "LOOK!",
   "passport.title": "PASSPORT",
   "passport.name": "Name",
   "passport.signature": "Signature",

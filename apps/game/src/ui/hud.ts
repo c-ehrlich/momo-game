@@ -246,39 +246,6 @@ export class Hud {
     return new Promise((r) => setTimeout(r, show ? 420 : 50));
   }
 
-  /**
-   * The flight: the curtain comes down and a plane flies in an arc from one city's icon to the
-   * other's, over clouds. Resolves when the plane has landed (a tap hurries it); lift it with
-   * `curtain(false)`.
-   */
-  flight(from: string, to: string, name: string): Promise<void> {
-    const c = this.curtainEl();
-    c.innerHTML = `<div class="flight">
-      <div class="flight-cloud c1">☁️</div><div class="flight-cloud c2">☁️</div><div class="flight-cloud c3">☁️</div>
-      <div class="flight-end from">${from}</div>
-      <svg class="flight-path" viewBox="0 0 100 40" preserveAspectRatio="none"><path d="M6,34 Q50,-14 94,34" /></svg>
-      <div class="flight-x"><div class="flight-y">✈️</div></div>
-      <div class="flight-end to">${to}</div>
-    </div><div class="curtain-name">${name}</div>`;
-    c.classList.add("show");
-    const fl = c.querySelector<HTMLElement>(".flight")!;
-    return new Promise((resolve) => {
-      let done = false;
-      const finish = () => {
-        if (done) return;
-        done = true;
-        c.removeEventListener("pointerdown", hurry);
-        resolve();
-      };
-      const hurry = () => {
-        fl.classList.add("fast");
-        setTimeout(finish, 500);
-      };
-      setTimeout(() => c.addEventListener("pointerdown", hurry), 600);
-      setTimeout(finish, 3400);
-    });
-  }
-
   private curtainEl() {
     let c = this.root.querySelector<HTMLElement>(".curtain");
     if (!c) {
