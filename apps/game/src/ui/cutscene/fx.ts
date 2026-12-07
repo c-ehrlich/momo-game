@@ -2,23 +2,18 @@ import * as THREE from "three";
 
 /**
  * Draws the flight's shots. Each shot renders its scene into an offscreen target, then one
- * full-screen pass puts it on the canvas with a look (cel ink, halftone or chunky colour dither),
- * a sky gradient wherever the scene is empty, and its effects (white flash, black-and-white impact
- * frame, speed lines, a dithered dissolve). A shot can be clipped to an oval (her window).
+ * full-screen pass puts it on the canvas with ink outlines, a sky gradient wherever the scene is
+ * empty, and its effects (white flash, black-and-white impact frame, speed lines, a fade out). A
+ * shot can be clipped to an oval (her window).
  */
 
-export const LOOKS = { ink: 1, halftone: 2, dither: 3 } as const;
-export type Look = keyof typeof LOOKS;
 type C = THREE.ColorRepresentation;
 
 export interface Shot {
   scene: THREE.Scene;
   camera: THREE.PerspectiveCamera;
-  look: Look;
-  /** Ink, halftone dots, (unused), paper. */
-  pal?: [C, C, C, C];
-  /** Halftone or dither cell, in pixels at 720p. */
-  cell?: number;
+  /** Outline colour. */
+  inkColor?: C;
   /** Outline width in pixels at 720p. */
   ink?: number;
   /** Sky gradient where the scene is empty: top, middle, bottom. */
@@ -28,7 +23,7 @@ export interface Shot {
   speed?: number;
   /** Clip to an ellipse: centre and radii as fractions of the canvas width and height. */
   oval?: [number, number, number, number];
-  /** Dithered dissolve: 0 = solid, 1 = gone. */
+  /** Fade out to what's underneath: 0 = solid, 1 = gone. */
   fade?: number;
   /** Runs just before the scene renders (two shots of one scene can show different things). */
   before?: () => void;
@@ -43,7 +38,7 @@ precision highp float;
 varying vec2 vUv;
 uniform sampler2D tColor; uniform sampler2D tDepth;
 uniform vec2 res; uniform float px; uniform float time;
-uniform int look; uniform vec3 pal[4]; uniform float cell; uniform float inkW;
+uniform vec3 inkC; uniform float inkW;
 uniform vec3 sky[3];
 uniform vec4 oval; uniform float fade;
 uniform float flash; uniform float impact; uniform float speed;
@@ -53,14 +48,10 @@ vec3 toS(vec3 c){ return pow(max(c,0.0), vec3(1.0/2.2)); }
 float lum(vec3 c){ return dot(c, vec3(0.299,0.587,0.114)); }
 float linDepth(vec2 uv){ float z = texture2D(tDepth, uv).x * 2.0 - 1.0; return 2.0*near*far/(far+near-z*(far-near)); }
 float hash(float n){ return fract(sin(n)*43758.5453); }
-float bayer2(vec2 a){ a=floor(a); return fract(dot(a, vec2(0.5, a.y*0.75))); }
-float bayer4(vec2 a){ return bayer2(0.5*a)*0.25 + bayer2(a); }
-float bayer8(vec2 a){ return bayer4(0.5*a)*0.25 + bayer2(a); }
 
 void main(){
   vec2 fp = vUv*res;
   if (oval.z > 0.0 && length((vUv - oval.xy) / oval.zw) > 1.0) discard;
-  if (fade > 0.0 && bayer8(fp/(2.0*px)) < fade) discard;
   vec4 src = texture2D(tColor, vUv);
   vec3 col = toS(src.rgb);
   float a = src.a;
@@ -78,18 +69,8 @@ void main(){
   float e = max(al, max(step(0.06,dd), step(0.32,cc)*0.85));
   vec2 sp = fp/px; // in 720p pixels
   float l = lum(col);
-  if (look==1){ // cel ink
-    col = clamp(mix(vec3(l), col, 1.2), 0.0, 1.0);
-  } else if (look==2){ // halftone: tinted dots on paper
-    mat2 R = mat2(0.7071,-0.7071,0.7071,0.7071);
-    vec2 f = fract(R*sp/cell)-0.5;
-    float dotIn = step(length(f), sqrt(clamp(1.0-l,0.0,1.0))*0.72);
-    col = mix(pal[3], mix(pal[1], col*0.75, 0.55), dotIn);
-    if (l<0.18) col = mix(col, pal[0], 0.7);
-  } else if (look==3){ // chunky colour dither
-    col = floor(col*4.0 + (bayer8(sp/cell) - 0.5)*0.9 + 0.5)/4.0;
-  }
-  col = mix(col, pal[0], e);
+  col = clamp(mix(vec3(l), col, 1.2), 0.0, 1.0);
+  col = mix(col, inkC, e);
   float h = clamp(vUv.y,0.0,1.0);
   vec3 bg = h<0.5 ? mix(sky[2],sky[1],h*2.0) : mix(sky[1],sky[0],h*2.0-1.0);
   col = mix(bg, col, smoothstep(0.0,0.5,a));
@@ -106,7 +87,7 @@ void main(){
     col = mix(col, vec3(1.0), on*smoothstep(0.55,1.0,r)*speed);
   }
   col = mix(col, vec3(1.0), flash);
-  gl_FragColor = vec4(col, 1.0);
+  gl_FragColor = vec4(col, 1.0 - fade);
 }`;
 
 const tmpC = new THREE.Color();
@@ -147,15 +128,14 @@ export class Compositor {
       fragmentShader: FRAG,
       depthTest: false,
       depthWrite: false,
+      transparent: true,
       uniforms: {
         tColor: { value: null },
         tDepth: { value: null },
         res: { value: new THREE.Vector2() },
         px: { value: 1 },
         time: { value: 0 },
-        look: { value: 1 },
-        pal: { value: [v3(), v3(), v3(), v3()] },
-        cell: { value: 3 },
+        inkC: { value: v3() },
         inkW: { value: 1.6 },
         sky: { value: [v3(), v3(), v3()] },
         oval: { value: new THREE.Vector4() },
@@ -203,10 +183,8 @@ export class Compositor {
       u.res.value.set(w, h);
       u.px.value = h / 720;
       u.time.value = time;
-      u.look.value = LOOKS[s.look];
-      (s.pal ?? ["#1b1530", "#5a4fd0", "#a9a2ff", "#ffffff"]).forEach((c, i) => srgb(u.pal.value[i], c));
+      srgb(u.inkC.value, s.inkColor ?? "#1b1530");
       s.sky.forEach((c, i) => srgb(u.sky.value[i], c));
-      u.cell.value = s.cell ?? 3;
       u.inkW.value = s.ink ?? 1.6;
       u.oval.value.set(...(s.oval ?? [0, 0, 0, 0]));
       u.fade.value = s.fade ?? 0;

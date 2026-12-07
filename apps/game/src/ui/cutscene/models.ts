@@ -16,7 +16,7 @@ export class Toon {
     this.owned.push(this.grad);
   }
 
-  /** Three-band toon shading, so the outlines and halftone band cleanly. */
+  /** Three-band toon shading, so the outlines band cleanly. */
   apply<T extends THREE.Object3D>(root: T): T {
     root.traverse((o) => {
       const m = o as THREE.Mesh;

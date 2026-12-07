@@ -22,8 +22,8 @@ function aim(cam: THREE.PerspectiveCamera, pos: THREE.Vector3, at: THREE.Vector3
 export const RINGS = [0.9, 1.7, 2.5, 3.5];
 
 /**
- * Part one: a chase camera behind her plane, weaving between cloud pillars and through gold rings,
- * in chunky colour dither. A barrel roll through the big ring hits an impact frame.
+ * Part one: a chase camera behind her plane, weaving between cloud pillars and through gold rings.
+ * A barrel roll through the big ring hits an impact frame.
  */
 export class Slalom {
   readonly scene = new THREE.Scene();
@@ -84,10 +84,7 @@ export class Slalom {
     return {
       scene: this.scene,
       camera: this.camera,
-      look: "dither",
-      cell: 3.5,
       ink: 1.4,
-      pal: ["#1b1530", "#000000", "#000000", "#ffffff"],
       sky: ["#2f5dff", "#8fd3ff", "#fff1d6"],
       speed: 0.35 + (passed ? 0.5 : 0),
       impact: t >= 3.5 && t < 3.58 ? 1 : 0,
@@ -244,6 +241,28 @@ export class Cabin {
     tube.scale.set(WINDOW.rx, 1, WINDOW.ry);
     tube.position.set(WINDOW.x, WINDOW.y, (WINDOW.z + SKIN - 0.02) / 2);
     s.add(toon.apply(tube));
+    // The rest of the cabin, so the view in through her window shows a cabin behind her, not the sky
+    // out the other side: the curved lining from under the floor, round the far side and over the
+    // ceiling to the top of her wall, overhead bins, and the seats along the window beside hers
+    // (none on the aisle side next to her, where the camera comes round).
+    const lineG = new THREE.CylinderGeometry(1, 1, 7, 32, 1, true, -1.3, 4.0);
+    const lineM = new THREE.MeshStandardMaterial({ color: "#efe6d4", roughness: 0.9, side: THREE.DoubleSide });
+    toon.owned.push(lineG, lineM);
+    const lining = new THREE.Mesh(lineG, lineM);
+    lining.rotation.z = Math.PI / 2;
+    lining.scale.set(1.62, 1, 1.62);
+    lining.position.set(0, AXIS.y, AXIS.z);
+    s.add(toon.apply(lining));
+    const bin = mat("#e2d8c4");
+    part(s, geo.rbox(7, 0.36, 0.6, 0.06), bin, 0, 1.98, 0.4);
+    part(s, geo.box(7, 0.03, 0.03), mat("#bdb2a0"), 0, 1.8, 0.71);
+    for (const dx of [-1.8, -0.9, 1.9, 2.8]) {
+      part(s, geo.rbox(0.7, 0.12, 0.6, 0.05), seat, SEAT_X + dx, 0.4, 0.55);
+      part(s, geo.rbox(0.7, 0.8, 0.14, 0.06), seat, SEAT_X + dx, 0.8, 0.95);
+    }
+    // Across the aisle, the seats along the other side.
+    for (let x = -3; x <= 3; x += 0.9) part(s, geo.rbox(0.7, 0.8, 0.14, 0.06), seat, x, 0.8, 2.3);
+    toon.apply(s);
     this.hull = hull;
     this.momo = momo(s, outfit, toon);
     this.momo.root.position.set(SEAT_X, 0.16, 0.5);
@@ -333,8 +352,7 @@ export class Cabin {
     const shot: Shot = {
       scene: this.scene,
       camera: cam,
-      look: "ink",
-      pal: ["#1d1a4a", "#ff5a7a", "#ffb36b", "#fff4e0"],
+      inkColor: "#1d1a4a",
       ink: 1.4,
       sky: ["#6d6bd8", "#ff9fb0", "#ffd9a0"],
       flash: pulse(t, 0, 0.3),

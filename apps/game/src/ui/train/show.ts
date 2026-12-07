@@ -249,7 +249,6 @@ export class TrainShow {
     const shake = Math.sin(t * 40) * 0.004;
     const face = V(-0.5, 0.98, 0.5);
     let fov = 46;
-    let look: Shot["look"] = "halftone";
     if (t < 2.6) {
       const k = seg(t, 0, 2.6);
       aim(cam, V(lerp(0.75, 0.6, k), 1.25 + shake, lerp(1.65, 1.5, k)), V(-0.05, 1.1, -0.6), 0.03);
@@ -271,7 +270,6 @@ export class TrainShow {
         0,
       );
       fov = lerp(40, 55, k);
-      if (t > 8.05) look = "ink";
     } else {
       // Up over the roof first, then back and across, looking ahead down the line.
       const k = E.inOut(seg(t, 8.4, END));
@@ -284,17 +282,15 @@ export class TrainShow {
         0,
       );
       fov = lerp(55, 34, k);
-      look = "ink";
     }
     fit(cam, fov, aspect);
     return {
       scene: this.scene,
       camera: cam,
-      look,
-      pal: ["#1d2a4a", "#3a6ea5", "#ffd36b", "#fff6e0"],
-      cell: 4.5,
+      inkColor: "#1d2a4a",
       ink: 1.4,
       sky: this.route.sky,
+      // A flash as the camera passes through the window.
       flash: pulse(t, 8.05, 0.3),
     };
   }
