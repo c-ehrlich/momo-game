@@ -609,6 +609,10 @@ class Pigeon {
 /** A flock of pigeons that pecks around and bursts into the air when you run at it. */
 export class PigeonFlock {
   private birds: Pigeon[] = [];
+  /** Each bird's model (photo subjects). */
+  get roots(): readonly THREE.Object3D[] {
+    return this.birds.map((b) => b.root);
+  }
   private flapCooldown = 0;
   private scareAt: THREE.Vector3 | null = null;
   private center: THREE.Vector3;
@@ -765,6 +769,10 @@ export class PigeonFlock {
 /** Butterflies fluttering around a spot. Pure decoration. */
 export class Butterflies {
   private items: { root: THREE.Group; wings: THREE.Mesh[]; home: THREE.Vector3; seed: number }[] = [];
+  /** Each butterfly (photo subjects). */
+  get roots(): readonly THREE.Object3D[] {
+    return this.items.map((b) => b.root);
+  }
 
   constructor(ctx: GameCtx, homes: THREE.Vector3[]) {
     const wingGeo = new THREE.CircleGeometry(0.07, 10);

@@ -12,6 +12,8 @@ export class Physics {
   private ray = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: -1, z: 0 });
   /** Colliders the camera sees through (`seeThrough`): glass walls and railings. */
   private clear = new Set<number>();
+  /** Colliders photos see through (`window`): glass the camera still stops at. */
+  private glass = new Set<number>();
 
   constructor() {
     this.world = new RAPIER.World({ x: 0, y: -18, z: 0 });
@@ -85,6 +87,29 @@ export class Physics {
       undefined,
       undefined,
       (c) => Boolean(c.parent()?.isFixed()) && !this.clear.has(c.handle),
+    );
+    return hit ? hit.timeOfImpact : null;
+  }
+
+  /** A pane the camera stops at but photos see through (the airport's outer glass). */
+  window(c: RAPIER.Collider) {
+    this.glass.add(c.handle);
+    return c;
+  }
+
+  /** Like `castStatic`, but through every kind of glass: what a photo can see. */
+  castSight(origin: THREE.Vector3, dir: THREE.Vector3, maxDist: number): number | null {
+    this.ray.origin = { x: origin.x, y: origin.y, z: origin.z };
+    this.ray.dir = { x: dir.x, y: dir.y, z: dir.z };
+    const hit = this.world.castRay(
+      this.ray,
+      maxDist,
+      true,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      (c) => Boolean(c.parent()?.isFixed()) && !this.clear.has(c.handle) && !this.glass.has(c.handle),
     );
     return hit ? hit.timeOfImpact : null;
   }

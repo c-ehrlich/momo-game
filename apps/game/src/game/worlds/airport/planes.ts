@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { geo, glows, mat, part, group, m4, bakeStatic } from "../../../engine/kit";
 import type { GameCtx } from "../../context";
+import { subject, subjectOn } from "../../snaps";
 
 /** A plane's colors: generic liveries, no real airlines. */
 export type Livery = { fin: string; stripe: string; engine: string };
@@ -204,6 +205,7 @@ function baggageTrain(ctx: GameCtx, x: number, z: number, ry: number) {
 /** The control tower: a tall shaft and a glowing glass cab with a blinking light on top. */
 function controlTower(ctx: GameCtx, x: number, z: number, color: string) {
   const H = 26;
+  subject(ctx, "tower", new THREE.Vector3(x, H * 0.7, z), 5);
   const white = mat("#eef2f5", { rough: 0.4 });
   part(ctx.scene, geo.cyl(2.2, 2.6, 2.4, 20), white, x, 1.2, z);
   part(ctx.scene, geo.cyl(1.0, 1.3, H, 16), white, x, H / 2, z);
@@ -259,6 +261,7 @@ function runway(ctx: GameCtx, rz: number, halfW: number, x0: number, x1: number)
 function runwayTraffic(ctx: GameCtx, rz: number, liv: Livery) {
   const plane = bakeLocal(airliner(ctx.scene, liv));
   plane.userData.dynamic = true;
+  subjectOn(ctx, "plane", plane, 6, new THREE.Vector3(0, 2.5, 0));
   plane.rotation.order = "YXZ";
   type State = "away" | "land" | "roll" | "turn" | "hold" | "takeoff";
   let state: State = "hold";
@@ -372,6 +375,7 @@ export function apron(
     const originZ = noseZ - 6.7;
     const plane = bakeLocal(airliner(ctx.scene, o.liveries[i % o.liveries.length]));
     plane.position.set(p.x, 0, originZ);
+    subjectOn(ctx, "plane", plane, 6, new THREE.Vector3(0, 2.5, 0));
     // Front door on the left side (−x), a little behind the cockpit.
     jetBridge(
       ctx,

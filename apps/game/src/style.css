@@ -1171,6 +1171,119 @@ body {
   border-radius: 3px;
 }
 
+/* Photo wishes: picture chips along the top of the frame. Grey until she has a photo of one. */
+.vf-wishes {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: rgba(36, 26, 38, 0.32);
+}
+.vf-wishes:empty {
+  display: none;
+}
+.vf-wish {
+  position: relative;
+  width: 50px;
+  height: 50px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 30px;
+  background: rgba(255, 255, 255, 0.25);
+  filter: grayscale(1);
+  opacity: 0.6;
+  transition:
+    opacity 0.2s,
+    filter 0.2s,
+    transform 0.2s;
+}
+/* In the picture right now: it lights up and bobs, so she knows to press the shutter. */
+.vf-wish.near {
+  filter: none;
+  opacity: 1;
+  background: rgba(255, 230, 128, 0.85);
+  box-shadow: 0 0 14px 4px rgba(255, 230, 128, 0.8);
+  animation: vf-wish-near 0.7s ease-in-out infinite alternate;
+}
+@keyframes vf-wish-near {
+  to {
+    transform: scale(1.15) translateY(-2px);
+  }
+}
+.vf-wish.got {
+  filter: none;
+  opacity: 1;
+  background: #fffdf7;
+  box-shadow: 0 3px 0 rgba(74, 59, 54, 0.2);
+}
+.vf-wish.got::after {
+  content: "✓";
+  position: absolute;
+  right: -5px;
+  bottom: -5px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #4cbf6a;
+  color: #fff;
+  font-size: 15px;
+  font-weight: 900;
+  line-height: 22px;
+  text-align: center;
+}
+.vf-wish.tick {
+  animation: vf-wish-tick 0.6s cubic-bezier(0.3, 1.8, 0.5, 1);
+}
+@keyframes vf-wish-tick {
+  0% {
+    transform: scale(1);
+  }
+  40% {
+    transform: scale(1.6) rotate(-10deg);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+/* A wish that came true: a round sticker slapped onto the print's corner. */
+.vf-sticker {
+  --i: 0;
+  position: absolute;
+  top: calc(-18px + var(--i) * 30px);
+  right: calc(-22px + var(--i) * 46px);
+  width: 86px;
+  height: 86px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 52px;
+  background: #fff6b8;
+  border: 5px solid #fff;
+  box-shadow: 0 6px 14px rgba(40, 30, 40, 0.3);
+  transform: rotate(12deg);
+  animation: vf-sticker 0.4s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+@keyframes vf-sticker {
+  0% {
+    transform: scale(3) rotate(-20deg);
+    opacity: 0;
+  }
+  60% {
+    transform: scale(0.9) rotate(16deg);
+    opacity: 1;
+  }
+  100% {
+    transform: rotate(12deg);
+  }
+}
+
 .vf-album {
   position: absolute;
   inset: 0;

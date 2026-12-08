@@ -3,6 +3,7 @@ import { geo, mat, part, group, m4, textTexture, glows } from "../../../engine/k
 import type { GameCtx } from "../../context";
 import type { AirportTheme } from "./themes";
 import { CAROUSEL, ESC_W, ESC_Z, F2, FLOOR, ZB } from "./layout";
+import { subject } from "../../snaps";
 
 const PLATE = 0.45;
 
@@ -290,6 +291,7 @@ export function onCarousel(x: number, z: number) {
 export function carousel(ctx: GameCtx, th: AirportTheme) {
   const C = CAROUSEL;
   const g = group(ctx.scene, C.x, 0, C.z);
+  subject(ctx, "carousel", new THREE.Vector3(C.x, 0.6, C.z), C.L / 2 + C.ro * 0.5);
   const steel = mat("#b9c3cc", { rough: 0.3 });
   const dark = mat("#3a4048", { rough: 0.7 });
   const stadium = (r: number, h: number, y: number, m: THREE.Material) => {

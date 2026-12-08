@@ -11,6 +11,15 @@ export interface ViewfinderHandlers {
   flip(): void;
 }
 
+/** One photo wish in the list along the top of the frame (`game/snaps.ts`). */
+export interface Wish {
+  id: string;
+  icon: string;
+  /** The chip's tooltip (for grown-ups; she goes by the picture). */
+  name: string;
+  got: boolean;
+}
+
 /** Keep this many photos (from this visit; they aren't saved yet). */
 const MAX_PHOTOS = 30;
 /** Longest side of a photo, in pixels. */
@@ -35,6 +44,8 @@ export class Viewfinder {
   private frame: HTMLElement;
   private blades: HTMLElement[];
   private album: HTMLElement | null = null;
+  private wishRow: HTMLElement;
+  private chips = new Map<string, HTMLElement>();
   private viewer: PhotoViewer | null = null;
   private pending = false;
   private open = false;
@@ -56,6 +67,7 @@ export class Viewfinder {
     this.frame = el("div", "vf-frame", root);
     el("div", "vf-grid", this.frame);
     for (const c of ["tl", "tr", "bl", "br"]) el("div", `vf-corner ${c}`, this.frame);
+    this.wishRow = el("div", "vf-wishes", this.frame);
     this.focus = el("div", "vf-focus", this.frame);
     for (const c of ["tl", "tr", "bl", "br"]) el("div", `vf-corner ${c}`, this.focus);
 
@@ -122,6 +134,32 @@ export class Viewfinder {
     this.root.classList.toggle("show", open);
   }
 
+  /**
+   * This world's photo wishes, as picture chips along the top of the frame (greyed until she has
+   * a photo of it). Empty hides the row.
+   */
+  setWishes(wishes: readonly Wish[]) {
+    this.wishRow.replaceChildren();
+    this.chips.clear();
+    for (const w of wishes) {
+      const c = el("div", "vf-wish", this.wishRow);
+      c.textContent = w.icon;
+      c.title = w.name;
+      c.classList.toggle("got", w.got);
+      this.chips.set(w.id, c);
+    }
+  }
+
+  /** Wishes that would be in the picture right now: their chips light up, so she knows to shoot. */
+  setInView(ids: ReadonlySet<string>) {
+    for (const [id, c] of this.chips) c.classList.toggle("near", ids.has(id) && !c.classList.contains("got"));
+  }
+
+  /** A photo is waiting for the next frame (check what's in it before `afterRender`). */
+  get capturing() {
+    return this.pending;
+  }
+
   /** The shutter fired: blades, flash, and a photo of the next frame. */
   shot() {
     this.pending = true;
@@ -141,8 +179,28 @@ export class Viewfinder {
     return ((f.left + f.width / 2 - c.left) / c.width) * 2 - 1;
   }
 
-  /** Call right after the game draws a frame: the canvas still holds the picture then. Keeps what's inside the frame. */
-  afterRender(canvas: HTMLCanvasElement) {
+  /**
+   * The picture's edges in normalized device coordinates of the canvas (-1..1, +y up): what a photo
+   * keeps. The photo camera's lens shift is already part of its projection.
+   */
+  frameRect(canvas: HTMLCanvasElement) {
+    const f = this.frame.getBoundingClientRect();
+    const c = canvas.getBoundingClientRect();
+    const w = Math.max(1, c.width);
+    const h = Math.max(1, c.height);
+    return {
+      x0: ((f.left - c.left) / w) * 2 - 1,
+      x1: ((f.right - c.left) / w) * 2 - 1,
+      y0: 1 - ((f.bottom - c.top) / h) * 2,
+      y1: 1 - ((f.top - c.top) / h) * 2,
+    };
+  }
+
+  /**
+   * Call right after the game draws a frame: the canvas still holds the picture then. Keeps what's
+   * inside the frame. `caught` are wishes this photo ticks off: they pop onto the print as stickers.
+   */
+  afterRender(canvas: HTMLCanvasElement, caught: readonly { id: string; icon: string }[] = []) {
     if (!this.pending) return;
     this.pending = false;
     const f = this.frame.getBoundingClientRect();
@@ -165,7 +223,7 @@ export class Viewfinder {
         this.photos.push(url);
         if (this.photos.length > MAX_PHOTOS) URL.revokeObjectURL(this.photos.shift()!);
         // After the blades and the flash.
-        setTimeout(() => this.print(url, c.width / c.height), 320);
+        setTimeout(() => this.print(url, c.width / c.height, caught), 320);
       },
       "image/jpeg",
       0.88,
@@ -181,11 +239,31 @@ export class Viewfinder {
   }
 
   /** The print: pops up overexposed, develops, then flies into the roll. Tap it to send it sooner. */
-  private print(url: string, aspect: number) {
+  private print(url: string, aspect: number, caught: readonly { id: string; icon: string }[]) {
     const card = el("div", "vf-print", this.hudRoot);
     const img = el("img", "", card) as HTMLImageElement;
     img.src = url;
     card.style.setProperty("--aspect", String(aspect));
+    // A wish came true: once the print has developed a bit, a sticker slaps onto it for each one,
+    // and its chip in the list gets its color.
+    caught.forEach((w, i) => {
+      setTimeout(
+        () => {
+          const s = el("div", "vf-sticker", card);
+          s.textContent = w.icon;
+          s.style.setProperty("--i", String(i));
+          this.sfx.stamp();
+          setTimeout(() => this.sfx.fanfare(), 150);
+          const chip = this.chips.get(w.id);
+          if (chip) {
+            chip.classList.remove("near");
+            chip.classList.add("got");
+            restart(chip, "tick");
+          }
+        },
+        700 + i * 450,
+      );
+    });
     const tilt = (Math.random() - 0.5) * 8;
     card.animate(
       [
@@ -238,7 +316,8 @@ export class Viewfinder {
       e.stopPropagation();
       away();
     });
-    setTimeout(away, 2300);
+    // Stay up until the stickers have landed.
+    setTimeout(away, 2300 + (caught.length ? 900 + caught.length * 450 : 0));
   }
 
   private updateRoll(bump: boolean) {

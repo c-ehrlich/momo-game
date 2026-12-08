@@ -27,6 +27,7 @@ import {
   type FlowerSpot,
 } from "../../scenery";
 import { t } from "../../../i18n";
+import { subject } from "../../snaps";
 
 // Layout (meters). +x = east, −z = north.
 const LANE_HALF = 2.3; // narrow village lane along x, like the street in Konan
@@ -171,6 +172,7 @@ export function build(ctx: GameCtx): BuiltWorld {
   crate(ctx, sx - 0.4, 1.4, shopZ - 0.2);
   vendingMachine(ctx, 17.6, -4.0, 0, "#e94b4b");
   vendingMachine(ctx, 18.65, -4.0, 0, "#3f7fd6");
+  subject(ctx, "vending", new THREE.Vector3(18.1, 0.95, -4.0), 1.1);
   postBox(ctx, 20.2, -3.9);
   // Momo's house, on the bakery's street: its front door leads inside (worlds/home).
   const home = { x: 28.5, z: -9.4, w: 7, d: 6 };
@@ -206,6 +208,7 @@ export function build(ctx: GameCtx): BuiltWorld {
   ] as const)
     tree(ctx, x, z, s, k, rnd);
   shrine(ctx, 29.5, 11.5, rnd);
+  subject(ctx, "shrine", new THREE.Vector3(29.5, 2.5, 11.5), 3.5);
   for (const [x, z, s] of [
     [25.2, 17.5, 1.5],
     [34, 16.5, 1.4],
@@ -238,6 +241,8 @@ export function build(ctx: GameCtx): BuiltWorld {
   const plots = [...north.plots, ...northE.plots, ...south.plots];
   scarecrow(ctx, -18.6, -21.3, 0.4);
   scarecrow(ctx, -14, 23.6, -0.3);
+  subject(ctx, "scarecrow", new THREE.Vector3(-18.6, 1.1, -21.3), 0.7);
+  subject(ctx, "scarecrow", new THREE.Vector3(-14, 1.1, 23.6), 0.7);
 
   // --- Railway with a level crossing and a small station ---
   railway(ctx, {

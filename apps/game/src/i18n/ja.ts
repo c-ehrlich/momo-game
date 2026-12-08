@@ -178,4 +178,23 @@ export const ja: Catalog = {
   "gift.snowGlobe": "スノードーム",
   "gift.strudel": "シュトルーデル",
   "gift.wafers": "ウエハース",
+
+  // --- Photo wishes (`game/snaps.ts`) ---
+  "snap.cat": "ねこ",
+  "snap.train": "でんしゃ",
+  "snap.vending": "じはんき",
+  "snap.shrine": "じんじゃ",
+  "snap.scarecrow": "かかし",
+  "snap.jiji": "じいじ",
+  "snap.tuktuk": "トゥクトゥク",
+  "snap.skytrain": "スカイトレイン",
+  "snap.boat": "ボート",
+  "snap.wheel": "かんらんしゃ",
+  "snap.tram": "トラム",
+  "snap.plane": "ひこうき",
+  "snap.tower": "とう",
+  "snap.carousel": "にもつ",
+  "snap.bus": "バス",
+  "snap.horse": "うま",
+  "snap.church": "きょうかい",
 };

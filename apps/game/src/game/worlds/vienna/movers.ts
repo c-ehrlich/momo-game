@@ -16,6 +16,7 @@ import {
   TRACK_OUT,
   type PathSpec,
 } from "./plan";
+import { subjectOn } from "../../snaps";
 
 /**
  * The level's movers: the tram on its two tracks round the corner and the Fiaker between its stand
@@ -103,6 +104,8 @@ export function tram(ctx: GameCtx, traffic: Traffic, label?: THREE.Object3D) {
   group.userData.dynamic = true;
   group.name = "tram";
   ctx.scene.add(group);
+  for (const s of [-1, 1])
+    subjectOn(ctx, "tram", group, Math.max(1.8, LEN / 4), new THREE.Vector3(0, 1.8, (s * LEN) / 4));
   if (label) {
     label.position.set(0, 5, 0);
     group.add(label);
@@ -209,6 +212,7 @@ export function fiaker(ctx: GameCtx, traffic: Traffic, label?: THREE.Object3D) {
   model.userData.dynamic = true;
   model.name = "fiaker";
   ctx.scene.add(model);
+  subjectOn(ctx, "horse", model, 2, new THREE.Vector3(0, 1.3, 0));
   if (label) {
     label.position.set(0, 3.4, 0);
     model.add(label);
