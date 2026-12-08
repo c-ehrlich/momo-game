@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { geo, glows, mat, part, seeded, textTexture } from "../../../engine/kit";
+import { geo, mat, part, seeded, textTexture } from "../../../engine/kit";
 import type { Surface } from "../../../engine/audio";
 import type { GameCtx, Rect } from "../../context";
 import { shop, crate, bench, postBox, utilityPoles, vendingMachine, ball, tree, rock, shrine } from "../../props";
@@ -10,6 +10,7 @@ import { EGRET } from "../../critters";
 import { travelBoard } from "../../travel";
 import { bakery } from "../../bakery";
 import { doorway } from "../../doors";
+import { homePorch } from "./porch";
 import type { BuiltWorld } from "../types";
 import {
   ISLAND_R,
@@ -173,10 +174,10 @@ export function build(ctx: GameCtx): BuiltWorld {
   postBox(ctx, 20.2, -3.9);
   // Momo's house, on the bakery's street: its front door leads inside (worlds/home).
   const home = { x: 28.5, z: -9.4, w: 7, d: 6 };
-  minka(ctx, home.x, home.z, { w: home.w, d: home.d, rot: 0, twoStory: true });
+  minka(ctx, home.x, home.z, { w: home.w, d: home.d, rot: 0, twoStory: true, entrance: false });
   const homeDoor = new THREE.Vector3(home.x - home.w * 0.22, 0, home.z + home.d / 2 + 0.05);
-  homeSigns(ctx, homeDoor, 26.0, -WALL_Z);
-  doorway(ctx, new THREE.Vector3(homeDoor.x, 0, homeDoor.z + 0.65), "home", "front", {
+  nameplate(ctx, 26.0, -WALL_Z);
+  doorway(ctx, homePorch(ctx, homeDoor), "home", "front", {
     icon: "🏠",
     label: t("door.home"),
     radius: 1.2,
@@ -259,7 +260,7 @@ export function build(ctx: GameCtx): BuiltWorld {
     [-2, -2.85],
     [CROSS_X + CROSS_HALF + 0.6, -2.85],
     [17, -2.85],
-    [27, -2.85],
+    [23.6, -2.85], // not in front of her gate
     [36, -2.85],
   ]);
   utilityPoles(ctx, [
@@ -339,11 +340,8 @@ export function build(ctx: GameCtx): BuiltWorld {
   };
 }
 
-/**
- * What marks her house: a nameplate (表札) with her name on the gate post, a warm lamp over the
- * front door and a welcome mat. `door` = middle of the door at the ground; the gate post at (px, pz).
- */
-function homeSigns(ctx: GameCtx, door: THREE.Vector3, px: number, pz: number) {
+/** Her nameplate (表札) on the gate post at (px, pz). */
+function nameplate(ctx: GameCtx, px: number, pz: number) {
   const plate = new THREE.Mesh(
     new THREE.PlaneGeometry(0.34, 0.15),
     new THREE.MeshStandardMaterial({
@@ -354,16 +352,6 @@ function homeSigns(ctx: GameCtx, door: THREE.Vector3, px: number, pz: number) {
   plate.position.set(px, 1.02, pz + 0.225);
   ctx.scene.add(plate);
   part(ctx.scene, geo.box(0.38, 0.19, 0.03), mat("#6b4a33"), px, 1.02, pz + 0.205, { shadow: false });
-  // Lamp over the door, and a mat on the step.
-  part(
-    ctx.scene,
-    geo.rbox(0.2, 0.2, 0.12, 0.04),
-    glows(mat("#fff6e2", { emissive: "#ffd59a", emissiveIntensity: 0.6 }), 2.5),
-    door.x,
-    2.2,
-    door.z + 0.1,
-  );
-  part(ctx.scene, geo.rbox(0.9, 0.02, 0.5, 0.01), mat("#7fae6a"), door.x, 0.165, door.z + 0.5, { shadow: false });
 }
 
 function buildHill(ctx: GameCtx, x: number, z: number, r: number, top: number) {

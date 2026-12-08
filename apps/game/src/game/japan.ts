@@ -56,7 +56,7 @@ export function hipRoof(w: number, d: number, h: number) {
   return { geom: g, ridge: r * 2, along };
 }
 
-function roof(parent: THREE.Object3D, w: number, d: number, h: number, y: number, z = 0) {
+export function roof(parent: THREE.Object3D, w: number, d: number, h: number, y: number, z = 0) {
   const { geom, ridge, along } = hipRoof(w, d, h);
   part(parent, geom, tileMat(), 0, y, z);
   // Fascia board gives the eaves some thickness.
@@ -79,7 +79,7 @@ function roof(parent: THREE.Object3D, w: number, d: number, h: number, y: number
 }
 
 /** Lattice panel (sliding door or window). */
-function lattice(
+export function lattice(
   parent: THREE.Object3D,
   x: number,
   y: number,
@@ -125,7 +125,12 @@ function storey(parent: THREE.Object3D, w: number, h: number, d: number, y: numb
 }
 
 /** Traditional house (民家) with a tiled hip roof. Front faces +z before rotation. */
-export function minka(ctx: GameCtx, x: number, z: number, o: { w: number; d: number; rot: number; twoStory: boolean }) {
+export function minka(
+  ctx: GameCtx,
+  x: number,
+  z: number,
+  o: { w: number; d: number; rot: number; twoStory: boolean; entrance?: boolean },
+) {
   const { w, d, rot } = o;
   const g = group(ctx.scene, x, 0, z, rot);
   part(g, geo.rbox(w + 0.2, 0.25, d + 0.2, 0.04), mat("#b9b2a6"), 0, 0.12, 0);
@@ -133,8 +138,10 @@ export function minka(ctx: GameCtx, x: number, z: number, o: { w: number; d: num
   storey(g, w, H1, d, 0.2, 0, 1.0);
   const fz = d / 2 + 0.05;
   // Entrance with sliding lattice doors, a step and a little canopy.
-  lattice(g, -w * 0.22 - 0.45, 1.15, fz, 0.85, 1.75, 3, 6);
-  lattice(g, -w * 0.22 + 0.45, 1.15, fz, 0.85, 1.75, 3, 6);
+  if (o.entrance !== false) {
+    lattice(g, -w * 0.22 - 0.45, 1.15, fz, 0.85, 1.75, 3, 6);
+    lattice(g, -w * 0.22 + 0.45, 1.15, fz, 0.85, 1.75, 3, 6);
+  }
   part(g, geo.rbox(2.2, 0.15, 0.9, 0.04), mat("#cfc8bb"), -w * 0.22, 0.08, fz + 0.45);
   for (const s of [1, -1]) lattice(g, s * (w / 2 + 0.05), 1.75, 0, 1.4, 0.9, 4, 3, "#e7eef0", (s * Math.PI) / 2);
   lattice(g, w * 0.24, 1.75, fz, 1.8, 0.95, 6, 3, "#e7eef0");
