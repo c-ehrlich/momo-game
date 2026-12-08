@@ -78,7 +78,11 @@ export function airliner(parent: THREE.Object3D, liv: Livery, glowWindows = true
   const Y = 2.4;
   part(g, geo.cyl(1.25, 1.25, 10, 20), white, 0, Y, 0.5, { rx: Math.PI / 2 });
   part(g, geo.sphere(1.25, 20, 14), white, 0, Y, 5.5, { sz: 1.9 });
-  part(g, geo.cyl(0.32, 1.25, 5.5, 20), white, 0, Y + 0.35, -7.25, { rx: -Math.PI / 2 - 0.06 });
+  // The tail cone: its wide end meets the body, the narrow end sweeps up.
+  const sweep = 0.12;
+  part(g, geo.cyl(0.32, 1.25, 5.5, 20), white, 0, Y + Math.sin(sweep) * 2.75, -4.5 - Math.cos(sweep) * 2.75, {
+    rx: -Math.PI / 2 + sweep,
+  });
   // Cockpit windows and a stripe along the body.
   part(g, geo.box(1.5, 0.28, 0.9), dark, 0, Y + 0.55, 6.6, { rx: -0.45, shadow: false });
   for (const s of [-1, 1]) {

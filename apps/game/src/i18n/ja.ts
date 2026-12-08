@@ -8,6 +8,10 @@ export const ja: Catalog = {
   "ui.stampGet": "スタンプ ゲット！",
   "ui.thanks": "ありがとう！",
 
+  "flight.yay": "やったー！",
+  "flight.look": "みて！",
+  "trip.sea": "うみ！",
+  "trip.airport": "くうこう",
   "passport.title": "パスポート",
   "passport.name": "なまえ",
   "passport.signature": "サイン",

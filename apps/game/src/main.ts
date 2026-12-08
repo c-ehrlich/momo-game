@@ -41,6 +41,18 @@ import { PhotoMode } from "./game/photo";
 import { Viewfinder } from "./ui/viewfinder";
 import { DrawingPaper, readDrawingSave, type DrawingDeskPort } from "./game/drawing";
 import { DrawingDeskView } from "./ui/drawingDesk";
+import type { AirportId, CityId } from "./game/worlds/types";
+
+/** A flight or train ride (`ui/flight`, `ui/train`), drawn over the game after its frame. */
+interface Ride {
+  readonly done: Promise<void>;
+  /** True while it hides the whole game, which then needn't draw. */
+  readonly covers: boolean;
+  start(): void;
+  update(dt: number): void;
+  render(): void;
+  dispose(): void;
+}
 
 async function main() {
   await RAPIER.init();
@@ -110,6 +122,8 @@ async function main() {
 
   // --- The passport moment: plays over the game, then the counter goes up ---
   let passport: PassportShow | null = null;
+  /** The flight or train ride drawn over the game while the next level loads. */
+  let ride: Ride | null = null;
   /** `newIndex` = which stamp is new (it gets stamped in), or null to just look through it. */
   const showPassport = async (ids: string[], newIndex: number | null) => {
     if (passport) return;
@@ -294,6 +308,16 @@ async function main() {
     },
     wear: (id: string) => wear(id),
     previewPassport,
+    previewTrip: async (trip) => {
+      if (busy || ride) return;
+      busy = true;
+      input.enabled = false;
+      const show =
+        trip.by === "train" ? await makeTrain(trip.city, trip.toAirport) : await makeFlight(trip.from, trip.to);
+      await playRide(show);
+      input.enabled = started;
+      busy = false;
+    },
     dev: null,
   };
 
@@ -302,6 +326,59 @@ async function main() {
    * the airport's station, or next to the city's travel point); a plane plays a little flight from
    * one icon to the other while the next airport loads, and she comes out at its arrival gate.
    */
+  /** The flight from an airport to another city's airport. */
+  const makeFlight = async (airport: AirportId, to: CityId): Promise<Ride> => {
+    const dest = cityById(to);
+    const origin = cityById(airportById(airport).city);
+    const { FlightShow } = await import("./ui/flight/show");
+    return new FlightShow({
+      renderer,
+      sfx,
+      hudRoot,
+      outfit: session.outfit,
+      airport,
+      city: dest.id,
+      from: origin.icon,
+      to: dest.icon,
+      name: t(dest.name),
+    });
+  };
+  /** The train between a city and its own airport, either way. */
+  const makeTrain = async (city: CityId, toAirport: boolean): Promise<Ride> => {
+    const c = cityById(city);
+    const code = `✈ ${c.airport.toUpperCase()}`;
+    const home = `${c.icon} ${t(c.name)}`;
+    const { TrainShow } = await import("./ui/train/show");
+    return new TrainShow({
+      renderer,
+      sfx,
+      hudRoot,
+      outfit: session.outfit,
+      city,
+      toAirport,
+      from: toAirport ? home : code,
+      to: toAirport ? code : home,
+      title: toAirport ? `${c.airport.toUpperCase()} ✈` : t(c.name),
+      banner: toAirport ? t("trip.airport") : t(c.name),
+    });
+  };
+  /**
+   * Plays a ride over the game. Its first frame holds while `load` builds the next level behind it
+   * (with a couple of frames for shaders to compile), then it runs to the end.
+   */
+  const playRide = async (show: Ride, load?: () => Promise<void>) => {
+    ride = show;
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    if (load) {
+      await load();
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    }
+    show.start();
+    await show.done;
+    show.dispose();
+    ride = null;
+  };
+
   const openTravel = async (trip: Trip) => {
     if (busy) return;
     const def = worldById(trip.to);
@@ -313,24 +390,13 @@ async function main() {
     const start: SessionStart = isAirport(def.id)
       ? { entry: trip.by === "plane" ? "gate" : "station" }
       : { arriving: true };
-    if (trip.by === "plane") {
-      const dest = isAirport(def.id) ? cityById(airportById(def.id).city) : def;
-      const origin = isAirport(from.id) ? cityById(airportById(from.id).city) : from;
-      sfx.jet(0.5, 4);
-      const flight = hud.flight(origin.icon, dest.icon, t(def.name));
-      await new Promise((r) => setTimeout(r, 450));
-      await enter(def, start);
-      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
-      await flight;
-      await hud.curtain(false);
-    } else {
-      sfx.whoosh();
-      await hud.curtain(true, "🚆", t(def.name));
-      await enter(def, start);
-      // Render a couple of frames behind the curtain so shaders compile before she sees the world.
-      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
-      await hud.curtain(false);
-    }
+    const toAirport = isAirport(def.id);
+    const defId = def.id;
+    const city = isAirport(defId) ? airportById(defId).city : (defId as CityId);
+    const fromId = from.id;
+    const show =
+      trip.by === "plane" && isAirport(fromId) ? await makeFlight(fromId, city) : await makeTrain(city, toAirport);
+    await playRide(show, () => enter(def, start));
     sfx.chime();
     hud.toast(def.icon, t(def.name));
     input.enabled = started;
@@ -512,13 +578,18 @@ async function main() {
         camera.aspect = aspect;
         camera.updateProjectionMatrix();
       }
-      styler.render(look, camera, session.player.visualPos);
+      // Under a ride there's nothing to see.
+      if (!ride?.covers) styler.render(look, camera, session.player.visualPos);
     }
     // A photo is copied from the canvas right after the frame is drawn.
     viewfinder.afterRender(canvas);
     if (passport) {
       passport.update(dt);
       passport.render();
+    }
+    if (ride) {
+      ride.update(dt);
+      ride.render();
     }
 
     frames++;

@@ -40,6 +40,9 @@ body {
   display: block;
   touch-action: none;
 }
+#hud.flying > :not(.flight-overlay) {
+  visibility: hidden;
+}
 
 #hud {
   position: fixed;
@@ -699,124 +702,14 @@ body {
   opacity: 0;
 }
 
-/* --- flight (the curtain while flying to another airport) --- */
-.flight {
-  position: relative;
-  width: min(80vw, 720px);
-  height: min(32vw, 280px);
-}
-.flight-path {
+/* --- flight (ui/flight: the 3D show is on the game canvas; this layer has its text and catches taps) --- */
+.flight-overlay {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
-  overflow: visible;
-}
-.flight-path path {
-  fill: none;
-  stroke: #fff;
-  vector-effect: non-scaling-stroke;
-  stroke-width: 6px;
-  stroke-linecap: round;
-  stroke-dasharray: 2 16;
-}
-.flight-end {
-  position: absolute;
-  bottom: -10%;
-  width: 22%;
-  aspect-ratio: 1;
-  border-radius: 50%;
-  background: var(--paper);
-  box-shadow: 0 6px 0 rgba(74, 59, 54, 0.15);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: clamp(40px, 8vw, 84px);
-  transform: translateX(-50%);
-}
-.flight-end.from {
-  left: 6%;
-}
-.flight-end.to {
-  left: 94%;
-  animation: flight-land 3.4s ease-in-out both;
-}
-@keyframes flight-land {
-  0%,
-  82% {
-    transform: translateX(-50%) scale(1);
-  }
-  90% {
-    transform: translateX(-50%) scale(1.25);
-  }
-  100% {
-    transform: translateX(-50%) scale(1);
-  }
-}
-/* An arc: x moves linearly, y rises then falls (two nested animations). */
-.flight-x {
-  position: absolute;
-  left: 6%;
-  top: 72%;
-  animation: flight-x 3.2s linear both;
-}
-.flight-y {
-  font-size: clamp(44px, 9vw, 96px);
-  line-height: 1;
-  transform: translate(-50%, -50%) rotate(-20deg);
-  animation: flight-y 3.2s ease-in-out both;
-}
-@keyframes flight-x {
-  from {
-    left: 6%;
-  }
-  to {
-    left: 94%;
-  }
-}
-@keyframes flight-y {
-  0% {
-    transform: translate(-50%, -50%) translateY(0) rotate(-35deg);
-  }
-  50% {
-    transform: translate(-50%, -50%) translateY(-110%) rotate(0deg);
-  }
-  100% {
-    transform: translate(-50%, -50%) translateY(0) rotate(30deg);
-  }
-}
-.flight.fast .flight-x,
-.flight.fast .flight-y,
-.flight.fast .flight-end.to {
-  animation-duration: 0.5s;
-}
-.flight-cloud {
-  position: absolute;
-  font-size: clamp(40px, 7vw, 80px);
-  opacity: 0.9;
-  animation: flight-cloud 3.4s linear both;
-}
-.flight-cloud.c1 {
-  top: -20%;
-  left: 22%;
-}
-.flight-cloud.c2 {
-  top: 30%;
-  left: 58%;
-  animation-delay: -1s;
-}
-.flight-cloud.c3 {
-  top: -5%;
-  left: 76%;
-  animation-delay: -2s;
-}
-@keyframes flight-cloud {
-  from {
-    transform: translateX(30px);
-  }
-  to {
-    transform: translateX(-60px);
-  }
+  pointer-events: auto;
+  touch-action: none;
 }
 
 /* --- dev tools button (tiny, top right; the panel itself loads on the first tap) --- */
