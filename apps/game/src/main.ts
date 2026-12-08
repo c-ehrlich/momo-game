@@ -39,6 +39,7 @@ import type { PassportShow, StampDef } from "./ui/passport/show";
 import { t, onLocaleChange } from "./i18n";
 import { PhotoMode } from "./game/photo";
 import { Viewfinder } from "./ui/viewfinder";
+import { SNAPS, snapKey, inPicture } from "./game/snaps";
 import { DrawingPaper, readDrawingSave, type DrawingDeskPort } from "./game/drawing";
 import { DrawingDeskView } from "./ui/drawingDesk";
 import type { AirportId, CityId } from "./game/worlds/types";
@@ -197,6 +198,24 @@ async function main() {
     flip: () => photo.flip(),
   });
   photo.onShot = () => viewfinder.shot();
+
+  // --- Photo wishes: a few things in each world she wants a picture of (`game/snaps.ts`) ---
+  const wishWorld = () => worldOf(session.def).id;
+  /** This world's wishes she has no photo of yet. */
+  const wanted = () => {
+    const w = wishWorld();
+    return new Set(SNAPS[w].filter((s) => !save.snaps.includes(snapKey(w, s.id))).map((s) => s.id));
+  };
+  const showWishes = () => {
+    const w = wishWorld();
+    viewfinder.setWishes(
+      SNAPS[w].map((s) => ({ id: s.id, icon: s.icon, name: t(s.name), got: save.snaps.includes(snapKey(w, s.id)) })),
+    );
+  };
+  /** What the camera sees right now (the frame as the photo would keep it). */
+  const wishesInView = () =>
+    inPicture(session.ctx.subjects, wanted(), camera, viewfinder.frameRect(canvas), session.physics);
+  let wishCheckIn = 0;
   /** Not on the title screen, while traveling, during the passport or while the dev panel drives the camera. */
   const photoAllowed = () =>
     started &&
@@ -260,6 +279,7 @@ async function main() {
       writeSave(save);
     }
     hud.setCounts(...counts());
+    showWishes();
     host.dev?.entered();
   };
 
@@ -302,6 +322,7 @@ async function main() {
     resetProgress: async () => {
       save.gifts = [];
       save.stamps = [];
+      save.snaps = [];
       drawingView.close();
       paper.reset();
       await enter(session.def);
@@ -565,6 +586,11 @@ async function main() {
     viewfinder.setAvailable(photoAllowed());
     viewfinder.setActive(photo.active);
     viewfinder.setOpen(photo.ready, photo.view);
+    // A few times a second, light up the wishes that would be in the picture.
+    if (photo.ready && (wishCheckIn -= dt) <= 0) {
+      wishCheckIn = 0.2;
+      viewfinder.setInView(new Set(wishesInView().keys()));
+    }
     input.endFrame();
     fx.dust.update(dt);
     fx.sparkle.update(dt);
@@ -581,8 +607,17 @@ async function main() {
       // Under a ride there's nothing to see.
       if (!ride?.covers) styler.render(look, camera, session.player.visualPos);
     }
-    // A photo is copied from the canvas right after the frame is drawn.
-    viewfinder.afterRender(canvas);
+    // A photo is copied from the canvas right after the frame is drawn; what's in it is checked
+    // with the camera that drew it.
+    let caught: { id: string; icon: string }[] = [];
+    if (viewfinder.capturing) {
+      const w = wishWorld();
+      const found = wishesInView();
+      caught = SNAPS[w].filter((s) => found.has(s.id));
+      for (const s of caught) save.snaps.push(snapKey(w, s.id));
+      if (caught.length) writeSave(save);
+    }
+    viewfinder.afterRender(canvas, caught);
     if (passport) {
       passport.update(dt);
       passport.render();
@@ -635,6 +670,8 @@ async function main() {
       },
       photo,
       viewfinder,
+      /** Photo wishes the camera sees right now, with scores, and the ones she has. */
+      wishes: () => ({ inView: [...wishesInView()], got: save.snaps.slice() }),
       host,
       input,
       hud,

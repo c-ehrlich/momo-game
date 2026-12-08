@@ -15,6 +15,7 @@ import type { Outfit } from "./family/types";
 import type { BuiltWorld, LevelDef, Spot, WorldModule } from "./worlds/types";
 import { t } from "../i18n";
 import { ITEMS, NONE, type CarriedKind, type HeldItem, type ItemUse, type UseHandlers } from "./items";
+import { subjectOn } from "./snaps";
 
 /** Something the action button can show. */
 export type Action = { icon: string; label: string };
@@ -128,6 +129,7 @@ export class WorldSession {
       held: () => this.heldItem,
       hold: (item) => this.hold(item),
       targets: [],
+      subjects: [],
     };
     this.ctx = ctx;
 
@@ -154,6 +156,11 @@ export class WorldSession {
         onHit: { squirtGun: () => c.drench(), snowball: () => c.drench() },
       });
     for (const f of this.flocks) ctx.targets.push(f.target);
+    // Shared critters are photo subjects in every world (only the ones on its list are looked for).
+    for (const c of this.cats) subjectOn(ctx, "cat", c.root, 0.3, new THREE.Vector3(0, 0.25, 0));
+    for (const f of this.flocks)
+      for (const b of f.roots) subjectOn(ctx, "pigeon", b, 0.18, new THREE.Vector3(0, 0.15, 0));
+    for (const b of this.butterflies?.roots ?? []) subjectOn(ctx, "butterfly", b, 0.12);
 
     const at = this.startSpot(start);
     this.momo = this.player = new Player(

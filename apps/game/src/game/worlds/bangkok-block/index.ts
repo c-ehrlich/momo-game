@@ -47,6 +47,7 @@ import {
   type Poi,
   type Ramp,
 } from "./plan";
+import { subjectOn } from "../../snaps";
 
 /**
  * Bangkok: one dense 50 × 50 m block built
@@ -385,6 +386,9 @@ function vehicles(ctx: GameCtx, labels: Map<number, THREE.Sprite>) {
     make(1, 10, 5.5, 2.8, 1.4, 1.6, 9, false), // tuk-tuk (#9)
     make(1, 50, 7, 4.4, 1.8, 1.4, -1, true), // another taxi
   ];
+  // Photo wishes: the bus and the tuk-tuk (models face +z, so their length is along z).
+  subjectOn(ctx, "bus", cars[0].group, 3.2, new THREE.Vector3(0, 1.8, 0));
+  subjectOn(ctx, "tuktuk", cars[2].group, 1.5, new THREE.Vector3(0, 1.0, 0));
   const xOf = (c: Car) => (c.dir > 0 ? X0 + c.s : X1 - c.s);
   ctx.updaters.push((dt) => {
     const p = ctx.playerPos;
@@ -429,6 +433,7 @@ function train(ctx: GameCtx, label?: THREE.Sprite) {
   ]);
   const group = moverGroup(ctx, parts, label, DECK_Y + 5.2);
   group.name = "bts-train";
+  for (const i of [-1, 0, 1]) subjectOn(ctx, "skytrain", group, 3.6, new THREE.Vector3(i * (CAR + 0.6), DECK_Y + 2, 0));
   const stopX = (PLATFORM.x0 + PLATFORM.x1) / 2;
   // When she's on the platform and the follow camera has swung out over the tracks, the train is
   // between the camera and her: it turns see-through instead of filling the screen.
@@ -477,6 +482,7 @@ function boat(ctx: GameCtx, label?: THREE.Sprite) {
     W + 2.6,
   );
   group.rotation.y = Math.PI / 2;
+  subjectOn(ctx, "boat", group, 3, new THREE.Vector3(0, W + 0.6, 0));
   const body = ctx.physics.world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased());
   const q = new THREE.Quaternion().setFromEuler(group.rotation);
   body.setRotation({ x: q.x, y: q.y, z: q.z, w: q.w }, false);

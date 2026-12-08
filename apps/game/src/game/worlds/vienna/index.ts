@@ -79,6 +79,7 @@ import {
   type Poi,
   type Ramp,
 } from "./plan";
+import { subject } from "../../snaps";
 
 /**
  * Vienna: one closed, diorama-like city block built around a few walking loops (the layout is all
@@ -147,6 +148,7 @@ export function build(ctx: GameCtx): BuiltWorld {
   wheel.position.set(WHEEL.x, WHEEL.y - WHEEL.r - 4.5, WHEEL.z);
   wheel.rotation.y = -Math.PI / 2;
   ctx.scene.add(wheel);
+  subject(ctx, "wheel", new THREE.Vector3(WHEEL.x, WHEEL.y, WHEEL.z), WHEEL.r);
   const spin = updaterOf(wheel);
   if (spin) ctx.updaters.push((_dt, time) => spin(time));
   tracks(ctx);
@@ -476,6 +478,8 @@ function cathedral(ctx: GameCtx) {
   ] as const)
     part(ctx.scene, geo.box(tw - inset * 2, y1 - y0, td - inset * 2), stone, tx, (y0 + y1) / 2, tz);
   part(ctx.scene, lowCyl(0.2, 3.2, 22, 8), stone, tx, 71, tz);
+  // Photo wish: the tower (the sphere covers its middle; the whole thing is 80 m tall).
+  subject(ctx, "church", new THREE.Vector3(tx, 36, tz), 14);
 }
 
 /**

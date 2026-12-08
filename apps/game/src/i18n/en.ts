@@ -191,4 +191,23 @@ export const en = {
   "gift.snowGlobe": "Snow globe",
   "gift.strudel": "Strudel",
   "gift.wafers": "Wafers",
+
+  // --- Photo wishes (`game/snaps.ts`) ---
+  "snap.cat": "Cat",
+  "snap.train": "Train",
+  "snap.vending": "Drinks",
+  "snap.shrine": "Shrine",
+  "snap.scarecrow": "Scarecrow",
+  "snap.jiji": "Jiji",
+  "snap.tuktuk": "Tuk-tuk",
+  "snap.skytrain": "Skytrain",
+  "snap.boat": "Boat",
+  "snap.wheel": "Big wheel",
+  "snap.tram": "Tram",
+  "snap.plane": "Plane",
+  "snap.tower": "Tower",
+  "snap.carousel": "Bags",
+  "snap.bus": "Bus",
+  "snap.horse": "Horses",
+  "snap.church": "Church",
 } as const;

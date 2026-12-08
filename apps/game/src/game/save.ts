@@ -9,6 +9,8 @@ export const FIELD_KEY = "momo.field.v1";
 export interface SaveData {
   gifts: string[];
   stamps: string[];
+  /** Photo wishes she has a picture of (`snaps.ts`, `${world}.${id}`). */
+  snaps: string[];
   /** The world she was in last. */
   world?: string;
   drawing?: DrawingSave;
@@ -24,6 +26,7 @@ export function loadSave(): SaveData {
       return {
         gifts: Array.isArray(d.gifts) ? d.gifts : [],
         stamps: Array.isArray(d.stamps) ? d.stamps : [],
+        snaps: Array.isArray(d.snaps) ? d.snaps : [],
         world: typeof d.world === "string" ? d.world : undefined,
         drawing: readDrawingSave(d.drawing),
         outfit: typeof d.outfit === "string" ? d.outfit : undefined,
@@ -32,7 +35,7 @@ export function loadSave(): SaveData {
   } catch {
     // Ignore: start fresh.
   }
-  return { gifts: [], stamps: [] };
+  return { gifts: [], stamps: [], snaps: [] };
 }
 
 export function writeSave(d: SaveData) {

@@ -3,6 +3,7 @@ import { geo, mat, part, group, m4, textTexture } from "../engine/kit";
 import { hazardStripes, worldUVBox } from "../engine/textures";
 import type { GameCtx } from "./context";
 import { stampPodium, bench } from "./props";
+import { subjectOn } from "./snaps";
 
 const VMAX = 13;
 const BRAKE = 1.5;
@@ -157,6 +158,7 @@ export function railway(
   buildCar(train, CAR / 2 + GAP / 2, true);
   buildCar(train, -(CAR / 2 + GAP / 2), false);
   const headlight = train.getObjectByName("headlight");
+  for (const s of [1, -1]) subjectOn(ctx, "train", train, 3.2, new THREE.Vector3(s * (CAR / 2 + GAP / 2), 1.8, 0));
 
   let state: "away" | "arrive" | "stopped" | "depart" = "away";
   let timer = 8;

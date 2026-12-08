@@ -5,6 +5,7 @@ import type { Particles } from "../engine/particles";
 import type { Sfx } from "../engine/audio";
 import type { Hud } from "../ui/hud";
 import type { DrawingDeskPort } from "./drawing";
+import type { Subject } from "./snaps";
 import type { HeldItem, Target, UseHandlers } from "./items";
 import type { Direction } from "./player";
 import type { LevelId, WorldId } from "./worlds/types";
@@ -114,6 +115,8 @@ export interface GameCtx {
   hold: (item: HeldItem) => void;
   /** Things water and snowballs can hit. */
   targets: Target[];
+  /** Things she might want a photo of (`snaps.ts`). */
+  subjects: Subject[];
   /** Ride a train or a plane to another world (travel points and gates call this). */
   travel: (trip: Trip) => void;
   /** Go through a door: to a spot in another level (or in this one). She keeps what she holds. */

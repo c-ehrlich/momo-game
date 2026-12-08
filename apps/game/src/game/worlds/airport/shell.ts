@@ -342,7 +342,7 @@ export function shell(ctx: GameCtx, th: AirportTheme, top: RoofFn) {
   const panes: THREE.BufferGeometry[] = [];
   const glassWall = (x0: number, z0: number, x1: number, z1: number, bottom: number) => {
     glassStrip(panes, ctx, x0, z0, x1, z1, bottom, ceiling);
-    wallCollider(ctx, x0, z0, x1, z1, bottom, 18);
+    ctx.physics.window(wallCollider(ctx, x0, z0, x1, z1, bottom, 18));
   };
   glassWall(X0, Z0, X1, Z0, F2);
   const tr = STATION.track;

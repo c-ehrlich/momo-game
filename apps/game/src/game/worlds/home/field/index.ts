@@ -10,6 +10,7 @@ import { sweetPotatoes } from "./imo";
 import { plantingBed } from "./plant";
 import { persimmonTree } from "./persimmon";
 import { giantTurnip } from "./turnip";
+import { subjectOn } from "../../../snaps";
 
 /**
  * Jiji's vegetable field, west of the house (out through the gap in the garden fence by the front
@@ -48,6 +49,7 @@ export function field(ctx: GameCtx) {
   cabbages(ctx);
   const harvest = new Harvest(ctx, { x: SHED.x - 1.1, z: SHED.z + 1.35 });
   const jiji = new Jiji(ctx, flow, JIJI_HOME, bounds);
+  subjectOn(ctx, "jiji", jiji.player.avatar.root, 0.55, new THREE.Vector3(0, 0.95, 0));
   const env = { ctx, flow, jiji, harvest };
   tomatoes(env, TOMATO_X, [0.4, 1.5, 2.6, 3.7, 4.8, 5.9]);
   plantingBed(env, PLOT_X, ROWS.z0 + 0.7, ROWS.z1 + 0.35);
