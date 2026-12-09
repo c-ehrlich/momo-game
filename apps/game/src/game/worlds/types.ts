@@ -50,7 +50,7 @@ export interface BuiltWorld {
   spawn: THREE.Vector3;
   /** Camera yaw at the start (she faces the same way). */
   spawnYaw: number;
-  /** Where she appears after traveling here: next to this world's travel point. Defaults to spawn. */
+  /** Where she appears after traveling here: on the platform (or at the stop) she gets off the train at. Defaults to spawn. */
   arrival?: Spot;
   /**
    * Where she appears when she comes in through a door (see `doors.ts`), by name. A door in another
@@ -130,7 +130,7 @@ export interface WorldDef extends LevelDef {
 }
 
 /**
- * A city. Its travel point is the train to its airport; from there she flies to the other cities'
+ * A city. Its own train (or tram) goes to its airport; from there she flies to the other cities'
  * airports and takes their trains in.
  */
 export interface CityDef extends WorldDef {

@@ -47,7 +47,7 @@ export interface SessionDeps {
   stageCamera: (o: CameraStage | null) => void;
 }
 
-/** How she comes into a level: at the spawn, at the travel point (`arriving`), or at a named spot (`entry`: a door, an airport's station or arrival gate). */
+/** How she comes into a level: at the spawn, off the city's train (`arriving`), or at a named spot (`entry`: a door, an airport's station or arrival gate). */
 export interface SessionStart {
   arriving?: boolean;
   entry?: string;
@@ -124,6 +124,7 @@ export class WorldSession {
       playerPos: new THREE.Vector3(),
       playerVel: new THREE.Vector3(),
       progress,
+      arriving: !!start.arriving,
       travel: deps.travel,
       goTo: deps.goTo,
       outfit: () => this.outfit.id,

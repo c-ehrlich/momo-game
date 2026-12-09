@@ -117,7 +117,9 @@ export interface GameCtx {
   targets: Target[];
   /** Things she might want a photo of (`snaps.ts`). */
   subjects: Subject[];
-  /** Ride a train or a plane to another world (travel points and gates call this). */
+  /** She came in by train: the city's train (or tram) stands at the stop as if she just got off. */
+  arriving: boolean;
+  /** Ride a train or a plane to another world (trains, via `Boarding`, and gates call this). */
   travel: (trip: Trip) => void;
   /** Go through a door: to a spot in another level (or in this one). She keeps what she holds. */
   goTo: (door: DoorTarget) => void;

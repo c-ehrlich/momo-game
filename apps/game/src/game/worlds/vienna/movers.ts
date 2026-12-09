@@ -17,6 +17,8 @@ import {
   type PathSpec,
 } from "./plan";
 import { subjectOn } from "../../snaps";
+import { Boarding } from "../../boarding";
+import type { AirportId } from "../index";
 
 /**
  * The level's movers: the tram on its two tracks round the corner and the Fiaker between its stand
@@ -95,9 +97,11 @@ export interface Traffic {
  * The tram (#19): one red-and-cream car, alternating between the two tracks every 25 s or so.
  * Southbound it stops at the Prater stop, rounds the corner on the block-side track and stops at the
  * stop; northbound it rounds it on the outer track. It stops for her (and the Fiaker) on the track
- * ahead of it.
+ * ahead of it. Getting on at the stop takes her to `airport`: it waits while she stands at a door;
+ * while she waits at the stop the next one comes southbound without stopping at the Prater; and
+ * when she arrives by train it's still standing at the stop.
  */
-export function tram(ctx: GameCtx, traffic: Traffic, label?: THREE.Object3D) {
+export function tram(ctx: GameCtx, traffic: Traffic, airport: AirportId, label?: THREE.Object3D) {
   const LEN = TRAM_LENGTH;
   const W = 2.4;
   const group = kitTram("1");
@@ -145,10 +149,31 @@ export function tram(ctx: GameCtx, traffic: Traffic, label?: THREE.Object3D) {
   let dwell = 0;
   let next = 0;
   let gap = 0;
+  if (ctx.arriving) {
+    // She just got off: it's standing at the stop.
+    s = stops[1];
+    next = stops.length;
+    v = 0;
+    dwell = 5;
+  }
+  const atStop = () => path === south && next === stops.length && dwell > 0;
+  // Two doors on the stop side; it stops with its middle at the middle of the stop, heading west.
+  const mid = (STOP.x0 + STOP.x1) / 2;
+  const ride = new Boarding(ctx, {
+    trip: { to: airport, by: "train" },
+    doors: () => [-3, 3].map((dx) => new THREE.Vector3(mid + dx, 0, TRACK_IN - W / 2 - 0.65)),
+    inward: 0,
+    open: () => atStop() && v < 0.05,
+    platform: { x0: STOP.x0, x1: STOP.x1, z0: STOP.z0, z1: TRACK_IN - W / 2 },
+    onBoard: () => (dwell = Math.min(dwell, 1.2)),
+    icon: "🚋",
+  });
   const ends = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
   ctx.updaters.push((dt) => {
     if (gap > 0) {
       gap -= dt;
+      // She's waiting at the stop: the next one comes southbound, past the stop.
+      if (ride.waiting() && path === south) path = north;
       group.visible = false;
       traffic.tram = [];
       if (gap <= 0) {
@@ -166,10 +191,12 @@ export function tram(ctx: GameCtx, traffic: Traffic, label?: THREE.Object3D) {
     if (path === south && next < stops.length) {
       const toStop = stops[next] - s;
       if (toStop <= 0) {
+        // (No dwell at the Prater stop while she waits at hers.)
+        dwell = next === 0 && ride.waiting() ? 0 : 6;
         next++;
-        dwell = 6;
       } else if (toStop < 16) want = Math.min(want, 0.6 + toStop * 0.45);
     }
+    if (atStop() && ride.holding()) dwell = Math.max(dwell, 2);
     if (dwell > 0) {
       dwell -= dt;
       want = 0;

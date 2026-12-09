@@ -8,6 +8,7 @@ import { bakeLocal } from "./planes";
 import { frosted, hangingSign, signPlane, signText, wallCollider } from "./kit";
 import { trackY } from "./outside";
 import { STATION, Z1, ZB } from "./layout";
+import { Boarding } from "../../boarding";
 
 /** Where the platform doors open, along z (the train's doors stop there). */
 const DOORS = [4.4, 9.2];
@@ -18,7 +19,8 @@ const NOSE = STATION.buffer + 0.5;
  * The train to the city: a terminus between the check-in hall and the meeting area. One track
  * comes in through the landside glass and ends at buffers; a platform on each side has glass
  * screen walls whose doors open while the train waits. Standing at an open door shows the
- * action button: the train back to the city. Now and then the train leaves and comes back.
+ * action button: she gets on, the doors close and the train takes her back to the city. Now and
+ * then it leaves and comes back (sooner while she waits on the platform).
  */
 export function station(ctx: GameCtx, th: AirportTheme, top: (x: number, z: number) => number) {
   const C = th.colors;
@@ -134,10 +136,34 @@ export function station(ctx: GameCtx, th: AirportTheme, top: (x: number, z: numb
     const p = ctx.playerPos;
     return Math.max(0, 1 - Math.hypot(p.x - tx, p.z - (NOSE + dz), p.y) / 24);
   };
+  // The way back to the city, at each open platform door (a platform on each side of the track).
+  const rides = [-1, 1].map((side) => {
+    const spots = DOORS.map((d) => new THREE.Vector3(tx + side * (edge + 0.55), 0.06, d));
+    return new Boarding(ctx, {
+      trip: { to: city.id, by: "train" },
+      doors: () => spots,
+      inward: (-side * Math.PI) / 2,
+      open: () => state === "wait" || state === "open",
+      platform: {
+        x0: side < 0 ? STATION.x0 : tx + edge,
+        x1: side < 0 ? tx - edge : STATION.x1,
+        z0: buffer,
+        z1: Z1,
+      },
+      // She's in: close up and go now (the doors chime as she steps in).
+      onBoard: () => {
+        state = "close";
+        timer = 1.2;
+      },
+      radius: 1.0,
+      label: t(city.name),
+    });
+  });
   ctx.updaters.push((dt) => {
     timer -= dt;
     switch (state) {
       case "wait":
+        if (rides.some((r) => r.holding())) timer = Math.max(timer, 2);
         if (timer <= 0) {
           state = "close";
           timer = 1.2;
@@ -162,6 +188,7 @@ export function station(ctx: GameCtx, th: AirportTheme, top: (x: number, z: numb
         }
         break;
       case "away":
+        if (rides.some((r) => r.waiting())) timer = Math.min(timer, 1.5);
         if (timer <= 0) {
           state = "come";
           train.visible = true;
@@ -194,22 +221,6 @@ export function station(ctx: GameCtx, th: AirportTheme, top: (x: number, z: numb
     train.rotation.x = -Math.atan((trackY(th, mid + 1) - trackY(th, mid - 1)) / 2);
     for (const p of panels) p.mesh.position.z = p.z0 + p.s * open * (doorW / 2 - 0.1);
   });
-
-  // The way back to the city, at each open platform door.
-  for (const side of [-1, 1]) {
-    for (const d of DOORS) {
-      const spot = new THREE.Vector3(tx + side * (edge + 0.55), 0.06, d);
-      ctx.interactables.push({
-        onUse: { bread: null, squirtGun: null, snowball: null },
-        pos: () => spot,
-        radius: 1.0,
-        icon: "🚆",
-        label: t(city.name),
-        enabled: () => state === "wait" || state === "open",
-        act: () => ctx.travel({ to: city.id, by: "train" }),
-      });
-    }
-  }
 }
 
 /** Where she gets off the train: at the buffer end of the platform, facing check-in (the camera looks over the buffers, not through the train). */

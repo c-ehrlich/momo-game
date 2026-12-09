@@ -433,7 +433,7 @@ async function main() {
 
   /**
    * A train or a plane to another world. Trains run between a city and its airport (she gets off at
-   * the airport's station, or next to the city's travel point); a plane plays a little flight from
+   * the airport's station, or at the city's stop as if she just got off); a plane plays a little flight from
    * one icon to the other while the next airport loads, and she comes out at its arrival gate.
    */
   /** The flight from an airport to another city's airport. */
