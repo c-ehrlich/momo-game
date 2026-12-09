@@ -26,7 +26,7 @@ export function living(ctx: GameCtx, shell: Shell) {
   // A big potted plant in the corner.
   const pot = group(ctx.scene, 6.55, FLOOR, 3.05);
   part(pot, geo.cyl(0.2, 0.15, 0.36, 14), mat("#d9825b"), 0, 0.18, 0);
-  part(pot, geo.cyl(0.18, 0.18, 0.02, 14), mat("#5a3d2b", { rough: 1 }), 0, 0.35, 0, { shadow: false });
+  part(pot, geo.cyl(0.18, 0.18, 0.02, 14), mat("#5a3d2b", { rough: 1 }), 0, 0.353, 0, { shadow: false });
   // A trunk, and a stalk out to each leaf.
   part(pot, geo.cyl(0.03, 0.045, 0.62, 8), mat("#7a5a3c", { rough: 0.9 }), 0, 0.66, 0);
   for (let i = 0; i < 7; i++) {

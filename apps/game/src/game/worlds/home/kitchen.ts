@@ -26,7 +26,7 @@ export function kitchen(ctx: GameCtx, shell: Shell) {
   const cz = (-4.94 + FRONT) / 2;
   part(s, geo.rbox(x1 - x0, CT - FLOOR - 0.04, 0.58, 0.03), mat("#f6efe2"), cx, (FLOOR + CT - 0.04) / 2, cz);
   part(s, geo.box(x1 - x0 + 0.04, 0.04, 0.62), mat("#d9cbb5", { rough: 0.4 }), cx, CT - 0.02, cz + 0.01);
-  part(s, geo.box(x1 - x0, 0.08, 0.5), mat("#8a5a3c"), cx, FLOOR + 0.04, cz + 0.06, { shadow: false });
+  part(s, geo.box(x1 - x0 - 0.02, 0.08, 0.5), mat("#8a5a3c"), cx, FLOOR + 0.04, cz + 0.06, { shadow: false });
   for (let x = x0 + 0.48; x < x1; x += 0.96) {
     part(s, geo.box(0.012, CT - FLOOR - 0.2, 0.01), mat("#d8cdb9"), x, (FLOOR + CT) / 2 + 0.02, FRONT + 0.005, {
       shadow: false,
@@ -76,7 +76,7 @@ function kitchenWindow(shell: Shell, x: number, z: number) {
     0,
     { shadow: false },
   );
-  part(g, geo.box(0.03, 0.52, 0.07), mat("#8a5a3c"), 0, 0, 0, { shadow: false });
+  part(g, geo.box(0.03, 0.51, 0.07), mat("#8a5a3c"), 0, 0, 0, { shadow: false });
   // Gingham café curtain.
   part(g, geo.box(0.86, 0.2, 0.02), mat("#ff9a9a"), 0, -0.18, 0.05, { shadow: false });
   shell.mount(g);
@@ -105,10 +105,10 @@ function fridge(ctx: GameCtx, x: number) {
   const back = part(g, geo.box(w - 0.1, h - 0.2, 0.01), light, 0, h / 2, -d / 2 + 0.06, { shadow: false });
   back.userData.dynamic = true;
   for (const y of [0.55, 1.0, 1.4])
-    part(g, geo.box(w - 0.1, 0.015, d - 0.12), mat("#e6f2f6", { rough: 0.2 }), 0, y, 0, { shadow: false });
+    part(g, geo.box(w - 0.11, 0.015, d - 0.12), mat("#e6f2f6", { rough: 0.2 }), 0, y, 0, { shadow: false });
   // Milk carton, eggs, pudding cups, strawberries, juice.
   part(g, geo.box(0.1, 0.22, 0.1), mat("#ffffff"), -0.22, 0.67, -0.05, { shadow: false });
-  part(g, geo.box(0.102, 0.06, 0.102), mat("#6fb4ff"), -0.22, 0.7, -0.05, { shadow: false });
+  part(g, geo.box(0.106, 0.06, 0.106), mat("#6fb4ff"), -0.22, 0.7, -0.05, { shadow: false });
   for (let i = 0; i < 4; i++)
     part(g, geo.sphere(0.03, 8, 6), mat("#fff2dc"), 0.05 + (i % 2) * 0.07, 1.05, -0.08 + Math.floor(i / 2) * 0.07, {
       sy: 1.25,

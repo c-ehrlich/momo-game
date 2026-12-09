@@ -203,7 +203,7 @@ function sink(ctx: GameCtx, shell: Shell) {
   part(s, geo.rbox(0.45, 0.66, 0.7, 0.03), mat("#ffffff", { rough: 0.4 }), x, FLOOR + 0.33, z);
   part(s, geo.box(0.005, 0.5, 0.6), mat("#d8e4ee"), x + 0.226, FLOOR + 0.3, z, { shadow: false });
   part(s, geo.cyl(0.17, 0.12, 0.08, 18), mat("#f2f6f8", { rough: 0.2 }), x + 0.02, FLOOR + 0.68, z, { sx: 1, sz: 1.3 });
-  part(s, geo.cyl(0.14, 0.14, 0.01, 18), mat("#b8c8d2", { rough: 0.2 }), x + 0.02, FLOOR + 0.715, z, {
+  part(s, geo.cyl(0.14, 0.14, 0.01, 18), mat("#b8c8d2", { rough: 0.2 }), x + 0.02, FLOOR + 0.718, z, {
     sz: 1.3,
     shadow: false,
   });
@@ -309,7 +309,7 @@ function toilet(ctx: GameCtx, shell: Shell, x: number) {
   const roll = new THREE.Group();
   roll.position.set(2.8, FLOOR + 0.6, -2.0);
   part(roll, geo.cyl(0.055, 0.055, 0.1, 12), mat("#ffffff", { rough: 0.9 }), 0, 0, 0, { rz: Math.PI / 2 });
-  part(roll, geo.box(0.04, 0.03, 0.14), mat("#dfe4e8", { rough: 0.2 }), 0.03, 0.06, 0, { shadow: false });
+  part(roll, geo.box(0.04, 0.03, 0.14), mat("#dfe4e8", { rough: 0.2 }), 0.032, 0.06, 0, { shadow: false });
   shell.mount(roll);
   for (const sx of [-0.07, 0.07]) {
     part(s, geo.rbox(0.09, 0.025, 0.22, 0.02), mat("#ffb3c6"), x + sx, FLOOR + 0.013, -1.0);

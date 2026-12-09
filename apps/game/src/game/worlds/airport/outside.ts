@@ -121,12 +121,14 @@ function track(ctx: GameCtx, th: AirportTheme) {
     // The long low bridge to the mainland carries the track and the road side by side.
     const z0 = ISLAND.z1;
     const L = TRACK_END - z0;
-    part(ctx.scene, geo.box(15, 0.5, L), mat("#d8dde3", { rough: 0.6 }), 4, -0.2, z0 + L / 2, { shadow: false });
+    part(ctx.scene, geo.box(15, 0.5, L - 0.02), mat("#d8dde3", { rough: 0.6 }), 4, -0.2, z0 + L / 2, { shadow: false });
     ctx.inst.define("pier", geo.cyl(0.6, 0.8, 1, 10), mat("#c9c6bf", { rough: 0.9 }), false);
     for (let z = z0 + 12; z < TRACK_END; z += 24)
       for (const x of [-1.5, 9.5]) ctx.inst.add("pier", m4(x, (SEA - 2 - 0.4) / 2, z, 0, 1, 2.4 - SEA, 1));
-    for (const x of [-3.4, 11.4])
-      part(ctx.scene, geo.box(0.2, 0.9, L), mat("#eef2f5", { rough: 0.5 }), x, 0.45, z0 + L / 2, { shadow: false });
+    for (const x of [-3.41, 11.41])
+      part(ctx.scene, geo.box(0.2, 0.9, L - 0.04), mat("#eef2f5", { rough: 0.5 }), x, 0.45, z0 + L / 2, {
+        shadow: false,
+      });
   }
 }
 
@@ -147,7 +149,9 @@ function landside(ctx: GameCtx, th: AirportTheme, rnd: () => number) {
     { shadow: false },
   );
   part(ctx.scene, geo.box(X1 + 6 - 3, 0.03, 6), asphalt, (3 + X1 + 6) / 2, 0.02, curbZ + 3, { shadow: false });
-  part(ctx.scene, geo.box(6, 0.03, TRACK_END - curbZ), asphalt, 7, 0.02, (curbZ + TRACK_END) / 2, { shadow: false });
+  part(ctx.scene, geo.box(6, 0.03, TRACK_END - curbZ - 0.04), asphalt, 7, 0.02, (curbZ + TRACK_END) / 2, {
+    shadow: false,
+  });
   ctx.inst.define("dash", geo.box(2, 0.01, 0.14), mat("#f2efe6"), false);
   for (let x = 12; x < X1 + 4; x += 4) ctx.inst.add("dash", m4(x, 0.04, curbZ + 3));
   for (let z = curbZ + 8; z < TRACK_END; z += 4) ctx.inst.add("dash", m4(7, 0.04, z, Math.PI / 2));

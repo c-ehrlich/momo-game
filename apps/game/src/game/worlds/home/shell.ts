@@ -175,7 +175,8 @@ function floors(ctx: GameCtx) {
   s.add(dm);
   part(s, geo.box(3.5, FLOOR + 0.01, 0.16), mat("#a0673f", { rough: 0.35 }), -5.25, FLOOR / 2, DOMA_Z + 0.07);
   // Engawa edge beam.
-  part(s, geo.box(10.5, 0.1, 0.12), mat("#a0673f", { rough: 0.4 }), 1.75, FLOOR - 0.05, 4.6, { shadow: false });
+  // Its top sits a hair under the floor so the two never share a plane.
+  part(s, geo.box(10.48, 0.1, 0.12), mat("#a0673f", { rough: 0.4 }), 1.75, FLOOR - 0.051, 4.6, { shadow: false });
   // Footings under the engawa.
   for (let x = -3.3; x < 7; x += 1.75)
     part(s, geo.box(0.22, FLOOR, 0.22), mat("#b7afa2"), x, FLOOR / 2 - 0.02, 4.45, { shadow: false });
@@ -277,7 +278,7 @@ export function fusumaPanel(g: THREE.Object3D, x: number, z: number, w: number) 
     shadow: false,
   });
   for (const s of [-1, 1])
-    part(g, geo.box(0.04, h, 0.04), mat(DARK), x + (s * w) / 2, FLOOR + h / 2, z, { shadow: false });
+    part(g, geo.box(0.04, h + 0.01, 0.04), mat(DARK), x + (s * w) / 2, FLOOR + (h + 0.01) / 2, z, { shadow: false });
 }
 
 /**
@@ -334,9 +335,10 @@ function genkanDoor(ctx: GameCtx, shell: Shell) {
     const zz = i === 0 ? -0.02 : 0.02;
     part(g, geo.box(0.72, 2.0, 0.04), wood, x, 1.0, zz, { shadow: false });
     part(g, geo.box(0.6, 1.5, 0.05), glass, x, 1.15, zz, { shadow: false });
+    // The lattice stops just inside the glass, so their edges don't z-fight.
     for (let c = 1; c < 3; c++)
-      part(g, geo.box(0.025, 1.5, 0.06), wood, x - 0.3 + c * 0.2, 1.15, zz, { shadow: false });
-    for (let r = 1; r < 6; r++) part(g, geo.box(0.6, 0.025, 0.06), wood, x, 0.4 + r * 0.25, zz, { shadow: false });
+      part(g, geo.box(0.025, 1.49, 0.06), wood, x - 0.3 + c * 0.2, 1.15, zz, { shadow: false });
+    for (let r = 1; r < 6; r++) part(g, geo.box(0.59, 0.025, 0.06), wood, x, 0.4 + r * 0.25, zz, { shadow: false });
   }
   // Outside: a lamp over the door.
   part(

@@ -368,7 +368,7 @@ export function shell(ctx: GameCtx, th: AirportTheme, top: RoofFn) {
   const PH = 2.4;
   const partition = (x: number, z0: number, z1: number) => {
     part(ctx.scene, geo.box(0.06, PH, z1 - z0), frosted(), x, F2 + PH / 2, (z0 + z1) / 2, { shadow: false });
-    part(ctx.scene, geo.box(0.12, 0.1, z1 - z0), mat(C.frame), x, F2 + PH, (z0 + z1) / 2, { shadow: false });
+    part(ctx.scene, geo.box(0.12, 0.1, z1 - z0 + 0.02), mat(C.frame), x, F2 + PH, (z0 + z1) / 2, { shadow: false });
     wallCollider(ctx, x, z0, x, z1, F2, PH, true);
   };
   // The security line: the X-ray arch in the middle, the bag tunnel at z ≈ −10.

@@ -78,7 +78,7 @@ export function homePorch(ctx: GameCtx, door: THREE.Vector3): THREE.Vector3 {
     FL + 0.12,
     0.22,
   );
-  part(g, geo.box(PW - 0.28, 0.08, 0.06), wood, 0, FL + 0.2, 0.45, { shadow: false });
+  part(g, geo.box(PW - 0.26, 0.08, 0.06), wood, 0, FL + 0.205, 0.45, { shadow: false });
   ctx.physics.box(door.x, FL / 2, door.z + PD / 2, PW / 2, FL / 2, PD / 2 + 0.06);
   ctx.blocked.push({ x0: door.x - PW / 2 - 0.5, x1: door.x + PW / 2 + 0.5, z0: door.z, z1: door.z + PD + 0.3 });
 
@@ -88,7 +88,7 @@ export function homePorch(ctx: GameCtx, door: THREE.Vector3): THREE.Vector3 {
     part(g, geo.box(0.14, PH, PD), plaster, x, FL + PH / 2, PD / 2);
     part(g, geo.box(0.16, 0.75, PD + 0.02), wood, x, FL + 0.375, PD / 2);
     part(g, geo.box(0.01, PH - 0.05, PD - 0.1), warm, x - s * 0.076, FL + PH / 2, PD / 2 - 0.05, { shadow: false });
-    part(g, geo.box(0.16, PH + 0.02, 0.14), wood, x, FL + PH / 2, PD);
+    part(g, geo.box(0.16, PH + 0.02, 0.15), wood, x, FL + PH / 2, PD);
     ctx.physics.box(door.x + x, FL + PH / 2, door.z + PD / 2, 0.07, PH / 2, PD / 2);
   }
   // Ceiling (lit underneath), lintel, and the back wall: the house's lit hallway behind a half-open shoji.

@@ -43,7 +43,7 @@ export function bedroom(ctx: GameCtx, shell: Shell) {
     0,
     { shadow: false },
   );
-  part(win, geo.box(0.03, 0.6, 0.07), mat("#8a5a3c"), 0, 0, 0, { shadow: false });
+  part(win, geo.box(0.03, 0.59, 0.07), mat("#8a5a3c"), 0, 0, 0, { shadow: false });
   for (const s of [-1, 1]) part(win, geo.box(0.2, 0.74, 0.03), mat("#ffd6e7"), s * 0.56, 0, 0.05, { shadow: false });
   shell.mount(win);
 }
@@ -199,7 +199,7 @@ function closet(ctx: GameCtx) {
   for (let i = 0; i < 4; i++)
     part(s, geo.rbox(1.0, 0.13, 0.8, 0.05), mat(cols[i], { rough: 0.95 }), 2.2, FLOOR + 0.92 + i * 0.14, mid - pw / 2);
   part(s, geo.rbox(1.15, 0.7, 0.8, 0.04), mat("#e8b04f"), 2.22, FLOOR + 0.35, mid - pw / 2);
-  part(s, geo.rbox(1.17, 0.08, 0.82, 0.03), mat("#d4573d"), 2.22, FLOOR + 0.66, mid - pw / 2);
+  part(s, geo.rbox(1.17, 0.08, 0.82, 0.03), mat("#d4573d"), 2.22, FLOOR + 0.665, mid - pw / 2);
   // Behind the one that opens: her clothes on two rails, above and below the shelf.
   const cloth = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
   const railX = 2.5;
@@ -254,7 +254,9 @@ function closet(ctx: GameCtx) {
       { rx: Math.PI / 2, shadow: false },
     );
     for (const e of [-1, 1])
-      part(g, geo.box(0.04, h, 0.04), mat("#5e3d2a"), (e * pw) / 2, FLOOR + h / 2, 0, { shadow: false });
+      part(g, geo.box(0.04, h + 0.01, 0.04), mat("#5e3d2a"), (e * pw) / 2, FLOOR + (h + 0.01) / 2, 0, {
+        shadow: false,
+      });
     return g;
   });
   ctx.physics.box(fx, FLOOR + DOOR_H / 2, mid, 0.04, DOOR_H / 2, pw);

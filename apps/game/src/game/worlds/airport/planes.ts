@@ -99,7 +99,7 @@ export function airliner(parent: THREE.Object3D, liv: Livery, glowWindows = true
         shadow: false,
       },
     );
-    part(g, geo.box(0.05, 1.0, 0.55), mat("#d8dde3", { rough: 0.35 }), s * 1.235, Y, 4.2, { shadow: false });
+    part(g, geo.box(0.05, 1.0, 0.55), mat("#d8dde3", { rough: 0.35 }), s * 1.25, Y, 4.2, { shadow: false });
   }
   // Wings with a little dihedral, engines below.
   for (const s of [-1, 1]) {

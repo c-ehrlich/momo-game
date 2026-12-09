@@ -112,7 +112,7 @@ export function railway(
     sign.rotation.y = ry;
     ctx.scene.add(sign);
   }
-  part(ctx.scene, geo.rbox(2.0, 0.08, 0.1, 0.02), mat("#3f8f8a"), bx, PH + 1.22, pz + 0.5);
+  part(ctx.scene, geo.rbox(2.04, 0.08, 0.1, 0.02), mat("#3f8f8a"), bx, PH + 1.22, pz + 0.5);
   ctx.physics.box(bx, PH + 0.9, pz + 0.5, 1.0, 0.9, 0.08);
   stampPodium(ctx, px1 - 1.6, PH, pz + 0.3, Math.PI, o.onStamp, o.stamped, "📕");
 

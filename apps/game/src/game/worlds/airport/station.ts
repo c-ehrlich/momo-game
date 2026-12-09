@@ -63,7 +63,7 @@ export function station(ctx: GameCtx, th: AirportTheme, top: (x: number, z: numb
       const z0 = cuts[i];
       const z1 = cuts[i + 1];
       part(ctx.scene, geo.box(0.06, H, z1 - z0), frosted(), x, H / 2, (z0 + z1) / 2, { shadow: false });
-      part(ctx.scene, geo.box(0.14, 0.12, z1 - z0), mat(C.accent, { rough: 0.4 }), x, H, (z0 + z1) / 2, {
+      part(ctx.scene, geo.box(0.14, 0.12, z1 - z0 + 0.02), mat(C.accent, { rough: 0.4 }), x, H, (z0 + z1) / 2, {
         shadow: false,
       });
     }
@@ -103,7 +103,7 @@ export function station(ctx: GameCtx, th: AirportTheme, top: (x: number, z: numb
     const cz = 1.4 + 4.5 + c * 9.2;
     part(train, geo.rbox(2.6, 2.7, 9, 0.5), body, 0, 1.6, cz);
     part(train, geo.box(2.64, 0.6, 7.8), win, 0, 2.15, cz, { shadow: false });
-    part(train, geo.box(2.64, 0.18, 9), stripe, 0, 1.05, cz, { shadow: false });
+    part(train, geo.box(2.64, 0.18, 8.98), stripe, 0, 1.05, cz, { shadow: false });
   }
   // Its doors line up with the platform doors.
   for (const d of DOORS)
