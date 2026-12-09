@@ -13,11 +13,14 @@ import type { DoorTarget, GiftInfo, Trip } from "./game/context";
 import { DEFAULT_AVATAR } from "./game/avatar";
 import { MOMO_OUTFITS, momoOutfit, outfitName } from "./game/outfits";
 import { outfitCard } from "./ui/snapshot";
+import { wishPicture, WishAlbum } from "./ui/wishPictures";
+import { Notebook, type NotePage } from "./ui/notebook";
 import { loadSave, writeSave, maybeReset } from "./game/save";
 import { WorldSession, type SessionStart } from "./game/session";
 import type { Direction } from "./game/player";
 import {
   WORLDS,
+  PLACES,
   LEVELS,
   levelById,
   worldById,
@@ -99,16 +102,12 @@ async function main() {
     writeSave(save);
   });
   const stampTotal = WORLDS.length;
-  const counts = () => {
-    const [got, total] = session.giftCount();
-    return [got, total, save.stamps.length, stampTotal] as const;
-  };
   const progress = {
     hasGift: (id: string) => save.gifts.includes(id),
     addGift: (g: GiftInfo) => {
       if (!save.gifts.includes(g.id)) save.gifts.push(g.id);
       writeSave(save);
-      hud.setCounts(...counts(), "gift");
+      hud.bumpGoals();
       hud.toast(t("ui.giftGet"), t(g.name));
     },
     hasStamp: (id: string) => save.stamps.includes(id),
@@ -151,7 +150,7 @@ async function main() {
     await passport.done;
     passport.dispose();
     passport = null;
-    hud.setCounts(...counts(), "stamp");
+    hud.bumpGoals(newIndex !== null);
     busy = wasBusy;
     input.enabled = started && !busy;
   };
@@ -206,11 +205,99 @@ async function main() {
     const w = wishWorld();
     return new Set(SNAPS[w].filter((s) => !save.snaps.includes(snapKey(w, s.id))).map((s) => s.id));
   };
+  /** Pictures of the wishes, gifts of the levels she has been to, and what the notebook has shown. */
+  const album = new WishAlbum();
+  const notebook = new Notebook(hudRoot, sfx);
+  /**
+   * Make the pictures of this level's wishes the album doesn't have yet, from the models themselves
+   * (right after a level loads), and remember its gifts for the notebook. `force` remakes them all.
+   */
+  const makeWishPictures = (force = false) => {
+    const w = wishWorld();
+    const spawn = session.world.spawn;
+    for (const def of SNAPS[w]) {
+      const key = snapKey(w, def.id);
+      if (!force && album.picture(key)) continue;
+      let pic: HTMLCanvasElement | null = null;
+      const fixed = session.snapModels.get(def.id);
+      if (fixed) {
+        const c = new THREE.Box3().setFromObject(fixed.model).getCenter(new THREE.Vector3());
+        const from =
+          fixed.view === undefined
+            ? spawn.clone().sub(c)
+            : new THREE.Vector3(Math.sin(fixed.view), 0, Math.cos(fixed.view));
+        pic = wishPicture(renderer, look, fixed.model, from);
+      } else {
+        const s = session.ctx.subjects.find((x) => x.id === def.id && x.obj);
+        if (!s?.obj) continue;
+        // Things that move face +Z: look from the front, a little to the side.
+        const q = s.obj.getWorldQuaternion(new THREE.Quaternion());
+        pic = wishPicture(renderer, look, s.obj, new THREE.Vector3(0.55, 0, 0.85).applyQuaternion(q));
+      }
+      album.setPicture(key, pic.toDataURL("image/png"));
+    }
+    const gifts = session.world.gifts;
+    if (gifts.length && !isKit(session.def))
+      album.setGifts(
+        session.def.id,
+        gifts.map((g) => ({ id: g.id, box: g.box, ribbon: g.ribbon })),
+      );
+  };
+  /** This world's wishes in the strip by the notebook and along the top of the viewfinder. */
   const showWishes = () => {
     const w = wishWorld();
-    viewfinder.setWishes(
-      SNAPS[w].map((s) => ({ id: s.id, icon: s.icon, name: t(s.name), got: save.snaps.includes(snapKey(w, s.id)) })),
+    const list = SNAPS[w].map((s) => {
+      const key = snapKey(w, s.id);
+      return { id: s.id, icon: s.icon, name: t(s.name), picture: album.picture(key), got: save.snaps.includes(key) };
+    });
+    viewfinder.setWishes(list);
+    const wd = worldById(w)!;
+    hud.setGoals(wd.icon, wd.color, list);
+  };
+  /** A page for every world she has been to (and the one she's in). */
+  const notebookPages = (): NotePage[] => {
+    const here = wishWorld();
+    return WORLDS.filter((w) => w.id === here || album.visited(w.id) || save.stamps.includes(w.stamp.id)).map((w) => {
+      const levels = [w.id, ...PLACES.filter((p) => p.world === w.id).map((p) => p.id)];
+      const known = levels.some((l) => album.gifts(l));
+      const gifts = levels.flatMap((l) => album.gifts(l) ?? []);
+      return {
+        id: w.id,
+        name: t(w.name),
+        icon: w.icon,
+        color: w.color,
+        wishes: SNAPS[w.id].map((s) => {
+          const key = snapKey(w.id, s.id);
+          const got = save.snaps.includes(key);
+          return {
+            key,
+            name: t(s.name),
+            icon: s.icon,
+            picture: album.picture(key),
+            got,
+            fresh: got && !album.seen(key),
+          };
+        }),
+        gifts: known ? gifts.map((g) => ({ box: g.box, ribbon: g.ribbon, got: save.gifts.includes(g.id) })) : null,
+        stamp: { title: t(w.stamp.title), got: save.stamps.includes(w.stamp.id) },
+      };
+    });
+  };
+  /** Her notebook, open on this world's page. Tapping the stamp in it opens the passport. */
+  const openNotebook = async () => {
+    if (!started || busy || notebook.active || photo.active || passport || drawingView.active) return;
+    const pages = notebookPages();
+    const here = Math.max(
+      0,
+      pages.findIndex((p) => p.id === wishWorld()),
     );
+    hud.clearGoalsDot();
+    input.enabled = false;
+    const closed = notebook.open(pages, here);
+    album.markSeen(pages.flatMap((p) => p.wishes.filter((x) => x.got).map((x) => x.key)));
+    const r = await closed;
+    input.enabled = started && !busy;
+    if (r === "stamp") void showPassport(save.stamps.slice(), null);
   };
   /** What the camera sees right now (the frame as the photo would keep it). */
   const wishesInView = () =>
@@ -221,6 +308,7 @@ async function main() {
     started &&
     !busy &&
     !passport &&
+    !notebook.active &&
     !drawingView.active &&
     !session.player.directed &&
     !(host.dev?.ownsCamera ?? false);
@@ -278,7 +366,7 @@ async function main() {
       save.world = def.id;
       writeSave(save);
     }
-    hud.setCounts(...counts());
+    makeWishPictures();
     showWishes();
     host.dev?.entered();
   };
@@ -323,6 +411,7 @@ async function main() {
       save.gifts = [];
       save.stamps = [];
       save.snaps = [];
+      album.resetSeen();
       drawingView.close();
       paper.reset();
       await enter(session.def);
@@ -514,9 +603,12 @@ async function main() {
 
   const castCam = (o: THREE.Vector3, d: THREE.Vector3, max: number) => session.physics.castStatic(o, d, max);
 
-  // Tapping the stamp counter opens her passport to look through.
-  hud.onStampTap(() => {
-    if (started && !busy) void showPassport(save.stamps.slice(), null);
+  // Tapping the notebook (or N) opens it on this world's page.
+  hud.onGoalsTap(() => void openNotebook());
+  window.addEventListener("keydown", (e) => {
+    const tg = e.target as HTMLElement | null;
+    if (e.repeat || e.code !== "KeyN" || (tg && (tg.tagName === "INPUT" || tg.tagName === "TEXTAREA"))) return;
+    void openNotebook();
   });
   void hud.waitForStart().then(() => {
     started = true;
@@ -609,13 +701,21 @@ async function main() {
     }
     // A photo is copied from the canvas right after the frame is drawn; what's in it is checked
     // with the camera that drew it.
-    let caught: { id: string; icon: string }[] = [];
+    let caught: { id: string; icon: string; picture?: string }[] = [];
     if (viewfinder.capturing) {
       const w = wishWorld();
       const found = wishesInView();
-      caught = SNAPS[w].filter((s) => found.has(s.id));
-      for (const s of caught) save.snaps.push(snapKey(w, s.id));
-      if (caught.length) writeSave(save);
+      caught = SNAPS[w]
+        .filter((s) => found.has(s.id))
+        .map((s) => ({ id: s.id, icon: s.icon, picture: album.picture(snapKey(w, s.id)) }));
+      for (const s of caught) {
+        save.snaps.push(snapKey(w, s.id));
+        hud.wishGot(s.id);
+      }
+      if (caught.length) {
+        writeSave(save);
+        hud.bumpGoals();
+      }
     }
     viewfinder.afterRender(canvas, caught);
     if (passport) {
@@ -672,6 +772,17 @@ async function main() {
       viewfinder,
       /** Photo wishes the camera sees right now, with scores, and the ones she has. */
       wishes: () => ({ inView: [...wishesInView()], got: save.snaps.slice() }),
+      /** Notebook pictures of this world's wishes, as data URLs by id (`remake` draws them again). */
+      wishPictures: (remake = false) => {
+        if (remake) {
+          makeWishPictures(true);
+          showWishes();
+        }
+        const w = wishWorld();
+        return Object.fromEntries(SNAPS[w].map((s) => [s.id, album.picture(snapKey(w, s.id))]));
+      },
+      notebook: () => openNotebook(),
+      closeNotebook: () => notebook.close(),
       host,
       input,
       hud,

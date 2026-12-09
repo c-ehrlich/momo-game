@@ -17,6 +17,8 @@ export interface Wish {
   icon: string;
   /** The chip's tooltip (for grown-ups; she goes by the picture). */
   name: string;
+  /** Its 3D picture (`wishPictures.ts`), when there is one. */
+  picture?: string;
   got: boolean;
 }
 
@@ -143,7 +145,12 @@ export class Viewfinder {
     this.chips.clear();
     for (const w of wishes) {
       const c = el("div", "vf-wish", this.wishRow);
-      c.textContent = w.icon;
+      if (w.picture) {
+        const img = el("img", "", c) as HTMLImageElement;
+        img.src = w.picture;
+        img.draggable = false;
+        c.classList.add("pic");
+      } else c.textContent = w.icon;
       c.title = w.name;
       c.classList.toggle("got", w.got);
       this.chips.set(w.id, c);
@@ -200,7 +207,7 @@ export class Viewfinder {
    * Call right after the game draws a frame: the canvas still holds the picture then. Keeps what's
    * inside the frame. `caught` are wishes this photo ticks off: they pop onto the print as stickers.
    */
-  afterRender(canvas: HTMLCanvasElement, caught: readonly { id: string; icon: string }[] = []) {
+  afterRender(canvas: HTMLCanvasElement, caught: readonly { id: string; icon: string; picture?: string }[] = []) {
     if (!this.pending) return;
     this.pending = false;
     const f = this.frame.getBoundingClientRect();
@@ -239,7 +246,7 @@ export class Viewfinder {
   }
 
   /** The print: pops up overexposed, develops, then flies into the roll. Tap it to send it sooner. */
-  private print(url: string, aspect: number, caught: readonly { id: string; icon: string }[]) {
+  private print(url: string, aspect: number, caught: readonly { id: string; icon: string; picture?: string }[]) {
     const card = el("div", "vf-print", this.hudRoot);
     const img = el("img", "", card) as HTMLImageElement;
     img.src = url;
@@ -250,7 +257,11 @@ export class Viewfinder {
       setTimeout(
         () => {
           const s = el("div", "vf-sticker", card);
-          s.textContent = w.icon;
+          if (w.picture) {
+            const img = el("img", "", s) as HTMLImageElement;
+            img.src = w.picture;
+            s.classList.add("pic");
+          } else s.textContent = w.icon;
           s.style.setProperty("--i", String(i));
           this.sfx.stamp();
           setTimeout(() => this.sfx.fanfare(), 150);
