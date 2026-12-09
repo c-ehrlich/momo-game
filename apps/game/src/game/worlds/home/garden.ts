@@ -413,7 +413,7 @@ function fence(ctx: GameCtx, rnd: () => number) {
     part(g, geo.box(0.12, 2.1, 0.12), mat("#6b4a33"), sx * 0.68, 1.05, 0);
     part(g, geo.box(0.6, 1.45, 0.05), mat("#9b6a45"), sx * 0.32, 0.85, 0);
     for (let k = 0; k < 4; k++)
-      part(g, geo.box(0.04, 1.45, 0.06), mat("#7a4b2c"), sx * 0.32 - 0.2 + k * 0.13, 0.85, 0, { shadow: false });
+      part(g, geo.box(0.04, 1.44, 0.06), mat("#7a4b2c"), sx * 0.32 - 0.2 + k * 0.13, 0.85, 0, { shadow: false });
   }
   part(g, geo.rbox(1.8, 0.12, 0.7, 0.04), mat("#565d68", { rough: 0.5 }), 0, 2.15, 0);
   part(g, geo.box(1.5, 0.08, 0.12), mat("#6b4a33"), 0, 2.02, 0);

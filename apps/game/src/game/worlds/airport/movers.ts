@@ -213,7 +213,7 @@ export function escalators(ctx: GameCtx, th: AirportTheme, list: Escalator[]) {
     }
     // Comb plates where she steps on and off, and an arrow on the floor at the way in.
     part(ctx.scene, geo.box(ESC_W, 0.03, 0.4), comb, e.x, FLOOR + 0.01, ESC_Z + 0.2, { shadow: false });
-    part(ctx.scene, geo.box(ESC_W, 0.03, 0.4), comb, e.x, F2 + 0.01, ZB - 0.2, { shadow: false });
+    part(ctx.scene, geo.box(ESC_W, 0.03, 0.4), comb, e.x, F2 + 0.01, ZB - 0.21, { shadow: false });
     const inZ = e.dir === "up" ? ESC_Z + 1.0 : ZB - 1.0;
     const inY = e.dir === "up" ? FLOOR : F2;
     part(ctx.scene, geo.cone(0.32, 0.55, 3), comb, e.x, inY + 0.02, inZ, {

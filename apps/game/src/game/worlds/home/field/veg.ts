@@ -142,7 +142,7 @@ export class Harvest {
     kinds.forEach((k, i) => {
       const g = group(ctx.scene, at.x + i * 0.72, 0, at.z);
       // Slatted sides, open top.
-      part(g, geo.box(0.6, 0.03, 0.44), dark, 0, 0.05, 0);
+      part(g, geo.box(0.58, 0.03, 0.42), dark, 0, 0.05, 0);
       // Low sides, so the pile shows.
       for (const sz of [-0.21, 0.21])
         for (const y of [0.08, 0.16]) part(g, geo.box(0.6, 0.07, 0.025), wood, 0, y, sz, { shadow: y > 0.1 });

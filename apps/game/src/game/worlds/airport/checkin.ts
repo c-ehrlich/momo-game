@@ -30,7 +30,7 @@ export function checkIn(ctx: GameCtx, th: AirportTheme, booking: Booking) {
   // Back panel with the sign, and the belt in front of it.
   const backZ = z - 2.05;
   part(ctx.scene, geo.box(x1 - x0 + 2.4, 2.6, 0.3), mat(C.wall), (x0 + x1) / 2 - 0.6, 1.3, backZ);
-  part(ctx.scene, geo.box(x1 - x0 + 2.4, 0.4, 0.34), mat(C.accent, { rough: 0.4 }), (x0 + x1) / 2 - 0.6, 2.6, backZ);
+  part(ctx.scene, geo.box(x1 - x0 + 2.44, 0.4, 0.34), mat(C.accent, { rough: 0.4 }), (x0 + x1) / 2 - 0.6, 2.6, backZ);
   signPlane(ctx, `🧳 ${signText(th, "sign.checkIn")}`, (x0 + x1) / 2, 2.2, backZ + 0.16, 4.2, 0.62, C.signBg, C.signFg);
   const beltZ = z - 1.4;
   const beltX0 = x0 - 1.5;
@@ -70,7 +70,8 @@ export function checkIn(ctx: GameCtx, th: AirportTheme, booking: Booking) {
   const deskM = mat("#ffffff", { rough: 0.45 });
   for (let i = 0; i < n; i++) {
     const x = x0 + 1.5 + (i * (x1 - x0 - 3)) / (n - 1);
-    part(ctx.scene, geo.rbox(1.7, 1.0, 0.7, 0.06), deskM, x, 0.5, z);
+    // The desk stops under the colored top (they used to share y = 1.0 and z-fought).
+    part(ctx.scene, geo.rbox(1.7, 0.94, 0.7, 0.06), deskM, x, 0.47, z);
     part(ctx.scene, geo.box(1.72, 0.12, 0.72), mat(C.accent, { rough: 0.4 }), x, 0.94, z);
     part(ctx.scene, geo.rbox(0.5, 0.36, 0.06, 0.02), mat("#2f3640"), x + 0.35, 1.25, z - 0.12);
     // The bag scale in front of the desk, with a little display.

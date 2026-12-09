@@ -95,17 +95,18 @@ export function lattice(
   part(g, geo.rbox(w + 0.12, h + 0.12, 0.08, 0.02), mat(WOOD), 0, 0, 0);
   part(
     g,
-    geo.rbox(w, h, 0.1, 0.02),
+    geo.rbox(w, h, 0.09, 0.02),
     glows(mat(fill, { emissive: "#ffefd2", emissiveIntensity: 0.15 }), 0.9),
     0,
     0,
-    0.01,
+    0.015,
     { shadow: false },
   );
+  // The bars stop just short of the paper's edges so their ends don't z-fight with its sides.
   for (let i = 1; i < cols; i++)
-    part(g, geo.box(0.03, h, 0.12), mat(WOOD), -w / 2 + (i * w) / cols, 0, 0.02, { shadow: false });
+    part(g, geo.box(0.03, h - 0.01, 0.12), mat(WOOD), -w / 2 + (i * w) / cols, 0, 0.02, { shadow: false });
   for (let j = 1; j < rows; j++)
-    part(g, geo.box(w, 0.03, 0.12), mat(WOOD), 0, -h / 2 + (j * h) / rows, 0.02, { shadow: false });
+    part(g, geo.box(w - 0.01, 0.03, 0.12), mat(WOOD), 0, -h / 2 + (j * h) / rows, 0.02, { shadow: false });
 }
 
 /** Wall box with a dark wooden lower half, posts and a beam: the look of an old Shiga farmhouse. */
@@ -113,15 +114,17 @@ function storey(parent: THREE.Object3D, w: number, h: number, d: number, y: numb
   part(parent, geo.rbox(w, h, d, 0.05), mat(PLASTER), 0, y + h / 2, z);
   if (wainscot > 0)
     part(parent, geo.rbox(w + 0.04, wainscot, d + 0.04, 0.03), mat(WOOD, { rough: 0.9 }), 0, y + wainscot / 2, z);
-  part(parent, geo.rbox(w + 0.06, 0.16, d + 0.06, 0.03), mat(WOOD), 0, y + h - 0.08, z);
+  // The beam stands a little above the plaster, and the posts stop a little below, so no tops share a plane.
+  part(parent, geo.rbox(w + 0.06, 0.165, d + 0.06, 0.03), mat(WOOD), 0, y + h - 0.0775, z);
+  const ph = h - 0.01;
   const posts = Math.max(2, Math.round(w / 1.8));
   for (let i = 0; i <= posts; i++) {
     const px = -w / 2 + (i * w) / posts;
-    part(parent, geo.box(0.14, h, 0.06), mat(WOOD), px, y + h / 2, z + d / 2 + 0.02, { shadow: false });
-    part(parent, geo.box(0.14, h, 0.06), mat(WOOD), px, y + h / 2, z - d / 2 - 0.02, { shadow: false });
+    part(parent, geo.box(0.14, ph, 0.06), mat(WOOD), px, y + ph / 2, z + d / 2 + 0.02, { shadow: false });
+    part(parent, geo.box(0.14, ph, 0.06), mat(WOOD), px, y + ph / 2, z - d / 2 - 0.02, { shadow: false });
   }
   for (const s of [1, -1])
-    part(parent, geo.box(0.06, h, 0.14), mat(WOOD), s * (w / 2 + 0.02), y + h / 2, z, { shadow: false });
+    part(parent, geo.box(0.06, ph, 0.14), mat(WOOD), s * (w / 2 + 0.02), y + ph / 2, z, { shadow: false });
 }
 
 /** Traditional house (民家) with a tiled hip roof. Front faces +z before rotation. */
@@ -280,7 +283,7 @@ export function niwaki(ctx: GameCtx, x: number, z: number, s: number, rnd: () =>
 export function gutterX(ctx: GameCtx, x0: number, x1: number, z: number, rnd: () => number) {
   const L = x1 - x0;
   part(ctx.scene, geo.rbox(L, 0.04, 0.46, 0.01), mat("#cbc6bb"), (x0 + x1) / 2, 0.02, z, { shadow: false });
-  part(ctx.scene, geo.rbox(L, 0.045, 0.22, 0.01), mat("#6f6d68"), (x0 + x1) / 2, 0.024, z, { shadow: false });
+  part(ctx.scene, geo.rbox(L - 0.02, 0.045, 0.22, 0.01), mat("#6f6d68"), (x0 + x1) / 2, 0.024, z, { shadow: false });
   let covered = rnd() < 0.5;
   for (let x = x0 + 0.5; x < x1; x += 1) {
     if (rnd() < 0.15) covered = !covered;
@@ -291,7 +294,7 @@ export function gutterX(ctx: GameCtx, x0: number, x1: number, z: number, rnd: ()
 export function gutterZ(ctx: GameCtx, z0: number, z1: number, x: number, rnd: () => number) {
   const L = z1 - z0;
   part(ctx.scene, geo.rbox(0.46, 0.04, L, 0.01), mat("#cbc6bb"), x, 0.02, (z0 + z1) / 2, { shadow: false });
-  part(ctx.scene, geo.rbox(0.22, 0.045, L, 0.01), mat("#6f6d68"), x, 0.024, (z0 + z1) / 2, { shadow: false });
+  part(ctx.scene, geo.rbox(0.22, 0.045, L - 0.02, 0.01), mat("#6f6d68"), x, 0.024, (z0 + z1) / 2, { shadow: false });
   let covered = rnd() < 0.5;
   for (let z = z0 + 0.5; z < z1; z += 1) {
     if (rnd() < 0.15) covered = !covered;
