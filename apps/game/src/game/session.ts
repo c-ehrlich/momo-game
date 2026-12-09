@@ -15,7 +15,8 @@ import type { Outfit } from "./family/types";
 import type { BuiltWorld, LevelDef, Spot, WorldModule } from "./worlds/types";
 import { t } from "../i18n";
 import { ITEMS, NONE, type CarriedKind, type HeldItem, type ItemUse, type UseHandlers } from "./items";
-import { subjectOn } from "./snaps";
+import { captureStatic, subjectOn, SNAPS } from "./snaps";
+import { worldOf } from "./worlds";
 
 /** Something the action button can show. */
 export type Action = { icon: string; label: string };
@@ -67,6 +68,8 @@ export class WorldSession {
   readonly physics = new Physics();
   readonly ctx: GameCtx;
   readonly world: BuiltWorld;
+  /** Copies of this world's static photo subjects, by wish id (`captureStatic`). */
+  readonly snapModels: Map<string, { model: THREE.Group; view?: number }>;
   /** Who the controls drive. Usually Momo; the dev panel can swap in other characters (`control`). */
   player: Player;
   /** Momo herself, whoever the controls drive. */
@@ -136,6 +139,8 @@ export class WorldSession {
     const t0 = performance.now();
     const world = mod.build(ctx);
     this.world = world;
+    // Pictures of the photo wishes are made from the things themselves; static ones are copied before baking.
+    this.snapModels = captureStatic(this.root, ctx.subjects, new Set(SNAPS[worldOf(def).id].map((x) => x.id)));
     const baked = bakeStatic(this.root);
     console.info(
       `${def.id}: built in ${Math.round(performance.now() - t0)} ms, static batching ${baked.before} meshes -> ${baked.after}`,

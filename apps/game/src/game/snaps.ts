@@ -61,11 +61,18 @@ export interface Subject {
   id: string;
   pos(): THREE.Vector3 | null;
   r: number;
+  /** The thing itself, for things that move (`subjectOn`): its picture in the notebook is made from it. */
+  obj?: THREE.Object3D;
+  /** For the notebook picture of a static thing: the yaw it's seen from (0 = from +Z). */
+  view?: number;
 }
 
-/** Something that stays put (buildings, statues). `at` is the middle of it. */
-export function subject(ctx: GameCtx, id: string, at: THREE.Vector3, r: number) {
-  ctx.subjects.push({ id, pos: () => at, r });
+/**
+ * Something that stays put (buildings, statues). `at` is the middle of it. `view` is the yaw its
+ * notebook picture is taken from (0 = from +Z); without one, it's seen from the world's spawn.
+ */
+export function subject(ctx: GameCtx, id: string, at: THREE.Vector3, r: number, view?: number) {
+  ctx.subjects.push({ id, pos: () => at, r, view });
 }
 
 /**
@@ -77,6 +84,7 @@ export function subjectOn(ctx: GameCtx, id: string, obj: THREE.Object3D, r: numb
   ctx.subjects.push({
     id,
     r,
+    obj,
     pos: () => {
       for (let o: THREE.Object3D | null = obj; o; o = o.parent) if (!o.visible) return null;
       obj.updateWorldMatrix(true, false);
@@ -158,4 +166,40 @@ export function inPicture(
     found.set(s.id, Math.max(found.get(s.id) ?? 0, score));
   }
   return found;
+}
+
+/**
+ * Copies of the static things on this world's list, taken before `bakeStatic` merges them away:
+ * every mesh whose bounds are centered in the column through the subject's sphere (and aren't much
+ * wider than it), cloned in world space. A column rather than the sphere, so a tower's sphere
+ * around its middle still catches its foot and its top. Ground, roads and level-wide instanced
+ * meshes are too wide to count. The first subject of each kind is the one pictured.
+ */
+export function captureStatic(root: THREE.Object3D, subjects: readonly Subject[], wanted: ReadonlySet<string>) {
+  const out = new Map<string, { model: THREE.Group; view?: number }>();
+  root.updateMatrixWorld(true);
+  const meshes: { mesh: THREE.Mesh; box: THREE.Box3 }[] = [];
+  root.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh || m.userData.foliage) return;
+    meshes.push({ mesh: m, box: new THREE.Box3().setFromObject(m) });
+  });
+  const c = new THREE.Vector3();
+  const size = new THREE.Vector3();
+  for (const s of subjects) {
+    if (s.obj || out.has(s.id) || !wanted.has(s.id)) continue;
+    const at = s.pos();
+    if (!at) continue;
+    const g = new THREE.Group();
+    for (const { mesh, box } of meshes) {
+      box.getCenter(c);
+      box.getSize(size);
+      if (Math.hypot(c.x - at.x, c.z - at.z) > s.r * 1.15 || Math.max(size.x, size.z) > s.r * 2.4) continue;
+      const k = mesh.clone(false);
+      mesh.matrixWorld.decompose(k.position, k.quaternion, k.scale);
+      g.add(k);
+    }
+    if (g.children.length) out.set(s.id, { model: g, view: s.view });
+  }
+  return out;
 }

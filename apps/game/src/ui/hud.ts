@@ -3,10 +3,21 @@ import type { Sfx } from "../engine/audio";
 import { t, onLocaleChange } from "../i18n";
 import type { BoardingPass } from "../game/context";
 
-/** DOM overlay: counters, buttons, toasts, the travel picker and the start screen. */
+/** One photo wish in the strip next to the notebook. */
+export interface GoalChip {
+  id: string;
+  icon: string;
+  picture?: string;
+  got: boolean;
+}
+
+/** DOM overlay: the notebook and wish strip, buttons, toasts, the travel picker and the start screen. */
 export class Hud {
-  private giftPill: HTMLElement;
-  private stampPill: HTMLElement;
+  private goals: HTMLElement;
+  private cover: HTMLElement;
+  private coverIcon: HTMLElement;
+  private strip: HTMLElement;
+  private chips = new Map<string, HTMLElement>();
   private toastEl: HTMLElement;
   private toastTimer = 0;
   private actionBtn: HTMLElement;
@@ -22,10 +33,13 @@ export class Hud {
     input: Input,
     private sfx: Sfx,
   ) {
-    const counters = el("div", "counters");
-    this.giftPill = el("div", "pill");
-    this.stampPill = el("div", "pill");
-    counters.append(this.giftPill, this.stampPill);
+    // Top left: her notebook (tap it for the lists), and this world's photo wishes beside it.
+    this.goals = el("div", "goals");
+    this.cover = el("div", "goals-cover");
+    this.coverIcon = el("div", "goals-cover-icon");
+    this.cover.append(this.coverIcon, el("div", "goals-ribbon"), el("div", "goals-dot"));
+    this.strip = el("div", "goals-strip");
+    this.goals.append(this.cover, this.strip);
 
     this.toastEl = el("div", "toast");
 
@@ -43,24 +57,51 @@ export class Hud {
 
     this.passEl = el("div", "pass");
 
-    root.append(counters, this.passEl, this.toastEl, jump, this.actionBtn);
+    root.append(this.goals, this.passEl, this.toastEl, jump, this.actionBtn);
     if (new URLSearchParams(location.search).has("debug")) {
       this.debugEl = el("div", "debug");
       root.append(this.debugEl);
     }
   }
 
-  setCounts(gifts: number, giftTotal: number, stamps: number, stampTotal: number, bump?: "gift" | "stamp") {
-    this.giftPill.innerHTML = `<span class="icon">🎁</span>${gifts}/${giftTotal}`;
-    this.stampPill.innerHTML = `<span class="icon">📕</span>${stamps}/${stampTotal}`;
-    // Places without gifts of their own (her house) hide the gift counter.
-    this.giftPill.style.display = giftTotal ? "" : "none";
-    const pill = bump === "gift" ? this.giftPill : bump === "stamp" ? this.stampPill : null;
-    if (pill) {
-      pill.classList.remove("bump");
-      void pill.offsetWidth;
-      pill.classList.add("bump");
+  /** This world on the notebook's cover, and its wishes in the strip (in color once she has the photo). */
+  setGoals(icon: string, color: string, wishes: readonly GoalChip[]) {
+    this.coverIcon.textContent = icon;
+    this.cover.style.setProperty("--cover", color);
+    this.strip.replaceChildren();
+    this.chips.clear();
+    for (const w of wishes) {
+      const c = el("div", w.got ? "goals-chip got" : "goals-chip");
+      c.dataset.wish = w.id;
+      if (w.picture) {
+        const img = document.createElement("img");
+        img.src = w.picture;
+        img.draggable = false;
+        c.append(img);
+      } else c.textContent = w.icon;
+      this.strip.append(c);
+      this.chips.set(w.id, c);
     }
+    this.strip.style.display = wishes.length ? "" : "none";
+  }
+
+  /** A wish came true: its chip gets its color (the pop plays when the strip is back in view). */
+  wishGot(id: string) {
+    const c = this.chips.get(id);
+    if (!c) return;
+    c.classList.add("got");
+    restart(c, "tick");
+  }
+
+  /** Something new for the notebook (a photo, a gift, a stamp): the cover hops and gets its red dot. */
+  bumpGoals(newInside = true) {
+    restart(this.cover, "bump");
+    if (newInside) this.cover.classList.add("new");
+  }
+
+  /** The notebook was opened: the red dot goes. */
+  clearGoalsDot() {
+    this.cover.classList.remove("new");
   }
 
   toast(text: string, sub?: string, seconds = 2.2) {
@@ -100,20 +141,15 @@ export class Hud {
     e.classList.add("show");
   }
 
-  /** The stamp counter (the passport flies into it after a new stamp). */
-  stampTarget = () => this.stampPill;
+  /** The notebook's cover (the passport flies into it after a new stamp). */
+  stampTarget = () => this.cover;
 
-  /** Make the stamp counter a button. */
-  onStampTap(cb: () => void) {
-    const pill = this.stampPill;
-    pill.classList.add("tappable");
-    pill.addEventListener("pointerdown", (e) => {
+  /** Tapping the notebook or the strip. */
+  onGoalsTap(cb: () => void) {
+    this.goals.addEventListener("pointerdown", (e) => {
       e.preventDefault();
       e.stopPropagation();
-      pill.classList.remove("bump");
-      void pill.offsetWidth;
-      pill.classList.add("bump");
-      this.sfx.pop();
+      restart(this.cover, "bump");
       cb();
     });
   }
@@ -294,6 +330,13 @@ function el(tag: string, cls: string) {
   const e = document.createElement(tag);
   e.className = cls;
   return e;
+}
+
+/** Replay a one-shot CSS animation class. */
+function restart(e: HTMLElement, cls: string) {
+  e.classList.remove(cls);
+  void e.offsetWidth;
+  e.classList.add(cls);
 }
 
 function pressable(e: HTMLElement, cb: (down: boolean) => void) {
