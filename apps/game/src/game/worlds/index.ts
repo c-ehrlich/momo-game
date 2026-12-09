@@ -31,7 +31,7 @@ export type {
 } from "./types";
 
 /**
- * The cities. Each city's travel point is the train to its own airport. Each world's module is
+ * The cities. Each city's own train (or tram) goes to its airport. Each world's module is
  * loaded only when she goes there, so the first load stays small and a world's code doesn't run
  * until it's needed.
  */

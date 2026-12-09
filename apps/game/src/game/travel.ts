@@ -1,30 +1,8 @@
 import * as THREE from "three";
 import { geo, glows, mat, part, group } from "../engine/kit";
-import type { GameCtx, Trip } from "./context";
+import type { GameCtx } from "./context";
 import { airportById, flightsFrom, type AirportId } from "./worlds";
-import { t, translate, locale, type Locale, type MsgKey } from "../i18n";
-
-/**
- * Travel points: walking up to one shows the action button, and pressing it takes her there. Each
- * city has one, the train to its airport (the timetable at Konan station, the route map at the
- * Skytrain stairs, the tram stop timetable); the airport's train goes back to the city.
- */
-export function travelPoint(
-  ctx: GameCtx,
-  at: THREE.Vector3,
-  trip: Trip,
-  o: { icon?: string; label?: string; radius?: number } = {},
-) {
-  ctx.interactables.push({
-    onUse: { bread: null, squirtGun: null, snowball: null },
-    pos: () => at,
-    radius: o.radius ?? 1.3,
-    icon: o.icon ?? "🚆",
-    label: o.label ?? t("travel.airport"),
-    enabled: () => true,
-    act: () => ctx.travel(trip),
-  });
-}
+import { translate, locale, type Locale, type MsgKey } from "../i18n";
 
 /** A row on a destinations board: a colored disc with an icon, and a name. `sub` rows are smaller and indented. */
 export type BoardRow = { icon: string; name: MsgKey; color: string; sub?: boolean };
@@ -101,9 +79,9 @@ export function destinationsTexture(
 
 /**
  * A freestanding board on two posts, facing +z before rotation, showing the train to the city's
- * airport (and where planes go from there), with the travel point in front of it. `y` is the floor
- * height. `locale` fixes the board's language (a sign in Japan stays Japanese); by default it's the
- * player's.
+ * airport (and where planes go from there). It only tells: she gets on the train itself
+ * (`boarding.ts`). `y` is the floor height. `locale` fixes the board's language (a sign in Japan
+ * stays Japanese); by default it's the player's.
  */
 export function travelBoard(
   ctx: GameCtx,
@@ -157,7 +135,5 @@ export function travelBoard(
     (1.0 + h) / 2,
     (w / 2) * Math.abs(Math.sin(rot)) + 0.05,
   );
-  const at = new THREE.Vector3(x + Math.sin(rot) * 0.8, y, z + Math.cos(rot) * 0.8);
-  travelPoint(ctx, at, { to: airport, by: "train" });
   return g;
 }

@@ -30,11 +30,13 @@ import {
   LANDING,
   LANES,
   PLATFORM,
+  SCREEN,
   POIS,
   PORCH,
   RAMPS,
   SLAB,
   SPAWN,
+  STATION_Y,
   LAND_Y,
   TRACKS,
   WATER_DECK,
@@ -48,6 +50,8 @@ import {
   type Ramp,
 } from "./plan";
 import { subjectOn } from "../../snaps";
+import { Boarding } from "../../boarding";
+import type { AirportId } from "../index";
 
 /**
  * Bangkok: one dense 50 × 50 m block built
@@ -134,7 +138,7 @@ export function build(ctx: GameCtx): BuiltWorld {
   // The pool deck on the condo's podium roof (#27): the lift's middle stop.
   const pool = poolDeckLevel(ctx, { x: condoX, y: CURB, z: condoZ }, condoOpts);
 
-  // The route map boards the airport train. Coming back, she gets off on the same landing.
+  // The route map shows where the Skytrain goes; she boards it up on the platform.
   const city = cityById("bangkok");
   const boardX = 26.6;
   const boardZ = LANDING.z0 + 0.45;
@@ -158,7 +162,7 @@ export function build(ctx: GameCtx): BuiltWorld {
     new URLSearchParams(location.search).get("labels") === "1" ? labels(ctx) : new Map<number, THREE.Sprite>();
   hazeCards(ctx);
   vehicles(ctx, moverLabels);
-  train(ctx, moverLabels.get(1));
+  train(ctx, city.airport, moverLabels.get(1));
   boat(ctx, moverLabels.get(21));
 
   const street = rectBounds(BOUNDS.x0, BOUNDS.x1, BOUNDS.z0, BOUNDS.z1);
@@ -178,7 +182,8 @@ export function build(ctx: GameCtx): BuiltWorld {
     spawn: new THREE.Vector3(SPAWN.x, SPAWN.y, SPAWN.z),
     // Facing east, over the rail: the zebra crossing, the soi mouth and the road under the viaduct.
     spawnYaw: -Math.PI / 2,
-    arrival: { pos: new THREE.Vector3(boardX, LAND_Y, boardZ + 1.65), yaw: 0 },
+    // Off the Skytrain, on the platform between two doors, facing the stairs up to the skywalk.
+    arrival: { pos: new THREE.Vector3(20, STATION_Y, 7.6), yaw: Math.PI / 2 },
     // Outside Papa's lobby door.
     entries: { papa: { pos: new THREE.Vector3(CONDO.x + CONDO.lobbyX, CURB, CONDO.z + 1.3), yaw: 0 } },
     // North of the sidewalk only inside the condo (its lobby, and Papa's floor above it).
@@ -420,8 +425,11 @@ function vehicles(ctx: GameCtx, labels: Map<number, THREE.Sprite>) {
 /**
  * The Skytrain: three cars on the viaduct, one every 20 s. Eastbound trains (north track) stop at
  * the platform for a few seconds; westbound ones (south track, nearest the canal) glide through.
+ * Getting on an eastbound one takes her to `airport`: it waits while she stands at a door, the next
+ * one comes at once when she waits on the platform and no train is passing, and when she arrives by
+ * train it's still standing there.
  */
-function train(ctx: GameCtx, label?: THREE.Sprite) {
+function train(ctx: GameCtx, airport: AirportId, label?: THREE.Sprite) {
   const CAR = 10;
   const parts: [number, number, number, number, number, number][] = [-1, 0, 1].map((i) => [
     CAR,
@@ -442,9 +450,30 @@ function train(ctx: GameCtx, label?: THREE.Sprite) {
   const m = (group.children[0] as THREE.Mesh).material as THREE.MeshStandardMaterial;
   m.transparent = true;
   let opacity = 1;
-  let t = 3;
+  // The schedule's clock: 0–7 coming in, 7–11 standing at the platform, 11–18 leaving east, 20–33 a
+  // westbound train passing.
+  let t = ctx.arriving ? 7 : 3;
+  // Two doors per car, behind the screen at the platform edge.
+  const spots = [-1, 0, 1]
+    .flatMap((i) => [-2.5, 2.5].map((dx) => stopX + i * (CAR + 0.6) + dx))
+    .filter((x) => x > PLATFORM.x0 + 1 && x < PLATFORM.x1 - 1)
+    .map((x) => new THREE.Vector3(x, STATION_Y, SCREEN.z0 - 0.45));
+  const ride = new Boarding(ctx, {
+    trip: { to: airport, by: "train" },
+    doors: () => spots,
+    inward: 0,
+    open: () => t >= 7 && t < 11,
+    platform: { ...PLATFORM, minY: STATION_Y - 0.5 },
+    onBoard: () => (t = Math.max(t, 10)),
+    icon: "🚝",
+  });
   ctx.updaters.push((dt) => {
+    const before = t;
     t = (t + dt) % 40;
+    // Hold the doors while she's at one.
+    if (ride.holding() && before >= 7 && before < 11) t = Math.min(t, 10.9);
+    // Waiting on the platform with no train in sight: the next one is coming.
+    if (ride.waiting() && (t >= 33 || (t >= 18 && t < 20))) t = 0;
     const east = t < 20;
     const k = t % 20;
     let x: number | null = null;

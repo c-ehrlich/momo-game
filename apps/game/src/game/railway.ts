@@ -4,6 +4,8 @@ import { hazardStripes, worldUVBox } from "../engine/textures";
 import type { GameCtx } from "./context";
 import { stampPodium, bench } from "./props";
 import { subjectOn } from "./snaps";
+import { Boarding } from "./boarding";
+import type { AirportId } from "./worlds";
 
 const VMAX = 13;
 const BRAKE = 1.5;
@@ -12,11 +14,16 @@ const FAR = 300;
 const CAR = 10;
 const GAP = 0.4;
 const TRAIN_HALF = CAR + GAP / 2;
+/** Where the doors are along the train (both cars, both sides). */
+const DOORS = [-1, 1].flatMap((s) => [-3, 0, 3].map((dx) => s * (CAR / 2 + GAP / 2) + dx));
+/** When she waits on the platform, the next train starts this far out instead of beyond the horizon. */
+const CALL = 90;
 
 /**
  * A local line running across the island: track on an embankment, a level crossing (踏切) with
  * flashing lights, bells and barriers, a small station with a passport stamp, and a two-car train
- * that stops there every so often.
+ * that stops there every so often. Getting on it takes her to `airport`; while she waits on the
+ * platform the next one comes soon, and it keeps its doors open while she stands at one.
  */
 export function railway(
   ctx: GameCtx,
@@ -27,6 +34,7 @@ export function railway(
     platform: { x0: number; x1: number };
     onStamp: () => boolean;
     stamped: boolean;
+    airport: AirportId;
   },
 ) {
   const { z, crossX } = o;
@@ -160,11 +168,26 @@ export function railway(
   const headlight = train.getObjectByName("headlight");
   for (const s of [1, -1]) subjectOn(ctx, "train", train, 3.2, new THREE.Vector3(s * (CAR / 2 + GAP / 2), 1.8, 0));
 
-  let state: "away" | "arrive" | "stopped" | "depart" = "away";
-  let timer = 8;
+  // She just got off: the train is still at the platform.
+  let state: "away" | "arrive" | "stopped" | "depart" = ctx.arriving ? "stopped" : "away";
+  let timer = ctx.arriving ? 5 : 8;
   let dir = 1;
-  let x = -FAR;
+  let x = ctx.arriving ? stopX : -FAR;
   let v = 0;
+  train.visible = ctx.arriving;
+  const doorY = 0.9;
+  const doorZ = z + 1.75;
+  const spots = DOORS.filter((d) => stopX + d > o.platform.x0 + 0.4 && stopX + d < o.platform.x1 - 0.4).map(
+    (d) => new THREE.Vector3(stopX + d, doorY, doorZ),
+  );
+  const ride = new Boarding(ctx, {
+    trip: { to: o.airport, by: "train" },
+    doors: () => spots,
+    inward: Math.PI,
+    open: () => state === "stopped",
+    platform: { x0: o.platform.x0 - 1.6, x1: o.platform.x1, z0: z + 1.45, z1: z + 3.85, minY: 0.5 },
+    onBoard: () => (timer = Math.min(timer, 1.2)),
+  });
   let bellT = 0;
   let bellAlt = false;
   let thumpT = 0;
@@ -174,9 +197,10 @@ export function railway(
     switch (state) {
       case "away":
         timer -= dt;
+        if (ride.waiting() && timer > 1.5) timer = 1.5;
         if (timer <= 0) {
           state = "arrive";
-          x = -dir * FAR;
+          x = ride.waiting() ? stopX - dir * CALL : -dir * FAR;
           v = VMAX;
           train.visible = true;
           train.rotation.y = dir > 0 ? 0 : Math.PI;
@@ -197,6 +221,7 @@ export function railway(
       }
       case "stopped":
         timer -= dt;
+        if (ride.holding()) timer = Math.max(timer, 2);
         if (timer <= 0) state = "depart";
         break;
       case "depart":
@@ -246,7 +271,7 @@ export function railway(
     }
 
     // Never let the train run into her: nudge her off the track.
-    if (train.visible && Math.abs(pp.z - z) < 1.6 && Math.abs(pp.x - x) < TRAIN_HALF + 3) {
+    if (train.visible && !ride.aboard && Math.abs(pp.z - z) < 1.6 && Math.abs(pp.x - x) < TRAIN_HALF + 3) {
       ctx.movePlayer?.(pp.x, pp.y + 0.05, pp.z > z ? z + 1.85 : z - 1.85);
     }
   });

@@ -158,7 +158,7 @@ export function build(ctx: GameCtx): BuiltWorld {
   const refs: PropRefs = {};
   for (const p of PROPS) buildProp(ctx, p, refs);
 
-  // The tram stop's board is the travel point (the train to Vienna Airport); the passport stamp waits beside it.
+  // The tram stop's board shows where the tram goes (Vienna Airport); the passport stamp waits beside it.
   travelBoard(ctx, STOP.x1 - 1.9, CURB, WALK_S.z0 + 0.45, 0, "vie", {
     title: t("board.timetable"),
     frame: "#c8102e",
@@ -190,7 +190,7 @@ export function build(ctx: GameCtx): BuiltWorld {
 
   const moverLabels = flag("labels", false) ? labels(ctx) : new Map<number | string, THREE.Sprite>();
   const traffic: Traffic = { tram: [], tramSouth: false, fiaker: [] };
-  tram(ctx, traffic, moverLabels.get(19));
+  tram(ctx, traffic, "vie", moverLabels.get(19));
   fiaker(ctx, traffic, moverLabels.get(23));
   snowfall(ctx, 450);
   if (flag("zones", true)) cameraZones(ctx);
@@ -213,7 +213,8 @@ export function build(ctx: GameCtx): BuiltWorld {
     spawn: new THREE.Vector3(SPAWN.x, SPAWN.y, SPAWN.z),
     // Camera south of her, so she faces north up the lane.
     spawnYaw: 0,
-    arrival: { pos: new THREE.Vector3(SPAWN.x, SPAWN.y, SPAWN.z), yaw: 0 },
+    // Off the tram, which still stands beside her: the camera looks west along the stop, not into it.
+    arrival: { pos: new THREE.Vector3(SPAWN.x, SPAWN.y, SPAWN.z), yaw: Math.PI / 2 },
     bounds: unionBounds(BOUNDS),
     surfaceAt,
     gifts: [
