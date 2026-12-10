@@ -179,7 +179,8 @@ export function captureStatic(root: THREE.Object3D, subjects: readonly Subject[]
   const out = new Map<string, { model: THREE.Group; view?: number }>();
   root.updateMatrixWorld(true);
   const meshes: { mesh: THREE.Mesh; box: THREE.Box3 }[] = [];
-  root.traverse((o) => {
+  // Hidden things (a roof that only shows in camera mode) stay out of the pictures.
+  root.traverseVisible((o) => {
     const m = o as THREE.Mesh;
     if (!m.isMesh || m.userData.foliage) return;
     meshes.push({ mesh: m, box: new THREE.Box3().setFromObject(m) });

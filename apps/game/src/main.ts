@@ -727,6 +727,7 @@ async function main() {
     session.physics.step(dt);
     player.animate(dt, t);
     dev?.afterPhysics(dt, t);
+    session.ctx.firstPerson = photo.active;
     session.update(dt, t);
 
     photo.update(dt);

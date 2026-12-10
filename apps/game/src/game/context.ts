@@ -138,6 +138,8 @@ export interface GameCtx {
   snapshot: (scene: THREE.Scene, cam: THREE.Camera, w: number, h: number) => HTMLCanvasElement;
   /** Where the camera was last frame (for walls that cut away in front of it). */
   camPos: THREE.Vector3;
+  /** The photo camera is up (or on its way up or down): roofs that only show in camera mode (`PhotoRoof`). */
+  firstPerson: boolean;
   /** Set once the player exists. */
   movePlayer?: (x: number, y: number, z: number) => void;
   /** Sit her down (`pose: "lie"` lays her on her back, feet toward `yaw`). Any stick push stands her up. */

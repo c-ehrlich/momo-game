@@ -133,6 +133,7 @@ export class WorldSession {
       dressUp: deps.dressUp,
       snapshot: deps.snapshot,
       camPos: deps.camera.position.clone(),
+      firstPerson: false,
       held: () => this.heldItem,
       hold: (item) => this.hold(item),
       targets: [],
