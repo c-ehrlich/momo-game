@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { heroName } from "../../game/hero";
 import { seeded } from "../../engine/kit";
 import { DEFAULT_AVATAR } from "../../game/avatar";
 import type { Outfit } from "../../game/family/types";
@@ -109,7 +110,7 @@ export function drawCover() {
     star(g, cx - 140, cy - 120, 16);
     star(g, cx + 150, cy + 110, 12);
     g.font = `900 92px ${FONT}`;
-    g.fillText(t("passport.her"), PW / 2, 650, PW - 140);
+    g.fillText(heroName(), PW / 2, 650, PW - 140);
     // Chip symbol, like a real e-passport.
     g.lineWidth = 4;
     g.beginPath();
@@ -262,7 +263,7 @@ export function drawIdPage(photo: HTMLCanvasElement) {
   g.fillText(t("passport.name"), fx, 168);
   g.fillStyle = "#4a3b36";
   g.font = `900 92px ${FONT}`;
-  g.fillText(t("passport.her"), fx, 240, PW - 50 - fx);
+  g.fillText(heroName(), fx, 240, PW - 50 - fx);
   g.strokeStyle = "rgba(200,150,160,0.5)";
   g.lineWidth = 3;
   g.beginPath();

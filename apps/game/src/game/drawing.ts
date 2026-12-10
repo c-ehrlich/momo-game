@@ -189,6 +189,16 @@ export class DrawingPaper {
     return slot;
   }
 
+  /** Switch to another save slot's drawings (nothing is written until she draws). */
+  async replace(saved: DrawingSave) {
+    clearTimeout(this.timer);
+    this.saved = saved;
+    this.frames.fill(null);
+    this.blank();
+    this.dirty = false;
+    await this.load();
+  }
+
   reset() {
     this.saved = readDrawingSave(null);
     this.frames.fill(null);

@@ -15,7 +15,8 @@ import { MOMO_OUTFITS, momoOutfit, outfitName } from "./game/outfits";
 import { outfitCard, snapshot } from "./ui/snapshot";
 import { wishPicture, WishAlbum } from "./ui/wishPictures";
 import { Notebook, type NotePage } from "./ui/notebook";
-import { loadSave, writeSave, maybeReset } from "./game/save";
+import { loadSave, writeSave, maybeReset, activeSlot, useSlot, peekSlots, clearSave } from "./game/save";
+import { setHeroName } from "./game/hero";
 import { WorldSession, type SessionStart } from "./game/session";
 import type { Direction } from "./game/player";
 import {
@@ -96,7 +97,11 @@ async function main() {
 
   // --- Progress, saved in the browser ---
   maybeReset();
-  const save = loadSave();
+  // Three save slots, picked on the title screen. Behind it, the world of the slot she played last.
+  let save = loadSave();
+  /** The slot whose world and drawings are loaded (-1 once erased: picking it builds it fresh). */
+  let loadedSlot = activeSlot();
+  setHeroName(save.name ?? "");
   const paper = new DrawingPaper(save.drawing ?? readDrawingSave(null), (drawing) => {
     save.drawing = drawing;
     writeSave(save);
@@ -318,9 +323,12 @@ async function main() {
   let busy = false;
   /** The title screen has been dismissed. */
   let started = false;
+  /** How the current level was entered (the title screen rebuilds it the same way for a new language). */
+  let lastStart: SessionStart = {};
 
   /** Build a level, put her in it and point the camera. Disposes the previous level first. */
   const enter = async (def: LevelDef, start: SessionStart = {}) => {
+    lastStart = start;
     drawingView.close();
     const mod = await def.load();
     photo.abort();
@@ -365,7 +373,8 @@ async function main() {
     cam.snap(session.player.visualPos);
     if (!isKit(def)) {
       save.world = def.id;
-      writeSave(save);
+      // Nothing is saved until she has picked a slot on the title screen.
+      if (started) writeSave(save);
     }
     makeWishPictures();
     showWishes();
@@ -555,8 +564,13 @@ async function main() {
     const p = session.player;
     const yaw = p.yaw;
     const camYaw = cam.yaw;
-    await enter(session.def, { at: { pos: p.pos.clone(), yaw: camYaw }, held: session.held });
-    session.player.yaw = yaw;
+    if (!started) {
+      // Behind the title screen: the same level the same way (still asleep at home), same camera turn.
+      await enter(session.def, lastStart);
+    } else {
+      await enter(session.def, { at: { pos: p.pos.clone(), yaw: camYaw }, held: session.held });
+      session.player.yaw = yaw;
+    }
     cam.yaw = camYaw;
     cam.snap(session.player.visualPos);
     busy = false;
@@ -600,6 +614,30 @@ async function main() {
   await paper.load();
   await enter(first);
   Object.assign(window, { __game: debugHandles() });
+
+  // --- The title screen and the save slots ---
+  const slotCards = () =>
+    peekSlots().map((d) => {
+      if (!d) return null;
+      const def = levelById(d.world) ?? levelById(DEFAULT_LEVEL)!;
+      return {
+        hero: d.name,
+        icon: def.icon,
+        place: t(def.name),
+        gifts: d.gifts.length,
+        stamps: d.stamps.length,
+        stampTotal,
+        snaps: d.snaps.length,
+      };
+    });
+  const title = hud.title({
+    slots: slotCards,
+    last: activeSlot(),
+    erase: (slot) => {
+      clearSave(slot);
+      if (slot === loadedSlot) loadedSlot = -1;
+    },
+  });
   devButton(host);
 
   const castCam = (o: THREE.Vector3, d: THREE.Vector3, max: number) => session.physics.castStatic(o, d, max);
@@ -611,10 +649,37 @@ async function main() {
     if (e.repeat || e.code !== "KeyN" || (tg && (tg.tagName === "INPUT" || tg.tagName === "TEXTAREA"))) return;
     void openNotebook();
   });
-  void hud.waitForStart().then(() => {
-    started = true;
-    session.begun = true;
-    if (!busy) input.enabled = true;
+  void title.chosen.then(async ({ slot, name }) => {
+    useSlot(slot);
+    const begin = () => {
+      started = true;
+      session.begun = true;
+      writeSave(save);
+    };
+    if (slot === loadedSlot && !name) {
+      title.close();
+      begin();
+      if (!busy) input.enabled = true;
+      return;
+    }
+    // Another slot, or a name just given: its world loads behind a curtain (a new game wakes up at
+    // home), built with her name (the nameplate on her house) and her outfit.
+    while (busy) await new Promise((r) => setTimeout(r, 100));
+    busy = true;
+    if (slot !== loadedSlot) save = loadSave();
+    if (name) save.name = name;
+    setHeroName(save.name ?? "");
+    loadedSlot = slot;
+    const def = levelById(params.get("world")) ?? levelById(save.world) ?? levelById(DEFAULT_LEVEL)!;
+    await hud.curtain(true, def.icon, t(def.name));
+    title.remove();
+    await paper.replace(save.drawing ?? readDrawingSave(null));
+    await enter(def);
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    begin();
+    busy = false;
+    input.enabled = true;
+    await hud.curtain(false);
   });
 
   const timer = new THREE.Timer();

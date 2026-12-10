@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { heroName } from "../../hero";
 import { geo, mat, part, seeded, textTexture } from "../../../engine/kit";
 import type { Surface } from "../../../engine/audio";
 import type { GameCtx, Rect } from "../../context";
@@ -351,7 +352,7 @@ function nameplate(ctx: GameCtx, px: number, pz: number) {
   const plate = new THREE.Mesh(
     new THREE.PlaneGeometry(0.34, 0.15),
     new THREE.MeshStandardMaterial({
-      map: textTexture("もも", { bg: "#e9d3ad", fg: "#4a3426", w: 256, h: 112 }),
+      map: textTexture(heroName(), { bg: "#e9d3ad", fg: "#4a3426", w: 256, h: 112 }),
       roughness: 0.8,
     }),
   );
