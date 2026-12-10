@@ -2,6 +2,8 @@ import * as THREE from "three";
 import { geo, glows, mat, mergeChildren, part, group } from "../../../engine/kit";
 import type { GameCtx, Rect } from "../../context";
 import { Cutaway } from "../../cutaway";
+import { PhotoRoof } from "../../photoRoof";
+import { roof as tiledRoof } from "../../japan";
 import { canvasTexture, floorPlane } from "./bits";
 
 /**
@@ -129,7 +131,35 @@ export function buildShell(ctx: GameCtx): Shell {
     },
   };
   genkanDoor(ctx, shell);
+  roof(ctx);
   return shell;
+}
+
+/**
+ * The roof: a tiled hip roof with deep eaves over the engawa, and a board ceiling with battens
+ * (竿縁天井) over the rooms. Only in camera mode (`PhotoRoof`): the follow camera looks in from above.
+ */
+function roof(ctx: GameCtx) {
+  const g = group(ctx.scene);
+  const EAVE = 0.5;
+  const x0 = HOUSE.x0 - EAVE;
+  const x1 = HOUSE.x1 + EAVE;
+  const z0 = HOUSE.z0 - EAVE;
+  const z1 = ENGAWA.z1 + EAVE;
+  const w = x1 - x0;
+  const d = z1 - z0;
+  const inner = group(g, (x0 + x1) / 2, 0, (z0 + z1) / 2);
+  // The fascia's underside (0.13 below the roof's base) sits just above the ceiling.
+  tiledRoof(inner, w, d, 2.3, TOP + 0.135);
+  // One board over everything: the ceiling inside, the soffit under the eaves outside.
+  part(g, geo.box(w - 0.02, 0.02, d - 0.02), mat("#d9bf98", { rough: 0.8 }), (x0 + x1) / 2, TOP - 0.008, (z0 + z1) / 2);
+  // Battens across the rooms, and a rim beam where the ceiling meets the walls.
+  const batten = mat(WOOD, { rough: 0.7 });
+  const hd = HOUSE.z1 - HOUSE.z0;
+  const cz = (HOUSE.z0 + HOUSE.z1) / 2;
+  for (let x = HOUSE.x0 + 0.45; x < HOUSE.x1 - 0.2; x += 0.45)
+    part(g, geo.box(0.035, 0.035, hd), batten, x, TOP - 0.036, cz);
+  return new PhotoRoof(ctx, g, TOP);
 }
 
 function segDist(px: number, pz: number, w: WallRec) {

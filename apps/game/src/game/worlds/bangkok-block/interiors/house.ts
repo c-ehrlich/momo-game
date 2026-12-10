@@ -9,6 +9,7 @@ import { canvasTexture, floorPlane, press } from "../../home/bits";
 import type { DevSpot } from "../../types";
 import { t } from "../../../../i18n";
 import { Walls, type WallLook, type Opening } from "./walls";
+import { PhotoRoof } from "../../../photoRoof";
 
 /**
  * The timber house on posts (#22) on the canal's south bank: a traditional teak house, one main
@@ -18,8 +19,8 @@ import { Walls, type WallLook, type Opening } from "./walls";
  * stove, and shutters open toward the canal. Whoever lives here is out; their cat sleeps on a mat
  * by the window.
  *
- * Like every interior: no ceiling while she's inside (the roofs fade away), a higher camera, walls
- * that cut away. The room's things only draw while she's near.
+ * Like every interior: no ceiling while she's inside (the roofs fade away, except in camera mode),
+ * a higher camera, walls that cut away. The room's things only draw while she's near.
  */
 export function timberHouse(
   ctx: GameCtx,
@@ -140,6 +141,10 @@ export function timberHouse(
       rx: -Math.atan2(ly0 - ly1, lz0 - lz1),
     },
   );
+  // The zone below hides the roofs while she's inside; in camera mode a copy of them stays.
+  const photoRoofs = roofs.clone();
+  ctx.scene.add(photoRoofs);
+  const roofsInside = new PhotoRoof(ctx, photoRoofs, top);
   // Veranda posts and a beam under the lean-to's low edge (these stay).
   for (const x of [27.2, 30, 33, 35.8]) {
     part(ctx.scene, geo.box(0.12, ly1 - FY, 0.12), M.teakDark(), x, (FY + ly1) / 2, porch.z0 + 0.12);
@@ -375,7 +380,7 @@ export function timberHouse(
       priority: 2,
       frame: { distance: 5.5, pitch: 0.8, collide: false },
       hide: [roofs],
-      switches: [walls.cut],
+      switches: [walls.cut, roofsInside],
     },
   ];
   return {
