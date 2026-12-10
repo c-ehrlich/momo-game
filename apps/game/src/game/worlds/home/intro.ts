@@ -19,6 +19,12 @@ const DOORWAY = new THREE.Vector3(4.9, FLOOR, -0.85);
 const AFTER = new THREE.Vector3(3.3, FLOOR, 0.9);
 /** The present: a box this big (meters), wrapped in pink with a yellow ribbon. */
 const BOX = { w: 0.3, h: 0.22, d: 0.24 };
+/**
+ * The close-up when the camera comes out: how far in front of her it floats, how far to her right
+ * (away from the view, so it doesn't hide her face) and how high against her head, where the view swings to (added to her yaw), its pitch and zoom (of the house's usual
+ * distance), and how long it holds.
+ */
+const CLOSE = { ahead: 0.42, side: 0.13, up: -0.17, yaw: 0.7, pitch: 0.12, zoom: 0.24, hold: 2.8 };
 const lerp = THREE.MathUtils.lerp;
 const ease = (x: number) => x * x * (3 - 2 * x);
 const outBack = (x: number) => 1 + 2.7 * (x - 1) ** 3 + 1.7 * (x - 1) ** 2;
@@ -113,13 +119,15 @@ export function intro(ctx: GameCtx): { asleep: () => void; then: () => void } | 
     const spot = new THREE.Vector3(meAt.x, FLOOR, meAt.z + 0.95);
     // From the side, a little toward her front: her face, and Mama in profile.
     const mid = new THREE.Vector3(meAt.x, FLOOR, meAt.z + 0.4);
-    ctx.stageCamera?.({ at: mid, yaw: 1.25, pitch: 0.3, zoom: 0.7 });
+    const wide = { at: mid, yaw: 1.25, pitch: 0.3, zoom: 0.7 };
+    ctx.stageCamera?.(wide);
 
     // Mama, with the present.
     const boxPos = new THREE.Vector3();
     let mamaHold = 1;
     let meHold = 0;
     let meLook = 0;
+    let meSmile = 0;
     const lookAt = new THREE.Vector3();
     mama.player.pose = (rig) => {
       holdAt(mama.player, boxPos, 0.32, 0.5);
@@ -131,6 +139,7 @@ export function intro(ctx: GameCtx): { asleep: () => void; then: () => void } | 
     me.pose = (rig) => {
       rig.lookAt.copy(lookAt);
       rig.set("look", meLook);
+      rig.set("smile", meSmile);
       if (meHold > 0) hands(rig, me, box.root.visible ? box.root.position : cam.position, BOX.w / 2 + 0.01, meHold);
     };
     mama.player.avatar.root.visible = true;
@@ -165,6 +174,8 @@ export function intro(ctx: GameCtx): { asleep: () => void; then: () => void } | 
     });
     mamaHold = 0;
     sfx.pop();
+    // Mama steps back to watch (and out of the close-up).
+    void mama.walkTo(spot.clone().setZ(spot.z + 0.45), Math.PI);
     me.bounce(-5);
     await flow.sleep(0.5);
     // A happy little shake, then the lid pops.
@@ -177,14 +188,27 @@ export function intro(ctx: GameCtx): { asleep: () => void; then: () => void } | 
     burst(top, 40, ["#fff2a0", "#ff9fb8", "#ffffff", "#9fe0ff"]);
     sfx.boing();
     sfx.twinkle(6);
+    // Close-up: the view swoops in low on her face and the camera floating up in front of her, from
+    // her front and a little to the side, so both read on a small screen.
+    const fwd = new THREE.Vector3(Math.sin(me.yaw), 0, Math.cos(me.yaw));
+    const head = me.avatar.headCenter.getWorldPosition(new THREE.Vector3());
+    const right = new THREE.Vector3(-Math.cos(me.yaw), 0, Math.sin(me.yaw));
+    const camTo = new THREE.Vector3(me.visualPos.x, 0, me.visualPos.z)
+      .addScaledVector(fwd, CLOSE.ahead)
+      .addScaledVector(right, CLOSE.side);
+    camTo.y = Math.max(head.y + CLOSE.up, top.y + 0.17);
+    const viewYaw = me.yaw + CLOSE.yaw;
+    ctx.stageCamera?.({
+      at: head.clone().lerp(camTo, 0.5),
+      yaw: viewYaw,
+      pitch: CLOSE.pitch,
+      zoom: CLOSE.zoom,
+      height: 0,
+    });
     cam.visible = true;
     cam.position.copy(top);
-    cam.rotation.set(0, me.yaw, 0);
+    cam.rotation.set(0, viewYaw, 0);
     cam.scale.setScalar(0.01);
-    const camTo = new THREE.Vector3(me.visualPos.x, top.y + 0.32, me.visualPos.z).addScaledVector(
-      new THREE.Vector3(Math.sin(me.yaw), 0, Math.cos(me.yaw)),
-      0.3,
-    );
     await tween(1.3, (k) => {
       // The lid flies up and off to the side, spinning, and drops out of sight.
       box.lid.position.set(
@@ -194,14 +218,43 @@ export function intro(ctx: GameCtx): { asleep: () => void; then: () => void } | 
       );
       box.lid.rotation.z = -k * 5;
       box.lid.visible = k < 0.75;
-      // The camera rises out of the box, turning round to show itself off, and glows.
+      // The camera rises out of the box, turning round to show itself off (ending lens to the view).
       const e = outBack(Math.min(1, k * 1.2));
       cam.position.lerpVectors(top, camTo, ease(k));
       cam.scale.setScalar(Math.max(0.01, e * 2));
-      cam.rotation.y = me.yaw + (1 - ease(k)) * Math.PI * 2;
+      cam.rotation.y = viewYaw + (1 - ease(k)) * Math.PI * 2;
       lookAt.copy(cam.position);
+      meSmile = ease(k);
       if (Math.random() < 0.5) burst(cam.position, 1, ["#fff6b0", "#ffffff"], 0.4);
     });
+    // A few seconds to look at it: it bobs and sways, she beams and hops, hearts pop over her head.
+    const hop = (n: number) => {
+      me.bounce(-5);
+      sfx.tone(784 + n * 120, 0.1, { vol: 0.06, type: "triangle" });
+      sfx.tone(1175 + n * 180, 0.14, { vol: 0.05, type: "triangle", delay: 0.08 });
+      const over = head.clone().setY(head.y + 0.3);
+      for (let i = 0; i < 3; i++)
+        fx.hearts.spawn(
+          over.clone(),
+          new THREE.Vector3((Math.random() - 0.5) * 0.5, 0.6 + Math.random() * 0.3, (Math.random() - 0.5) * 0.5),
+          { life: 1.1, size: 0.06, grav: -0.2, drag: 1, color: "#ff7fa0" },
+        );
+    };
+    const hops = [0.25, 1.1, 1.95];
+    let hopped = 0;
+    await tween(CLOSE.hold, (k) => {
+      const t = k * CLOSE.hold;
+      while (hopped < hops.length && t >= hops[hopped]) hop(hopped++);
+      cam.position.copy(camTo).setY(camTo.y + Math.sin(t * 2.6) * 0.025);
+      cam.rotation.set(0, viewYaw + Math.sin(t * 1.7) * 0.3, Math.sin(t * 2.2) * 0.08);
+      // In the middle she turns to us, beaming (look what I got!), then back to it.
+      const toUs =
+        ease(THREE.MathUtils.clamp((t - 0.9) / 0.3, 0, 1)) * ease(THREE.MathUtils.clamp((2.2 - t) / 0.3, 0, 1));
+      lookAt.lerpVectors(cam.position, ctx.camPos, toUs);
+      if (Math.random() < 0.2) burst(cam.position, 1, ["#fff6b0", "#ffffff"], 0.4);
+    });
+    cam.rotation.z = 0;
+    ctx.stageCamera?.(wide);
     // The box puffs away; she takes the camera in both hands.
     const boxAt = box.root.position.clone();
     for (let i = 0; i < 6; i++)
@@ -213,8 +266,11 @@ export function intro(ctx: GameCtx): { asleep: () => void; then: () => void } | 
     box.root.visible = false;
     const camFrom = cam.position.clone();
     const camHand = holdAt(me, new THREE.Vector3(), 0.28, 0.62);
+    const turnFrom = cam.rotation.y;
     await tween(0.6, (k) => {
       cam.position.lerpVectors(camFrom, camHand, ease(k));
+      // Lens forward, the way she'd hold it.
+      cam.rotation.y = lerp(turnFrom, me.yaw, ease(k));
       cam.scale.setScalar(lerp(2, 1.5, ease(k)));
       lookAt.copy(cam.position);
     });
