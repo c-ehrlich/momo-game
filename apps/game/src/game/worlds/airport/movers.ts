@@ -198,8 +198,18 @@ export function escalators(ctx: GameCtx, th: AirportTheme, list: Escalator[]) {
     steps.position.set(e.x, F2 / 2 + 0.02, zc);
     steps.receiveShadow = true;
     ctx.scene.add(steps);
-    // The body under the steps, and side skirts in the theme's color.
-    part(ctx.scene, geo.box(ESC_W + 0.5, 0.7, LEN), side, e.x, F2 / 2 - 0.38, zc, { rx: SLOPE });
+    // The body under the steps, and side skirts in the theme's color. Its top sits 5 cm under the
+    // steps measured across the slope (straight down, a tilted box's top rises by 1/cos(slope)).
+    const sink = 0.05 + 0.35;
+    part(
+      ctx.scene,
+      geo.box(ESC_W + 0.5, 0.7, LEN),
+      side,
+      e.x,
+      F2 / 2 + 0.02 - sink * Math.cos(SLOPE),
+      zc - sink * Math.sin(SLOPE),
+      { rx: SLOPE },
+    );
     ctx.physics.tiltedBox(e.x, F2 / 2 - 0.1, zc, ESC_W / 2 + 0.25, 0.1, LEN / 2, -SLOPE);
     // Glass sides with a handrail, rising with the steps; flat at both ends.
     for (const s of [-1, 1]) {
