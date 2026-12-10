@@ -16,6 +16,10 @@ export interface SaveData {
   drawing?: DrawingSave;
   /** What she is wearing: an id from `MOMO_OUTFITS` (saves from before her closet have none). */
   outfit?: string;
+  /** Her name, as she (or a grown-up) typed it on the first start. None yet: she gets asked. */
+  name?: string;
+  /** Story beats that have happened (`story.ts`): "camera" (Mama gave it to her), `finale.<world>`. */
+  story: string[];
 }
 
 export function loadSave(): SaveData {
@@ -30,12 +34,15 @@ export function loadSave(): SaveData {
         world: typeof d.world === "string" ? d.world : undefined,
         drawing: readDrawingSave(d.drawing),
         outfit: typeof d.outfit === "string" ? d.outfit : undefined,
+        name: typeof d.name === "string" && d.name.trim() ? d.name.trim() : undefined,
+        // Saves from before the story already had the camera: they skip the intro.
+        story: Array.isArray(d.story) ? d.story : ["camera"],
       };
     }
   } catch {
     // Ignore: start fresh.
   }
-  return { gifts: [], stamps: [], snaps: [] };
+  return { gifts: [], stamps: [], snaps: [], story: [] };
 }
 
 export function writeSave(d: SaveData) {
@@ -46,7 +53,7 @@ export function writeSave(d: SaveData) {
   }
 }
 
-/** Forget all progress: gifts, stamps, her outfit, where she was, and what grows in the field. */
+/** Forget all progress: gifts, stamps, her name and story, her outfit, where she was, and what grows in the field. */
 export function clearSave() {
   try {
     localStorage.removeItem(KEY);

@@ -320,6 +320,108 @@ export class Hud {
     });
   }
 
+  /**
+   * Her name, the first time she plays: a name tag with her picture, a big box to type in (a
+   * grown-up can help) and ✓. Resolves with the name, trimmed and at most `max` characters.
+   */
+  askName(picture: HTMLCanvasElement, max: number, current = ""): Promise<string> {
+    this.sfx.pop();
+    const wrap = el("div", "name-card");
+    const tag = el("div", "name-tag");
+    const head = el("div", "name-head");
+    head.textContent = t("ui.name");
+    picture.classList.add("name-pic");
+    const input = document.createElement("input");
+    input.className = "name-input";
+    input.maxLength = max;
+    input.value = current;
+    input.autocomplete = "off";
+    input.spellcheck = false;
+    input.enterKeyHint = "done";
+    input.setAttribute("aria-label", t("ui.name"));
+    const ok = el("div", "name-ok");
+    ok.textContent = "✓";
+    tag.append(head, picture, input);
+    wrap.append(tag, ok);
+    this.root.append(wrap);
+    requestAnimationFrame(() => wrap.classList.add("show"));
+    const name = () => [...input.value.trim()].slice(0, max).join("");
+    const refresh = () => ok.classList.toggle("ready", name().length > 0);
+    refresh();
+    // On a computer the cursor is in the box at once; on the iPad a tap on it brings up the keyboard.
+    setTimeout(() => input.focus(), 350);
+    return new Promise((resolve) => {
+      const done = () => {
+        const n = name();
+        if (!n) {
+          restart(tag, "shake");
+          input.focus();
+          return;
+        }
+        input.blur();
+        this.sfx.chime();
+        wrap.classList.remove("show");
+        setTimeout(() => wrap.remove(), 350);
+        resolve(n);
+      };
+      input.addEventListener("input", () => {
+        refresh();
+        this.sfx.tone(700 + Math.random() * 300, 0.04, { vol: 0.04, type: "triangle" });
+      });
+      input.addEventListener("keydown", (e) => {
+        // Not while choosing kana in the IME: its Enter picks the word.
+        if (e.key === "Enter" && !e.isComposing) done();
+      });
+      ok.addEventListener("pointerdown", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        restart(ok, "down");
+        done();
+      });
+      // Taps on the card focus the box; nothing reaches the game underneath.
+      wrap.addEventListener("pointerdown", (e) => {
+        e.stopPropagation();
+        if (e.target !== input) {
+          e.preventDefault();
+          input.focus();
+        }
+      });
+    });
+  }
+
+  /**
+   * All of a world's photo wishes: its icon and a big star burst in the middle of the screen with
+   * "All done!", then it shrinks into the notebook. Resolves when it has gone.
+   */
+  allWishes(icon: string): Promise<void> {
+    const c = el("div", "all-wishes");
+    c.innerHTML = `<div class="all-rays"></div><div class="all-icon">${icon}</div><div class="all-stars">⭐️⭐️⭐️</div><div class="all-text">${t("ui.allPhotos")}</div>`;
+    this.root.append(c);
+    this.sfx.fanfare();
+    setTimeout(() => this.sfx.twinkle(8), 400);
+    const cover = this.cover.getBoundingClientRect();
+    const box = c.getBoundingClientRect();
+    const dx = cover.left + cover.width / 2 - (box.left + box.width / 2);
+    const dy = cover.top + cover.height / 2 - (box.top + box.height / 2);
+    c.style.setProperty("--dx", `${dx}px`);
+    c.style.setProperty("--dy", `${dy}px`);
+    return new Promise((resolve) => {
+      setTimeout(() => {
+        c.classList.add("away");
+        setTimeout(() => {
+          c.remove();
+          this.bumpGoals();
+          resolve();
+        }, 600);
+      }, 2600);
+    });
+  }
+
+  /** While a cutscene plays, the buttons and the notebook step aside. */
+  setCutscene(on: boolean) {
+    this.root.classList.toggle("cutscene", on);
+  }
+
   /** Dismiss the title screen as if tapped (the dev panel does this when it opens). */
   skipStart() {
     this.startNow?.();

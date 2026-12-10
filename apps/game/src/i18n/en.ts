@@ -9,6 +9,11 @@ export const en = {
   "ui.giftGet": "New gift!",
   "ui.stampGet": "New stamp!",
   "ui.thanks": "Thank you!",
+  "ui.name": "Your name?",
+  "ui.camera": "Camera!",
+  "ui.allPhotos": "All done!",
+  /** Her name until she types one (and in places that show it before she does). */
+  "hero.default": "Momo",
 
   // --- Passport ---
   "flight.yay": "YAY!",
@@ -18,7 +23,6 @@ export const en = {
   "passport.title": "PASSPORT",
   "passport.name": "Name",
   "passport.signature": "Signature",
-  "passport.her": "Momo",
 
   // --- Levels ---
   "level.japan": "Konan",
@@ -104,7 +108,8 @@ export const en = {
   "home.hug": "Hug",
   "home.change": "Dress up",
   "home.draw": "Draw",
-  "drawing.title": "Momo’s drawing desk",
+  /** After her name (`heroName() + t("drawing.title")`): a placeholder here would make every `t(key)` with a key from a list need one. */
+  "drawing.title": "’s drawing desk",
   "drawing.close": "Back to the room",
   "drawing.paper": "Drawing paper",
   "drawing.tools": "Crayons and eraser",

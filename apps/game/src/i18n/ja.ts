@@ -7,6 +7,10 @@ export const ja: Catalog = {
   "ui.giftGet": "おみやげ ゲット！",
   "ui.stampGet": "スタンプ ゲット！",
   "ui.thanks": "ありがとう！",
+  "ui.name": "おなまえは？",
+  "ui.camera": "カメラ！",
+  "ui.allPhotos": "ぜんぶ とれた！",
+  "hero.default": "もも",
 
   "flight.yay": "やったー！",
   "flight.look": "みて！",
@@ -15,7 +19,6 @@ export const ja: Catalog = {
   "passport.title": "パスポート",
   "passport.name": "なまえ",
   "passport.signature": "サイン",
-  "passport.her": "もも",
 
   "level.japan": "こなん",
   "level.bangkok": "バンコク",
@@ -95,7 +98,7 @@ export const ja: Catalog = {
   "home.hug": "ぎゅっ",
   "home.change": "きがえ",
   "home.draw": "おえかき",
-  "drawing.title": "もものおえかき",
+  "drawing.title": "のおえかき",
   "drawing.close": "おへやにもどる",
   "drawing.paper": "おえかきのかみ",
   "drawing.tools": "クレヨンとけしゴム",

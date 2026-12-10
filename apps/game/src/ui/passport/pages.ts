@@ -5,6 +5,7 @@ import type { Outfit } from "../../game/family/types";
 import { studioShot } from "../snapshot";
 import { stampArt, stampPlacement, type StampDef } from "./stamps";
 import { t } from "../../i18n";
+import { heroName } from "../../game/story";
 
 /**
  * The passport's paper, drawn on canvas: the cover (with gold foil), the inside cover, her ID page
@@ -109,7 +110,7 @@ export function drawCover() {
     star(g, cx - 140, cy - 120, 16);
     star(g, cx + 150, cy + 110, 12);
     g.font = `900 92px ${FONT}`;
-    g.fillText(t("passport.her"), PW / 2, 650, PW - 140);
+    g.fillText(heroName(), PW / 2, 650, PW - 140);
     // Chip symbol, like a real e-passport.
     g.lineWidth = 4;
     g.beginPath();
@@ -262,7 +263,7 @@ export function drawIdPage(photo: HTMLCanvasElement) {
   g.fillText(t("passport.name"), fx, 168);
   g.fillStyle = "#4a3b36";
   g.font = `900 92px ${FONT}`;
-  g.fillText(t("passport.her"), fx, 240, PW - 50 - fx);
+  g.fillText(heroName(), fx, 240, PW - 50 - fx);
   g.strokeStyle = "rgba(200,150,160,0.5)";
   g.lineWidth = 3;
   g.beginPath();
@@ -301,11 +302,20 @@ export function drawIdPage(photo: HTMLCanvasElement) {
   g.fillStyle = "#5b4a45";
   g.font = `bold 33px "Courier New", ui-monospace, monospace`;
   g.textAlign = "left";
-  g.fillText("P<MOMO<<<<<<<<<<<<<<<<<", 48, 736);
+  g.fillText(`P<${mrzName(heroName())}`.padEnd(23, "<").slice(0, 23), 48, 736);
   g.fillText("<<<<<<<<<<<<<<<<<<<<<<<", 48, 780);
   g.fillStyle = "#ff6f91";
   heart(g, PW - 70, 778, 12);
   return c;
+}
+
+/** Her name on the machine-readable line: Latin letters only, like a real passport (else just <<<). */
+function mrzName(name: string) {
+  return name
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .toUpperCase()
+    .replace(/[^A-Z]+/g, "<");
 }
 
 // --- Her signature ---
@@ -340,6 +350,8 @@ const MO: [number, number][][] = [
  * same signature every time.
  */
 function signature(g: G) {
+  const name = heroName();
+  if (name !== "もも") return written(g, name);
   const rnd = seeded(12);
   const ink = "#e8466f";
   g.save();
@@ -368,6 +380,47 @@ function signature(g: G) {
   g.bezierCurveTo(414, 632, 428, 660, 466, 650);
   g.stroke();
   heart(g, 506, 610, 18);
+  g.restore();
+}
+
+/**
+ * Any other name, as she'd write it with a marker: big rounded letters, each a little tilted and
+ * off the line, getting bigger as she goes, then the same loopy underline and heart.
+ */
+function written(g: G, name: string) {
+  const rnd = seeded(12);
+  const chars = [...name];
+  const x0 = 120;
+  const x1 = 480;
+  const base = 640;
+  g.save();
+  g.fillStyle = g.strokeStyle = "#e8466f";
+  g.textAlign = "left";
+  g.textBaseline = "alphabetic";
+  // Fit the name between the edges, but never bigger than a 7-year-old's letters.
+  let size = 120;
+  g.font = `600 ${size}px "Klee One", ${FONT}`;
+  const w = g.measureText(name).width * 1.12;
+  if (w > x1 - x0) size *= (x1 - x0) / w;
+  let x = x0;
+  chars.forEach((ch, i) => {
+    const s = size * (1 + (i / Math.max(1, chars.length - 1)) * 0.12);
+    g.font = `600 ${s}px "Klee One", ${FONT}`;
+    g.save();
+    g.translate(x, base - (rnd() - 0.3) * s * 0.12 - i * 2);
+    g.rotate((rnd() - 0.5) * 0.22);
+    g.fillText(ch, 0, 0);
+    g.restore();
+    x += g.measureText(ch).width * 1.04;
+  });
+  g.lineCap = "round";
+  g.lineWidth = 4.5;
+  const end = Math.min(x + 20, 470);
+  g.beginPath();
+  g.moveTo(x0 + 4, 672);
+  g.bezierCurveTo(x0 + 110, 650, end - 70, 690, end, 660);
+  g.stroke();
+  heart(g, Math.min(end + 40, 520), 610, 18);
   g.restore();
 }
 

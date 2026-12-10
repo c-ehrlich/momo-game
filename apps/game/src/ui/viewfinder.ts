@@ -117,10 +117,46 @@ export class Viewfinder {
     this.btn.classList.toggle("show", on || this.open);
   }
 
+  /**
+   * She was just given the camera: a 📷 flies from `from` (screen pixels, the camera in her hands)
+   * into the corner, the button pops out, and it bobs with a pointing finger until she first taps it.
+   */
+  reveal(from: { x: number; y: number }): Promise<void> {
+    const fly = el("div", "cam-fly", this.hudRoot);
+    fly.textContent = "📷";
+    this.btn.classList.add("show");
+    const to = this.btn.getBoundingClientRect();
+    const root = this.hudRoot.getBoundingClientRect();
+    const f = fly.getBoundingClientRect();
+    const x0 = from.x - root.left - f.width / 2;
+    const y0 = from.y - root.top - f.height / 2;
+    const x1 = to.left - root.left + to.width / 2 - f.width / 2;
+    const y1 = to.top - root.top + to.height / 2 - f.height / 2;
+    this.btn.classList.remove("show");
+    // Up and over in an arc, growing, then shrinking into the button.
+    const mid = { x: (x0 + x1) / 2, y: Math.min(y0, y1) - 120 };
+    const anim = fly.animate(
+      [
+        { transform: `translate(${x0}px, ${y0}px) scale(0.6)` },
+        { transform: `translate(${mid.x}px, ${mid.y}px) scale(1.6) rotate(-12deg)`, offset: 0.5 },
+        { transform: `translate(${x1}px, ${y1}px) scale(0.7)` },
+      ],
+      { duration: 1100, easing: "cubic-bezier(0.4, 0, 0.3, 1)", fill: "forwards" },
+    );
+    this.sfx.whoosh();
+    return anim.finished.then(() => {
+      fly.remove();
+      this.btn.classList.add("show", "fresh");
+      this.sfx.pop();
+      this.sfx.twinkle(4);
+    });
+  }
+
   /** The camera is up (or going up): the button turns into ✕ and the rest of the HUD steps aside. */
   setActive(on: boolean) {
     if (this.btn.classList.contains("on") === on) return;
     this.btn.classList.toggle("on", on);
+    if (on) this.btn.classList.remove("fresh");
     this.btn.textContent = on ? "✕" : "📷";
     this.hudRoot.classList.toggle("photo-on", on);
     if (!on) this.closeAlbum();

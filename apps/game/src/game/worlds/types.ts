@@ -62,7 +62,22 @@ export interface BuiltWorld {
    * lying at `seat` (her hips), feet toward `yaw`. A moment after the game begins she wakes up,
    * stretches and hops out of bed to the spawn (`Player.getUp`).
    */
-  wake?: { seat: THREE.Vector3; yaw: number };
+  wake?: {
+    seat: THREE.Vector3;
+    yaw: number;
+    /** Runs when the day starts with her asleep here (as the level is made). */
+    asleep?: () => void;
+    /** Runs once she's up (the intro starts from here on a new game). */
+    then?: () => void;
+  };
+  /**
+   * This world's special event, once she has every photo wish on its list (`story.ts`). `main.ts`
+   * puts the camera away and turns the controls off (`story.cutscene`) before `play`, and turns them
+   * back on when it resolves; the story then remembers it (`finaleKey`), and the builder can check
+   * that to leave the world changed for good. If she completes the list somewhere else (a place,
+   * like Jiji at home), it plays the next time she's here.
+   */
+  finale?: { play(): Promise<void> };
   /**
    * How the camera frames her here. Indoors it sits higher and doesn't bump into walls; the walls
    * between it and her are cut down instead (`cutaway.ts`).
