@@ -11,6 +11,7 @@ import { canvasTexture, floorPlane, press } from "../../home/bits";
 import type { DevSpot } from "../../types";
 import { t, type MsgKey } from "../../../../i18n";
 import { Walls, type WallLook } from "./walls";
+import { sideboard } from "./shelf";
 
 /**
  * Inside Papa's condo, in the same world as the street: the lobby on the ground floor, the glass
@@ -990,7 +991,7 @@ function buildFlat(
   // Inside: living | bedroom and bathroom, bedroom | bathroom.
   const zA = -4.6;
   const xB = 41.85;
-  walls.add("x", zA, r.x0, r.x1, {
+  const partition = walls.add("x", zA, r.x0, r.x1, {
     h: 2.9,
     t: 0.12,
     openings: [
@@ -1137,6 +1138,8 @@ function buildFlat(
     slab(g, M.teakDark(), dx - 0.17, dx + 0.17, F, F + 0.43, cz - 0.17, cz + 0.17);
     block(ctx, dx - 0.2, dx + 0.2, F, F + 0.9, cz - 0.2, cz + 0.2);
   }
+  // Papa's sideboard against the bedroom wall: a photo of him and Momo, books above.
+  sideboard(ctx, g, partition, walls.cut, F, 36.95, 38.55, zA + 0.07);
   // A framed picture over the TV: a drawing of a train (Momo's).
   slab(g, white(), r.x0 + 0.01, r.x0 + 0.04, F + 2.0, F + 2.55, tvz - 0.4, tvz + 0.4, false);
   part(g, new THREE.PlaneGeometry(0.7, 0.45), drawing(), r.x0 + 0.045, F + 2.275, tvz, {
