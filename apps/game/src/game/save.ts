@@ -1,4 +1,5 @@
 import { readDrawingSave, type DrawingSave } from "./drawing";
+import { photos } from "./photoStore";
 
 /**
  * Progress saved in the browser, in one of three save slots (picked on the title screen). Every
@@ -104,17 +105,22 @@ export function peekSlots(): (SaveData | null)[] {
   return Array.from({ length: SLOTS }, (_, i) => read(i));
 }
 
-/** Forget a slot's progress (the active one by default): gifts, stamps, her name and story, her outfit, where she was, and what grows in the field. */
-export function clearSave(s = slot) {
+/**
+ * Forget a slot's progress (the active one by default): gifts, stamps, her name and story, her
+ * outfit, where she was, what grows in the field and her photos. Resolves once the photos are gone
+ * too (before a reload).
+ */
+export function clearSave(s = slot): Promise<void> {
   try {
     localStorage.removeItem(saveKey(s));
     localStorage.removeItem(fieldKey(s));
   } catch {
     // Ignore.
   }
+  return photos.clearSlot(s).catch(() => {});
 }
 
 /** `?reset` in the URL clears the active slot's progress. */
 export function maybeReset() {
-  if (new URLSearchParams(location.search).has("reset")) clearSave();
+  if (new URLSearchParams(location.search).has("reset")) void clearSave();
 }

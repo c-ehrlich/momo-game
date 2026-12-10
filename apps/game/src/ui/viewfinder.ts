@@ -1,6 +1,7 @@
 import type { Sfx } from "../engine/audio";
 import type { PhotoView } from "../game/photo";
-import { PhotoViewer } from "./photoViewer";
+import { keepStorage, photos, type PhotoMeta } from "../game/photoStore";
+import { PhotoViewer, type ViewerPhoto } from "./photoViewer";
 
 export interface ViewfinderHandlers {
   /** The 📷 button (✕ while the camera is up). */
@@ -9,6 +10,21 @@ export interface ViewfinderHandlers {
   shoot(): boolean;
   /** Eye view ⇄ selfie, called halfway through the blink. */
   flip(): void;
+  /** The sticker of a photo wish a saved photo caught (`${world}.${id}`), if that wish still exists. */
+  sticker(key: string): Sticker | undefined;
+}
+
+/** A sticker on a print: the wish's 3D picture, or its emoji. */
+export interface Sticker {
+  icon: string;
+  picture?: string;
+}
+
+/** A wish a new photo ticks off. */
+export interface Caught extends Sticker {
+  id: string;
+  /** `${world}.${id}`, as the save and the photo's record keep it. */
+  key: string;
 }
 
 /** One photo wish in the list along the top of the frame (`game/snaps.ts`). */
@@ -22,10 +38,18 @@ export interface Wish {
   got: boolean;
 }
 
-/** Keep this many photos (from this visit; they aren't saved yet). */
-const MAX_PHOTOS = 30;
-/** Longest side of a photo, in pixels. */
-const PHOTO_SIZE = 1024;
+/** Keep this many photos per save slot; the oldest go first. */
+const MAX_PHOTOS = 200;
+/**
+ * Longest side of a photo, in pixels (smaller frames are kept as they are), and its JPEG quality.
+ * Big enough to stay sharp in the big view on an iPad's retina screen, small enough that a full
+ * roll is a few dozen MB.
+ */
+const PHOTO_SIZE = 1600;
+const PHOTO_QUALITY = 0.85;
+/** The album grid and the roll show thumbnails this big. */
+const THUMB_SIZE = 480;
+const THUMB_QUALITY = 0.8;
 
 /**
  * The camera's UI. The 📷 button in the top-right corner, and while the camera is up: a viewfinder
@@ -52,7 +76,16 @@ export class Viewfinder {
   private pending = false;
   private open = false;
   private flipping = false;
-  readonly photos: string[] = [];
+  /** The save slot whose photos these are (-1: none yet). */
+  private slot = -1;
+  /** Its photos, oldest first. */
+  private shots: PhotoMeta[] = [];
+  /** Photos taken this visit that aren't in the store (yet, or at all when it's full). */
+  private fresh = new Map<string, { full: Blob; thumb: Blob }>();
+  private rollId = "";
+  /** Object URLs of the album's thumbnails (freed when it closes), and what stops its loading. */
+  private albumUrls: string[] = [];
+  private albumStop = () => {};
 
   constructor(
     private hudRoot: HTMLElement,
@@ -110,6 +143,28 @@ export class Viewfinder {
       else if (this.open && e.code === "Escape") on.toggle();
       else if (this.open && e.code === "KeyF") this.flip();
     });
+  }
+
+  /**
+   * Show this save slot's photos in the roll and the album (call when a slot is picked, and again
+   * after its photos were erased).
+   */
+  load(slot: number) {
+    this.slot = slot;
+    this.shots = [];
+    this.fresh.clear();
+    this.closeAlbum();
+    this.updateRoll(false);
+    photos
+      .list(slot)
+      .then((list) => {
+        if (this.slot !== slot) return;
+        // Keep any taken while the list was on its way.
+        const known = new Set(list.map((m) => m.id));
+        this.shots = [...list, ...this.shots.filter((m) => !known.has(m.id))];
+        this.updateRoll(false);
+      })
+      .catch(() => {});
   }
 
   /** Whether the 📷 button shows (not on the title screen, during travel or the passport). */
@@ -241,9 +296,10 @@ export class Viewfinder {
 
   /**
    * Call right after the game draws a frame: the canvas still holds the picture then. Keeps what's
-   * inside the frame. `caught` are wishes this photo ticks off: they pop onto the print as stickers.
+   * inside the frame, at most `PHOTO_SIZE` on its longest side. `caught` are wishes this photo ticks
+   * off: they pop onto the print as stickers. `level` is where she took it.
    */
-  afterRender(canvas: HTMLCanvasElement, caught: readonly { id: string; icon: string; picture?: string }[] = []) {
+  afterRender(canvas: HTMLCanvasElement, level: string, caught: readonly Caught[] = []) {
     if (!this.pending) return;
     this.pending = false;
     const f = this.frame.getBoundingClientRect();
@@ -258,19 +314,59 @@ export class Viewfinder {
     const c = document.createElement("canvas");
     c.width = Math.max(1, Math.round(sw * s));
     c.height = Math.max(1, Math.round(sh * s));
-    c.getContext("2d")!.drawImage(canvas, sx, sy, sw, sh, 0, 0, c.width, c.height);
+    drawScaled(c, canvas, sx, sy, sw, sh);
     c.toBlob(
-      (blob) => {
-        if (!blob) return;
-        const url = URL.createObjectURL(blob);
-        this.photos.push(url);
-        if (this.photos.length > MAX_PHOTOS) URL.revokeObjectURL(this.photos.shift()!);
+      (full) => {
+        if (!full) return;
         // After the blades and the flash.
-        setTimeout(() => this.print(url, c.width / c.height, caught), 320);
+        setTimeout(() => this.print(URL.createObjectURL(full), c.width / c.height, caught), 320);
+        void this.keep(c, full, level, caught);
       },
       "image/jpeg",
-      0.88,
+      PHOTO_QUALITY,
     );
+  }
+
+  /** Add a new photo to the roll and save it, with a thumbnail, in the slot's photos. */
+  private async keep(c: HTMLCanvasElement, full: Blob, level: string, caught: readonly Caught[]) {
+    const ts = Math.min(1, THUMB_SIZE / Math.max(c.width, c.height));
+    const t = document.createElement("canvas");
+    t.width = Math.max(1, Math.round(c.width * ts));
+    t.height = Math.max(1, Math.round(c.height * ts));
+    drawScaled(t, c, 0, 0, c.width, c.height);
+    const thumb = await new Promise<Blob | null>((ok) => t.toBlob(ok, "image/jpeg", THUMB_QUALITY));
+    if (!thumb) return;
+    const meta: PhotoMeta = {
+      id: crypto.randomUUID(),
+      slot: this.slot,
+      taken: Date.now(),
+      level,
+      w: c.width,
+      h: c.height,
+      caught: caught.map((w) => w.key),
+    };
+    this.shots.push(meta);
+    this.fresh.set(meta.id, { full, thumb });
+    const old = this.shots.splice(0, Math.max(0, this.shots.length - MAX_PHOTOS));
+    for (const m of old) this.fresh.delete(m.id);
+    try {
+      if (old.length) await photos.remove(old.map((m) => m.id));
+      await photos.add(meta, full, thumb);
+      this.fresh.delete(meta.id);
+      keepStorage();
+    } catch {
+      // Storage full or blocked: it stays in the roll for this visit.
+    }
+  }
+
+  private thumbOf(id: string) {
+    const f = this.fresh.get(id);
+    return f ? Promise.resolve(f.thumb) : photos.thumb(id).catch(() => undefined);
+  }
+
+  private fullOf(id: string) {
+    const f = this.fresh.get(id);
+    return f ? Promise.resolve(f.full) : photos.full(id).catch(() => undefined);
   }
 
   private flip() {
@@ -282,7 +378,7 @@ export class Viewfinder {
   }
 
   /** The print: pops up overexposed, develops, then flies into the roll. Tap it to send it sooner. */
-  private print(url: string, aspect: number, caught: readonly { id: string; icon: string; picture?: string }[]) {
+  private print(url: string, aspect: number, caught: readonly Caught[]) {
     const card = el("div", "vf-print", this.hudRoot);
     const img = el("img", "", card) as HTMLImageElement;
     img.src = url;
@@ -356,6 +452,7 @@ export class Viewfinder {
       );
       anim.onfinish = () => {
         card.remove();
+        URL.revokeObjectURL(url);
         this.updateRoll(true);
       };
     };
@@ -368,10 +465,19 @@ export class Viewfinder {
   }
 
   private updateRoll(bump: boolean) {
-    const n = this.photos.length;
+    const n = this.shots.length;
     this.roll.classList.toggle("has", n > 0);
-    if (!n) return;
-    this.rollImg.src = this.photos[n - 1];
+    if (!n) {
+      this.setRollImg(null);
+      return;
+    }
+    const last = this.shots[n - 1].id;
+    if (last !== this.rollId) {
+      this.rollId = last;
+      void this.thumbOf(last).then((b) => {
+        if (b && this.rollId === last) this.setRollImg(b);
+      });
+    }
     this.rollCount.textContent = String(n);
     if (bump) {
       restart(this.roll, "bump");
@@ -379,25 +485,67 @@ export class Viewfinder {
     }
   }
 
-  /** Every photo from this visit, newest first. Tap one to see it big; tap beside them to close. */
+  /** The roll's top print (`null`: the roll is empty). */
+  private setRollImg(b: Blob | null) {
+    const old = this.rollImg.src;
+    if (b) this.rollImg.src = URL.createObjectURL(b);
+    else {
+      this.rollImg.removeAttribute("src");
+      this.rollId = "";
+    }
+    if (old.startsWith("blob:")) URL.revokeObjectURL(old);
+  }
+
+  /**
+   * Every photo of this slot, newest first. Thumbnails load as they scroll into view. Tap one to
+   * see it big; tap beside them to close.
+   */
   private showAlbum() {
-    if (this.album || !this.photos.length) return;
+    if (this.album || !this.shots.length) return;
     this.sfx.pop();
     const a = (this.album = el("div", "vf-album", this.hudRoot));
     const grid = el("div", "vf-album-grid", a);
-    const list = this.photos.slice().reverse();
-    list.forEach((url, i) => {
+    const list = this.shots.slice().reverse();
+    const urls: string[] = [];
+    this.albumUrls = urls;
+    const imgs = new Map<Element, PhotoMeta>();
+    const seen = new IntersectionObserver(
+      (entries) => {
+        for (const e of entries) {
+          const m = imgs.get(e.target);
+          if (!e.isIntersecting || !m) continue;
+          imgs.delete(e.target);
+          seen.unobserve(e.target);
+          void this.thumbOf(m.id).then((b) => {
+            if (!b || this.albumUrls !== urls) return;
+            const url = URL.createObjectURL(b);
+            urls.push(url);
+            (e.target as HTMLImageElement).src = url;
+          });
+        }
+      },
+      { root: a, rootMargin: "400px 0px" },
+    );
+    const items: ViewerPhoto[] = list.map((m) => ({
+      w: m.w,
+      h: m.h,
+      taken: m.taken,
+      load: () => this.fullOf(m.id),
+      stickers: m.caught.map((k) => this.on.sticker(k)).filter((s) => s !== undefined),
+    }));
+    list.forEach((m, i) => {
       const card = el("div", "vf-album-print", grid);
       const img = el("img", "", card) as HTMLImageElement;
-      img.src = url;
       img.draggable = false;
+      imgs.set(img, m);
+      seen.observe(img);
       card.style.setProperty("--tilt", `${(Math.random() - 0.5) * 6}deg`);
       // On release, and only if the finger didn't scroll the grid.
       let downY = 0;
       card.addEventListener("pointerdown", (e) => (downY = e.clientY));
       card.addEventListener("click", (e) => {
         if (Math.abs(e.clientY - downY) > 10 || this.viewer) return;
-        this.viewer = new PhotoViewer(this.hudRoot, list, i, this.sfx, () => (this.viewer = null));
+        this.viewer = new PhotoViewer(this.hudRoot, items, i, this.sfx, () => (this.viewer = null));
       });
     });
     const close = el("div", "picker-close", a);
@@ -408,6 +556,7 @@ export class Viewfinder {
       if (e.target === a || e.target === close) this.closeAlbum();
     });
     a.addEventListener("wheel", (e) => e.stopPropagation());
+    this.albumStop = () => seen.disconnect();
   }
 
   private closeAlbum() {
@@ -415,9 +564,23 @@ export class Viewfinder {
     const a = this.album;
     if (!a) return;
     this.album = null;
+    this.albumStop();
+    const urls = this.albumUrls;
+    this.albumUrls = [];
     a.classList.remove("show");
-    setTimeout(() => a.remove(), 250);
+    setTimeout(() => {
+      a.remove();
+      for (const u of urls) URL.revokeObjectURL(u);
+    }, 250);
   }
+}
+
+/** Copy part of `src` into all of `dst`, smoothing as it shrinks. */
+function drawScaled(dst: HTMLCanvasElement, src: HTMLCanvasElement, sx: number, sy: number, sw: number, sh: number) {
+  const g = dst.getContext("2d")!;
+  g.imageSmoothingEnabled = true;
+  g.imageSmoothingQuality = "high";
+  g.drawImage(src, sx, sy, sw, sh, 0, 0, dst.width, dst.height);
 }
 
 function el(tag: string, cls: string, parent: HTMLElement) {
