@@ -166,7 +166,8 @@ function beltFeedback(ctx: GameCtx, belts: Belt[]) {
 // --- Escalators --------------------------------------------------------------------------------
 
 /**
- * An escalator from the ground floor at z = ESC_Z up to the balcony edge at z = ZB (y = F2).
+ * An escalator from the ground floor at z = ESC_Z up to the balcony edge at z = ZB (y = F2), with
+ * a flat landing at each end where the steps level out before they slide under the comb plate.
  * `up` carries her toward the balcony (−z), `down` toward the hall (+z).
  */
 export type Escalator = { x: number; dir: "up" | "down" };
@@ -174,47 +175,88 @@ const ESC_SPEED = 1.5;
 const RUN = ESC_Z - ZB;
 const SLOPE = Math.atan2(F2, RUN);
 const LEN = Math.hypot(RUN, F2);
+const GRADE = F2 / RUN;
+/** A step's depth, and the rise from one step to the next on the incline. */
+const STEP = 0.4;
+const RISE = STEP * GRADE;
+/** Thickness of a tread, and how far its top stands above the floor on the landings. */
+const TREAD_T = 0.03;
+const TREAD_UP = 0.012;
+/** The flat run at each end, and the comb plates' depth. Steps vanish under the combs' middles. */
+const LAND = 0.8;
+const COMB = 0.4;
+const Z_TOP = ZB - LAND - COMB / 2;
+const Z_BOT = ESC_Z + LAND + COMB / 2;
+/** Polynomial smooth max: within `k` of each other, rounded up by up to k/4. */
+const smax = (a: number, b: number, k: number) => {
+  const h = Math.max(k - Math.abs(a - b), 0) / k;
+  return Math.max(a, b) + (h * h * k) / 4;
+};
 
-/** The escalator's step surface height at z (or below the floor outside its run). */
-const stepY = (z: number) => F2 * THREE.MathUtils.clamp((ESC_Z - z) / RUN, 0, 1);
+/** The incline's straight line at z, unclamped: the ramp she rides. */
+const line = (z: number) => GRADE * (ESC_Z - z);
+/** The escalator's riding surface height at z (or the floor beyond the run). */
+const stepY = (z: number) => THREE.MathUtils.clamp(line(z), 0, F2);
+
+/**
+ * Where a tread's top is when its middle is at z: level on both landings and rounded at the bends.
+ * Both bends round upward, so the steps never sink into the floor at either end.
+ */
+function treadY(z: number) {
+  const k = 0.2;
+  const y = line(z);
+  const crest = Math.max(k - Math.abs(y - F2), 0) / k;
+  return Math.min(smax(y, FLOOR, k), F2) + (crest * crest * k) / 4 + TREAD_UP;
+}
+
+/** Grooved steel with yellow edges at the back and sides (the back is v = 1 on a box's top). */
+function treadTexture() {
+  const c = document.createElement("canvas");
+  c.width = 128;
+  c.height = 64;
+  const g = c.getContext("2d")!;
+  g.fillStyle = "#a9b2bc";
+  g.fillRect(0, 0, 128, 64);
+  g.fillStyle = "#7c8691";
+  for (let x = 2; x < 128; x += 5) g.fillRect(x, 0, 2, 64);
+  g.fillStyle = "#f2c230";
+  g.fillRect(0, 0, 128, 8);
+  g.fillRect(0, 0, 5, 64);
+  g.fillRect(123, 0, 5, 64);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
 
 export function escalators(ctx: GameCtx, th: AirportTheme, list: Escalator[]) {
-  // One step texture per direction, scrolling the way the steps go.
-  const texUp = stripeTexture("#9aa3ad", "#6f7882", "#f2c230");
-  const texDown = texUp.clone();
-  const surfUp = new THREE.MeshStandardMaterial({ map: texUp, roughness: 0.4 });
-  const surfDown = new THREE.MeshStandardMaterial({ map: texDown, roughness: 0.4 });
   const side = mat(th.colors.accent, { rough: 0.45 });
   const rail = mat("#2f3640", { rough: 0.5 });
   const comb = mat("#f2c230", { rough: 0.5 });
   const zc = (ESC_Z + ZB) / 2;
   for (const e of list) {
-    // The moving steps: a tilted strip (its stripes scroll the way it goes).
-    const pg = new THREE.PlaneGeometry(ESC_W, LEN);
-    const uv = pg.attributes.uv;
-    for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i), (uv.getY(i) * LEN) / 0.4);
-    const steps = new THREE.Mesh(pg, e.dir === "up" ? surfUp : surfDown);
-    steps.rotation.x = -Math.PI / 2 + SLOPE;
-    steps.position.set(e.x, F2 / 2 + 0.02, zc);
-    steps.receiveShadow = true;
-    ctx.scene.add(steps);
-    // The body under the steps, and side skirts in the theme's color.
-    part(ctx.scene, geo.box(ESC_W + 0.5, 0.7, LEN), side, e.x, F2 / 2 - 0.38, zc, { rx: SLOPE });
+    // The body under the incline: its top clears the lowest corner of the steps by a few cm. (It's
+    // tilted, so its top is (height / 2) / cos(slope) above its middle.)
+    const bodyTop = F2 / 2 + TREAD_UP - RISE / 2 - TREAD_T - 0.04;
+    part(ctx.scene, geo.box(ESC_W + 0.5, 0.7, LEN), side, e.x, bodyTop - 0.35 / Math.cos(SLOPE), zc, { rx: SLOPE });
     ctx.physics.tiltedBox(e.x, F2 / 2 - 0.1, zc, ESC_W / 2 + 0.25, 0.1, LEN / 2, -SLOPE);
-    // Glass sides with a handrail, rising with the steps; flat at both ends.
+    // Glass sides with a handrail, rising with the steps. The glass reaches down past the body's
+    // top, so there's no gap beside the steps.
     for (const s of [-1, 1]) {
       const x = e.x + s * (ESC_W / 2 + 0.12);
-      part(ctx.scene, geo.box(0.04, 0.85, LEN), mat("#cfeaf6", { rough: 0.15 }), x, F2 / 2 + 0.5, zc, {
+      part(ctx.scene, geo.box(0.04, 1.1, LEN), mat("#cfeaf6", { rough: 0.15 }), x, F2 / 2 + 0.38, zc, {
         rx: SLOPE,
         shadow: false,
       });
       part(ctx.scene, geo.box(0.12, 0.09, LEN + 0.6), rail, x, F2 / 2 + 0.96, zc, { rx: SLOPE });
       ctx.physics.seeThrough(ctx.physics.tiltedBox(x, F2 / 2 + 0.55, zc, 0.07, 0.55, LEN / 2, -SLOPE));
     }
-    // Comb plates where she steps on and off, and an arrow on the floor at the way in.
-    part(ctx.scene, geo.box(ESC_W, 0.03, 0.4), comb, e.x, FLOOR + 0.01, ESC_Z + 0.2, { shadow: false });
-    part(ctx.scene, geo.box(ESC_W, 0.03, 0.4), comb, e.x, F2 + 0.01, ZB - 0.21, { shadow: false });
-    const inZ = e.dir === "up" ? ESC_Z + 1.0 : ZB - 1.0;
+    // Comb plates where the steps go under, and an arrow on the floor at the way in.
+    for (const [z, y] of [
+      [Z_BOT, FLOOR],
+      [Z_TOP, F2],
+    ])
+      part(ctx.scene, geo.box(ESC_W + 0.02, 0.03, COMB), comb, e.x, y + TREAD_UP + 0.017, z, { shadow: false });
+    const inZ = e.dir === "up" ? Z_BOT + COMB / 2 + 0.6 : Z_TOP - COMB / 2 - 0.6;
     const inY = e.dir === "up" ? FLOOR : F2;
     part(ctx.scene, geo.cone(0.32, 0.55, 3), comb, e.x, inY + 0.02, inZ, {
       rx: Math.PI / 2,
@@ -224,15 +266,61 @@ export function escalators(ctx: GameCtx, th: AirportTheme, list: Escalator[]) {
       shadow: false,
     });
   }
+
+  // The steps: a tread and a riser each, one instanced mesh for all of them. A step is placed by
+  // the middle of its tread; its riser hangs from the tread's front (+z) edge down to the next one.
+  const per = Math.ceil((Z_BOT - Z_TOP) / STEP) + 1;
+  const span = per * STEP;
+  const treadG = new THREE.BoxGeometry(ESC_W - 0.03, TREAD_T, STEP - 0.012);
+  const riserG = new THREE.BoxGeometry(ESC_W - 0.03, 1, 0.02).translate(0, -0.5, 0);
+  const treads = new THREE.InstancedMesh(
+    treadG,
+    new THREE.MeshStandardMaterial({ map: treadTexture(), roughness: 0.4 }),
+    per * list.length,
+  );
+  const risers = new THREE.InstancedMesh(riserG, mat("#7f8994", { rough: 0.4 }), per * list.length);
+  for (const m of [treads, risers]) {
+    m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    m.userData.dynamic = true;
+    m.castShadow = true;
+    m.receiveShadow = true;
+    m.frustumCulled = false;
+    ctx.scene.add(m);
+  }
+  const mtx = new THREE.Matrix4();
+  const hidden = new THREE.Matrix4().makeScale(0, 0, 0);
+  let shift = 0;
+  const place = () => {
+    list.forEach((e, k) => {
+      const off = e.dir === "up" ? -shift : shift;
+      for (let j = 0; j < per; j++) {
+        const i = k * per + j;
+        const u = (((j * STEP + off) % span) + span) % span;
+        const z = Z_TOP + u;
+        if (z > Z_BOT) {
+          treads.setMatrixAt(i, hidden);
+          risers.setMatrixAt(i, hidden);
+          continue;
+        }
+        const y = treadY(z);
+        treads.setMatrixAt(i, mtx.makeTranslation(e.x, y - TREAD_T / 2, z));
+        const h = Math.max(y - treadY(z + STEP), 0.001);
+        risers.setMatrixAt(i, mtx.makeScale(1, h, 1).setPosition(e.x, y - TREAD_T, z + STEP / 2 - 0.016));
+      }
+    });
+    treads.instanceMatrix.needsUpdate = true;
+    risers.instanceMatrix.needsUpdate = true;
+  };
+  place();
   ctx.updaters.push((dt) => {
-    texUp.offset.y -= (ESC_SPEED / 0.4) * dt;
-    texDown.offset.y += (ESC_SPEED / 0.4) * dt;
+    shift = (shift + ESC_SPEED * dt) % span;
+    place();
   });
 }
 
 /** The escalator she's riding (if any) and its push, written into `out`. */
 export function escalatorVel(list: Escalator[], x: number, y: number, z: number, out: THREE.Vector3) {
-  if (z < ZB - 0.1 || z > ESC_Z + 0.1) return false;
+  if (z < Z_TOP || z > Z_BOT) return false;
   for (const e of list) {
     if (Math.abs(x - e.x) > ESC_W / 2) continue;
     if (Math.abs(y - stepY(z)) > 0.35) continue;
