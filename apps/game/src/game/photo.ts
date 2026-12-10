@@ -418,8 +418,8 @@ function wrap(a: number) {
   return a;
 }
 
-/** A little pink camera, lens on +Z. */
-function buildCamera() {
+/** Her little pink camera (about 13 cm wide), lens toward +Z. The intro's present has one inside. */
+export function buildCamera() {
   const g = new THREE.Group();
   g.userData.dynamic = true;
   const body = mat("#ff9fb8", { rough: 0.45 });

@@ -161,7 +161,7 @@ export function textTexture(text: string, o: { bg: string; fg: string; w?: numbe
   g.font = o.font ?? `900 ${Math.floor(c.height * 0.62)}px "Zen Maru Gothic", "Hiragino Maru Gothic ProN", sans-serif`;
   g.textAlign = "center";
   g.textBaseline = "middle";
-  g.fillText(text, c.width / 2, c.height / 2 + c.height * 0.04);
+  g.fillText(text, c.width / 2, c.height / 2 + c.height * 0.04, c.width * 0.9);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 4;

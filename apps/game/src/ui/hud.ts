@@ -310,6 +310,39 @@ export class Hud {
     return title;
   }
 
+  /**
+   * All of a world's photo wishes: its icon and a big star burst in the middle of the screen with
+   * "All done!", then it shrinks into the notebook. Resolves when it has gone.
+   */
+  allWishes(icon: string): Promise<void> {
+    const c = el("div", "all-wishes");
+    c.innerHTML = `<div class="all-rays"></div><div class="all-icon">${icon}</div><div class="all-stars">⭐️⭐️⭐️</div><div class="all-text">${t("ui.allPhotos")}</div>`;
+    this.root.append(c);
+    this.sfx.fanfare();
+    setTimeout(() => this.sfx.twinkle(8), 400);
+    const cover = this.cover.getBoundingClientRect();
+    const box = c.getBoundingClientRect();
+    const dx = cover.left + cover.width / 2 - (box.left + box.width / 2);
+    const dy = cover.top + cover.height / 2 - (box.top + box.height / 2);
+    c.style.setProperty("--dx", `${dx}px`);
+    c.style.setProperty("--dy", `${dy}px`);
+    return new Promise((resolve) => {
+      setTimeout(() => {
+        c.classList.add("away");
+        setTimeout(() => {
+          c.remove();
+          this.bumpGoals();
+          resolve();
+        }, 600);
+      }, 2600);
+    });
+  }
+
+  /** While a cutscene plays, the buttons and the notebook step aside. */
+  setCutscene(on: boolean) {
+    this.root.classList.toggle("cutscene", on);
+  }
+
   /** Dismiss the title screen as if she picked her last slot (the dev panel does this when it opens). */
   skipStart() {
     this.titleScreen?.skip();

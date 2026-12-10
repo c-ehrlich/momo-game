@@ -24,6 +24,10 @@ Every trip goes through airports: the train from a city to its airport, check in
 
 Islands are cozy miniatures of personal places, not accurate maps. Each island is its own scene, loaded when she lands, to keep iPad memory in check.
 
+## Story
+
+She types her name at the start (or a grown-up helps). On the first morning she wakes up and Mama comes into her room with a present: her own camera. From then on, each place has a few things she wants a photo of. When she has all of them, something special happens in that place, once (the events are still to be designed). No words: Mama's bubbles are pictures, and the camera flies into its button so she knows where it went.
+
 ## Look and feel
 
 - Inspired by the _feel_ of cozy small-character exploration games: chunky rounded shapes, warm pastel colors, soft light, lots of small life everywhere. All art is original; don't copy any existing game's characters or assets.

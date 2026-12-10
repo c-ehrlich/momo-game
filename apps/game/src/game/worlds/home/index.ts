@@ -12,6 +12,7 @@ import { bedroom, BED } from "./bedroom";
 import { bath, TUB } from "./bath";
 import { garden, pondD } from "./garden";
 import { field, FIELD } from "./field";
+import { intro } from "./intro";
 
 /**
  * Momo's house in Konan, entered through its front door on the bakery's street. A traditional
@@ -37,6 +38,8 @@ export function build(ctx: GameCtx): BuiltWorld {
   bedroom(ctx, shell);
   bath(ctx, shell);
   field(ctx);
+  // A new game: Mama comes in with a present once she's up.
+  const story = intro(ctx);
   buildClouds(ctx, rnd);
   buildMountains(ctx, rnd);
   inst.flush(ctx.scene);
@@ -59,7 +62,7 @@ export function build(ctx: GameCtx): BuiltWorld {
     // The day starts in her bedroom: asleep on the futon, and she gets up next to it.
     spawn: BED.stand,
     spawnYaw: 0,
-    wake: { seat: BED.seat, yaw: BED.yaw },
+    wake: { seat: BED.seat, yaw: BED.yaw, ...story },
     // Just inside the front door, on the doma, facing into the house.
     entries: { front: { pos: new THREE.Vector3(DOOR_X, 0, 2.45), yaw: 0 } },
     // The house and garden, plus Jiji's field to the west.

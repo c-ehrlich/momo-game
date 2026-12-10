@@ -10,6 +10,8 @@ export const ja: Catalog = {
   "ui.giftGet": "おみやげ ゲット！",
   "ui.stampGet": "スタンプ ゲット！",
   "ui.thanks": "ありがとう！",
+  "ui.camera": "カメラ！",
+  "ui.allPhotos": "ぜんぶ とれた！",
 
   "flight.yay": "やったー！",
   "flight.look": "みて！",

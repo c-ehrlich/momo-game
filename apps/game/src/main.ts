@@ -16,7 +16,7 @@ import { outfitCard, snapshot } from "./ui/snapshot";
 import { wishPicture, WishAlbum } from "./ui/wishPictures";
 import { Notebook, type NotePage } from "./ui/notebook";
 import { loadSave, writeSave, maybeReset, activeSlot, useSlot, peekSlots, clearSave } from "./game/save";
-import { setHeroName } from "./game/hero";
+import { NAME_MAX, heroName, setHeroName } from "./game/hero";
 import { WorldSession, type SessionStart } from "./game/session";
 import type { Direction } from "./game/player";
 import {
@@ -46,7 +46,8 @@ import { Viewfinder } from "./ui/viewfinder";
 import { SNAPS, snapKey, inPicture } from "./game/snaps";
 import { DrawingPaper, readDrawingSave, type DrawingDeskPort } from "./game/drawing";
 import { DrawingDeskView } from "./ui/drawingDesk";
-import type { AirportId, CityId } from "./game/worlds/types";
+import type { AirportId, CityId, WorldId } from "./game/worlds/types";
+import { CAMERA, allWishes, finaleKey, type Story } from "./game/story";
 
 /** A flight or train ride (`ui/flight`, `ui/train`), drawn over the game after its frame. */
 interface Ride {
@@ -157,7 +158,7 @@ async function main() {
     passport = null;
     hud.bumpGoals(newIndex !== null);
     busy = wasBusy;
-    input.enabled = started && !busy;
+    controls();
   };
   /** Dev: play the passport with the next stamp she doesn't have (or her last one again), without saving it. */
   const previewPassport = () => {
@@ -183,7 +184,7 @@ async function main() {
         closed: (hung) => {
           cam.stage(null);
           input.reset();
-          input.enabled = started && !busy;
+          controls();
           interaction.closed(hung);
         },
       });
@@ -301,7 +302,7 @@ async function main() {
     const closed = notebook.open(pages, here);
     album.markSeen(pages.flatMap((p) => p.wishes.filter((x) => x.got).map((x) => x.key)));
     const r = await closed;
-    input.enabled = started && !busy;
+    controls();
     if (r === "stamp") void showPassport(save.stamps.slice(), null);
   };
   /** What the camera sees right now (the frame as the photo would keep it). */
@@ -312,6 +313,8 @@ async function main() {
   const photoAllowed = () =>
     started &&
     !busy &&
+    !cutscene &&
+    save.story.includes(CAMERA) &&
     !passport &&
     !notebook.active &&
     !drawingView.active &&
@@ -323,6 +326,85 @@ async function main() {
   let busy = false;
   /** The title screen has been dismissed. */
   let started = false;
+  /** A scripted moment is playing (`Story.cutscene`): no controls, no camera. */
+  let cutscene = false;
+  /** The controls work once the game has started, and not while something else has them. */
+  const controls = () => {
+    input.enabled = started && !busy && !cutscene;
+  };
+  const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+  // --- The story (`game/story.ts`): her name, Mama's camera, and each world's finale ---
+  const story: Story = {
+    get name() {
+      return heroName();
+    },
+    has: (beat) => save.story.includes(beat),
+    add: async (beat, at) => {
+      if (!save.story.includes(beat)) {
+        save.story.push(beat);
+        writeSave(save);
+      }
+      if (beat !== CAMERA) return;
+      // The camera flies from her hands into its button in the corner.
+      const p = (at ?? session.player.visualPos).clone().project(camera);
+      const r = canvas.getBoundingClientRect();
+      await viewfinder.reveal({ x: r.left + ((p.x + 1) / 2) * r.width, y: r.top + ((1 - p.y) / 2) * r.height });
+      hud.toast("📷", t("ui.camera"));
+    },
+    cutscene: (on) => {
+      cutscene = on;
+      hud.setCutscene(on);
+      if (on) {
+        photo.abort();
+        drawingView.close();
+        input.reset();
+        hud.setAction(null);
+      }
+      controls();
+    },
+  };
+
+  /** Waits until nothing else is going on (travel, the passport, the notebook, the title screen). */
+  const whenFree = async () => {
+    while (!started || busy || cutscene || passport || notebook.active || drawingView.active) await wait(150);
+  };
+
+  /**
+   * She has every photo wish on `world`'s list: once the last print is in the roll, the camera goes
+   * down and a big "All done!" flies into the notebook. Then the world's finale, if she's there.
+   */
+  const celebrate = async (world: WorldId, prints: number) => {
+    await wait(1300 + prints * 450);
+    await whenFree();
+    photo.close();
+    while (photo.active) await wait(50);
+    story.cutscene(true);
+    await hud.allWishes(worldById(world)!.icon);
+    story.cutscene(false);
+    await finale();
+  };
+
+  /**
+   * The finale of the world she's in, if it has one, she has all its wishes, and it hasn't played
+   * yet (`BuiltWorld.finale`). Runs after every level change too, so a list she finished elsewhere
+   * (Jiji's photo at home) plays its finale when she's back in the city.
+   */
+  const finale = async () => {
+    await whenFree();
+    const s = session;
+    const w = worldOf(s.def).id;
+    const play = s.world.finale;
+    if (!play || !allWishes(w, save.snaps) || save.story.includes(finaleKey(w))) return;
+    photo.abort();
+    story.cutscene(true);
+    await play.play();
+    // A level change during it ends it (the world is gone): only a finale that played out counts.
+    if (session !== s) return;
+    void story.add(finaleKey(w));
+    story.cutscene(false);
+  };
+
   /** How the current level was entered (the title screen rebuilds it the same way for a new language). */
   let lastStart: SessionStart = {};
 
@@ -332,6 +414,8 @@ async function main() {
     drawingView.close();
     const mod = await def.load();
     photo.abort();
+    // A cutscene in the old level ends with it (the new one may start its own while it's built).
+    if (cutscene) story.cutscene(false);
     zones?.dispose();
     zones = null;
     session?.dispose();
@@ -358,6 +442,7 @@ async function main() {
         camera,
         stageCamera: (o) => cam.stage(o),
         snapshot: (s, c, w, h) => snapshot(renderer, s, c, w, h),
+        story,
       },
       start,
     );
@@ -379,6 +464,7 @@ async function main() {
     makeWishPictures();
     showWishes();
     host.dev?.entered();
+    void finale();
   };
 
   // --- What the dev panel (the tiny button in the corner) can reach ---
@@ -421,6 +507,7 @@ async function main() {
       save.gifts = [];
       save.stamps = [];
       save.snaps = [];
+      save.story = save.story.filter((b) => !b.startsWith("finale."));
       album.resetSeen();
       drawingView.close();
       paper.reset();
@@ -435,8 +522,57 @@ async function main() {
       const show =
         trip.by === "train" ? await makeTrain(trip.city, trip.toAirport) : await makeFlight(trip.from, trip.to);
       await playRide(show);
-      input.enabled = started;
       busy = false;
+      controls();
+    },
+    story: {
+      get name() {
+        return heroName();
+      },
+      get camera() {
+        return save.story.includes(CAMERA);
+      },
+      get finale() {
+        return {
+          exists: !!session.world.finale,
+          played: save.story.includes(finaleKey(worldOf(session.def).id)),
+        };
+      },
+      rename: async (name: string) => {
+        save.name = name.trim().slice(0, NAME_MAX) || undefined;
+        setHeroName(save.name ?? "");
+        writeSave(save);
+        await rebuild();
+      },
+      setCamera: (on: boolean) => {
+        save.story = save.story.filter((b) => b !== CAMERA);
+        if (on) save.story.push(CAMERA);
+        writeSave(save);
+      },
+      replayIntro: async () => {
+        if (busy) return;
+        save.story = save.story.filter((b) => b !== CAMERA);
+        writeSave(save);
+        busy = true;
+        await enter(levelById(DEFAULT_LEVEL)!);
+        busy = false;
+        controls();
+      },
+      finishWishes: () => {
+        const w = wishWorld();
+        const missing = SNAPS[w].map((x) => snapKey(w, x.id)).filter((k) => !save.snaps.includes(k));
+        if (!missing.length) return;
+        save.snaps.push(...missing);
+        writeSave(save);
+        showWishes();
+        void celebrate(w, 0);
+      },
+      replayFinale: () => {
+        const key = finaleKey(worldOf(session.def).id);
+        save.story = save.story.filter((b) => b !== key);
+        writeSave(save);
+        void finale();
+      },
     },
     dev: null,
   };
@@ -519,8 +655,8 @@ async function main() {
     await playRide(show, () => enter(def, start));
     sfx.chime();
     hud.toast(def.icon, t(def.name));
-    input.enabled = started;
     busy = false;
+    controls();
   };
 
   /**
@@ -553,13 +689,13 @@ async function main() {
     }
     await hud.curtain(false);
     hud.toast(door.icon, door.label);
-    input.enabled = started;
     busy = false;
+    controls();
   };
 
-  // A new language: rebuild the level around her, so its labels and signs are built in it.
-  onLocaleChange(async () => {
-    while (busy) await new Promise((r) => setTimeout(r, 100));
+  /** Build this level again around her (same spot, same held item): its labels and signs change with the language or her name. */
+  const rebuild = async () => {
+    while (busy) await wait(100);
     busy = true;
     const p = session.player;
     const yaw = p.yaw;
@@ -574,7 +710,9 @@ async function main() {
     cam.yaw = camYaw;
     cam.snap(session.player.visualPos);
     busy = false;
-  });
+  };
+  // A new language: rebuild the level around her, so its labels and signs are built in it.
+  onLocaleChange(() => void rebuild());
 
   /** Momo changes into this outfit, and the save remembers it. */
   const wear = (id: string) => {
@@ -604,8 +742,8 @@ async function main() {
     await hud.pickOutfit(items, session.outfit.id, wear);
     p.direct(null);
     cam.stage(null);
-    input.enabled = started;
     busy = false;
+    controls();
   };
 
   // ?world=vienna (or ?world=home) opens that level; otherwise she continues where she left off.
@@ -659,7 +797,7 @@ async function main() {
     if (slot === loadedSlot && !name) {
       title.close();
       begin();
-      if (!busy) input.enabled = true;
+      if (!busy) controls();
       return;
     }
     // Another slot, or a name just given: its world loads behind a curtain (a new game wakes up at
@@ -678,7 +816,7 @@ async function main() {
     await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
     begin();
     busy = false;
-    input.enabled = true;
+    controls();
     await hud.curtain(false);
   });
 
@@ -781,6 +919,7 @@ async function main() {
       if (caught.length) {
         writeSave(save);
         hud.bumpGoals();
+        if (allWishes(w, save.snaps)) void celebrate(w, caught.length);
       }
     }
     viewfinder.afterRender(canvas, caught);
@@ -862,7 +1001,14 @@ async function main() {
       wear,
       dressUp,
       previewPassport,
-      progress: () => ({ gifts: save.gifts.length, stamps: save.stamps.length, world: session.def.id }),
+      progress: () => ({
+        gifts: save.gifts.length,
+        stamps: save.stamps.length,
+        world: session.def.id,
+        name: heroName(),
+        story: save.story.slice(),
+      }),
+      story: () => host.story,
     };
   }
 }

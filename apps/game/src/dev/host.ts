@@ -47,6 +47,22 @@ export interface DevHost {
   previewPassport(): void;
   /** Play a train ride (a city and its airport, either way) or a flight over the game, without traveling. */
   previewTrip(trip: TripPreview): Promise<void>;
+  /** The story (`game/story.ts`): her name, Mama's camera, each world's finale. */
+  story: {
+    readonly name: string;
+    readonly camera: boolean;
+    /** This world has a finale, and whether it has played. */
+    readonly finale: { exists: boolean; played: boolean };
+    rename(name: string): Promise<void>;
+    /** Give her the camera at once, or take it away. */
+    setCamera(on: boolean): void;
+    /** Take the camera away and start the day at home again: she wakes up and Mama brings it. */
+    replayIntro(): Promise<void>;
+    /** Tick off every photo wish of this world (the celebration and the finale follow). */
+    finishWishes(): void;
+    /** Forget that this world's finale played, and play it (if she has all its wishes). */
+    replayFinale(): void;
+  };
   /** The game calls these every frame while the dev panel is loaded. */
   dev: DevHooks | null;
 }
