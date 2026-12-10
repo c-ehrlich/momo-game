@@ -45,6 +45,8 @@ export interface SessionDeps {
   camera: THREE.Camera;
   /** Frame an interaction (`FollowCamera.stage`). */
   stageCamera: (o: CameraStage | null) => void;
+  /** `GameCtx.snapshot`. */
+  snapshot: GameCtx["snapshot"];
 }
 
 /** How she comes into a level: at the spawn, off the city's train (`arriving`), or at a named spot (`entry`: a door, an airport's station or arrival gate). */
@@ -129,6 +131,7 @@ export class WorldSession {
       goTo: deps.goTo,
       outfit: () => this.outfit.id,
       dressUp: deps.dressUp,
+      snapshot: deps.snapshot,
       camPos: deps.camera.position.clone(),
       held: () => this.heldItem,
       hold: (item) => this.hold(item),

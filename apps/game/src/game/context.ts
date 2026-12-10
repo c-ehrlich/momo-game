@@ -131,6 +131,11 @@ export interface GameCtx {
    * closes it.
    */
   dressUp: (mark?: Direction) => Promise<void>;
+  /**
+   * Render `scene` into a canvas with the game's renderer (transparent background): pictures that
+   * hang in a world, made from the characters themselves (Papa's photo of him and Momo).
+   */
+  snapshot: (scene: THREE.Scene, cam: THREE.Camera, w: number, h: number) => HTMLCanvasElement;
   /** Where the camera was last frame (for walls that cut away in front of it). */
   camPos: THREE.Vector3;
   /** Set once the player exists. */

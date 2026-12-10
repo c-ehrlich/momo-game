@@ -12,7 +12,7 @@ import { Hud } from "./ui/hud";
 import type { DoorTarget, GiftInfo, Trip } from "./game/context";
 import { DEFAULT_AVATAR } from "./game/avatar";
 import { MOMO_OUTFITS, momoOutfit, outfitName } from "./game/outfits";
-import { outfitCard } from "./ui/snapshot";
+import { outfitCard, snapshot } from "./ui/snapshot";
 import { wishPicture, WishAlbum } from "./ui/wishPictures";
 import { Notebook, type NotePage } from "./ui/notebook";
 import { loadSave, writeSave, maybeReset } from "./game/save";
@@ -349,6 +349,7 @@ async function main() {
         goTo,
         camera,
         stageCamera: (o) => cam.stage(o),
+        snapshot: (s, c, w, h) => snapshot(renderer, s, c, w, h),
       },
       start,
     );
