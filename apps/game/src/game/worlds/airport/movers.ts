@@ -187,21 +187,11 @@ const LAND = 0.8;
 const COMB = 0.4;
 const Z_TOP = ZB - LAND - COMB / 2;
 const Z_BOT = ESC_Z + LAND + COMB / 2;
-/** Outer ends of the balustrades (the far edges of the comb plates). */
-const END_TOP = Z_TOP - COMB / 2;
-const END_BOT = Z_BOT + COMB / 2;
-/** The balustrade: side panels in the theme's color, glass on top, a handrail at RAIL. */
-const SIDE_W = 0.2;
-const SIDE_X = ESC_W / 2 + SIDE_W / 2;
-const SKIRT = 0.22;
-const RAIL = 1.0;
-
-/** Polynomial smooth max and min: within `k` of each other, rounded by up to k/4. */
+/** Polynomial smooth max: within `k` of each other, rounded up by up to k/4. */
 const smax = (a: number, b: number, k: number) => {
   const h = Math.max(k - Math.abs(a - b), 0) / k;
   return Math.max(a, b) + (h * h * k) / 4;
 };
-const smin = (a: number, b: number, k: number) => -smax(-a, -b, k);
 
 /** The incline's straight line at z, unclamped: the ramp she rides. */
 const line = (z: number) => GRADE * (ESC_Z - z);
@@ -217,47 +207,6 @@ function treadY(z: number) {
   const y = line(z);
   const crest = Math.max(k - Math.abs(y - F2), 0) / k;
   return Math.min(smax(y, FLOOR, k), F2) + (crest * crest * k) / 4 + TREAD_UP;
-}
-/** The balustrade's base line: the same profile with wide, smooth bends. */
-const sideY = (z: number) => smin(smax(line(z), FLOOR, 0.9), F2, 0.9);
-
-/** Profile points along the escalator: dense through the bends, sparse on the straight. */
-function profileZs() {
-  const zs = [END_TOP, END_BOT];
-  for (const zc of [ZB, ESC_Z]) for (let i = -10; i <= 10; i++) zs.push(zc + i * 0.12);
-  for (let i = 1; i < 4; i++) zs.push(ZB + 1.2 + ((RUN - 2.4) * i) / 4);
-  return zs.filter((z) => z >= END_TOP && z <= END_BOT).sort((a, b) => a - b);
-}
-
-/** A panel `t` thick at x, between lo(z) and hi(z) from END_TOP to END_BOT. */
-function sidePanel(zs: number[], x: number, t: number, lo: (z: number) => number, hi: (z: number) => number) {
-  const s = new THREE.Shape();
-  zs.forEach((z, i) => (i ? s.lineTo(z, lo(z)) : s.moveTo(z, lo(z))));
-  for (let i = zs.length - 1; i >= 0; i--) s.lineTo(zs[i], hi(zs[i]));
-  const g = new THREE.ExtrudeGeometry(s, { depth: t, bevelEnabled: false });
-  // Shape x → world z, extrusion → world x (a rotation, so faces stay outward).
-  g.rotateY(-Math.PI / 2);
-  g.translate(x + t / 2, 0, 0);
-  return g;
-}
-
-/** The handrail's path: along the balustrade, and round in a loop at each end. */
-function railCurve(x: number, zs: number[]) {
-  const r = 0.2;
-  const pts: THREE.Vector3[] = [];
-  const loop = (zEnd: number, out: number, rev: boolean) => {
-    const yc = sideY(zEnd) + RAIL - r;
-    const p: THREE.Vector3[] = [new THREE.Vector3(x, yc - r, zEnd - out * 0.2)];
-    for (let i = 0; i <= 6; i++) {
-      const a = -Math.PI / 2 + (Math.PI * i) / 6;
-      p.push(new THREE.Vector3(x, yc + r * Math.sin(a), zEnd + out * r * Math.cos(a)));
-    }
-    return rev ? p.reverse() : p;
-  };
-  pts.push(...loop(END_TOP, -1, false));
-  for (const z of zs) if (z > END_TOP + 0.05 && z < END_BOT - 0.05) pts.push(new THREE.Vector3(x, sideY(z) + RAIL, z));
-  pts.push(...loop(END_BOT, 1, true));
-  return new THREE.CatmullRomCurve3(pts, false, "centripetal");
 }
 
 /** Grooved steel with yellow edges at the back and sides (the back is v = 1 on a box's top). */
@@ -281,34 +230,25 @@ function treadTexture() {
 
 export function escalators(ctx: GameCtx, th: AirportTheme, list: Escalator[]) {
   const side = mat(th.colors.accent, { rough: 0.45 });
-  const glassM = mat("#cfeaf6", { rough: 0.15 });
   const rail = mat("#2f3640", { rough: 0.5 });
   const comb = mat("#f2c230", { rough: 0.5 });
-  const zs = profileZs();
   const zc = (ESC_Z + ZB) / 2;
   for (const e of list) {
     // The body under the incline: its top clears the lowest corner of the steps by a few cm. (It's
     // tilted, so its top is (height / 2) / cos(slope) above its middle.)
     const bodyTop = F2 / 2 + TREAD_UP - RISE / 2 - TREAD_T - 0.04;
-    part(ctx.scene, geo.box(ESC_W + 2 * SIDE_W, 0.7, LEN), side, e.x, bodyTop - 0.35 / Math.cos(SLOPE), zc, {
-      rx: SLOPE,
-    });
-    ctx.physics.tiltedBox(e.x, F2 / 2 - 0.1, zc, ESC_W / 2 + SIDE_W, 0.1, LEN / 2, -SLOPE);
+    part(ctx.scene, geo.box(ESC_W + 0.5, 0.7, LEN), side, e.x, bodyTop - 0.35 / Math.cos(SLOPE), zc, { rx: SLOPE });
+    ctx.physics.tiltedBox(e.x, F2 / 2 - 0.1, zc, ESC_W / 2 + 0.25, 0.1, LEN / 2, -SLOPE);
+    // Glass sides with a handrail, rising with the steps. The glass reaches down past the body's
+    // top, so there's no gap beside the steps.
     for (const s of [-1, 1]) {
-      const x = e.x + s * SIDE_X;
-      // Side panels, glass on top and the handrail, all following the steps' profile.
-      const lo = (z: number) => sideY(z) - 0.4;
-      const mid = (z: number) => sideY(z) + SKIRT;
-      const top = (z: number) => sideY(z) + RAIL - 0.04;
-      part(ctx.scene, sidePanel(zs, x, SIDE_W, lo, mid), side);
-      part(ctx.scene, sidePanel(zs, x, 0.04, mid, top), glassM, 0, 0, 0, { shadow: false });
-      part(ctx.scene, new THREE.TubeGeometry(railCurve(x, zs), 64, 0.045, 6), rail);
-      // Colliders: along the incline, and over each landing.
-      ctx.physics.seeThrough(ctx.physics.tiltedBox(x, F2 / 2 + 0.55, zc, SIDE_W / 2, 0.55, LEN / 2, -SLOPE));
-      ctx.physics.seeThrough(ctx.physics.box(x, F2 + 0.55, (END_TOP + ZB) / 2, SIDE_W / 2, 0.55, (ZB - END_TOP) / 2));
-      ctx.physics.seeThrough(
-        ctx.physics.box(x, FLOOR + 0.55, (ESC_Z + END_BOT) / 2, SIDE_W / 2, 0.55, (END_BOT - ESC_Z) / 2),
-      );
+      const x = e.x + s * (ESC_W / 2 + 0.12);
+      part(ctx.scene, geo.box(0.04, 1.1, LEN), mat("#cfeaf6", { rough: 0.15 }), x, F2 / 2 + 0.38, zc, {
+        rx: SLOPE,
+        shadow: false,
+      });
+      part(ctx.scene, geo.box(0.12, 0.09, LEN + 0.6), rail, x, F2 / 2 + 0.96, zc, { rx: SLOPE });
+      ctx.physics.seeThrough(ctx.physics.tiltedBox(x, F2 / 2 + 0.55, zc, 0.07, 0.55, LEN / 2, -SLOPE));
     }
     // Comb plates where the steps go under, and an arrow on the floor at the way in.
     for (const [z, y] of [
@@ -316,7 +256,7 @@ export function escalators(ctx: GameCtx, th: AirportTheme, list: Escalator[]) {
       [Z_TOP, F2],
     ])
       part(ctx.scene, geo.box(ESC_W + 0.02, 0.03, COMB), comb, e.x, y + TREAD_UP + 0.017, z, { shadow: false });
-    const inZ = e.dir === "up" ? END_BOT + 0.6 : END_TOP - 0.6;
+    const inZ = e.dir === "up" ? Z_BOT + COMB / 2 + 0.6 : Z_TOP - COMB / 2 - 0.6;
     const inY = e.dir === "up" ? FLOOR : F2;
     part(ctx.scene, geo.cone(0.32, 0.55, 3), comb, e.x, inY + 0.02, inZ, {
       rx: Math.PI / 2,
