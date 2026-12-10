@@ -2036,13 +2036,37 @@ body {
   display: flex;
   box-sizing: border-box;
 }
+/* Sized in code to fill the stage (photoViewer.ts), so it keeps its shape while it loads. */
 .vf-view-print img {
   display: block;
   max-width: 100%;
-  max-height: calc(100vh - 100px - 64px - 60px - var(--safe-t) - var(--safe-b));
   object-fit: contain;
   border-radius: 3px;
+  background: #e8e2d8;
   pointer-events: none;
+}
+/* Stickers of wishes a photo caught, already stuck on. */
+.vf-sticker.still {
+  animation: none;
+}
+/* Shares or saves the photo: top left, across from ✕. */
+.vf-view-share {
+  position: absolute;
+  top: calc(16px + var(--safe-t));
+  left: calc(16px + var(--safe-l));
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  background: var(--paper);
+  box-shadow: 0 5px 0 rgba(0, 0, 0, 0.2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 34px;
+  transition: transform 0.1s;
+}
+.vf-view-share.down {
+  transform: translateY(4px) scale(0.94);
 }
 .vf-view-arrow {
   position: absolute;
@@ -2091,6 +2115,12 @@ body {
 }
 .vf-view-dots.hide {
   display: none;
+}
+/* Too many photos for dots: "12 / 140". */
+.vf-view-dots.count {
+  color: var(--paper);
+  font-weight: 900;
+  font-size: 22px;
 }
 .vf-view-dot {
   width: 12px;

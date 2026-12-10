@@ -229,7 +229,7 @@ export function worldTab(host: DevHost): Tab & { setCamera(mode: "follow" | "orb
         button(
           "New game",
           false,
-          newGame,
+          () => void newGame(),
           "Start over like the first time: no progress, title screen, she wakes up at home. Settings and dev edits stay.",
         ),
       ),
@@ -237,9 +237,9 @@ export function worldTab(host: DevHost): Tab & { setCamera(mode: "follow" | "orb
   };
 
   /** Wipe the save and reload into a fresh game. Drops `?world=` and `?reset` so it starts at home. */
-  const newGame = () => {
-    if (!confirm("Start a new game? Every gift, stamp and where she was is forgotten.")) return;
-    clearSave();
+  const newGame = async () => {
+    if (!confirm("Start a new game? Every gift, stamp, photo and where she was is forgotten.")) return;
+    await clearSave();
     const url = new URL(location.href);
     url.searchParams.delete("world");
     url.searchParams.delete("reset");

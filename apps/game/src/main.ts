@@ -42,11 +42,12 @@ import { devButton } from "./dev/button";
 import type { PassportShow, StampDef } from "./ui/passport/show";
 import { t, onLocaleChange } from "./i18n";
 import { PhotoMode } from "./game/photo";
-import { Viewfinder } from "./ui/viewfinder";
-import { SNAPS, snapKey, inPicture } from "./game/snaps";
+import { Viewfinder, type Caught } from "./ui/viewfinder";
+import { photos } from "./game/photoStore";
+import { SNAPS, snapKey, inPicture, type SnapDef } from "./game/snaps";
 import { DrawingPaper, readDrawingSave, type DrawingDeskPort } from "./game/drawing";
 import { DrawingDeskView } from "./ui/drawingDesk";
-import type { AirportId, CityId } from "./game/worlds/types";
+import type { AirportId, CityId, WorldId } from "./game/worlds/types";
 
 /** A flight or train ride (`ui/flight`, `ui/train`), drawn over the game after its frame. */
 interface Ride {
@@ -200,8 +201,15 @@ async function main() {
     },
     shoot,
     flip: () => photo.flip(),
+    sticker: (key) => {
+      const dot = key.indexOf(".");
+      const list: readonly SnapDef[] | undefined = SNAPS[key.slice(0, dot) as WorldId];
+      const def = list?.find((s) => s.id === key.slice(dot + 1));
+      return def && { icon: def.icon, picture: album.picture(key) };
+    },
   });
   photo.onShot = () => viewfinder.shot();
+  viewfinder.load(loadedSlot);
 
   // --- Photo wishes: a few things in each world she wants a picture of (`game/snaps.ts`) ---
   const wishWorld = () => worldOf(session.def).id;
@@ -421,6 +429,8 @@ async function main() {
       save.gifts = [];
       save.stamps = [];
       save.snaps = [];
+      await photos.clearSlot(loadedSlot).catch(() => {});
+      viewfinder.load(loadedSlot);
       album.resetSeen();
       drawingView.close();
       paper.reset();
@@ -634,7 +644,7 @@ async function main() {
     slots: slotCards,
     last: activeSlot(),
     erase: (slot) => {
-      clearSave(slot);
+      void clearSave(slot);
       if (slot === loadedSlot) loadedSlot = -1;
     },
   });
@@ -670,6 +680,7 @@ async function main() {
     if (name) save.name = name;
     setHeroName(save.name ?? "");
     loadedSlot = slot;
+    viewfinder.load(slot);
     const def = levelById(params.get("world")) ?? levelById(save.world) ?? levelById(DEFAULT_LEVEL)!;
     await hud.curtain(true, def.icon, t(def.name));
     title.remove();
@@ -767,15 +778,15 @@ async function main() {
     }
     // A photo is copied from the canvas right after the frame is drawn; what's in it is checked
     // with the camera that drew it.
-    let caught: { id: string; icon: string; picture?: string }[] = [];
+    let caught: Caught[] = [];
     if (viewfinder.capturing) {
       const w = wishWorld();
       const found = wishesInView();
       caught = SNAPS[w]
         .filter((s) => found.has(s.id))
-        .map((s) => ({ id: s.id, icon: s.icon, picture: album.picture(snapKey(w, s.id)) }));
+        .map((s) => ({ id: s.id, key: snapKey(w, s.id), icon: s.icon, picture: album.picture(snapKey(w, s.id)) }));
       for (const s of caught) {
-        save.snaps.push(snapKey(w, s.id));
+        save.snaps.push(s.key);
         hud.wishGot(s.id);
       }
       if (caught.length) {
@@ -783,7 +794,7 @@ async function main() {
         hud.bumpGoals();
       }
     }
-    viewfinder.afterRender(canvas, caught);
+    viewfinder.afterRender(canvas, session.def.id, caught);
     if (passport) {
       passport.update(dt);
       passport.render();
