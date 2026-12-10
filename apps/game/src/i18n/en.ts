@@ -5,6 +5,10 @@
 export const en = {
   // --- Screens and toasts ---
   "ui.tapToStart": "Tap to start",
+  "menu.new": "New",
+  "menu.name": "Name",
+  /** Placeholder until the game has a real name. */
+  "game.title": "Little Trip",
   "ui.here": "Here",
   "ui.giftGet": "New gift!",
   "ui.stampGet": "New stamp!",
@@ -18,7 +22,6 @@ export const en = {
   "passport.title": "PASSPORT",
   "passport.name": "Name",
   "passport.signature": "Signature",
-  "passport.her": "Momo",
 
   // --- Levels ---
   "level.japan": "Konan",
@@ -104,7 +107,7 @@ export const en = {
   "home.hug": "Hug",
   "home.change": "Dress up",
   "home.draw": "Draw",
-  "drawing.title": "Momo’s drawing desk",
+  "drawing.title": "{name}’s drawing desk",
   "drawing.close": "Back to the room",
   "drawing.paper": "Drawing paper",
   "drawing.tools": "Crayons and eraser",

@@ -1,4 +1,5 @@
 import "./drawingDesk.css";
+import { heroName } from "../game/hero";
 import type { Sfx } from "../engine/audio";
 import { CRAYONS, DrawingPaper, ERASER_RADIUS, type DrawingInteraction, type DrawingPoint } from "../game/drawing";
 import { t } from "../i18n";
@@ -124,7 +125,7 @@ export class DrawingDeskView {
 
   open(interaction: DrawingInteraction) {
     this.interaction = interaction;
-    this.title.textContent = t("drawing.title");
+    this.title.textContent = t("drawing.title", { name: heroName() });
     this.closeButton.setAttribute("aria-label", t("drawing.close"));
     this.paper.canvas.setAttribute("aria-label", t("drawing.paper"));
     this.tray.setAttribute("aria-label", t("drawing.tools"));

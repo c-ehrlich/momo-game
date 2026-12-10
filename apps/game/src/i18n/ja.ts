@@ -3,6 +3,9 @@ import type { Catalog } from ".";
 /** Japanese: short hiragana and katakana only (no kanji, no sentences). */
 export const ja: Catalog = {
   "ui.tapToStart": "タップして スタート",
+  "menu.new": "はじめから",
+  "menu.name": "なまえ",
+  "game.title": "ちいさな たび",
   "ui.here": "いま",
   "ui.giftGet": "おみやげ ゲット！",
   "ui.stampGet": "スタンプ ゲット！",
@@ -15,7 +18,6 @@ export const ja: Catalog = {
   "passport.title": "パスポート",
   "passport.name": "なまえ",
   "passport.signature": "サイン",
-  "passport.her": "もも",
 
   "level.japan": "こなん",
   "level.bangkok": "バンコク",
@@ -95,7 +97,7 @@ export const ja: Catalog = {
   "home.hug": "ぎゅっ",
   "home.change": "きがえ",
   "home.draw": "おえかき",
-  "drawing.title": "もものおえかき",
+  "drawing.title": "{name}の おえかき",
   "drawing.close": "おへやにもどる",
   "drawing.paper": "おえかきのかみ",
   "drawing.tools": "クレヨンとけしゴム",

@@ -1,6 +1,7 @@
 import type { Input } from "../engine/input";
 import type { Sfx } from "../engine/audio";
-import { t, onLocaleChange } from "../i18n";
+import { t } from "../i18n";
+import { TitleScreen, type TitleOpts } from "./title";
 import type { BoardingPass } from "../game/context";
 
 /** One photo wish in the strip next to the notebook. */
@@ -25,7 +26,7 @@ export class Hud {
   private actionLabel: HTMLElement;
   private current: { icon: string; label: string } | null = null;
   private debugEl: HTMLElement | null = null;
-  private startNow: (() => void) | null = null;
+  private titleScreen: TitleScreen | null = null;
   private passEl: HTMLElement;
 
   constructor(
@@ -296,33 +297,22 @@ export class Hud {
     if (this.debugEl) this.debugEl.textContent = text;
   }
 
-  /** Shows the title screen. Resolves on the first tap, which also unlocks audio on iOS. */
-  waitForStart(): Promise<void> {
-    const start = el("div", "start");
-    const tap = el("p", "");
-    tap.textContent = t("ui.tapToStart");
-    const stop = onLocaleChange(() => (tap.textContent = t("ui.tapToStart")));
-    start.append(tap);
-    this.root.append(start);
-    return new Promise((resolve) => {
-      const go = () => {
-        this.startNow = null;
-        stop();
-        this.sfx.unlock();
-        start.classList.add("hide");
-        setTimeout(() => start.remove(), 600);
-        window.removeEventListener("keydown", go);
-        resolve();
-      };
-      this.startNow = go;
-      start.addEventListener("pointerdown", go, { once: true });
-      window.addEventListener("keydown", go);
+  /**
+   * Shows the title screen and the save slots behind it (`ui/title.ts`). Its `chosen` resolves with
+   * the slot she picks; the first tap also unlocks audio on iOS.
+   */
+  title(opts: TitleOpts): TitleScreen {
+    const title = new TitleScreen(this.root, this.sfx, opts);
+    this.titleScreen = title;
+    void title.chosen.then(() => {
+      if (this.titleScreen === title) this.titleScreen = null;
     });
+    return title;
   }
 
-  /** Dismiss the title screen as if tapped (the dev panel does this when it opens). */
+  /** Dismiss the title screen as if she picked her last slot (the dev panel does this when it opens). */
   skipStart() {
-    this.startNow?.();
+    this.titleScreen?.skip();
   }
 }
 

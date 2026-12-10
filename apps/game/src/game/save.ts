@@ -1,10 +1,47 @@
 import { readDrawingSave, type DrawingSave } from "./drawing";
 
-/** Progress saved in the browser. Every access is guarded: storage can be missing or blocked. */
+/**
+ * Progress saved in the browser, in one of three save slots (picked on the title screen). Every
+ * access is guarded: storage can be missing or blocked.
+ *
+ * Slot 1 keeps the keys from before there were slots (`momo.save.v1`, `momo.field.v1`), so old
+ * progress shows up there; slots 2 and 3 add a suffix (`momo.save.v1.2`). `momo.slot.v1` remembers
+ * the slot she played last, which the title screen loads behind itself.
+ */
 
-const KEY = "momo.save.v1";
-/** Progress kept under its own key by the part of the game that owns it (Jiji's field). A new game wipes these too. */
-export const FIELD_KEY = "momo.field.v1";
+export const SLOTS = 3;
+const SLOT_KEY = "momo.slot.v1";
+const suffix = (slot: number) => (slot === 0 ? "" : `.${slot + 1}`);
+const saveKey = (slot: number) => `momo.save.v1${suffix(slot)}`;
+
+let slot = readSlot();
+
+function readSlot() {
+  try {
+    const n = Number(localStorage.getItem(SLOT_KEY));
+    return Number.isInteger(n) && n >= 0 && n < SLOTS ? n : 0;
+  } catch {
+    return 0;
+  }
+}
+
+/** The slot being played (0-based). */
+export function activeSlot() {
+  return slot;
+}
+
+/** Play in another slot from now on (and remember it as the last one). */
+export function useSlot(s: number) {
+  slot = s;
+  try {
+    localStorage.setItem(SLOT_KEY, String(s));
+  } catch {
+    // Ignore.
+  }
+}
+
+/** Where Jiji's field keeps its progress for a slot (the field owns it; a new game wipes it too). */
+export const fieldKey = (s = slot) => `momo.field.v1${suffix(s)}`;
 
 export interface SaveData {
   gifts: string[];
@@ -16,11 +53,15 @@ export interface SaveData {
   drawing?: DrawingSave;
   /** What she is wearing: an id from `MOMO_OUTFITS` (saves from before her closet have none). */
   outfit?: string;
+  /** The name she gave her character (`hero.ts`); saves from before names have none and ask for one. */
+  name?: string;
+  /** When this slot was last saved (ms since epoch). */
+  played?: number;
 }
 
-export function loadSave(): SaveData {
+function read(s: number): SaveData | null {
   try {
-    const raw = localStorage.getItem(KEY);
+    const raw = localStorage.getItem(saveKey(s));
     if (raw) {
       const d = JSON.parse(raw) as Partial<SaveData>;
       return {
@@ -30,33 +71,46 @@ export function loadSave(): SaveData {
         world: typeof d.world === "string" ? d.world : undefined,
         drawing: readDrawingSave(d.drawing),
         outfit: typeof d.outfit === "string" ? d.outfit : undefined,
+        name: typeof d.name === "string" && d.name ? d.name : undefined,
+        played: typeof d.played === "number" ? d.played : undefined,
       };
     }
   } catch {
     // Ignore: start fresh.
   }
-  return { gifts: [], stamps: [], snaps: [] };
+  return null;
 }
 
+export function loadSave(s = slot): SaveData {
+  return read(s) ?? { gifts: [], stamps: [], snaps: [] };
+}
+
+/** Save to the active slot. */
 export function writeSave(d: SaveData) {
+  d.played = Date.now();
   try {
-    localStorage.setItem(KEY, JSON.stringify(d));
+    localStorage.setItem(saveKey(slot), JSON.stringify(d));
   } catch {
     // Ignore: progress just won't persist.
   }
 }
 
-/** Forget all progress: gifts, stamps, her outfit, where she was, and what grows in the field. */
-export function clearSave() {
+/** What the title screen shows on a slot's card (`null`: empty). */
+export function peekSlots(): (SaveData | null)[] {
+  return Array.from({ length: SLOTS }, (_, i) => read(i));
+}
+
+/** Forget a slot's progress (the active one by default): gifts, stamps, her outfit, where she was, and what grows in the field. */
+export function clearSave(s = slot) {
   try {
-    localStorage.removeItem(KEY);
-    localStorage.removeItem(FIELD_KEY);
+    localStorage.removeItem(saveKey(s));
+    localStorage.removeItem(fieldKey(s));
   } catch {
     // Ignore.
   }
 }
 
-/** `?reset` in the URL clears progress. */
+/** `?reset` in the URL clears the active slot's progress. */
 export function maybeReset() {
   if (new URLSearchParams(location.search).has("reset")) clearSave();
 }
