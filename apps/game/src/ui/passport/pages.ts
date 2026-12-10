@@ -1,11 +1,11 @@
 import * as THREE from "three";
+import { heroName } from "../../game/hero";
 import { seeded } from "../../engine/kit";
 import { DEFAULT_AVATAR } from "../../game/avatar";
 import type { Outfit } from "../../game/family/types";
 import { studioShot } from "../snapshot";
 import { stampArt, stampPlacement, type StampDef } from "./stamps";
 import { t } from "../../i18n";
-import { heroName } from "../../game/story";
 
 /**
  * The passport's paper, drawn on canvas: the cover (with gold foil), the inside cover, her ID page

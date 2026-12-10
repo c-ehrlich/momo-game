@@ -3,14 +3,15 @@ import type { Catalog } from ".";
 /** Japanese: short hiragana and katakana only (no kanji, no sentences). */
 export const ja: Catalog = {
   "ui.tapToStart": "タップして スタート",
+  "menu.new": "はじめから",
+  "menu.name": "なまえ",
+  "game.title": "ちいさな たび",
   "ui.here": "いま",
   "ui.giftGet": "おみやげ ゲット！",
   "ui.stampGet": "スタンプ ゲット！",
   "ui.thanks": "ありがとう！",
-  "ui.name": "おなまえは？",
   "ui.camera": "カメラ！",
   "ui.allPhotos": "ぜんぶ とれた！",
-  "hero.default": "もも",
 
   "flight.yay": "やったー！",
   "flight.look": "みて！",
@@ -98,7 +99,7 @@ export const ja: Catalog = {
   "home.hug": "ぎゅっ",
   "home.change": "きがえ",
   "home.draw": "おえかき",
-  "drawing.title": "のおえかき",
+  "drawing.title": "{name}の おえかき",
   "drawing.close": "おへやにもどる",
   "drawing.paper": "おえかきのかみ",
   "drawing.tools": "クレヨンとけしゴム",

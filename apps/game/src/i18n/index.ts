@@ -21,9 +21,14 @@ export type MsgKey = keyof typeof en;
 export type Catalog = { [K in MsgKey]: string };
 
 type Params<S extends string> = S extends `${string}{${infer P}}${infer Rest}` ? P | Params<Rest> : never;
-type Args<K extends MsgKey> = [Params<(typeof en)[K]>] extends [never]
-  ? []
-  : [params: Record<Params<(typeof en)[K]>, string | number>];
+type IsUnion<T, U = T> = T extends unknown ? ([U] extends [T] ? false : true) : never;
+/** A literal key checks its placeholders; a key held as `MsgKey` (data tables) may pass some or none. */
+type Args<K extends MsgKey> =
+  true extends IsUnion<K>
+    ? [params?: Record<string, string | number>]
+    : [Params<(typeof en)[K]>] extends [never]
+      ? []
+      : [params: Record<Params<(typeof en)[K]>, string | number>];
 
 const CATALOGS: Record<Locale, Catalog> = { en, ja };
 const KEY = "momo.locale.v1";

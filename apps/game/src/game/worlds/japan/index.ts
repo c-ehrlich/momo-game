@@ -1,6 +1,6 @@
 import * as THREE from "three";
+import { heroName } from "../../hero";
 import { geo, mat, part, seeded, textTexture } from "../../../engine/kit";
-import { heroName } from "../../story";
 import type { Surface } from "../../../engine/audio";
 import type { GameCtx, Rect } from "../../context";
 import { shop, crate, bench, postBox, utilityPoles, vendingMachine, ball, tree, rock, shrine } from "../../props";

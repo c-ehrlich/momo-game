@@ -1,4 +1,4 @@
-import { FIELD_KEY } from "../../../save";
+import { fieldKey } from "../../../save";
 
 /** What the field grows and gives. */
 export type Veg = "tomato" | "potato" | "carrot" | "persimmon" | "turnip";
@@ -20,11 +20,11 @@ const fresh = (): FieldSave => ({
   harvest: { tomato: 0, potato: 0, carrot: 0, persimmon: 0, turnip: 0 },
 });
 
-/** The field's progress, saved in this browser under its own key (`clearSave` wipes it with the rest). */
+/** The field's progress, saved in this browser under its own key per save slot (`clearSave` wipes it with the rest). */
 export function loadField(): FieldSave {
   const d = fresh();
   try {
-    const raw = localStorage.getItem(FIELD_KEY);
+    const raw = localStorage.getItem(fieldKey());
     if (!raw) return d;
     const s = JSON.parse(raw) as Partial<FieldSave>;
     if (Array.isArray(s.plots))
@@ -42,7 +42,7 @@ export function loadField(): FieldSave {
 
 export function writeField(d: FieldSave) {
   try {
-    localStorage.setItem(FIELD_KEY, JSON.stringify(d));
+    localStorage.setItem(fieldKey(), JSON.stringify(d));
   } catch {
     // Ignore: it just won't persist.
   }

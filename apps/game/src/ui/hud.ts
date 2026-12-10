@@ -1,6 +1,7 @@
 import type { Input } from "../engine/input";
 import type { Sfx } from "../engine/audio";
-import { t, onLocaleChange } from "../i18n";
+import { t } from "../i18n";
+import { TitleScreen, type TitleOpts } from "./title";
 import type { BoardingPass } from "../game/context";
 
 /** One photo wish in the strip next to the notebook. */
@@ -25,7 +26,7 @@ export class Hud {
   private actionLabel: HTMLElement;
   private current: { icon: string; label: string } | null = null;
   private debugEl: HTMLElement | null = null;
-  private startNow: (() => void) | null = null;
+  private titleScreen: TitleScreen | null = null;
   private passEl: HTMLElement;
 
   constructor(
@@ -296,97 +297,17 @@ export class Hud {
     if (this.debugEl) this.debugEl.textContent = text;
   }
 
-  /** Shows the title screen. Resolves on the first tap, which also unlocks audio on iOS. */
-  waitForStart(): Promise<void> {
-    const start = el("div", "start");
-    const tap = el("p", "");
-    tap.textContent = t("ui.tapToStart");
-    const stop = onLocaleChange(() => (tap.textContent = t("ui.tapToStart")));
-    start.append(tap);
-    this.root.append(start);
-    return new Promise((resolve) => {
-      const go = () => {
-        this.startNow = null;
-        stop();
-        this.sfx.unlock();
-        start.classList.add("hide");
-        setTimeout(() => start.remove(), 600);
-        window.removeEventListener("keydown", go);
-        resolve();
-      };
-      this.startNow = go;
-      start.addEventListener("pointerdown", go, { once: true });
-      window.addEventListener("keydown", go);
-    });
-  }
-
   /**
-   * Her name, the first time she plays: a name tag with her picture, a big box to type in (a
-   * grown-up can help) and ✓. Resolves with the name, trimmed and at most `max` characters.
+   * Shows the title screen and the save slots behind it (`ui/title.ts`). Its `chosen` resolves with
+   * the slot she picks; the first tap also unlocks audio on iOS.
    */
-  askName(picture: HTMLCanvasElement, max: number, current = ""): Promise<string> {
-    this.sfx.pop();
-    const wrap = el("div", "name-card");
-    const tag = el("div", "name-tag");
-    const head = el("div", "name-head");
-    head.textContent = t("ui.name");
-    picture.classList.add("name-pic");
-    const input = document.createElement("input");
-    input.className = "name-input";
-    input.maxLength = max;
-    input.value = current;
-    input.autocomplete = "off";
-    input.spellcheck = false;
-    input.enterKeyHint = "done";
-    input.setAttribute("aria-label", t("ui.name"));
-    const ok = el("div", "name-ok");
-    ok.textContent = "✓";
-    tag.append(head, picture, input);
-    wrap.append(tag, ok);
-    this.root.append(wrap);
-    requestAnimationFrame(() => wrap.classList.add("show"));
-    const name = () => [...input.value.trim()].slice(0, max).join("");
-    const refresh = () => ok.classList.toggle("ready", name().length > 0);
-    refresh();
-    // On a computer the cursor is in the box at once; on the iPad a tap on it brings up the keyboard.
-    setTimeout(() => input.focus(), 350);
-    return new Promise((resolve) => {
-      const done = () => {
-        const n = name();
-        if (!n) {
-          restart(tag, "shake");
-          input.focus();
-          return;
-        }
-        input.blur();
-        this.sfx.chime();
-        wrap.classList.remove("show");
-        setTimeout(() => wrap.remove(), 350);
-        resolve(n);
-      };
-      input.addEventListener("input", () => {
-        refresh();
-        this.sfx.tone(700 + Math.random() * 300, 0.04, { vol: 0.04, type: "triangle" });
-      });
-      input.addEventListener("keydown", (e) => {
-        // Not while choosing kana in the IME: its Enter picks the word.
-        if (e.key === "Enter" && !e.isComposing) done();
-      });
-      ok.addEventListener("pointerdown", (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        restart(ok, "down");
-        done();
-      });
-      // Taps on the card focus the box; nothing reaches the game underneath.
-      wrap.addEventListener("pointerdown", (e) => {
-        e.stopPropagation();
-        if (e.target !== input) {
-          e.preventDefault();
-          input.focus();
-        }
-      });
+  title(opts: TitleOpts): TitleScreen {
+    const title = new TitleScreen(this.root, this.sfx, opts);
+    this.titleScreen = title;
+    void title.chosen.then(() => {
+      if (this.titleScreen === title) this.titleScreen = null;
     });
+    return title;
   }
 
   /**
@@ -422,9 +343,9 @@ export class Hud {
     this.root.classList.toggle("cutscene", on);
   }
 
-  /** Dismiss the title screen as if tapped (the dev panel does this when it opens). */
+  /** Dismiss the title screen as if she picked her last slot (the dev panel does this when it opens). */
   skipStart() {
-    this.startNow?.();
+    this.titleScreen?.skip();
   }
 }
 

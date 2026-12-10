@@ -1,8 +1,8 @@
 import "./drawingDesk.css";
+import { heroName } from "../game/hero";
 import type { Sfx } from "../engine/audio";
 import { CRAYONS, DrawingPaper, ERASER_RADIUS, type DrawingInteraction, type DrawingPoint } from "../game/drawing";
 import { t } from "../i18n";
-import { heroName } from "../game/story";
 
 const CRAYON = `<svg viewBox="0 0 72 28" aria-hidden="true">
   <path d="M8 7h45l12 5.3q2.3 1.7 0 3.4L53 21H8q-3 0-3-3v-8q0-3 3-3Z" fill="currentColor" stroke="#492a26" stroke-opacity=".45"/>
@@ -125,7 +125,7 @@ export class DrawingDeskView {
 
   open(interaction: DrawingInteraction) {
     this.interaction = interaction;
-    this.title.textContent = heroName() + t("drawing.title");
+    this.title.textContent = t("drawing.title", { name: heroName() });
     this.closeButton.setAttribute("aria-label", t("drawing.close"));
     this.paper.canvas.setAttribute("aria-label", t("drawing.paper"));
     this.tray.setAttribute("aria-label", t("drawing.tools"));

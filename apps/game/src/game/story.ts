@@ -1,13 +1,12 @@
 import type * as THREE from "three";
-import { t } from "../i18n";
 import { SNAPS, snapKey } from "./snaps";
 import type { WorldId } from "./worlds/types";
 
 /**
  * The story, as light as it gets:
  *
- * 1. A new game asks her name (`Hud.askName`), then she wakes up at home and Mama comes in with a
- *    present: her own camera (`worlds/home/intro.ts`). Until then there's no 📷 button.
+ * 1. A new save slot asks her name (the title screen, `hero.ts`), then she wakes up at home and Mama
+ *    comes in with a present: her own camera (`worlds/home/intro.ts`). Until then there's no 📷 button.
  * 2. Every world has a few photo wishes (`snaps.ts`).
  * 3. When she has all of a world's wishes, the notebook celebrates, and the world's finale plays
  *    (`BuiltWorld.finale`): a special event in that world, once. Finales are still to be written;
@@ -23,7 +22,7 @@ export const finaleKey = (world: WorldId) => `finale.${world}`;
 
 /** What world code can ask about (and add to) the story. */
 export interface Story {
-  /** Her name (or the default one before she has typed it). */
+  /** Her name (`heroName()`). */
   readonly name: string;
   has(beat: string): boolean;
   /**
@@ -37,21 +36,6 @@ export interface Story {
    */
   cutscene(on: boolean): void;
 }
-
-let current: string | undefined;
-
-/** Her name, for UI that shows it: the passport, the drawing desk, the nameplate by her door. */
-export function heroName() {
-  return current ?? t("hero.default");
-}
-
-/** Set by `main.ts` from the save (and when she types it). */
-export function setHeroName(name: string | undefined) {
-  current = name?.trim() || undefined;
-}
-
-/** The longest name the name card takes. */
-export const NAME_MAX = 8;
 
 /** Every wish on this world's list is in the album. */
 export function allWishes(world: WorldId, snaps: readonly string[]) {

@@ -5,15 +5,16 @@
 export const en = {
   // --- Screens and toasts ---
   "ui.tapToStart": "Tap to start",
+  "menu.new": "New",
+  "menu.name": "Name",
+  /** Placeholder until the game has a real name. */
+  "game.title": "Little Trip",
   "ui.here": "Here",
   "ui.giftGet": "New gift!",
   "ui.stampGet": "New stamp!",
   "ui.thanks": "Thank you!",
-  "ui.name": "Your name?",
   "ui.camera": "Camera!",
   "ui.allPhotos": "All done!",
-  /** Her name until she types one (and in places that show it before she does). */
-  "hero.default": "Momo",
 
   // --- Passport ---
   "flight.yay": "YAY!",
@@ -108,8 +109,7 @@ export const en = {
   "home.hug": "Hug",
   "home.change": "Dress up",
   "home.draw": "Draw",
-  /** After her name (`heroName() + t("drawing.title")`): a placeholder here would make every `t(key)` with a key from a list need one. */
-  "drawing.title": "’s drawing desk",
+  "drawing.title": "{name}’s drawing desk",
   "drawing.close": "Back to the room",
   "drawing.paper": "Drawing paper",
   "drawing.tools": "Crayons and eraser",
