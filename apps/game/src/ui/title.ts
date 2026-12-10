@@ -173,10 +173,16 @@ export class TitleScreen {
     else if (this.page === "name") {
       // Everything else is typing.
       if (e.code === "Enter" && !e.isComposing) this.confirmName();
-    } else if (e.code === "Enter" || e.code === "Space") this.pick(this.opts.last);
-    else {
+    } else if (e.code === "Enter" || e.code === "Space") {
+      // The name page focuses its box during this keydown: keep the key from typing into it.
+      e.preventDefault();
+      this.pick(this.opts.last);
+    } else {
       const n = Number(e.key);
-      if (n >= 1 && n <= this.data.length) this.pick(n - 1);
+      if (n >= 1 && n <= this.data.length) {
+        e.preventDefault();
+        this.pick(n - 1);
+      }
     }
   };
 

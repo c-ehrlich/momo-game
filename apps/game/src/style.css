@@ -2571,3 +2571,112 @@ body {
     font-size: 24px;
   }
 }
+
+/* --- a cutscene: the buttons and the notebook step aside (Hud.setCutscene) --- */
+#hud.cutscene .goals,
+#hud.cutscene .btn-jump,
+#hud.cutscene .btn-action,
+#hud.cutscene [class^="joy"] {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.3s;
+}
+
+/* --- the camera, just given: it flies into the corner and the button waits for her first tap --- */
+.cam-fly {
+  position: absolute;
+  left: 0;
+  top: 0;
+  font-size: 56px;
+  pointer-events: none;
+  z-index: 5;
+  filter: drop-shadow(0 0 12px #fff6b0);
+}
+.cam-btn.fresh {
+  animation: cam-fresh 1.2s ease-in-out infinite;
+}
+.cam-btn.fresh::after {
+  content: "👆";
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  font-size: 34px;
+  translate: -30% 4px;
+  animation: cam-point 1.2s ease-in-out infinite;
+}
+@keyframes cam-fresh {
+  50% {
+    box-shadow:
+      0 4px 0 rgba(74, 59, 54, 0.18),
+      0 0 0 10px rgba(255, 220, 120, 0.55);
+    scale: 1.1;
+  }
+}
+@keyframes cam-point {
+  50% {
+    translate: -30% -6px;
+  }
+}
+
+/* --- all of a world's photo wishes (Hud.allWishes) --- */
+.all-wishes {
+  position: absolute;
+  left: 50%;
+  top: 45%;
+  translate: -50% -50%;
+  width: 320px;
+  height: 320px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  z-index: 4;
+  animation: all-in 0.6s cubic-bezier(0.3, 1.6, 0.5, 1) both;
+}
+.all-wishes.away {
+  transition:
+    transform 0.6s cubic-bezier(0.6, 0, 0.8, 0.4),
+    opacity 0.6s;
+  transform: translate(var(--dx), var(--dy)) scale(0.1);
+  opacity: 0.4;
+}
+.all-rays {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: repeating-conic-gradient(rgba(255, 233, 150, 0.85) 0 12deg, rgba(255, 250, 230, 0.7) 12deg 24deg);
+  mask: radial-gradient(circle, #000 40%, transparent 70%);
+  animation: all-spin 6s linear infinite;
+}
+.all-icon {
+  position: relative;
+  font-size: 110px;
+  line-height: 1;
+}
+.all-stars {
+  position: relative;
+  font-size: 36px;
+  letter-spacing: 4px;
+}
+.all-text {
+  position: relative;
+  margin-top: 6px;
+  font-size: 36px;
+  font-weight: 900;
+  color: var(--ink);
+  background: var(--paper);
+  border-radius: 999px;
+  padding: 4px 22px;
+  box-shadow: 0 5px 0 rgba(74, 59, 54, 0.18);
+}
+@keyframes all-in {
+  from {
+    transform: scale(0) rotate(-20deg);
+  }
+}
+@keyframes all-spin {
+  to {
+    rotate: 1turn;
+  }
+}

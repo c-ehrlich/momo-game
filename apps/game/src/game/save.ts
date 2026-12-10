@@ -56,6 +56,8 @@ export interface SaveData {
   outfit?: string;
   /** The name she gave her character (`hero.ts`); saves from before names have none and ask for one. */
   name?: string;
+  /** Story beats that have happened (`story.ts`): "camera" (Mama gave it to her), `finale.<world>`. */
+  story: string[];
   /** When this slot was last saved (ms since epoch). */
   played?: number;
 }
@@ -73,6 +75,8 @@ function read(s: number): SaveData | null {
         drawing: readDrawingSave(d.drawing),
         outfit: typeof d.outfit === "string" ? d.outfit : undefined,
         name: typeof d.name === "string" && d.name ? d.name : undefined,
+        // Saves from before the story already had the camera: they skip the intro.
+        story: Array.isArray(d.story) ? d.story.filter((b): b is string => typeof b === "string") : ["camera"],
         played: typeof d.played === "number" ? d.played : undefined,
       };
     }
@@ -83,7 +87,7 @@ function read(s: number): SaveData | null {
 }
 
 export function loadSave(s = slot): SaveData {
-  return read(s) ?? { gifts: [], stamps: [], snaps: [] };
+  return read(s) ?? { gifts: [], stamps: [], snaps: [], story: [] };
 }
 
 /** Save to the active slot. */
@@ -102,8 +106,9 @@ export function peekSlots(): (SaveData | null)[] {
 }
 
 /**
- * Forget a slot's progress (the active one by default): gifts, stamps, her outfit, where she was,
- * what grows in the field and her photos. Resolves once the photos are gone too (before a reload).
+ * Forget a slot's progress (the active one by default): gifts, stamps, her name and story, her
+ * outfit, where she was, what grows in the field and her photos. Resolves once the photos are gone
+ * too (before a reload).
  */
 export function clearSave(s = slot): Promise<void> {
   try {

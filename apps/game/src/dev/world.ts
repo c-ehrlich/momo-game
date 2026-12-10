@@ -213,6 +213,59 @@ export function worldTab(host: DevHost): Tab & { setCamera(mode: "follow" | "orb
         ),
       );
 
+    root.append(heading("Story"));
+    const st = host.story;
+    const name = el("input");
+    name.value = st.name;
+    name.maxLength = 8;
+    name.style.cssText = "flex:1;min-width:0;font:inherit;padding:4px 6px";
+    name.addEventListener("keydown", (e) => {
+      e.stopPropagation();
+      if (e.key === "Enter" && !e.isComposing) void st.rename(name.value).then(render);
+    });
+    root.append(
+      row(
+        name,
+        button("Rename", false, () => void st.rename(name.value).then(render)),
+      ),
+    );
+    root.append(
+      row(
+        button(st.camera ? "📷 Take camera" : "📷 Give camera", st.camera, () => {
+          st.setCamera(!st.camera);
+          render();
+        }),
+        button(
+          "▶ Intro",
+          false,
+          () => void st.replayIntro().then(render),
+          "Take the camera away and start the day at home: she wakes up and Mama brings her the camera",
+        ),
+      ),
+    );
+    const fin = st.finale;
+    root.append(
+      hint(
+        fin.exists
+          ? `This world's finale ${fin.played ? "has played" : "hasn't played yet"}.`
+          : "This world has no finale yet: finishing its wishes only plays the celebration.",
+      ),
+    );
+    root.append(
+      row(
+        button(
+          "✓ All wishes here",
+          false,
+          () => {
+            st.finishWishes();
+            render();
+          },
+          "Tick off every photo wish of this world; the celebration and the finale follow",
+        ),
+        fin.exists && button("▶ Finale", false, () => st.replayFinale(), "Play this world's finale again"),
+      ),
+    );
+
     root.append(heading("Progress"));
     root.append(
       row(

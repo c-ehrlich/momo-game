@@ -12,6 +12,7 @@ import type { DevSpot } from "../../types";
 import { t, type MsgKey } from "../../../../i18n";
 import { Walls, type WallLook } from "./walls";
 import { sideboard } from "./shelf";
+import { PhotoRoof } from "../../../photoRoof";
 
 /**
  * Inside Papa's condo, in the same world as the street: the lobby on the ground floor, the glass
@@ -101,7 +102,28 @@ export function condoInteriors(
   /** Indoors: higher, looking down into the rooms, through walls that cut away. */
   const flatFrame: ZoneFrame = { distance: 5.8, pitch: 0.85, collide: false };
   const flatY = { y0: F - 0.6, y1: F + 3 };
-  const flatShared = { hide: [upper, facade], show: [flatIn], switches: [flatWalls.cut] };
+  // The floors above are hidden while she's up here, so in camera mode the flat gets a ceiling of
+  // its own (over the balcony too: the balcony above it is gone as well).
+  const ceiling = group(ctx.scene);
+  const CY = F + FLAT_H + 0.03;
+  part(
+    ceiling,
+    geo.box(tower.x1 - tower.x0, 0.05, tower.z1 - tower.z0),
+    plaster(),
+    (tower.x0 + tower.x1) / 2,
+    CY,
+    (tower.z0 + tower.z1) / 2,
+  );
+  part(
+    ceiling,
+    geo.box(bal.x1 - bal.x0, 0.05, bal.z1 - tower.z1),
+    plaster(),
+    (bal.x0 + bal.x1) / 2,
+    CY,
+    (tower.z1 + bal.z1) / 2,
+  );
+  const flatRoof = new PhotoRoof(ctx, ceiling, F + FLAT_H);
+  const flatShared = { hide: [upper, facade], show: [flatIn], switches: [flatWalls.cut, flatRoof] };
   const zones: CameraZone[] = [
     // On the street in front of the condo: the lobby draws (its front is glass).
     { name: "condo lobby near", x0: 24, x1: 50, y0: -1, y1: 3.5, z0: lobby.z0, z1: 19, show: [lobbyIn] },
@@ -200,6 +222,9 @@ export function condoInteriors(
 }
 
 type Rect = { x0: number; x1: number; z0: number; z1: number };
+
+/** Papa's flat: floor to ceiling. */
+const FLAT_H = 3.2;
 
 /** A group for things that only draw while she's in or near a room (camera zones show it). */
 function interiorGroup(ctx: GameCtx) {
@@ -942,7 +967,7 @@ function buildFlat(
   const glass = clearGlass();
   const look: WallLook = { wall: plaster(), outside: cladding(), frame: white(), glass, skirting: white() };
   const walls = new Walls(ctx, ctx.scene, F, look, 0.25);
-  const H = 3.2;
+  const H = FLAT_H;
   const T = 0.25;
   const zS = tw.z1 - T / 2;
   const zN = tw.z0 + T / 2;

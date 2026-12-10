@@ -16,6 +16,7 @@ import type { BuiltWorld, LevelDef, Spot, WorldModule } from "./worlds/types";
 import { t } from "../i18n";
 import { ITEMS, NONE, type CarriedKind, type HeldItem, type ItemUse, type UseHandlers } from "./items";
 import { captureStatic, subjectOn, SNAPS } from "./snaps";
+import type { Story } from "./story";
 import { worldOf } from "./worlds";
 
 /** Something the action button can show. */
@@ -47,6 +48,8 @@ export interface SessionDeps {
   stageCamera: (o: CameraStage | null) => void;
   /** `GameCtx.snapshot`. */
   snapshot: GameCtx["snapshot"];
+  /** `GameCtx.story`. */
+  story: Story;
 }
 
 /** How she comes into a level: at the spawn, off the city's train (`arriving`), or at a named spot (`entry`: a door, an airport's station or arrival gate). */
@@ -132,7 +135,9 @@ export class WorldSession {
       outfit: () => this.outfit.id,
       dressUp: deps.dressUp,
       snapshot: deps.snapshot,
+      story: deps.story,
       camPos: deps.camera.position.clone(),
+      firstPerson: false,
       held: () => this.heldItem,
       hold: (item) => this.hold(item),
       targets: [],
@@ -196,6 +201,7 @@ export class WorldSession {
     if (world.wake && !start.arriving && start.entry === undefined && !start.at) {
       this.player.sit(world.wake.seat, world.wake.yaw, "lie", true);
       this.wakeIn = 1.0;
+      world.wake.asleep?.();
     }
     // Let physics settle (balls, etc.) before the first frame.
     this.physics.step(1 / 60);
@@ -243,9 +249,13 @@ export class WorldSession {
     }
     if (this.player.seated && (!this.begun || (this.wakeIn! -= dt) > 0)) return;
     this.wakeIn = null;
-    const unstage = () => this.deps.stageCamera(null);
-    if (this.player.seated) this.player.getUp(true, unstage);
-    else unstage();
+    const then = this.world.wake?.then;
+    const up = () => {
+      this.deps.stageCamera(null);
+      then?.();
+    };
+    if (this.player.seated) this.player.getUp(true, up);
+    else up();
   }
 
   /** One more cat (the dev panel's animation lab brings its own). */

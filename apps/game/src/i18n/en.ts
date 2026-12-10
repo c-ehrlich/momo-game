@@ -13,6 +13,8 @@ export const en = {
   "ui.giftGet": "New gift!",
   "ui.stampGet": "New stamp!",
   "ui.thanks": "Thank you!",
+  "ui.camera": "Camera!",
+  "ui.allPhotos": "All done!",
 
   // --- Passport ---
   "flight.yay": "YAY!",
