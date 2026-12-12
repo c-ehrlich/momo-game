@@ -3,7 +3,7 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { geo, glows, mat, part, group, m4 } from "../../../engine/kit";
 import type { GameCtx } from "../../context";
 import { buildTerrain, buildWater, buildClouds } from "../../scenery";
-import { tree } from "../../props";
+import { plantTree } from "../../trees";
 import { STATION, X1, Z0, Z1 } from "./layout";
 import type { AirportTheme } from "./themes";
 
@@ -61,12 +61,9 @@ export function outside(ctx: GameCtx, th: AirportTheme, rnd: () => number) {
   }
   if (th.outside === "fields") {
     hills(ctx, { col: "#6f9a62", haze: "#d6e6ea", from: 1.9, to: 4.3, n: 10, r: 240, h: [16, 34] });
-    ctx.inst.define("trunk", geo.cyl(0.13, 0.2, 1.5, 8), mat("#a87a55"));
-    ctx.inst.define("canopy", new THREE.IcosahedronGeometry(1, 2), mat("#ffffff", { rough: 0.9 }));
     for (let x = -150; x <= 160; x += 9)
-      for (const z of [-78, 64])
-        if (rnd() < 0.8) tree(ctx, x + rnd() * 3, z + rnd() * 3, 1.2 + rnd() * 0.5, "green", rnd);
-    for (let z = 52; z < 170; z += 10) if (rnd() < 0.8) tree(ctx, -14 + rnd() * 2, z, 1.1 + rnd() * 0.4, "green", rnd);
+      for (const z of [-78, 64]) if (rnd() < 0.8) farTree(ctx, x + rnd() * 3, z + rnd() * 3, 1.2 + rnd() * 0.5, rnd);
+    for (let z = 52; z < 170; z += 10) if (rnd() < 0.8) farTree(ctx, -14 + rnd() * 2, z, 1.1 + rnd() * 0.4, rnd);
     turbines(ctx);
   }
 }
@@ -363,6 +360,11 @@ function skyline(ctx: GameCtx, rnd: () => number) {
   );
   m.userData.dynamic = true;
   ctx.scene.add(m);
+}
+
+/** A tree out in the fields, behind the glass: the lighter build, no collider. */
+function farTree(ctx: GameCtx, x: number, z: number, s: number, rnd: () => number) {
+  plantTree(ctx, rnd() < 0.75 ? "keyaki" : "linden", x, z, { s: s * 0.8, rnd, lite: true, solid: false, block: false });
 }
 
 /** Coconut palms along the road and around the apron's edge. */

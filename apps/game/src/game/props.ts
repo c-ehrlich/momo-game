@@ -5,6 +5,7 @@ import type { GameCtx } from "./context";
 import { hazardStripes } from "../engine/textures";
 import { lantern } from "./japan";
 import { t } from "../i18n";
+import { plantTree, type TreeKind } from "./trees";
 
 /** Register a footprint (local w×d, rotated by multiples of 90°) so grass isn't planted there. */
 function block(ctx: GameCtx, x: number, z: number, w: number, d: number, rot: number, pad = 0.4) {
@@ -345,33 +346,33 @@ export function ball(ctx: GameCtx, x: number, z: number, r: number, colors: stri
   ctx.dynamics.push({ body, mesh });
 }
 
+/**
+ * A tree (see `trees/`): "green" is the everyday shade tree, any other kind by name. `s` is the old
+ * trees' scale (about 3 m tall at 1); each kind keeps its own proportions.
+ */
 export function tree(
   ctx: GameCtx,
   x: number,
   z: number,
   s: number,
-  kind: "green" | "sakura",
+  kind: TreeKind | "green",
   rnd: () => number,
   y = 0,
 ) {
-  ctx.inst.add("trunk", m4(x, y + 0.75 * s, z, rnd() * 6, s, s, s));
-  const greens = ["#7cc46a", "#8fd16f", "#6ab65f", "#9ad97a"];
-  const pinks = ["#ffc4d6", "#ffb3c9", "#ffd3e0", "#ffbcd0"];
-  const pal = kind === "green" ? greens : pinks;
-  const blobs = 3 + Math.floor(rnd() * 2);
-  ctx.inst.add("canopy", m4(x, y + 2.1 * s, z, 0, 1.15 * s, 1.0 * s, 1.15 * s), pal[Math.floor(rnd() * pal.length)]);
-  for (let i = 0; i < blobs; i++) {
-    const a = (i / blobs) * Math.PI * 2 + rnd();
-    const bs = (0.55 + rnd() * 0.25) * s;
-    ctx.inst.add(
-      "canopy",
-      m4(x + Math.cos(a) * 0.75 * s, y + (1.85 + rnd() * 0.6) * s, z + Math.sin(a) * 0.75 * s, 0, bs),
-      pal[Math.floor(rnd() * pal.length)],
-    );
-  }
-  ctx.physics.cylinder(x, y + 0.8 * s, z, 0.8 * s, 0.17 * s);
-  ctx.blocked.push({ x0: x - 0.4, x1: x + 0.4, z0: z - 0.4, z1: z + 0.4 });
+  const k = kind === "green" ? "keyaki" : kind;
+  plantTree(ctx, k, x, z, { s: s * TREE_SCALE[k], y, rnd });
 }
+
+/** Each kind's size where the old trees had scale 1. */
+const TREE_SCALE: Record<TreeKind, number> = {
+  keyaki: 0.8,
+  sakura: 0.75,
+  kaki: 0.85,
+  momiji: 0.9,
+  matsu: 1,
+  linden: 0.75,
+  raintree: 0.7,
+};
 
 export function rock(ctx: GameCtx, x: number, z: number, s: number, rnd: () => number, solid = true) {
   const tone = ["#cfc7bb", "#bdb5aa", "#d9d1c4"][Math.floor(rnd() * 3)];

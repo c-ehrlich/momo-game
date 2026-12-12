@@ -1,8 +1,9 @@
 import * as THREE from "three";
-import { geo, glows, group, mat, part } from "../../../engine/kit";
+import { geo, glows, group, mat, part, seeded } from "../../../engine/kit";
 import type { GameCtx, GiftInfo } from "../../context";
 import type { HeldItem } from "../../items";
 import { bench } from "../../props";
+import { plantTree } from "../../trees";
 import { shopkeeper, pictureBubble } from "../../people";
 import { t } from "../../../i18n";
 import {
@@ -83,20 +84,13 @@ export function treatSpot(
   });
 }
 
-/** A low-poly tree: a tapering trunk and a few lumps of late-autumn leaves. */
+/** A street tree in late autumn (see `trees/`): a tall trunk, a crown of gold and rust. */
 function tree(ctx: GameCtx, p: Prop) {
-  const s = p.s ?? 1;
-  const g = group(ctx.scene, p.x, p.y ?? CURB, p.z);
-  part(g, lowCyl(0.16 * s, 0.24 * s, 3.2 * s, 6), M.timberDark(), 0, 1.6 * s, 0);
-  const leaves = [C.autumn, C.leaf, C.autumn, C.leafDark];
-  for (const [i, [dx, dy, dz, r]] of [
-    [0, 4.2, 0, 1.6],
-    [0.9, 3.7, 0.4, 1.1],
-    [-0.8, 3.8, -0.3, 1.2],
-    [0.2, 3.6, -0.9, 1.0],
-  ].entries())
-    part(g, blob(r * s, 0), M.leaf(leaves[i]), dx * s, dy * s, dz * s);
-  ctx.physics.cylinder(p.x, (p.y ?? CURB) + 1.5 * s, p.z, 1.5 * s, 0.25 * s);
+  plantTree(ctx, "linden", p.x, p.z, {
+    s: (p.s ?? 1) * 0.85,
+    y: p.y ?? CURB,
+    rnd: seeded(Math.round(p.x * 31 + p.z * 17)),
+  });
 }
 
 /** A glass tram shelter: a back pane, two side panes and a flat roof on thin posts. */

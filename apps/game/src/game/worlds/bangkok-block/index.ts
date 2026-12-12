@@ -3,6 +3,7 @@ import { RAPIER } from "../../../engine/physics";
 import { damp, geo, mat, part } from "../../../engine/kit";
 import { addSolids } from "../../../engine/solids";
 import { condoTower } from "../../kits/bangkok";
+import { treeWind } from "../../trees";
 import type { Surface } from "../../../engine/audio";
 import { t } from "../../../i18n";
 import type { GameCtx } from "../../context";
@@ -130,6 +131,7 @@ export function build(ctx: GameCtx): BuiltWorld {
   // Papa's condo (#25): its lobby, lift and Papa's floor are enterable, as is the timber house (#22).
   const { x: condoX, z: condoZ, ...condoOpts } = CONDO;
   const condo = condoTower({ ...condoOpts, hollow: true, poolDeck: true });
+  treeWind(ctx); // its trees sway
   condo.position.set(condoX, CURB, condoZ);
   scene.add(condo);
   addSolids(physics, condo);

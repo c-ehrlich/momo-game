@@ -1,15 +1,17 @@
 import * as THREE from "three";
 import { geo, mat, part, group } from "../../../../engine/kit";
+import { KAKI_SIZE, treeObject } from "../../../trees";
 import { t } from "../../../../i18n";
 import { CLIPS } from "../../../anim/clips";
 import type { AvatarRig } from "../../../anim/avatarRig";
 import { PLAIN, press } from "../bits";
 import { FIELD_CLIPS } from "./clips";
 import type { FieldEnv } from "./index";
-import { flatten, persimmon } from "./veg";
+import { persimmon } from "./veg";
 
 const TOTAL = 10;
-const TOP = 2.7;
+/** Fruit size: bigger than life, as on every kaki tree (`KAKI_SIZE`); `persimmon()` is life size. */
+const FRUIT = KAKI_SIZE * 1.25;
 /** How close (meters, sideways) to the basket a falling one has to come to land in it. */
 const CATCH = 0.42;
 
@@ -23,6 +25,8 @@ interface Fruit {
   /** Seconds the ring shows before it drops. */
   warn: number;
   state: "warn" | "fall" | "ground" | "basket";
+  /** The fruit on the tree it comes from. */
+  src?: { m: THREE.Object3D; grown: number };
 }
 
 /**
@@ -32,64 +36,41 @@ interface Fruit {
  * crate.
  */
 export function persimmonTree({ ctx, flow, jiji, harvest }: FieldEnv, x: number, z: number) {
-  // Trunk, a few branches, a round crown with fruit in it (static).
-  const bark = mat("#7a5a43", { rough: 0.9 });
-  part(ctx.scene, geo.cyl(0.13, 0.2, 1.7, 9), bark, x, 0.85, z);
-  for (let i = 0; i < 4; i++) {
-    const a = i * 1.7;
-    part(ctx.scene, geo.cyl(0.05, 0.08, 1.0, 6), bark, x + Math.cos(a) * 0.3, 1.85, z + Math.sin(a) * 0.3, {
-      rz: Math.cos(a) * 0.7,
-      rx: -Math.sin(a) * 0.7,
-    });
-  }
-  const crown = group(ctx.scene, x, 0, z);
-  crown.userData.dynamic = true;
-  const leafCols = ["#6f9e45", "#7fae4e", "#5d8e3c"];
-  for (let i = 0; i < 9; i++) {
-    const a = (i / 9) * Math.PI * 2;
-    const r = i === 0 ? 0 : 0.85;
-    part(
-      crown,
-      geo.sphere(0.75, 10, 8),
-      mat(leafCols[i % 3], { rough: 0.9 }),
-      Math.cos(a) * r,
-      2.55 + (i % 3) * 0.18,
-      Math.sin(a) * r,
-      {
-        sy: 0.75,
-      },
-    );
-  }
-  for (let i = 0; i < 12; i++) {
-    const a = i * 2.39;
-    const f = persimmon();
-    f.position.set(Math.cos(a) * 1.35, 2.2 + (i % 4) * 0.15, Math.sin(a) * 1.35);
-    crown.add(f);
-  }
-  flatten(crown);
-  // The crown fades while she's under it, so the camera (looking down from above) can see her.
-  const leaves = crown.children.map((c) => {
-    const m = c as THREE.Mesh;
-    const own = (m.material as THREE.MeshStandardMaterial).clone();
-    own.transparent = true;
-    m.material = own;
-    return own;
+  // The tree (see `trees/`): wood, a crown that fades, and its fruit, which really drop.
+  const tree = treeObject(ctx, "kaki", 0, { fruit: false, transparentCrown: true });
+  tree.group.position.set(x, 0, z);
+  ctx.scene.add(tree.group);
+  const leaves = tree.crown.material as THREE.MeshStandardMaterial;
+  const hanging = tree.model.fruit.map((at) => {
+    const m = persimmon();
+    m.position.copy(at);
+    m.scale.setScalar(FRUIT);
+    m.rotation.y = at.x * 7;
+    tree.group.add(m);
+    return { m, at, grown: 1 };
   });
+  const worldOf = (f: (typeof hanging)[number]) => f.m.getWorldPosition(new THREE.Vector3());
   let fade = 1;
-  ctx.physics.cylinder(x, 0.85, z, 0.85, 0.22);
+  ctx.physics.cylinder(x, tree.model.trunk.h / 2, z, tree.model.trunk.h / 2, tree.model.trunk.r);
 
   let running = false;
   let shake = 0;
   ctx.updaters.push((dt, time) => {
     const under = Math.hypot(ctx.playerPos.x - x, ctx.playerPos.z - z) < 2.4 || running;
     fade += ((under ? 0.3 : 1) - fade) * Math.min(1, dt * 5);
-    for (const m of leaves) {
-      m.opacity = fade;
-      m.depthWrite = fade > 0.95;
-    }
+    leaves.opacity = fade;
+    leaves.depthWrite = fade > 0.95;
     shake = Math.max(0, shake - dt * 2);
-    crown.rotation.z = Math.sin(time * 30) * 0.02 * shake;
-    crown.rotation.x = Math.cos(time * 27) * 0.015 * shake;
+    tree.group.rotation.z = Math.sin(time * 30) * 0.015 * shake;
+    tree.group.rotation.x = Math.cos(time * 27) * 0.012 * shake;
+    // Picked fruit grows back once the game is over, each with a little pop.
+    for (const f of hanging) {
+      if (f.grown >= 1 || running) continue;
+      f.grown = Math.min(1, f.grown + dt * 0.8);
+      const k = THREE.MathUtils.clamp(f.grown * 2 - 1, 0, 1);
+      f.m.visible = k > 0;
+      f.m.scale.setScalar(FRUIT * (k < 1 ? Math.sin(k * Math.PI * 0.75) / Math.sin(Math.PI * 0.75) : 1));
+    }
   });
 
   const ringMat = new THREE.MeshBasicMaterial({ color: "#ff7a3c", transparent: true, opacity: 0.5, depthWrite: false });
@@ -135,19 +116,21 @@ export function persimmonTree({ ctx, flow, jiji, harvest }: FieldEnv, x: number,
         if (dropped < TOTAL && next <= 0 && airborne < 2) {
           dropped++;
           next = dropped < 4 ? 2.2 : 1.5;
-          // Somewhere under the crown, away from the trunk, and not too far from where she is.
-          let fx = 0;
-          let fz = 0;
-          for (let k = 0; k < 10; k++) {
-            const a = Math.random() * Math.PI * 2;
-            const r = 0.8 + Math.random() * 1.1;
-            fx = x + Math.cos(a) * r;
-            fz = z + Math.sin(a) * r;
-            if (Math.hypot(fx - jiji.pos.x, fz - jiji.pos.z) > 0.6 && fx > -16.6 && fz > -4.6) break;
-          }
+          // One of the fruit still on the tree, not right over Jiji, landing inside the field.
+          const left = hanging.filter((f) => f.grown >= 1 && f.m.visible);
+          const fine = left.filter((f) => {
+            const p = worldOf(f);
+            return Math.hypot(p.x - jiji.pos.x, p.z - jiji.pos.z) > 0.6 && p.x > -16.6 && p.z > -4.6;
+          });
+          const pool = fine.length ? fine : left;
+          const src = pool[Math.floor(Math.random() * pool.length)];
+          const from = src ? worldOf(src) : new THREE.Vector3(x + 1, 2.4, z + 1);
+          const fx = from.x;
+          const fz = from.z;
           const m = persimmon();
           m.userData.dynamic = true;
-          m.position.set(fx, TOP, fz);
+          m.scale.setScalar(FRUIT);
+          m.position.copy(from);
           m.visible = false;
           ctx.scene.add(m);
           const ring = new THREE.Mesh(geo.torus(CATCH * 0.85, 0.04), ringMat);
@@ -155,7 +138,7 @@ export function persimmonTree({ ctx, flow, jiji, harvest }: FieldEnv, x: number,
           ring.position.set(fx, 0.03, fz);
           ring.userData.dynamic = true;
           ctx.scene.add(ring);
-          fruits.push({ m, ring, x: fx, z: fz, y: TOP, vy: 0, warn: 1.3, state: "warn" });
+          fruits.push({ m, ring, x: fx, z: fz, y: from.y, vy: 0, warn: 1.3, state: "warn", src });
           shake = 1;
           ctx.sfx.noise(0.25, { vol: 0.05, freq: 1200, q: 0.5 });
         }
@@ -165,10 +148,11 @@ export function persimmonTree({ ctx, flow, jiji, harvest }: FieldEnv, x: number,
             f.warn -= dt;
             const s = 1 + Math.sin(f.warn * 14) * 0.08;
             f.ring.scale.set(s, s, s);
-            // Leaves rustle where it'll come from.
+            // It wiggles on its stem, and leaves rustle where it'll come from.
+            if (f.src) f.src.m.rotation.z = Math.sin(f.warn * 30) * 0.35;
             if (Math.random() < dt * 10)
               ctx.fx.dust.spawn(
-                new THREE.Vector3(f.x, TOP - 0.1, f.z),
+                new THREE.Vector3(f.x, f.y + 0.1, f.z),
                 new THREE.Vector3(Math.random() - 0.5, -0.4, Math.random() - 0.5),
                 {
                   life: 0.6,
@@ -180,6 +164,11 @@ export function persimmonTree({ ctx, flow, jiji, harvest }: FieldEnv, x: number,
             if (f.warn <= 0) {
               f.state = "fall";
               f.m.visible = true;
+              if (f.src) {
+                f.src.m.visible = false;
+                f.src.m.rotation.z = 0;
+                f.src.grown = -Math.random() * 0.8;
+              }
             }
           } else if (f.state === "fall") {
             const y0 = f.y;

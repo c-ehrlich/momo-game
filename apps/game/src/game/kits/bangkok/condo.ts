@@ -1,8 +1,9 @@
 import * as THREE from "three";
 import { geo, glows, grime, m4, mat, part, seeded } from "../../../engine/kit";
 import { solid } from "../../../engine/solids";
+import { VARIANTS, treeGeometry, treeMaterial } from "../../trees";
 import { C, M } from "./palette";
-import { Repeats, blob, leafGeo, lowCyl, rectsAround, withRepeats, yx, type Rect } from "./shapes";
+import { Repeats, leafGeo, lowCyl, rectsAround, withRepeats, yx, type Rect } from "./shapes";
 
 /**
  * Papa's luxury condo: a slim tower in pale champagne cladding with blue-green glass bands,
@@ -358,15 +359,17 @@ export function condoTower(o: CondoOpts = {}, rep?: Repeats) {
     }
     box(white, lift.x, liftTop + 0.3, lift.z, lift.w + 0.4, 0.6, lift.d + 0.4);
 
-    // Trees: in the sky garden, on the podium roof and in the street planter.
-    const tree = (x: number, y: number, z: number, s: number) =>
+    // Trees: little rain trees in the sky garden, on the podium roof and in the street planter (see
+    // `trees/`; the high ones in the lighter build). `y` is where each stands.
+    const tree = (x: number, y: number, z: number, s: number, lite: boolean) => {
+      const v = Math.floor(rnd() * VARIANTS);
       (y >= UY ? ru : r).add(
-        "condoTree",
-        () => blob(0.8),
-        () => M.leaf("#ffffff"),
-        m4(x, y, z, rnd() * 3, s, s * 0.85, s),
-        [C.leaf, C.leafDark, C.leafLight][Math.floor(rnd() * 3)],
+        `tree:raintree:${v}${lite ? ":lite" : ""}`,
+        () => treeGeometry("raintree", v, lite),
+        () => treeMaterial(),
+        m4(x, y, z, rnd() * 6, s),
       );
+    };
     for (const [x, z] of [
       [TX - TW / 2 + 0.9, TF - 0.8],
       [TX + 0.3, TF - 0.6],
@@ -374,7 +377,7 @@ export function condoTower(o: CondoOpts = {}, rep?: Repeats) {
       [TX + TW / 2 - 0.8, TZ - 1.5],
       [TX - TW / 2 + 0.8, TB + 1],
     ])
-      tree(x, skyY + 1.1, z, 0.95);
+      tree(x, skyY + 0.2, z, 0.42, true);
     if (!L.poolDeck)
       for (const [x, z] of [
         [-W / 2 + 1.4, -1.4],
@@ -382,11 +385,8 @@ export function condoTower(o: CondoOpts = {}, rep?: Repeats) {
         [TX - TW / 2 - 1.6, TF + 1.2],
         [-W / 2 + 1.6, -D + 2],
       ])
-        tree(x, PH + 1.2, z, 1.0);
-    for (let x = PX0 + 0.7; x < PX1 - 0.3; x += 1.7) {
-      r.add("condoTrunk", () => lowCyl(0.05, 0.07, 1.4, 4), M.teakDark, m4(x, 1.3, -0.4));
-      tree(x, 2.15, -0.4, 0.55);
-    }
+        tree(x, PH + 0.55, z, 0.45, true);
+    for (let x = PX0 + 0.7; x < PX1 - 0.3; x += 1.7) tree(x, 0.8, -0.4, 0.3, false);
 
     // --- Papa's balcony: deeper, a big plant, a table and two chairs, warm light ---
     const y = papaY;

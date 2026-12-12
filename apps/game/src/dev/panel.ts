@@ -110,6 +110,6 @@ export function createPanel(host: DevHost) {
     },
     showTab: show,
   };
-  Object.assign(window, { __dev: { host, ui, tabs: { world, look, people, anim }, ...api } });
+  Object.assign(window, { __dev: { host, ui, tabs: { world, look, people, anim }, trees: world.trees, ...api } });
   return api;
 }

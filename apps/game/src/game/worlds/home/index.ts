@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { geo, mat, seeded } from "../../../engine/kit";
+import { mat, seeded } from "../../../engine/kit";
 import type { Surface } from "../../../engine/audio";
 import type { GameCtx } from "../../context";
 import { buildClouds, buildMountains, rectBounds } from "../../scenery";
@@ -24,11 +24,8 @@ import { intro } from "./intro";
 export function build(ctx: GameCtx): BuiltWorld {
   const rnd = seeded(5);
   const { inst } = ctx;
-  inst.define("trunk", geo.cyl(0.13, 0.2, 1.5, 8), mat("#a87a55"));
   inst.define("canopy", new THREE.IcosahedronGeometry(1, 2), mat("#ffffff", { rough: 0.9 }));
   inst.define("rock", new THREE.IcosahedronGeometry(1, 1), mat("#ffffff", { rough: 0.95 }));
-  inst.define("pineTrunk", geo.cyl(0.07, 0.1, 1, 7), mat("#6b4f3c"));
-  inst.define("pineCloud", new THREE.IcosahedronGeometry(1, 2), mat("#ffffff", { rough: 0.9 }));
 
   const { sandals } = garden(ctx, rnd);
   const shell = buildShell(ctx);
