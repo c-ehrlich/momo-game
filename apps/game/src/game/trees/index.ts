@@ -1,15 +1,16 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { m4 } from "../../engine/kit";
+import { groveOf } from "./grove";
 import type { GameCtx } from "../context";
 import { VARIANTS, growTree, type GrowOpts, type TreeKind, type TreeModel } from "./species";
 
 export { TREE_KINDS, VARIANTS, KAKI_SIZE, addKaki, type TreeKind, type TreeModel } from "./species";
 
 /**
- * Trees for every level. `plantTree` puts one in the world: all trees of a kind and variant are one
- * `InstancedMesh` (through `ctx.inst`), each one a single geometry with vertex colors and one shared
- * material, so a forest costs a few draw calls. Their crowns sway a little in the wind, in the
+ * Trees for every level. `plantTree` puts one in the world: each tree is a single geometry with
+ * vertex colors and one shared material, and the world's trees of a kind and variant are drawn
+ * instanced (see `Grove`), so a forest costs a few draw calls. Their crowns sway a little in the wind, in the
  * vertex shader. `treeObject` gives one as plain meshes, for a tree the level animates.
  */
 
@@ -18,7 +19,7 @@ const merged = new Map<string, THREE.BufferGeometry>();
 
 /** Variant `v` of a kind (grown once, then cached). */
 export function treeModel(kind: TreeKind, v = 0, o: GrowOpts = {}) {
-  const key = `${kind}:${v % VARIANTS}:${o.fruit === false ? "bare" : ""}:${o.lite ? "lite" : ""}`;
+  const key = `${kind}:${v % VARIANTS}:${o.fruit === false ? "bare" : ""}:${o.lite ? "lite" : ""}:${o.seeThrough ? "see" : ""}`;
   let m = models.get(key);
   if (!m) {
     m = growTree(kind, v % VARIANTS, o);
@@ -108,21 +109,29 @@ export interface PlantOpts {
   lite?: boolean;
 }
 
-/** Plant a tree at (x, z): instanced, with a trunk collider. Flushed with `ctx.inst` (the session does it). */
+const BUILDS = {
+  full: (kind: TreeKind, v: number) => treeGeometry(kind, v),
+  lite: (kind: TreeKind, v: number) => treeGeometry(kind, v, true),
+  material: () => treeMaterial(),
+};
+
+/**
+ * Plant a tree at (x, z), with a trunk collider. It's drawn by the world's `Grove` (instanced, full
+ * build near the camera, lite build farther out and for its shadow) when `ctx.inst` is flushed,
+ * which the session does after `build`.
+ */
 export function plantTree(ctx: GameCtx, kind: TreeKind, x: number, z: number, o: PlantOpts = {}) {
   const rnd = o.rnd;
   const v = o.variant ?? (rnd ? Math.floor(rnd() * VARIANTS) : 0);
   const s = o.s ?? 1;
   const y = o.y ?? 0;
   const ry = o.ry ?? (rnd ? rnd() * Math.PI * 2 : 0);
-  const key = `tree:${kind}:${v}${o.lite ? ":lite" : ""}`;
-  if (!ctx.inst.has(key)) ctx.inst.define(key, treeGeometry(kind, v, o.lite), treeMaterial());
   let tint = o.tint;
   if (tint === undefined && rnd) {
     const k = 0.94 + rnd() * 0.08;
     tint = new THREE.Color(k, k * (0.98 + rnd() * 0.04), k * (0.96 + rnd() * 0.04));
   }
-  ctx.inst.add(key, m4(x, y, z, ry, s), tint);
+  groveOf(ctx, BUILDS).add(kind, v, m4(x, y, z, ry, s), tint === undefined ? null : new THREE.Color(tint), !!o.lite);
   const m = treeModel(kind, v, { lite: o.lite });
   if (o.solid ?? true) ctx.physics.cylinder(x, y + (m.trunk.h * s) / 2, z, (m.trunk.h * s) / 2, m.trunk.r * s);
   if (o.block ?? true) {
@@ -143,7 +152,7 @@ export function treeObject(
   v = 0,
   o: GrowOpts & { transparentCrown?: boolean } = {},
 ) {
-  const m = treeModel(kind, v, o);
+  const m = treeModel(kind, v, { ...o, seeThrough: o.seeThrough ?? o.transparentCrown });
   const g = new THREE.Group();
   g.userData.dynamic = true;
   const wood = new THREE.Mesh(m.wood, treeMaterial());

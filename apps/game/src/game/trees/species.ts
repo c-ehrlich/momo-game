@@ -10,6 +10,7 @@ import {
   flake,
   grow,
   heading,
+  insidePuff,
   leafShader,
   puffShape,
   tip,
@@ -51,8 +52,10 @@ export interface TreeModel {
 export interface GrowOpts {
   /** Hang the fruit in the crown (default). Off when the level adds its own fruit at `fruit`. */
   fruit?: boolean;
-  /** The lighter build for trees seen only from afar: coarser puffs and limbs, a third of the triangles. */
+  /** The lighter build for trees seen only from afar: coarser puffs and limbs. */
   lite?: boolean;
+  /** Keep the branches inside the leaves (for a crown that fades to see-through). */
+  seeThrough?: boolean;
 }
 
 /** One limb with how to draw it. */
@@ -72,7 +75,8 @@ interface Recipe {
   /** Leaf shading contrast (1 = normal). */
   contrast?: number;
   /** Extra bits in the crown, colored by `leaf` where they're leafy. */
-  extras?: (m: Mesher) => void;
+  /** Fruit, flowers and the like, added to the crown (`lite`: the build for trees far away). */
+  extras?: (m: Mesher, lite: boolean) => void;
   fruit?: THREE.Vector3[];
 }
 
@@ -359,8 +363,8 @@ function kaki(rnd: Rnd, v: number, o: GrowOpts): Recipe {
     extras:
       o.fruit === false
         ? undefined
-        : (m) => {
-            for (const f of fruit) addKaki(m, f, KAKI_SIZE);
+        : (m, lite) => {
+            for (const f of fruit) addKaki(m, f, KAKI_SIZE, lite);
           },
   };
 }
@@ -368,13 +372,14 @@ function kaki(rnd: Rnd, v: number, o: GrowOpts): Recipe {
 const KAKI_DARK = new THREE.Color("#c9581a");
 const KAKI_LIGHT = new THREE.Color("#ffa23e");
 const KAKI_CAP = new THREE.Color("#4d5a24");
-/** One persimmon at `c`: a flattened orange ball with a dark green cap. */
-export function addKaki(m: Mesher, c: THREE.Vector3, s = 1) {
+/** One persimmon at `c`: a flattened orange ball with a dark green cap (`lite`: fewer sides). */
+export function addKaki(m: Mesher, c: THREE.Vector3, s = 1, lite = false) {
   const out = new THREE.Color();
-  add(m, ball(c, V(0.075 * s, 0.062 * s, 0.075 * s), 9, 6), (_p, n) =>
+  add(m, ball(c, V(0.075 * s, 0.062 * s, 0.075 * s), lite ? 6 : 8, lite ? 4 : 5), (_p, n) =>
     out.copy(KAKI_DARK).lerp(KAKI_LIGHT, 0.5 + 0.5 * n.y),
   );
-  add(m, ball(c.clone().add(V(0, 0.058 * s, 0)), V(0.048 * s, 0.014 * s, 0.048 * s), 6, 3), () => KAKI_CAP);
+  const cap = V(0.048 * s, 0.014 * s, 0.048 * s);
+  add(m, ball(c.clone().add(V(0, 0.058 * s, 0)), cap, lite ? 4 : 5, 2), () => KAKI_CAP);
 }
 
 /** Japanese maple: a slender trunk splitting low, thin limbs, layered tiers of red leaves. */
@@ -658,13 +663,15 @@ function raintree(rnd: Rnd, v: number): Recipe {
     palettes,
     bark: ["#4a4038", "#8e8070"],
     extras: flowers
-      ? (m) => {
+      ? (m, lite) => {
           const out = new THREE.Color();
           for (const p of puffs)
             for (let k = 0; k < 9; k++) {
               const d = heading(rnd() * Math.PI * 2, rnd() * 1.2);
               const c = p.c.clone().add(V(d.x * p.r.x, d.y * p.r.y, d.z * p.r.z).multiplyScalar(1.15));
-              add(m, ball(c, V(0.16, 0.11, 0.16), 7, 4), (_p, n) => out.copy(pink).lerp(blush, 0.5 + 0.5 * n.y));
+              add(m, ball(c, V(0.16, 0.11, 0.16), lite ? 5 : 7, lite ? 3 : 4), (_p, n) =>
+                out.copy(pink).lerp(blush, 0.5 + 0.5 * n.y),
+              );
             }
         }
       : undefined,
@@ -737,7 +744,12 @@ export function growTree(kind: TreeKind, v: number, o: GrowOpts = {}): TreeModel
         r.puffs.filter((q) => q !== p),
       ),
     );
-  r.extras?.(crown);
+  r.extras?.(crown, !!o.lite);
+
+  // Nobody sees what's buried in the leaves: puff surfaces inside other puffs, limb ends, fruit tops.
+  const hidden = (x: number, y: number, z: number) => r.puffs.some((p) => insidePuff(p, lumps, x, y, z));
+  crown.cull(hidden);
+  if (!o.seeThrough) wood.cull(hidden);
 
   const trunkTop = tip(r.trunk).y;
   const from = trunkTop * 0.35;

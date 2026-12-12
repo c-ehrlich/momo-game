@@ -56,6 +56,41 @@ export class Mesher {
   }
 
   /**
+   * Drop the triangles whose three corners are all `hidden` (buried inside a leaf puff, where no
+   * camera ever sees them), and the vertices only they used.
+   */
+  cull(hidden: (x: number, y: number, z: number) => boolean) {
+    const n = this.count;
+    const gone = new Uint8Array(n);
+    for (let i = 0; i < n; i++) gone[i] = hidden(this.pos[i * 3], this.pos[i * 3 + 1], this.pos[i * 3 + 2]) ? 1 : 0;
+    const keep: number[] = [];
+    for (let i = 0; i < this.idx.length; i += 3) {
+      const a = this.idx[i];
+      const b = this.idx[i + 1];
+      const c = this.idx[i + 2];
+      if (!(gone[a] && gone[b] && gone[c])) keep.push(a, b, c);
+    }
+    const remap = new Int32Array(n).fill(-1);
+    for (const v of keep) remap[v] = 0;
+    let k = 0;
+    for (let i = 0; i < n; i++) {
+      if (remap[i] < 0) continue;
+      remap[i] = k;
+      for (let j = 0; j < 3; j++) {
+        this.pos[k * 3 + j] = this.pos[i * 3 + j];
+        this.nor[k * 3 + j] = this.nor[i * 3 + j];
+        this.col[k * 3 + j] = this.col[i * 3 + j];
+      }
+      this.still[k] = this.still[i];
+      k++;
+    }
+    this.pos.length = this.nor.length = this.col.length = k * 3;
+    this.still.length = k;
+    this.idx.length = 0;
+    for (const v of keep) this.idx.push(remap[v]);
+  }
+
+  /**
    * The geometry, with a `sway` attribute: how far each vertex moves in the wind, nothing below
    * `from` and the most at `to` (in between, eased in, so trunk and limbs bend in one piece).
    */
@@ -260,34 +295,43 @@ export interface Puff {
  * A puff's surface: a displaced icosphere, lumpy on top and flatter below like a cloud. `noise`
  * makes the lumps; each puff reads it at its own spot so no two look alike.
  */
+/** How far a puff's surface reaches along the unit direction (x, y, z) of its own frame, in radii. */
+function reach(p: Puff, noise: (x: number, y: number, z: number) => number, x: number, y: number, z: number) {
+  const freq = p.freq ?? 2;
+  const ox = p.c.x * 1.7 + p.c.y * 0.3;
+  const oz = p.c.z * 1.7 - p.c.y * 0.5;
+  let k = 1 + (p.lump ?? 0.14) * noise(x * freq + ox, y * freq + p.c.y, z * freq + oz);
+  if (p.lobes) {
+    // The highest lobe here wins, so lobes meet in creases instead of melting together.
+    let b = 0;
+    for (const l of p.lobes) {
+      const c = x * l.d.x + y * l.d.y + z * l.d.z;
+      if (c <= l.cos) continue;
+      const f = (c - l.cos) / (1 - l.cos);
+      b = Math.max(b, l.a * Math.sqrt(f * (2 - f)));
+    }
+    k += b;
+  }
+  return k;
+}
+
+/**
+ * A puff's surface: a displaced icosphere, lumpy on top and flatter below like a cloud. `noise`
+ * makes the lumps; each puff reads it at its own spot so no two look alike.
+ */
 export function puffShape(p: Puff, noise: (x: number, y: number, z: number) => number) {
   const unit = unitIco(p.detail ?? 3);
   const src = unit.attributes.position;
   const g = new THREE.BufferGeometry();
   const pos = new Float32Array(src.count * 3);
-  const lump = p.lump ?? 0.14;
-  const freq = p.freq ?? 2;
   const flat = p.flat ?? 0.7;
   const cy = Math.cos(p.yaw ?? 0);
   const sy = Math.sin(p.yaw ?? 0);
-  const ox = p.c.x * 1.7 + p.c.y * 0.3;
-  const oz = p.c.z * 1.7 - p.c.y * 0.5;
   for (let i = 0; i < src.count; i++) {
     const x = src.getX(i);
     const y = src.getY(i);
     const z = src.getZ(i);
-    let k = 1 + lump * noise(x * freq + ox, y * freq + p.c.y, z * freq + oz);
-    if (p.lobes) {
-      // The highest lobe here wins, so lobes meet in creases instead of melting together.
-      let b = 0;
-      for (const l of p.lobes) {
-        const c = x * l.d.x + y * l.d.y + z * l.d.z;
-        if (c <= l.cos) continue;
-        const f = (c - l.cos) / (1 - l.cos);
-        b = Math.max(b, l.a * Math.sqrt(f * (2 - f)));
-      }
-      k += b;
-    }
+    const k = reach(p, noise, x, y, z);
     const lx = x * k * p.r.x;
     const ly = y * k * p.r.y * (y < 0 ? flat : 1);
     const lz = z * k * p.r.z;
@@ -299,6 +343,33 @@ export function puffShape(p: Puff, noise: (x: number, y: number, z: number) => n
   g.setIndex(unit.index);
   g.computeVertexNormals();
   return g;
+}
+
+/**
+ * True when (x, y, z) lies inside the puff, deeper than `margin` (in radii). A point on the puff's
+ * own surface is never inside it, so one test over every puff works for the puffs themselves too.
+ */
+export function insidePuff(
+  p: Puff,
+  noise: (x: number, y: number, z: number) => number,
+  x: number,
+  y: number,
+  z: number,
+  margin = 0.03,
+) {
+  const dx = x - p.c.x;
+  const dy = y - p.c.y;
+  const dz = z - p.c.z;
+  const ext = Math.max(p.r.x, p.r.y, p.r.z) * 1.6;
+  if (Math.abs(dx) > ext || Math.abs(dy) > ext || Math.abs(dz) > ext) return false;
+  const cy = Math.cos(p.yaw ?? 0);
+  const sy = Math.sin(p.yaw ?? 0);
+  const ux = (dx * cy + dz * sy) / p.r.x;
+  const uy = dy / (p.r.y * (dy < 0 ? (p.flat ?? 0.7) : 1));
+  const uz = (-dx * sy + dz * cy) / p.r.z;
+  const e = Math.hypot(ux, uy, uz);
+  if (e < 1e-6) return true;
+  return e < reach(p, noise, ux / e, uy / e, uz / e) - margin;
 }
 
 /** Append an indexed geometry, colored per vertex by `color`. */

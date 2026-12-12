@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { SHADOW_ONLY } from "./kit";
 
 /** Lights, sky and fog that a style can change. */
 export interface Env {
@@ -46,6 +47,7 @@ export function createRenderer(canvas: HTMLCanvasElement) {
   sc.far = 120;
   sun.shadow.bias = -0.0004;
   sun.shadow.normalBias = 0.04;
+  sc.layers.enable(SHADOW_ONLY);
   scene.add(sun, sun.target);
 
   const sky = createSky(horizon);
