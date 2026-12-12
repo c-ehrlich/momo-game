@@ -4,6 +4,7 @@ import type { Sfx } from "../../../../engine/audio";
 import { Player, type Direction } from "../../../player";
 import type { Avatar } from "../../../avatar";
 import { canvasTexture } from "../bits";
+import { drawBubble } from "../../../people";
 
 /**
  * Small tools for scripted moments in the field: waiting in game time (so nothing fires after she
@@ -157,17 +158,7 @@ export class Bubble {
     const W = 140 + icons.length * 110;
     const H = 256;
     const tex = canvasTexture(W, H, (g) => {
-      g.fillStyle = "#fffaf0";
-      g.strokeStyle = "#4a3b36";
-      g.lineWidth = 10;
-      g.beginPath();
-      g.roundRect(14, 14, W - 28, H - 70, 60);
-      g.moveTo(W / 2 - 26, H - 58);
-      g.lineTo(W / 2, H - 16);
-      g.lineTo(W / 2 + 26, H - 58);
-      g.fill();
-      g.stroke();
-      g.fillRect(W / 2 - 22, H - 66, 44, 14);
+      drawBubble(g, W, H);
       g.font = `110px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif`;
       g.textAlign = "center";
       g.textBaseline = "middle";

@@ -92,6 +92,36 @@ export function shopkeeper(
 }
 
 /**
+ * The card of a picture speech bubble on a W×H canvas: a rounded box over the top H - 56 pixels
+ * with a tail down to the bottom middle, outlined as one shape so the tail joins the box cleanly.
+ */
+export function drawBubble(g: CanvasRenderingContext2D, W: number, H: number) {
+  const x0 = 14,
+    y0 = 14,
+    x1 = W - 14,
+    y1 = H - 56;
+  const r = 60;
+  const tail = 30;
+  const cx = W / 2;
+  g.beginPath();
+  g.moveTo(x0 + r, y0);
+  g.arcTo(x1, y0, x1, y1, r);
+  g.arcTo(x1, y1, x0, y1, r);
+  g.lineTo(cx + tail, y1);
+  g.lineTo(cx, H - 16);
+  g.lineTo(cx - tail, y1);
+  g.arcTo(x0, y1, x0, y0, r);
+  g.arcTo(x0, y0, x1, y0, r);
+  g.closePath();
+  g.fillStyle = "#fffaf0";
+  g.fill();
+  g.strokeStyle = "#4a3b36";
+  g.lineWidth = 10;
+  g.lineJoin = "round";
+  g.stroke();
+}
+
+/**
  * A floating picture speech bubble: `[ 🥐 ]` for what someone offers, or `[ A ] → [ B ]` for a trade.
  * A sprite, so it always faces the camera; it bobs gently. It writes depth (alpha-tested, so the
  * clear corners don't) so the ink-outline pass sees a flat card instead of the edges behind it.
@@ -103,18 +133,7 @@ export function pictureBubble(ctx: GameCtx, x: number, y: number, z: number, ite
   c.width = W;
   c.height = H;
   const g = c.getContext("2d")!;
-  g.fillStyle = "#fffaf0";
-  g.strokeStyle = "#4a3b36";
-  g.lineWidth = 10;
-  g.beginPath();
-  g.roundRect(14, 14, W - 28, H - 70, 60);
-  g.moveTo(W / 2 - 26, H - 58);
-  g.lineTo(W / 2, H - 16);
-  g.lineTo(W / 2 + 26, H - 58);
-  g.fill();
-  g.stroke();
-  g.fillStyle = "#fffaf0";
-  g.fillRect(W / 2 - 22, H - 66, 44, 14);
+  drawBubble(g, W, H);
   g.font = `120px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif`;
   g.textAlign = "center";
   g.textBaseline = "middle";
