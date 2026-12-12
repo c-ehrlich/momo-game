@@ -136,10 +136,6 @@ export class Instancer {
     this.batches.set(key, { geom, mat: material, matrices: [], colors: [], cast });
   }
 
-  has(key: string) {
-    return this.batches.has(key);
-  }
-
   add(key: string, matrix: THREE.Matrix4, color?: THREE.ColorRepresentation) {
     const b = this.batches.get(key);
     if (!b) throw new Error(`Instancer: unknown key ${key}`);
