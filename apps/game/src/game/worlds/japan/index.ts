@@ -47,12 +47,7 @@ const inside = (x: number, z: number, margin = 1.5) => Math.hypot(x, z) < ISLAND
 export function build(ctx: GameCtx): BuiltWorld {
   const rnd = seeded(11);
   const { scene, inst } = ctx;
-
-  inst.define("trunk", geo.cyl(0.13, 0.2, 1.5, 8), mat("#a87a55"));
-  inst.define("canopy", new THREE.IcosahedronGeometry(1, 2), mat("#ffffff", { rough: 0.9 }));
   inst.define("rock", new THREE.IcosahedronGeometry(1, 1), mat("#ffffff", { rough: 0.95 }));
-  inst.define("pineTrunk", geo.cyl(0.07, 0.1, 1, 7), mat("#6b4f3c"));
-  inst.define("pineCloud", new THREE.IcosahedronGeometry(1, 2), mat("#ffffff", { rough: 0.9 }));
   inst.define("gutterSlab", geo.box(0.94, 0.06, 0.44), mat("#bdb8ae"), false);
 
   buildGround(ctx);
@@ -203,7 +198,7 @@ export function build(ctx: GameCtx): BuiltWorld {
   for (const [x, z, s, k] of [
     [10, 19, 1.1, "sakura"],
     [22.5, 3.9 + 1.4, 0.8, "sakura"],
-    [21, 20.5, 1.2, "green"],
+    [21, 20.5, 1.2, "kaki"],
     [13.5, 20, 1.0, "sakura"],
     [9.6, 9.5, 0.9, "green"],
   ] as const)
@@ -284,7 +279,8 @@ export function build(ctx: GameCtx): BuiltWorld {
     const x = Math.cos(a) * r;
     const z = Math.sin(a) * r;
     if (isBlocked(ctx, x, z, 1.4)) continue;
-    tree(ctx, x, z, 0.8 + rnd() * 0.6, rnd() < 0.2 ? "sakura" : "green", rnd);
+    const k = rnd();
+    tree(ctx, x, z, 0.8 + rnd() * 0.6, k < 0.18 ? "sakura" : k < 0.3 ? "kaki" : k < 0.38 ? "momiji" : "green", rnd);
   }
   for (let i = 0; i < 30; i++) {
     const a = rnd() * Math.PI * 2;

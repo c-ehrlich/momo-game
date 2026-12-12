@@ -5,6 +5,7 @@ import { NONE } from "../../items";
 import { doorway } from "../../doors";
 import { lantern, niwaki, minka } from "../../japan";
 import { rock, tree } from "../../props";
+import { plantTree } from "../../trees";
 import { buildTerrain } from "../../scenery";
 import { PLAIN, later, press } from "./bits";
 import { DOOR_X } from "./shell";
@@ -427,26 +428,7 @@ function fence(ctx: GameCtx, rnd: () => number) {
 
 /** A Japanese maple with red and orange leaves. */
 function maple(ctx: GameCtx, x: number, z: number, rnd: () => number) {
-  const cols = ["#e8542e", "#f07a2c", "#d9402a", "#f29a3a"];
-  ctx.inst.add("trunk", m4(x, 0.6, z, rnd() * 6, 0.7, 0.8, 0.7));
-  for (let i = 0; i < 6; i++) {
-    const a = (i / 6) * Math.PI * 2 + rnd();
-    const r = i === 0 ? 0 : 0.6;
-    ctx.inst.add(
-      "canopy",
-      m4(
-        x + Math.cos(a) * r,
-        1.55 + rnd() * 0.4 + (i === 0 ? 0.25 : 0),
-        z + Math.sin(a) * r,
-        0,
-        0.5 + rnd() * 0.2,
-        0.42,
-        0.5 + rnd() * 0.2,
-      ),
-      cols[i % cols.length],
-    );
-  }
-  ctx.physics.cylinder(x, 0.6, z, 0.6, 0.1);
+  plantTree(ctx, "momiji", x, z, { s: 0.8, rnd, variant: 1 });
 }
 
 /** A hydrangea bush: green leaves, balls of tiny flowers. */
@@ -480,5 +462,5 @@ function neighbors(ctx: GameCtx, rnd: () => number) {
     [-19, 10],
     [20, 8],
   ])
-    tree(ctx, x, z, 0.9 + rnd() * 0.4, rnd() < 0.3 ? "sakura" : "green", rnd);
+    tree(ctx, x, z, 0.9 + rnd() * 0.4, rnd() < 0.3 ? "sakura" : rnd() < 0.3 ? "kaki" : "green", rnd);
 }

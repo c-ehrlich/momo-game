@@ -84,11 +84,6 @@ export interface Line {
 function stubCtx(scene: THREE.Object3D): GameCtx {
   const noop: unknown = new Proxy(() => noop, { get: () => noop, apply: () => noop });
   const inst = new Instancer();
-  // The instanced kinds the Japan world defines before building (worlds/japan/index.ts).
-  inst.define("trunk", geo.cyl(0.13, 0.2, 1.5, 8), mat("#a87a55"));
-  inst.define("canopy", new THREE.IcosahedronGeometry(1, 2), mat("#ffffff", { rough: 0.9 }));
-  inst.define("pineTrunk", geo.cyl(0.07, 0.1, 1, 7), mat("#6b4f3c"));
-  inst.define("pineCloud", new THREE.IcosahedronGeometry(1, 2), mat("#ffffff", { rough: 0.9 }));
   return { scene, inst, physics: noop, blocked: [], updaters: [] } as unknown as GameCtx;
 }
 

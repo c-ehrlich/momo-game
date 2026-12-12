@@ -116,9 +116,21 @@ type Batch = {
   cast: boolean;
 };
 
+/**
+ * Layer for stand-ins that only cast shadows: the sun's shadow camera sees it, the game's cameras
+ * don't (trees cast their shadows from a lighter build than the one you see).
+ */
+export const SHADOW_ONLY = 1;
+
 /** Collects many copies of the same mesh and turns each kind into one InstancedMesh (one draw call). */
 export class Instancer {
   private batches = new Map<string, Batch>();
+  private pending: ((scene: THREE.Object3D) => void)[] = [];
+
+  /** Run `fn` at the next flush (for collections that draw themselves, like trees). */
+  later(fn: (scene: THREE.Object3D) => void) {
+    this.pending.push(fn);
+  }
 
   define(key: string, geom: THREE.BufferGeometry, material: THREE.Material, cast = true) {
     this.batches.set(key, { geom, mat: material, matrices: [], colors: [], cast });
@@ -146,6 +158,9 @@ export class Instancer {
       scene.add(mesh);
     }
     this.batches.clear();
+    const pending = this.pending;
+    this.pending = [];
+    for (const fn of pending) fn(scene);
   }
 }
 

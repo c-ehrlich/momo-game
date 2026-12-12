@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { geo, glows, mat, part, group, m4, noDetailShadows } from "../engine/kit";
 import { roofTiles, concreteBlocks, worldUVBox } from "../engine/textures";
 import type { GameCtx, Rect } from "./context";
+import { plantTree } from "./trees";
 
 /** Building blocks for a rural Japanese neighborhood (modeled on lanes in Konan, Shiga). */
 
@@ -234,49 +235,9 @@ export function lantern(ctx: GameCtx, x: number, y: number, z: number, s = 1) {
   ctx.physics.cylinder(x, y + 0.7 * s, z, 0.7 * s, 0.28 * s);
 }
 
-/** Cloud-pruned garden pine (庭木の松). Uses instancing; call inst.flush later. */
+/** Cloud-pruned garden pine (庭木の松): instanced like every tree; flushed with `ctx.inst`. */
 export function niwaki(ctx: GameCtx, x: number, z: number, s: number, rnd: () => number) {
-  let px = x;
-  let py = 0;
-  let pz = z;
-  const segs = 3;
-  const tips: THREE.Vector3[] = [];
-  for (let i = 0; i < segs; i++) {
-    const lean = (rnd() - 0.5) * 0.7;
-    const turn = rnd() * Math.PI * 2;
-    const len = (0.9 + rnd() * 0.3) * s;
-    const dx = Math.sin(lean) * Math.cos(turn) * len;
-    const dz = Math.sin(lean) * Math.sin(turn) * len;
-    const dy = Math.cos(lean) * len;
-    // Cylinder from (px,py,pz) toward (dx,dy,dz).
-    const dir = new THREE.Vector3(dx, dy, dz).normalize();
-    const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
-    const mtx = new THREE.Matrix4().compose(
-      new THREE.Vector3(px + dx / 2, py + dy / 2, pz + dz / 2),
-      q,
-      new THREE.Vector3(s * (1 - i * 0.2), len, s * (1 - i * 0.2)),
-    );
-    ctx.inst.add("pineTrunk", mtx);
-    px += dx;
-    py += dy;
-    pz += dz;
-    if (i > 0) tips.push(new THREE.Vector3(px, py, pz));
-    // A side branch with a cloud of needles on its end.
-    const ba = rnd() * Math.PI * 2;
-    const bl = (0.6 + rnd() * 0.4) * s;
-    tips.push(new THREE.Vector3(px + Math.cos(ba) * bl, py - 0.1 * s, pz + Math.sin(ba) * bl));
-  }
-  const greens = ["#3f7d48", "#4a8a50", "#386f42", "#55955a"];
-  for (const t of tips) {
-    const r = (0.45 + rnd() * 0.25) * s;
-    ctx.inst.add(
-      "pineCloud",
-      m4(t.x, t.y, t.z, rnd() * 6, r * 1.25, r * 0.55, r * 1.1),
-      greens[Math.floor(rnd() * greens.length)],
-    );
-  }
-  ctx.physics.cylinder(x, 0.6 * s, z, 0.6 * s, 0.14 * s);
-  ctx.blocked.push({ x0: x - 0.5, x1: x + 0.5, z0: z - 0.5, z1: z + 0.5 });
+  plantTree(ctx, "matsu", x, z, { s, rnd });
 }
 
 /** Road-side concrete gutter (側溝) running along x, with some covered sections. */

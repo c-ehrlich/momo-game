@@ -148,6 +148,8 @@ export class WorldSession {
     const t0 = performance.now();
     const world = mod.build(ctx);
     this.world = world;
+    // Whatever was instanced after the level's own flush (or in a level that never flushes: trees).
+    ctx.inst.flush(this.root);
     // Pictures of the photo wishes are made from the things themselves; static ones are copied before baking.
     this.snapModels = captureStatic(this.root, ctx.subjects, new Set(SNAPS[worldOf(def).id].map((x) => x.id)));
     const baked = bakeStatic(this.root);

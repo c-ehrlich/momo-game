@@ -30,6 +30,7 @@ export class Toon {
             emissive: src.emissive,
             emissiveIntensity: src.emissiveIntensity,
             gradientMap: this.grad,
+            vertexColors: src.vertexColors,
             transparent: src.transparent,
             opacity: src.opacity,
             side: src.side,

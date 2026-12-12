@@ -6,6 +6,8 @@ import { clearSave } from "../game/save";
 import { LOCALES, locale, setLocale, t, type Locale } from "../i18n";
 import type { Tab } from "./panel";
 import { button, el, heading, hint, loadJson, loadUi, row, saveJson } from "./ui";
+import { treeLineup } from "./trees";
+import { TREE_KINDS, TREE_NAMES } from "../game/trees";
 
 /** A place to jump to: her feet and facing; `cam`/`target` also aim the orbit camera. */
 type Spot = DevSpot;
@@ -40,11 +42,16 @@ const BUILT_IN: Record<string, Spot[]> = {
 const UI_KEY = "momo.dev.world.v1";
 const SPOTS_KEY = "momo.dev.spots.v1";
 
-export function worldTab(host: DevHost): Tab & { setCamera(mode: "follow" | "orbit"): void; go(spot: Spot): void } {
+export function worldTab(host: DevHost): Tab & {
+  setCamera(mode: "follow" | "orbit"): void;
+  go(spot: Spot): void;
+  trees: ReturnType<typeof treeLineup>;
+} {
   const ui = loadUi(UI_KEY, { camera: "follow" as "follow" | "orbit" });
   const saved = loadJson<Record<string, Spot[]>>(SPOTS_KEY, {});
   const root = el("div");
   let controls: OrbitControls | null = null;
+  const trees = treeLineup(host);
 
   const setCamera = (mode: "follow" | "orbit") => {
     ui.camera = mode;
@@ -183,6 +190,16 @@ export function worldTab(host: DevHost): Tab & { setCamera(mode: "follow" | "orb
       ),
     );
 
+    root.append(heading("Trees"));
+    root.append(hint("Plants trees in front of her to compare: every kind, or the variants of one."));
+    root.append(
+      row(
+        button("All kinds", false, () => trees.kinds()),
+        button("Clear", false, () => trees.clear()),
+      ),
+    );
+    root.append(row(...TREE_KINDS.map((k) => button(k, false, () => trees.variants(k), TREE_NAMES[k]))));
+
     root.append(heading("Trips"));
     root.append(hint("Plays a ride over the game without going anywhere. Tap it to skip ahead."));
     for (const c of CITIES)
@@ -305,6 +322,7 @@ export function worldTab(host: DevHost): Tab & { setCamera(mode: "follow" | "orb
     el: root,
     setCamera,
     go,
+    trees,
     ownsCamera: () => controls !== null,
     camera: () => controls?.update(),
     shown: render,
