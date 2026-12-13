@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { Occluders } from "./occlusion";
 
 /** Small helpers for building chunky, soft-looking models out of primitives. */
 
@@ -198,13 +199,91 @@ export function seeded(seed: number) {
   };
 }
 
+type PartGroup = { mat: THREE.Material; cast: boolean; meshes: THREE.Mesh[] };
+
+function canCopyParts(g: THREE.BufferGeometry, keep: string[]) {
+  if (g.morphTargetsRelative || (g.index && g.index.itemSize !== 1)) return false;
+  for (const key of keep) {
+    const attr = g.attributes[key];
+    if (
+      !(attr instanceof THREE.BufferAttribute) ||
+      !(attr.array instanceof Float32Array) ||
+      attr.normalized ||
+      attr.gpuType !== THREE.FloatType ||
+      attr.itemSize !== (key === "uv" ? 2 : 3) ||
+      attr.count !== g.attributes.position.count
+    )
+      return false;
+  }
+  return true;
+}
+
+/**
+ * Write a material's parts straight into one non-indexed geometry, in triangle order. Cloning,
+ * transforming and expanding every part separately used to dominate the cost of loading a level.
+ */
+function mergeParts({ meshes, mat }: PartGroup, space: "matrix" | "matrixWorld") {
+  const mapped = "map" in mat && !!mat.map;
+  const keep = ["position", "normal", ...(mapped ? ["uv"] : []), ...(mat.vertexColors ? ["color"] : [])];
+  let count = 0;
+  for (const { geometry } of meshes) {
+    if (!canCopyParts(geometry, keep)) {
+      // Let Three handle other layouts (e.g. packed colors or interleaved attributes).
+      const geoms = meshes.map((mesh) => {
+        const g = mesh.geometry.clone();
+        for (const name of Object.keys(g.attributes)) if (!keep.includes(name)) g.deleteAttribute(name);
+        g.morphAttributes = {};
+        g.applyMatrix4(mesh[space]);
+        return g.index ? g.toNonIndexed() : g;
+      });
+      return mergeGeometries(geoms);
+    }
+    count += geometry.index?.count ?? geometry.attributes.position.count;
+  }
+
+  const positions = new Float32Array(count * 3);
+  const normals = new Float32Array(count * 3);
+  const uvs = mapped ? new Float32Array(count * 2) : null;
+  const colors = mat.vertexColors ? new Float32Array(count * 3) : null;
+  const v = new THREE.Vector3();
+  const normalMatrix = new THREE.Matrix3();
+  let out = 0;
+  for (const mesh of meshes) {
+    const { attributes, index } = mesh.geometry;
+    const { position, normal, uv, color } = attributes;
+    const matrix = mesh[space];
+    normalMatrix.getNormalMatrix(matrix);
+    const length = index?.count ?? position.count;
+    for (let i = 0; i < length; i++, out++) {
+      const src = index ? index.array[i] : i;
+      v.fromArray(position.array, src * 3)
+        .applyMatrix4(matrix)
+        .toArray(positions, out * 3);
+      v.fromArray(normal.array, src * 3)
+        .applyNormalMatrix(normalMatrix)
+        .toArray(normals, out * 3);
+      if (uvs) {
+        uvs[out * 2] = uv.array[src * 2];
+        uvs[out * 2 + 1] = uv.array[src * 2 + 1];
+      }
+      if (colors) v.fromArray(color.array, src * 3).toArray(colors, out * 3);
+    }
+  }
+  const merged = new THREE.BufferGeometry();
+  merged.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+  merged.setAttribute("normal", new THREE.BufferAttribute(normals, 3));
+  if (uvs) merged.setAttribute("uv", new THREE.BufferAttribute(uvs, 2));
+  if (colors) merged.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+  return merged;
+}
+
 /**
  * Merge the direct mesh children of `g` that share a material into one mesh each, in `g`'s own
  * space. For animated models (the avatar, critters): each joint group keeps moving, but costs one
  * draw call per material instead of one per part. `keep` = children to leave alone (blinking eyes).
  */
 export function mergeChildren(g: THREE.Object3D, keep: Set<THREE.Object3D> = new Set()) {
-  const groups = new Map<string, { mat: THREE.Material; cast: boolean; meshes: THREE.Mesh[] }>();
+  const groups = new Map<string, PartGroup>();
   for (const c of g.children) {
     const m = c as THREE.Mesh;
     if (
@@ -222,17 +301,8 @@ export function mergeChildren(g: THREE.Object3D, keep: Set<THREE.Object3D> = new
   }
   for (const e of groups.values()) {
     if (e.meshes.length < 2) continue;
-    const std = e.mat as THREE.MeshStandardMaterial;
-    const attrs = new Set(["position", "normal", ...(std.map ? ["uv"] : []), ...(e.mat.vertexColors ? ["color"] : [])]);
-    const geoms = e.meshes.map((m) => {
-      m.updateMatrix();
-      const gg = m.geometry.clone();
-      for (const name of Object.keys(gg.attributes)) if (!attrs.has(name)) gg.deleteAttribute(name);
-      gg.morphAttributes = {};
-      gg.applyMatrix4(m.matrix);
-      return gg.index ? gg.toNonIndexed() : gg;
-    });
-    const merged = mergeGeometries(geoms);
+    for (const m of e.meshes) m.updateMatrix();
+    const merged = mergeParts(e, "matrix");
     if (!merged) continue;
     for (const m of e.meshes) m.removeFromParent();
     const mesh = new THREE.Mesh(merged, e.mat);
@@ -397,12 +467,10 @@ export function mergeInstances(root: THREE.Object3D) {
  * Turns hundreds of draw calls into a few dozen, which matters a lot on iPad.
  * Anything with `userData.dynamic = true` (or under such a parent) is left alone.
  */
-export function bakeStatic(root: THREE.Object3D) {
+export function bakeStatic(root: THREE.Object3D, depthPrepass = false) {
   root.updateMatrixWorld(true);
-  const groups = new Map<
-    string,
-    { mat: THREE.Material; cast: boolean; geoms: THREE.BufferGeometry[]; meshes: THREE.Mesh[] }
-  >();
+  const occluders = depthPrepass ? new Occluders() : null;
+  const groups = new Map<string, PartGroup>();
   const visit = (o: THREE.Object3D) => {
     if (o.userData.dynamic) return;
     if ((o as THREE.Mesh).isMesh && !(o as THREE.InstancedMesh).isInstancedMesh) {
@@ -411,22 +479,11 @@ export function bakeStatic(root: THREE.Object3D) {
       if (!Array.isArray(m) && (m as THREE.MeshStandardMaterial).isMeshStandardMaterial && !m.transparent) {
         const key = `${m.uuid}|${mesh.castShadow}`;
         let g = groups.get(key);
-        if (!g) groups.set(key, (g = { mat: m, cast: mesh.castShadow, geoms: [], meshes: [] }));
-        const keep = new Set([
-          "position",
-          "normal",
-          ...((m as THREE.MeshStandardMaterial).map ? ["uv"] : []),
-          ...(m.vertexColors ? ["color"] : []),
-        ]);
-        const geom = mesh.geometry.clone();
-        for (const name of Object.keys(geom.attributes)) if (!keep.has(name)) geom.deleteAttribute(name);
-        geom.morphAttributes = {};
-        geom.applyMatrix4(mesh.matrixWorld);
-        g.geoms.push(geom.index ? geom.toNonIndexed() : geom);
+        if (!g) groups.set(key, (g = { mat: m, cast: mesh.castShadow, meshes: [] }));
         g.meshes.push(mesh);
       }
     }
-    for (const c of [...o.children]) visit(c);
+    for (const c of o.children) visit(c);
   };
   visit(root);
 
@@ -434,9 +491,13 @@ export function bakeStatic(root: THREE.Object3D) {
   let after = 0;
   for (const g of groups.values()) {
     before += g.meshes.length;
-    if (g.meshes.length < 2) continue;
-    const merged = mergeGeometries(g.geoms);
+    if (g.meshes.length < 2) {
+      after++;
+      continue;
+    }
+    const merged = mergeParts(g, "matrixWorld");
     if (!merged) continue;
+    occluders?.add(merged, g.mat);
     for (const m of g.meshes) m.removeFromParent();
     const mesh = new THREE.Mesh(merged, g.mat);
     mesh.castShadow = g.cast;
@@ -444,6 +505,6 @@ export function bakeStatic(root: THREE.Object3D) {
     root.add(mesh);
     after++;
   }
-  for (const g of groups.values()) if (g.meshes.length < 2) after += g.meshes.length;
+  occluders?.flush(root);
   return { before, after };
 }

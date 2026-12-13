@@ -177,6 +177,7 @@ export function inPicture(
  */
 export function captureStatic(root: THREE.Object3D, subjects: readonly Subject[], wanted: ReadonlySet<string>) {
   const out = new Map<string, { model: THREE.Group; view?: number }>();
+  if (!subjects.some((s) => !s.obj && wanted.has(s.id))) return out;
   root.updateMatrixWorld(true);
   const meshes: { mesh: THREE.Mesh; box: THREE.Box3 }[] = [];
   // Hidden things (a roof that only shows in camera mode) stay out of the pictures.

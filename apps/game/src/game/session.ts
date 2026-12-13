@@ -24,6 +24,7 @@ export type Action = { icon: string; label: string };
 
 export interface SessionDeps {
   scene: THREE.Scene;
+  depthPrepass: boolean;
   fx: Fx;
   sfx: Sfx;
   hud: Hud;
@@ -152,7 +153,7 @@ export class WorldSession {
     ctx.inst.flush(this.root);
     // Pictures of the photo wishes are made from the things themselves; static ones are copied before baking.
     this.snapModels = captureStatic(this.root, ctx.subjects, new Set(SNAPS[worldOf(def).id].map((x) => x.id)));
-    const baked = bakeStatic(this.root);
+    const baked = bakeStatic(this.root, deps.depthPrepass);
     console.info(
       `${def.id}: built in ${Math.round(performance.now() - t0)} ms, static batching ${baked.before} meshes -> ${baked.after}`,
     );

@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import type { Env } from "../engine/renderer";
 import { Look, sunDirection } from "./look";
+import { NoiseTables } from "./noise";
 import { createPostMaterial, updatePostUniforms } from "./post";
 import { needsPost, type Style } from "./types";
 
@@ -22,6 +23,8 @@ export class StyleRenderer {
   private quadScene = new THREE.Scene();
   private quadCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   private quad: THREE.Mesh;
+  private size = new THREE.Vector2();
+  private noise: NoiseTables;
   private views = new Map<number, { rt: THREE.WebGLRenderTarget; post: THREE.ShaderMaterial }>();
   private t0 = performance.now();
   /** MSAA samples for the offscreen buffer when post-processing is on. */
@@ -31,6 +34,7 @@ export class StyleRenderer {
     readonly renderer: THREE.WebGLRenderer,
     readonly env: Env,
   ) {
+    this.noise = new NoiseTables(renderer);
     this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2));
     this.quad.frustumCulled = false;
     this.quadScene.add(this.quad);
@@ -72,9 +76,10 @@ export class StyleRenderer {
     const s = look.current;
     this.applyEnv(s);
     this.env.follow(focus, camera);
-    look.apply(this.env.scene);
+    look.uniforms.uSurfaceGrid.value = s.detail.grain || s.detail.splotch ? this.noise.surface() : null;
+    look.apply(this.env.scene, rect === null);
 
-    const size = r.getSize(new THREE.Vector2());
+    const size = r.getSize(this.size);
     const box = rect ?? { x: 0, y: 0, w: size.x, h: size.y };
     const vx = box.x;
     const vy = size.y - box.y - box.h;
@@ -93,6 +98,7 @@ export class StyleRenderer {
     const w = Math.max(1, Math.round(box.w * pr));
     const h = Math.max(1, Math.round(box.h * pr));
     const v = this.target(view, w, h);
+    v.post.uniforms.tInkGrid.value = s.post.outline.enabled ? this.noise.outline(w, h) : null;
     r.setRenderTarget(v.rt);
     r.render(this.env.scene, camera);
 

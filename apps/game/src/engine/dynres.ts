@@ -136,7 +136,11 @@ export class DynamicResolution {
     this.dts.sort((a, b) => a - b);
     const steady = this.dts[Math.floor(this.dts.length * 0.1)];
     const typical = this.dts[this.dts.length >> 1];
+    // If even the second slowest frame was on time, one hitch explains the whole slowdown.
+    // Discard that window without lowering quality or counting it toward a step up.
+    const isolatedStall = share > TOO_SLOW && this.dts[this.frames - 2] <= LATE * this.interval;
     this.reset();
+    if (isolatedStall) return;
 
     // Learn the refresh interval from the fastest steady frames. If even the cheapest rung keeps
     // missing it for a while, the screen is probably capped lower now (Low Power Mode runs Safari

@@ -142,6 +142,8 @@ export class Scent {
 
   /** `hand` = where the food is, `aroma` = its smell (null = not food: the scent just fades out). */
   update(dt: number, t: number, hand: THREE.Vector3, aroma: Aroma | null) {
+    // Both strands emit and expire together. Keep the fading tail after she drops the food.
+    if (!aroma && !this.strands[0].length && !this.mesh.visible) return;
     if (aroma) {
       (this.mat.uniforms.near.value as THREE.Color).set(aroma.near);
       (this.mat.uniforms.far.value as THREE.Color).set(aroma.far);

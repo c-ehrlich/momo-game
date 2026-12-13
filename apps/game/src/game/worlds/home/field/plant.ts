@@ -62,8 +62,11 @@ export function plantingBed({ ctx, flow, jiji, harvest }: FieldEnv, x: number, z
     const s = plots[i].state;
     v.hole.visible = v.rim.visible = s === "hole";
     v.mound.visible = s === "seeded" || s === "growing";
-    v.mound.material = s === "growing" ? wet : soil;
-    delete v.mound.userData.baseMat;
+    const next = s === "growing" ? wet : soil;
+    if ((v.mound.userData.baseMat ?? v.mound.material) !== next) {
+      v.mound.material = next;
+      delete v.mound.userData.baseMat;
+    }
     v.plant.visible = s === "growing";
     const st = s === "growing" ? stageOf(i) : -1;
     v.head.visible = st === 2;

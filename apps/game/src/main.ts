@@ -2,6 +2,7 @@ import "./style.css";
 import * as THREE from "three";
 import RAPIER from "@dimforge/rapier3d-compat";
 import { createRenderer } from "./engine/renderer";
+import { useDepthPrepass } from "./engine/occlusion";
 import { DynamicResolution, qualityLabel } from "./engine/dynres";
 import { Input } from "./engine/input";
 import { FollowCamera } from "./engine/camera";
@@ -70,6 +71,7 @@ async function main() {
   const canvas = document.getElementById("game") as HTMLCanvasElement;
   const hudRoot = document.getElementById("hud")!;
   const { renderer, scene, camera, env } = createRenderer(canvas);
+  const depthPrepass = params.has("prepass") ? params.get("prepass") === "1" : useDepthPrepass(renderer);
   const styler = new StyleRenderer(renderer, env);
   renderer.info.autoReset = false;
   // Render quality follows the frame rate (engine/dynres.ts). ?quality=2 holds rung 2 instead.
@@ -437,6 +439,7 @@ async function main() {
       mod,
       {
         scene,
+        depthPrepass,
         fx,
         sfx,
         hud,
@@ -833,6 +836,7 @@ async function main() {
 
   const timer = new THREE.Timer();
   const still = new THREE.Vector2();
+  const canvasSize = new THREE.Vector2();
   let fpsT = 0;
   let frames = 0;
   const tick = (now: number) => {
@@ -906,8 +910,10 @@ async function main() {
 
     renderer.info.reset();
     if (!dev?.render(look)) {
-      // Split views change the aspect; put it back for the whole canvas.
-      const aspect = canvas.clientWidth / Math.max(1, canvas.clientHeight);
+      // ResizeObserver keeps the renderer size current. Restore it after a split view
+      // without asking the browser to lay out the HUD we just updated.
+      renderer.getSize(canvasSize);
+      const aspect = canvasSize.x / Math.max(1, canvasSize.y);
       if (Math.abs(camera.aspect - aspect) > 1e-4) {
         camera.aspect = aspect;
         camera.updateProjectionMatrix();
