@@ -113,6 +113,7 @@ function createSky(horizon: THREE.Color) {
       void main() {
         vDir = normalize(position);
         gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        gl_Position.z = gl_Position.w;
       }`,
     fragmentShader: /* glsl */ `
       uniform vec3 top; uniform vec3 mid; uniform vec3 horizon;
@@ -157,7 +158,9 @@ function createSky(horizon: THREE.Color) {
       }`,
   });
   const sky = new THREE.Mesh(new THREE.SphereGeometry(500, 32, 16), mat);
-  sky.renderOrder = -1;
+  // Shade only the gaps after solid objects. Far depth keeps even the runway
+  // beyond the sphere's radius in front of the sky.
+  sky.renderOrder = 1000;
   sky.frustumCulled = false;
   return sky;
 }

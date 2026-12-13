@@ -75,6 +75,7 @@ export class Viewfinder {
   private viewer: PhotoViewer | null = null;
   private pending = false;
   private open = false;
+  private view: PhotoView | null = null;
   private flipping = false;
   /** The save slot whose photos these are (-1: none yet). */
   private slot = -1;
@@ -219,8 +220,11 @@ export class Viewfinder {
 
   /** The viewfinder shows once the camera is all the way up. */
   setOpen(open: boolean, view: PhotoView) {
-    this.flipBtn.textContent = view === "eye" ? "🤳" : "🏞️";
-    this.root.classList.toggle("selfie", view === "selfie");
+    if (view !== this.view) {
+      this.view = view;
+      this.flipBtn.textContent = view === "eye" ? "🤳" : "🏞️";
+      this.root.classList.toggle("selfie", view === "selfie");
+    }
     if (open === this.open) return;
     this.open = open;
     this.root.inert = !open;

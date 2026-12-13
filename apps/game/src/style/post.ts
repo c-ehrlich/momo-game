@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { INK_HASH } from "./noise";
 import type { Style } from "./types";
 
 /**
@@ -12,6 +13,7 @@ export function createPostMaterial() {
     uniforms: {
       tColor: { value: null },
       tDepth: { value: null },
+      tInkGrid: { value: null },
       uTexel: { value: new THREE.Vector2() },
       uPx: { value: 1 },
       uProjInv: { value: new THREE.Matrix4() },
@@ -41,6 +43,7 @@ export function createPostMaterial() {
     fragmentShader: /* glsl */ `
       uniform sampler2D tColor;
       uniform sampler2D tDepth;
+      uniform highp sampler2D tInkGrid;
       uniform vec2 uTexel;
       uniform float uPx;
       uniform mat4 uProjInv;
@@ -51,14 +54,14 @@ export function createPostMaterial() {
       uniform float uSat, uContrast, uWarmth, uVignette, uGrain, uTime;
       varying vec2 vUv;
 
-      float hash12(vec2 p) {
-        vec3 p3 = fract(vec3(p.xyx) * 0.1031);
-        p3 += dot(p3, p3.yzx + 33.33);
-        return fract((p3.x + p3.y) * p3.z);
-      }
+      ${INK_HASH}
       float noise2(vec2 p) {
         vec2 i = floor(p), f = fract(p);
         f = f * f * (3.0 - 2.0 * f);
+        if (textureSize(tInkGrid, 0).x > 1) {
+          vec4 h = texelFetch(tInkGrid, ivec2(i), 0);
+          return mix(mix(h.x, h.y, f.x), mix(h.z, h.w, f.x), f.y);
+        }
         return mix(mix(hash12(i), hash12(i + vec2(1, 0)), f.x), mix(hash12(i + vec2(0, 1)), hash12(i + vec2(1, 1)), f.x), f.y);
       }
       /** View distance (positive meters) at uv. */

@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { styleAt } from "./cycle";
+import { SURFACE_HASH } from "./noise";
 import { needsPost, type Style } from "./types";
 
 /** Every material any Look has made, so we can tell our variants from the game's own materials. */
@@ -8,15 +9,19 @@ const allVariants = new WeakSet<THREE.Material>();
 const DEG = Math.PI / 180;
 
 const NOISE_GLSL = /* glsl */ `
-  float styleHash(vec3 p) {
-    p = fract(p * 0.3183099 + 0.1);
-    p *= 17.0;
-    return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
-  }
+  ${SURFACE_HASH}
+  uniform highp sampler3D uSurfaceGrid;
   float styleNoise(vec3 x) {
     vec3 i = floor(x);
     vec3 f = fract(x);
     f = f * f * (3.0 - 2.0 * f);
+    // Cache the lattice, not the pattern. Trilinear filtering interpolates the same
+    // eight hashes with the original smooth weights. Never wrap a missing cell.
+    vec3 size = vec3(textureSize(uSurfaceGrid, 0)).xzy;
+    vec3 cell = i - gridOrigin;
+    if (all(greaterThanEqual(cell, vec3(0.0))) && all(lessThan(cell, size - 1.0))) {
+      return textureLod(uSurfaceGrid, ((cell + f + 0.5) / size).xzy, 0.0).r;
+    }
     return mix(mix(mix(styleHash(i + vec3(0, 0, 0)), styleHash(i + vec3(1, 0, 0)), f.x),
                    mix(styleHash(i + vec3(0, 1, 0)), styleHash(i + vec3(1, 1, 0)), f.x), f.y),
                mix(mix(styleHash(i + vec3(0, 0, 1)), styleHash(i + vec3(1, 0, 1)), f.x),
@@ -97,6 +102,14 @@ const TOON_DIRECT = /* glsl */ `
 
 type Std = THREE.MeshStandardMaterial;
 
+interface Binding {
+  node: THREE.Object3D;
+  parent: THREE.Object3D | null;
+  children: THREE.Object3D[];
+  childCount: number;
+  material: THREE.Material | THREE.Material[] | undefined;
+}
+
 /**
  * Toon light ramp: `n` flat bands from `floor` to full light. With softness > 0 the step into each
  * brighter band becomes a smooth blend over that fraction of the band.
@@ -127,6 +140,7 @@ function toonRamp(n: number, floor: number, softness: number) {
  */
 export class Look {
   readonly uniforms = {
+    uSurfaceGrid: { value: null as THREE.Data3DTexture | null },
     uStyleSat: { value: 1 },
     uStyleLight: { value: 0 },
     uStyleHue: { value: 0 },
@@ -139,7 +153,9 @@ export class Look {
     /** 1 when the post pass runs: foliage then marks itself with alpha 0 so outlines can skip it. */
     uFoliageMark: { value: 0 },
   };
-  private variants = new Map<THREE.Material, THREE.Material>();
+  private variants = new Map<Std, THREE.Material>();
+  private bindings: Binding[] = [];
+  private active = new Map<Std, THREE.Material>();
   private model: Style["shading"]["model"];
   private ramp: THREE.DataTexture | null = null;
   private rampKey = "";
@@ -172,6 +188,8 @@ export class Look {
     this.current = this.shownHour === null ? this.style : styleAt(this.style, this.shownHour);
     const s = this.current;
     if (s.shading.model !== this.model) {
+      this.bindings.length = 0;
+      this.active.clear();
       for (const v of this.variants.values()) v.dispose();
       this.variants.clear();
       this.model = s.shading.model;
@@ -208,25 +226,54 @@ export class Look {
     }
   }
 
-  /** Swap every mesh under `root` to this look. Cheap enough to call every frame. */
-  apply(root: THREE.Object3D) {
-    root.traverse((o) => {
-      const mesh = o as THREE.Mesh;
-      if (!mesh.isMesh || Array.isArray(mesh.material)) return;
+  /** Reuse the main scene's bindings between frames. Snapshots and split views can switch looks. */
+  apply(root: THREE.Object3D, reuse = false) {
+    if (!reuse || this.bindings[0]?.node !== root || !this.stillBound()) this.bind(root, reuse);
+    for (const [base, variant] of this.active) this.sync(base, variant);
+  }
+
+  private bind(root: THREE.Object3D, reuse: boolean) {
+    this.bindings.length = 0;
+    this.active.clear();
+    root.traverse((node) => {
+      const mesh = node as THREE.Mesh;
       const cur = mesh.material;
-      if (!allVariants.has(cur)) {
-        if (!(cur as Std).isMeshStandardMaterial) return;
-        mesh.userData.baseMat = cur;
+      if (mesh.isMesh && !Array.isArray(cur)) {
+        const base = allVariants.has(cur) ? (mesh.userData.baseMat as Std | undefined) : (cur as Std);
+        if (base?.isMeshStandardMaterial) {
+          mesh.userData.baseMat = base;
+          mesh.material = this.variant(base);
+          this.active.set(base, mesh.material);
+        }
       }
-      const base = mesh.userData.baseMat as Std | undefined;
-      if (!base) return;
-      const v = this.variant(base);
-      this.sync(base, v);
-      mesh.material = v;
+      if (reuse)
+        this.bindings.push({
+          node,
+          parent: node.parent,
+          children: node.children,
+          childCount: node.children.length,
+          material: mesh.isMesh ? mesh.material : undefined,
+        });
     });
   }
 
+  private stillBound() {
+    // A new child changes the count. Even a one-for-one swap (clothes, held items)
+    // detaches the previous child. Also catch direct material swaps without a graph edit.
+    for (const { node, parent, children, childCount, material } of this.bindings) {
+      if (
+        children.length !== childCount ||
+        node.parent !== parent ||
+        (material && (node as THREE.Mesh).material !== material)
+      )
+        return false;
+    }
+    return true;
+  }
+
   dispose() {
+    this.bindings.length = 0;
+    this.active.clear();
     for (const v of this.variants.values()) v.dispose();
     this.variants.clear();
     this.ramp?.dispose();
