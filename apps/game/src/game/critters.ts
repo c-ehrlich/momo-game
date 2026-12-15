@@ -606,9 +606,68 @@ class Pigeon {
   }
 }
 
+/**
+ * A flock shares one build recipe. Draw each matching part across the flock in one call,
+ * keeping the original rigs for animation and individual photo subjects.
+ */
+class PigeonInstances {
+  private parts: { mesh: THREE.InstancedMesh; sources: THREE.Mesh[] }[] = [];
+  private photographing = false;
+
+  constructor(
+    private ctx: GameCtx,
+    private birds: Pigeon[],
+  ) {
+    for (const bird of birds) {
+      // Detached rigs calculate their matrices in the same space as the batches under scene.
+      bird.root.removeFromParent();
+      let slot = 0;
+      bird.root.traverse((o) => {
+        if (!(o instanceof THREE.Mesh)) return;
+        if (!this.parts[slot]) {
+          const mesh = new THREE.InstancedMesh(o.geometry, o.material, birds.length);
+          mesh.castShadow = o.castShadow;
+          mesh.receiveShadow = o.receiveShadow;
+          mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+          ctx.scene.add(mesh);
+          this.parts.push({ mesh, sources: [] });
+        }
+        const batch = this.parts[slot++];
+        // Each rig builds its own merged eyes and legs. Share those buffers so scene
+        // disposal reaches them even when the photo rigs are detached.
+        o.geometry = batch.mesh.geometry;
+        batch.sources.push(o);
+      });
+    }
+    this.sync();
+  }
+
+  sync() {
+    // Instancing rounds the world transform before projection. Use the original draw path
+    // throughout eye and selfie mode so even close-up ink matches the unbatched picture.
+    if (this.photographing !== this.ctx.firstPerson) {
+      this.photographing = this.ctx.firstPerson;
+      for (const { mesh } of this.parts) mesh.visible = !this.photographing;
+      for (const bird of this.birds) {
+        if (this.photographing) this.ctx.scene.add(bird.root);
+        else bird.root.removeFromParent();
+      }
+    }
+    if (this.photographing) return;
+    for (const bird of this.birds) bird.root.updateMatrixWorld();
+    for (const { mesh, sources } of this.parts) {
+      for (let i = 0; i < sources.length; i++) mesh.setMatrixAt(i, sources[i].matrixWorld);
+      mesh.instanceMatrix.needsUpdate = true;
+      // The flock can spread out in flight. Both the eye and the sun cull against this bound.
+      mesh.computeBoundingSphere();
+    }
+  }
+}
+
 /** A flock of pigeons that pecks around and bursts into the air when you run at it. */
 export class PigeonFlock {
   private birds: Pigeon[] = [];
+  private instances?: PigeonInstances;
   /** Each bird's model (photo subjects). */
   get roots(): readonly THREE.Object3D[] {
     return this.birds.map((b) => b.root);
@@ -630,6 +689,7 @@ export class PigeonFlock {
       const r = Math.sqrt(Math.random()) * area.r;
       this.birds.push(new Pigeon(ctx.scene, area.x + Math.cos(a) * r, area.z + Math.sin(a) * r, style));
     }
+    if (style === PIGEON && count > 1) this.instances = new PigeonInstances(ctx, this.birds);
     this.center = new THREE.Vector3(area.x, 0, area.z);
     const scare = () => (this.scareAt = this.center.clone());
     this.target = {
@@ -755,6 +815,7 @@ export class PigeonFlock {
       b.animate(dt, t);
     }
 
+    this.instances?.sync();
     if (scared && this.flapCooldown <= 0) {
       this.ctx.sfx.flap();
       this.flapCooldown = 0.4;
