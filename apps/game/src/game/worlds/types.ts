@@ -46,6 +46,8 @@ export type Bounds = (p: THREE.Vector3) => void;
  * swans) the world builds itself and animates through `ctx.updaters`.
  */
 export interface BuiltWorld {
+  /** Finalize fixed scenery before the session adds the player and critters. */
+  afterBake?(): void;
   /** Where she starts when the game opens in this world. */
   spawn: THREE.Vector3;
   /** Camera yaw at the start (she faces the same way). */

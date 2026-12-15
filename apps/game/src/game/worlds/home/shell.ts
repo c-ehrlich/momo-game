@@ -72,7 +72,7 @@ export interface Shell {
 
 type WallRec = { g: THREE.Group; ax: number; az: number; bx: number; bz: number };
 
-export function buildShell(ctx: GameCtx): Shell {
+export function buildShell(ctx: GameCtx) {
   floors(ctx);
   const cut = new Cutaway(ctx);
   const walls: WallRec[] = [];
@@ -131,8 +131,7 @@ export function buildShell(ctx: GameCtx): Shell {
     },
   };
   genkanDoor(ctx, shell);
-  roof(ctx);
-  return shell;
+  return { ...shell, fixedRoots: [...walls.map((w) => w.g), roof(ctx).obj] };
 }
 
 /**
