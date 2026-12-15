@@ -154,6 +154,7 @@ export class WorldSession {
     // Pictures of the photo wishes are made from the things themselves; static ones are copied before baking.
     this.snapModels = captureStatic(this.root, ctx.subjects, new Set(SNAPS[worldOf(def).id].map((x) => x.id)));
     const baked = bakeStatic(this.root, deps.depthPrepass);
+    world.afterBake?.();
     console.info(
       `${def.id}: built in ${Math.round(performance.now() - t0)} ms, static batching ${baked.before} meshes -> ${baked.after}`,
     );

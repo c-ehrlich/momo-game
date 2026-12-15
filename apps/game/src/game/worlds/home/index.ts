@@ -56,6 +56,12 @@ export function build(ctx: GameCtx): BuiltWorld {
   };
 
   return {
+    afterBake() {
+      // bakeStatic has placed the scenery in world space. The walls and roof
+      // opt out of that bake for visibility changes, but they never move.
+      freezeTransforms(ctx.scene);
+      for (const obj of shell.fixedRoots) freezeTransforms(obj);
+    },
     // The day starts in her bedroom: asleep on the futon, and she gets up next to it.
     spawn: BED.stand,
     spawnYaw: 0,
@@ -75,4 +81,11 @@ export function build(ctx: GameCtx): BuiltWorld {
     // pushing the camera in.
     camera: { distance: 5.8, pitch: 0.8, collide: false },
   };
+}
+
+/** Leave moving branches, including the wall clock, in charge of their own transforms. */
+function freezeTransforms(obj: THREE.Object3D) {
+  obj.matrixAutoUpdate = false;
+  obj.matrixWorldAutoUpdate = false;
+  for (const child of obj.children) if (!child.userData.dynamic) freezeTransforms(child);
 }
