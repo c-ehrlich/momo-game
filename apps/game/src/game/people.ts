@@ -1,6 +1,39 @@
 import * as THREE from "three";
-import { geo, mat, part, group } from "../engine/kit";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { geo, mat, part, group, SHADOW_ONLY } from "../engine/kit";
 import type { GameCtx } from "./context";
+
+// Shopkeepers differ in color, but these six rigid shapes are shared across outfits.
+type ShadowShape = "legs" | "apron" | "arm" | "chef" | "cap" | "none";
+const shadows = new Map<ShadowShape, THREE.BufferGeometry>();
+
+/** One depth draw for the opaque parts fixed to this joint. Leave child joints and facial details alone. */
+function castTogether(joint: THREE.Group, shape: ShadowShape) {
+  const parts = joint.children.filter((m): m is THREE.Mesh => m instanceof THREE.Mesh && m.castShadow);
+  if (parts.length < 2) return;
+
+  let geometry = shadows.get(shape);
+  if (!geometry) {
+    const pieces = parts.map((m) => {
+      m.updateMatrix();
+      const g = new THREE.BufferGeometry();
+      const position = m.geometry.attributes.position.clone();
+      g.setAttribute("position", position);
+      g.applyMatrix4(m.matrix);
+      // Rounded boxes are non-indexed. Give them sequential indices to join the other primitives.
+      g.setIndex(m.geometry.index ?? Array.from({ length: position.count }, (_, i) => i));
+      return g;
+    });
+    geometry = mergeGeometries(pieces);
+    shadows.set(shape, geometry);
+  }
+  const caster = new THREE.Mesh(geometry, parts[0].material);
+  caster.layers.set(SHADOW_ONLY);
+  caster.matrixAutoUpdate = false;
+  caster.castShadow = true;
+  joint.add(caster);
+  for (const m of parts) m.castShadow = false;
+}
 
 /**
  * Stationary people behind counters (bakers, vendors). They stay put: walking people come later.
@@ -68,6 +101,11 @@ export function shopkeeper(
     a.rotation.z = s * 0.15;
     return a;
   });
+
+  castTogether(root, "legs");
+  castTogether(body, "apron");
+  castTogether(head, o.hat ?? "none");
+  for (const arm of arms) castTogether(arm, "arm");
 
   let wave = 0;
   let blink = 2;
