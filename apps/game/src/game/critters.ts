@@ -617,6 +617,7 @@ class PigeonInstances {
   constructor(
     private ctx: GameCtx,
     private birds: Pigeon[],
+    style: BirdStyle,
   ) {
     for (const bird of birds) {
       // Detached rigs calculate their matrices in the same space as the batches under scene.
@@ -639,6 +640,16 @@ class PigeonInstances {
         batch.sources.push(o);
       });
     }
+    // Egrets spread far enough apart that the flock sphere can fill an empty view.
+    // Test the original parts so both the camera and the sun can skip the whole draw.
+    if (style === EGRET) {
+      for (const { mesh, sources } of this.parts) {
+        mesh.intersectsFrustum = (frustum) => {
+          for (const source of sources) if (source.intersectsFrustum(frustum)) return true;
+          return false;
+        };
+      }
+    }
     this.sync();
   }
 
@@ -658,7 +669,7 @@ class PigeonInstances {
     for (const { mesh, sources } of this.parts) {
       for (let i = 0; i < sources.length; i++) mesh.setMatrixAt(i, sources[i].matrixWorld);
       mesh.instanceMatrix.needsUpdate = true;
-      // The flock can spread out in flight. Both the eye and the sun cull against this bound.
+      // Three uses the center for sorting even when we cull against individual parts.
       mesh.computeBoundingSphere();
     }
   }
@@ -689,7 +700,8 @@ export class PigeonFlock {
       const r = Math.sqrt(Math.random()) * area.r;
       this.birds.push(new Pigeon(ctx.scene, area.x + Math.cos(a) * r, area.z + Math.sin(a) * r, style));
     }
-    if (style === PIGEON && count > 1) this.instances = new PigeonInstances(ctx, this.birds);
+    if (count > 1 && (style === PIGEON || style === EGRET))
+      this.instances = new PigeonInstances(ctx, this.birds, style);
     this.center = new THREE.Vector3(area.x, 0, area.z);
     const scare = () => (this.scareAt = this.center.clone());
     this.target = {
