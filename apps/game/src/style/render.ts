@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import type { Env } from "../engine/renderer";
+import { ShadowCull } from "../engine/shadowCull";
 import { Look, sunDirection } from "./look";
 import { NoiseTables } from "./noise";
 import { createPostMaterial, updatePostUniforms } from "./post";
@@ -20,6 +21,7 @@ export type Rect = { x: number; y: number; w: number; h: number };
  * each with its own render target.
  */
 export class StyleRenderer {
+  private readonly shadowCull: ShadowCull;
   private quadScene = new THREE.Scene();
   private quadCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   private quad: THREE.Mesh;
@@ -34,6 +36,7 @@ export class StyleRenderer {
     readonly renderer: THREE.WebGLRenderer,
     readonly env: Env,
   ) {
+    this.shadowCull = new ShadowCull(renderer, env);
     this.noise = new NoiseTables(renderer);
     this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2));
     this.quad.frustumCulled = false;
@@ -90,7 +93,7 @@ export class StyleRenderer {
       r.setViewport(vx, vy, box.w, box.h);
       r.setScissor(vx, vy, box.w, box.h);
       r.setScissorTest(rect !== null);
-      r.render(this.env.scene, camera);
+      this.shadowCull.render(camera);
       r.setScissorTest(false);
       return;
     }
@@ -100,7 +103,7 @@ export class StyleRenderer {
     const v = this.target(view, w, h);
     v.post.uniforms.tInkGrid.value = s.post.outline.enabled ? this.noise.outline(w, h) : null;
     r.setRenderTarget(v.rt);
-    r.render(this.env.scene, camera);
+    this.shadowCull.render(camera);
 
     const u = v.post.uniforms;
     updatePostUniforms(v.post, s);
