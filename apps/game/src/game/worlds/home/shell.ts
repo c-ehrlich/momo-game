@@ -4,7 +4,7 @@ import type { GameCtx, Rect } from "../../context";
 import { Cutaway } from "../../cutaway";
 import { PhotoRoof } from "../../photoRoof";
 import { roof as tiledRoof } from "../../japan";
-import { canvasTexture, floorPlane } from "./bits";
+import { packProp, canvasTexture, floorPlane } from "./bits";
 
 /**
  * The house itself: raised floors (tatami, wood, tile), the stone doma at the entrance, walls that
@@ -110,6 +110,7 @@ export function buildShell(ctx: GameCtx) {
   mergeChildren(shadows);
   const shell: Shell = {
     mount(obj, maxDist = 0.35) {
+      if (!obj.userData.dynamic) packProp(obj);
       obj.updateMatrixWorld(true);
       const p = new THREE.Vector3().setFromMatrixPosition(obj.matrixWorld);
       let best: WallRec | null = null;

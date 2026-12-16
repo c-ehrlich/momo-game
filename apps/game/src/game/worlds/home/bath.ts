@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { geo, mat, part, group } from "../../../engine/kit";
 import type { GameCtx } from "../../context";
 import { FLOOR, type Shell } from "./shell";
-import { Spring, bubbles, canvasTexture, later, press, steam } from "./bits";
+import { packProp, Spring, bubbles, canvasTexture, later, press, steam } from "./bits";
 import { t } from "../../../i18n";
 
 /** The deep wooden tub (ofuro) in the bathroom's north-west corner. */
@@ -80,6 +80,7 @@ function tub(ctx: GameCtx) {
   part(duck, geo.cone(0.02, 0.05, 8), mat("#ff8a3d"), 0, 0.09, 0.11, { rx: Math.PI / 2 });
   for (const sx of [-1, 1])
     part(duck, geo.sphere(0.009, 6, 4), mat("#1c1d22"), sx * 0.025, 0.12, 0.09, { shadow: false });
+  packProp(duck);
   const hop = new Spring(ctx, 90, 4);
 
   const seat = new THREE.Vector3(cx, FLOOR + 0.2, cz + 0.05);

@@ -1,9 +1,22 @@
 import * as THREE from "three";
+import { mergeChildren } from "../../../engine/kit";
 import type { GameCtx } from "../../context";
 import type { UseHandlers } from "../../items";
 import type { Sfx } from "../../../engine/audio";
 
 /** Small helpers shared by the rooms of her house. */
+
+// Home-only A/B test. Leave other worlds and the normal build on the existing path.
+const params = new URLSearchParams(globalThis.location?.search);
+const packing = params.get("packing");
+export const packScenery = packing === "1" || packing === "static";
+export const packProps = packing === "1" || packing === "props";
+export const packClock = params.get("clock") === "packed";
+
+/** Only direct rigid children. Child pivots survive. Pass any independently animated meshes after the group. */
+export function packProp(parent: THREE.Object3D, ...keep: THREE.Object3D[]) {
+  if (packProps) mergeChildren(parent, new Set(keep), true);
+}
 
 /** Nothing special for any item: pressing just does the thing. */
 export const PLAIN: UseHandlers = { bread: null, squirtGun: null, snowball: null };

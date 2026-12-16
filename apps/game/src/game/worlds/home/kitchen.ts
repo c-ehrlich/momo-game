@@ -3,7 +3,7 @@ import { geo, glows, mat, part, group } from "../../../engine/kit";
 import type { GameCtx } from "../../context";
 import { NONE } from "../../items";
 import { FLOOR, type Shell } from "./shell";
-import { PLAIN, Spring, canvasTexture, later, play, press, steam } from "./bits";
+import { packProp, PLAIN, Spring, canvasTexture, later, play, press, steam } from "./bits";
 import { t } from "../../../i18n";
 
 /** Top of the counter. Lower than a real one: she's 1.1 m tall and should see what's on it. */
@@ -150,6 +150,7 @@ function fridge(ctx: GameCtx, x: number) {
     });
 
   let open = false;
+  packProp(hinge, pic);
   let angle = 0;
   ctx.updaters.push((dt) => {
     const want = open ? 1.95 : 0;
@@ -313,6 +314,7 @@ function kettle(ctx: GameCtx, shell: Shell, x: number) {
   part(k, geo.cyl(0.02, 0.035, 0.14, 8), enamel, 0.12, 0.13, 0, { rz: -0.9 });
   part(k, geo.torus(0.08, 0.012, Math.PI), mat("#3b3b3b"), 0, 0.17, 0, { rz: 0 });
   const lid = part(k, geo.sphere(0.045, 10, 6), mat("#3b3b3b"), 0, 0.185, 0, { sy: 0.6 });
+  packProp(k, lid);
   const spout = new THREE.Vector3(x - 0.17 + 0.18, CT + 0.25, z);
   let t0 = -99;
   let now = 0;
