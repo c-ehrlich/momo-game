@@ -7,7 +7,7 @@ import { lantern, niwaki, minka } from "../../japan";
 import { rock, tree } from "../../props";
 import { plantTree } from "../../trees";
 import { buildTerrain } from "../../scenery";
-import { PLAIN, later, press } from "./bits";
+import { packProp, PLAIN, later, press } from "./bits";
 import { DOOR_X } from "./shell";
 import { SIDE_GATE } from "./field";
 import { t } from "../../../i18n";
@@ -132,6 +132,7 @@ function steppingStones(ctx: GameCtx) {
       sz: 0.75,
       shadow: false,
     });
+  packProp(sandals);
   return sandals;
 }
 
@@ -156,6 +157,7 @@ function koiPond(ctx: GameCtx) {
     part(g, geo.sphere(0.04, 10, 6), mat(b, { rough: 0.4 }), 0, 0.025, 0.02, { sx: 0.9, sy: 0.5, sz: 1.6 });
     const tail = group(g, 0, 0, -0.13);
     part(tail, geo.cone(0.05, 0.1, 6), mat(a, { rough: 0.4 }), 0, 0, -0.04, { rx: -Math.PI / 2, sx: 0.3 });
+    packProp(g);
     const a0 = (i / coats.length) * Math.PI * 2;
     return {
       g,
@@ -306,6 +308,7 @@ function shishiOdoshi(ctx: GameCtx, x: number, z: number) {
   tube.userData.dynamic = true;
   part(tube, geo.cyl(0.045, 0.045, 0.8, 10), bamboo, 0.1, 0, 0, { rz: Math.PI / 2 });
   part(tube, geo.cyl(0.048, 0.048, 0.03, 10), node, -0.05, 0, 0, { rz: Math.PI / 2 });
+  packProp(tube);
   // The stone the back end knocks on, and the spout that fills it.
   part(g, geo.sphere(0.12, 10, 8), mat("#9c968c"), -0.28, 0.06, 0, { sy: 0.6 });
   part(g, geo.cyl(0.035, 0.035, 0.95, 8), bamboo, 0.9, 0.475, 0);

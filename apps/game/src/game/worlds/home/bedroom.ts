@@ -4,7 +4,7 @@ import type { GameCtx } from "../../context";
 import { FLOOR, DOOR_H, type Shell } from "./shell";
 import { MOMO_OUTFITS } from "../../outfits";
 import { hanger, hangingClothes } from "../../clothes";
-import { Spring, glyphStream, later, play, press } from "./bits";
+import { packProp, Spring, glyphStream, later, play, press } from "./bits";
 import { t } from "../../../i18n";
 import { CRAYONS, PAPER } from "../../drawing";
 
@@ -152,6 +152,7 @@ function teddy(ctx: GameCtx, x: number, z: number) {
     part(g, geo.sphere(0.055, 10, 8), fur, sx * 0.08, 0.04, 0.09, { sz: 1.3 });
   }
   part(g, geo.torus(0.05, 0.012), mat("#ff6b8b"), 0, 0.27, 0.02, { rx: Math.PI / 2, shadow: false });
+  packProp(g);
   const squish = new Spring(ctx, 180, 7);
   ctx.updaters.push(() => g.scale.set(1 + squish.x * 0.5, 1 - squish.x, 1 + squish.x * 0.5));
   press(
@@ -231,6 +232,7 @@ function closet(ctx: GameCtx) {
     part(bunny, geo.sphere(0.013, 6, 4), mat("#2b1d1b"), sx * 0.035, 0.28, 0.095, { shadow: false });
   }
   part(bunny, geo.sphere(0.012, 6, 4), mat("#ff8fab"), 0, 0.25, 0.105, { shadow: false });
+  packProp(bunny);
   // Fusuma: the north one stays, the south one slides in front of it.
   const panels = [z0 + pw / 2, z1 - pw / 2].map((pz, i) => {
     const g = group(s, fx + (i === 0 ? 0.02 : 0.05), 0, pz, Math.PI / 2);
@@ -257,6 +259,7 @@ function closet(ctx: GameCtx) {
       part(g, geo.box(0.04, h + 0.01, 0.04), mat("#5e3d2a"), (e * pw) / 2, FLOOR + (h + 0.01) / 2, 0, {
         shadow: false,
       });
+    packProp(g);
     return g;
   });
   ctx.physics.box(fx, FLOOR + DOOR_H / 2, mid, 0.04, DOOR_H / 2, pw);

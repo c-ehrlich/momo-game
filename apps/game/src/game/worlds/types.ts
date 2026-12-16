@@ -48,6 +48,8 @@ export type Bounds = (p: THREE.Vector3) => void;
 export interface BuiltWorld {
   /** Finalize fixed scenery before the session adds the player and critters. */
   afterBake?(): void;
+  /** Combine compatible plain colors during the level's static bake. */
+  packScenery?: boolean;
   /** Where she starts when the game opens in this world. */
   spawn: THREE.Vector3;
   /** Camera yaw at the start (she faces the same way). */

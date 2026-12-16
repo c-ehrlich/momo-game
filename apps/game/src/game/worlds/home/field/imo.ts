@@ -4,7 +4,7 @@ import type { Layer } from "../../../../engine/anim/animator";
 import type { Player } from "../../../player";
 import { t } from "../../../../i18n";
 import { CLIPS } from "../../../anim/clips";
-import { PLAIN } from "../bits";
+import { packProps, PLAIN } from "../bits";
 import { FIELD_CLIPS } from "./clips";
 import { Hold } from "./flow";
 import type { FieldEnv } from "./index";
@@ -61,7 +61,7 @@ export function sweetPotatoes({ ctx, flow, jiji, harvest }: FieldEnv, x: number,
         ry: a,
       });
     }
-    mergeChildren(clump);
+    mergeChildren(clump, undefined, packProps);
     // A hole where it was pulled.
     const hole = part(ctx.scene, geo.sphere(0.2, 10, 6), mat("#6e4e33", { rough: 1 }), x, 0.12, z, {
       sy: 0.15,

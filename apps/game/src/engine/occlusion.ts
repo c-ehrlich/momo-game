@@ -44,20 +44,19 @@ export class Occluders {
     )
       return;
     const p = geometry.attributes.position;
-    if (
-      geometry.index ||
-      !(p instanceof THREE.BufferAttribute) ||
-      !(p.array instanceof Float32Array) ||
-      p.itemSize !== 3
-    )
-      return;
-    for (let i = 0; i < p.count; i += 3) {
-      this.a.fromBufferAttribute(p, i);
-      this.ab.fromBufferAttribute(p, i + 1).sub(this.a);
-      this.ac.fromBufferAttribute(p, i + 2).sub(this.a);
+    if (!(p instanceof THREE.BufferAttribute) || !(p.array instanceof Float32Array) || p.itemSize !== 3) return;
+    const index = geometry.index?.array;
+    const count = index?.length ?? p.count;
+    for (let i = 0; i < count; i += 3) {
+      this.a.fromBufferAttribute(p, index ? index[i] : i);
+      this.ab.fromBufferAttribute(p, index ? index[i + 1] : i + 1).sub(this.a);
+      this.ac.fromBufferAttribute(p, index ? index[i + 2] : i + 2).sub(this.a);
       // The cross product has twice the triangle's area. Skip anything below 1 m².
       if (this.ab.cross(this.ac).lengthSq() < 4) continue;
-      for (let j = i * 3; j < i * 3 + 9; j++) this.positions.push(p.array[j]);
+      for (let j = i; j < i + 3; j++) {
+        const k = (index ? index[j] : j) * 3;
+        this.positions.push(p.array[k], p.array[k + 1], p.array[k + 2]);
+      }
     }
   }
 

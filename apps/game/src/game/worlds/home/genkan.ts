@@ -4,7 +4,7 @@ import type { Feet, GameCtx } from "../../context";
 import { doorway } from "../../doors";
 import { momoOutfit } from "../../outfits";
 import { DOMA_Z, DOOR_X, FLOOR, inRect, type Shell } from "./shell";
-import { Spring, later, press } from "./bits";
+import { packProp, Spring, later, press } from "./bits";
 import { t } from "../../../i18n";
 
 /** The whole house including the engawa: inside it, up on the floor, she walks in socks. */
@@ -102,6 +102,7 @@ export function genkan(ctx: GameCtx, shell: Shell, sandals: THREE.Object3D) {
       rz: sx * 0.15,
       shadow: false,
     });
+  packProp(hat);
   shell.mount(hook);
 
   // Shoes off on the floor, sandals in the garden, shoes on the doma.
@@ -148,6 +149,7 @@ function manekiNeko(ctx: GameCtx, x: number, y: number, z: number) {
   const arm = group(g, -0.07, 0.2, 0.04);
   part(arm, geo.capsule(0.022, 0.07), white, 0, 0.05, 0);
   part(arm, geo.sphere(0.012, 6, 4), mat("#ff9fae"), 0, 0.09, 0.02, { shadow: false });
+  packProp(g);
   const jiggle = new Spring(ctx, 150, 6);
   let fast = 0;
   let phase = 0;

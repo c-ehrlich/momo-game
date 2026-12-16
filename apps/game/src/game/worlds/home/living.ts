@@ -1,8 +1,8 @@
 import * as THREE from "three";
-import { geo, glows, mat, part, group } from "../../../engine/kit";
+import { geo, glows, mat, mergeChildren, part, group } from "../../../engine/kit";
 import type { GameCtx } from "../../context";
 import { FLOOR, WALL_H, type Shell } from "./shell";
-import { Spring, canvasTexture, later, play, press, type Tune } from "./bits";
+import { Spring, canvasTexture, later, packClock, packProp, play, press, type Tune } from "./bits";
 import { t } from "../../../i18n";
 
 const TV = { x: 1.0, z: -0.24 };
@@ -444,6 +444,20 @@ function cuckooClock(ctx: GameCtx, shell: Shell, x: number) {
   part(bird, geo.cone(0.015, 0.03, 6), mat("#ff8a3d"), 0, 0, 0.055, { rx: Math.PI / 2 });
   part(bird, geo.sphere(0.008, 6, 4), mat("#2b1d1b"), 0.02, 0.015, 0.035, { shadow: false });
   part(bird, geo.sphere(0.008, 6, 4), mat("#2b1d1b"), -0.02, 0.015, 0.035, { shadow: false });
+  if (packClock) {
+    // Original five-draw test, with one finish and shadow policy per pivot.
+    for (const pivot of [g, pend, bird]) {
+      for (const child of pivot.children) {
+        if (!(child instanceof THREE.Mesh)) continue;
+        child.material = mat(child.material.color, { rough: 0.72 });
+        child.castShadow = pivot !== pend;
+      }
+      mergeChildren(pivot, undefined, true);
+    }
+  } else {
+    // Leave the rod and bob separate so the wall fade can sort them independently.
+    packProp(bird);
+  }
   g.traverse((o) => (o.userData.dynamic = true));
   shell.mount(g);
 
@@ -533,6 +547,7 @@ function tokonoma(ctx: GameCtx, shell: Shell) {
   }
   part(body, geo.torus(0.025, 0.006, Math.PI), mat("#1c1d22"), 0, 0.16, 0.152, { rz: Math.PI, shadow: false });
   part(body, geo.box(0.06, 0.02, 0.01), mat("#f2c14e"), 0, 0.08, 0.16, { shadow: false });
+  packProp(body);
   const wob = new Spring(ctx, 30, 2.2);
   const wob2 = new Spring(ctx, 34, 2.4);
   ctx.updaters.push(() => {
@@ -626,6 +641,7 @@ function windChime(ctx: GameCtx, sx: number, z: number) {
   part(g, geo.sphere(0.02, 8, 6), mat("#ff5b4a"), 0.0, -0.2, 0.065, { sx: 1.5, sz: 0.4, shadow: false });
   part(g, geo.cyl(0.003, 0.003, 0.18, 4), mat("#ffffff"), 0, -0.3, 0, { shadow: false });
   const strip = part(g, geo.box(0.06, 0.2, 0.004), mat("#9fd3ff"), 0, -0.48, 0, { shadow: false });
+  packProp(g, strip);
   const sway = new Spring(ctx, 12, 1.2);
   let nextRing = 3;
   const ring = (k: number) => {
@@ -672,6 +688,7 @@ function mosquitoPig(ctx: GameCtx, x: number, z: number) {
     part(g, geo.sphere(0.012, 6, 4), mat("#2b1d1b"), sx * 0.06, 0.2, 0.15, { shadow: false });
     for (const lz of [-0.08, 0.08]) part(g, geo.cyl(0.025, 0.025, 0.05, 8), clay, sx * 0.07, 0.025, lz);
   }
+  packProp(g);
   const boing = new Spring(ctx, 200, 8);
   ctx.updaters.push(() => g.scale.set(1 - boing.x * 0.3, 1 + boing.x * 0.5, 1 - boing.x * 0.3));
   const snout = new THREE.Vector3(x + Math.sin(-0.6) * 0.2, FLOOR + 0.14, z + Math.cos(-0.6) * 0.2);

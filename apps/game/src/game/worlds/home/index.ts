@@ -13,6 +13,7 @@ import { bath, TUB } from "./bath";
 import { garden, pondD } from "./garden";
 import { field, FIELD } from "./field";
 import { intro } from "./intro";
+import { packScenery } from "./bits";
 
 /**
  * Momo's house in Konan, entered through its front door on the bakery's street. A traditional
@@ -56,6 +57,7 @@ export function build(ctx: GameCtx): BuiltWorld {
   };
 
   return {
+    packScenery,
     afterBake() {
       // bakeStatic has placed the scenery in world space. The walls and roof
       // opt out of that bake for visibility changes, but they never move.
