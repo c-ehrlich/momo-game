@@ -75,7 +75,6 @@ export class Viewfinder {
   private rollCount: HTMLElement;
   private flash: HTMLElement;
   private blink: HTMLElement;
-  private focus: HTMLElement;
   private frame: HTMLElement;
   private blades: HTMLElement[];
   private album: HTMLElement | null = null;
@@ -116,8 +115,6 @@ export class Viewfinder {
     el("div", "vf-grid", this.frame);
     for (const c of ["tl", "tr", "bl", "br"]) el("div", `vf-corner ${c}`, this.frame);
     this.wishRow = el("div", "vf-wishes", this.area);
-    this.focus = el("div", "vf-focus", this.frame);
-    for (const c of ["tl", "tr", "bl", "br"]) el("div", `vf-corner ${c}`, this.focus);
     this.dragHint = el("div", "vf-drag-hint", this.frame);
     this.dragHint.innerHTML = `<span class="vf-drag-arrows">◀ ▶</span><span class="vf-drag-hand">👆</span>`;
 
@@ -301,9 +298,9 @@ export class Viewfinder {
     }
   }
 
-  /** Glow the center focus brackets when a wanted subject (or Mama in the lesson) is framed. */
+  /** The picture's corners turn gold when a wanted subject (or Mama in the lesson) is framed. */
   setFocusLocked(locked: boolean) {
-    this.focus.classList.toggle("locked", locked);
+    this.frame.classList.toggle("locked", locked);
   }
 
   /** Show a subtle side-to-side drag hint in the viewfinder (teaches aiming if she pauses). */
@@ -371,7 +368,6 @@ export class Viewfinder {
     this.shutterBtn.classList.remove("hint");
     for (const b of this.blades) restart(b, "go");
     restart(this.flash, "go");
-    restart(this.focus, "go");
   }
 
   /**

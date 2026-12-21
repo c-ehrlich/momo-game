@@ -1713,6 +1713,9 @@ body {
   height: 54px;
   border: 0 solid #fff;
   filter: drop-shadow(0 2px 2px rgba(40, 30, 40, 0.35));
+  transition:
+    border-color 0.2s,
+    filter 0.2s;
 }
 .vf-frame > .vf-corner.tl {
   top: -3px;
@@ -1758,52 +1761,10 @@ body {
   border-right-width: 6px;
   border-bottom-right-radius: 24px;
 }
-/* The focus box in the middle; it snaps tight when the shutter goes. */
-.vf-focus {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 120px;
-  height: 92px;
-  transform: translate(-50%, -50%);
-}
-.vf-focus .vf-corner {
-  width: 24px;
-  height: 24px;
-  border-width: 0;
-  opacity: 0.85;
-}
-.vf-focus .vf-corner.tl {
-  border-top-width: 4px;
-  border-left-width: 4px;
-  border-top-left-radius: 8px;
-}
-.vf-focus .vf-corner.tr {
-  border-top-width: 4px;
-  border-right-width: 4px;
-  border-top-right-radius: 8px;
-}
-.vf-focus .vf-corner.bl {
-  border-bottom-width: 4px;
-  border-left-width: 4px;
-  border-bottom-left-radius: 8px;
-}
-.vf-focus .vf-corner.br {
-  border-bottom-width: 4px;
-  border-right-width: 4px;
-  border-bottom-right-radius: 8px;
-}
-.vf-focus.go {
-  animation: vf-focus 0.5s ease-out;
-}
-.vf-focus.locked .vf-corner {
+/* Something she wants a photo of is in the picture (Mama, in the lesson). */
+.vf-frame.locked > .vf-corner {
   border-color: #ffe26a;
-  opacity: 1;
   filter: drop-shadow(0 0 8px rgba(255, 220, 90, 0.85));
-}
-.vf-focus.locked {
-  transform: translate(-50%, -50%) scale(0.92);
-  transition: transform 0.2s cubic-bezier(0.3, 1.5, 0.5, 1);
 }
 .vf-drag-hint {
   position: absolute;
@@ -1840,23 +1801,6 @@ body {
   50% {
     transform: translateX(28px);
   }
-}
-@keyframes vf-focus {
-  0% {
-    transform: translate(-50%, -50%) scale(1);
-  }
-  30% {
-    transform: translate(-50%, -50%) scale(0.8);
-    filter: drop-shadow(0 0 6px #ffe680);
-  }
-  100% {
-    transform: translate(-50%, -50%) scale(1);
-  }
-}
-.vf.selfie .vf-focus {
-  width: 170px;
-  height: 170px;
-  border-radius: 50%;
 }
 /* The buttons. On the right: the roll under ✕, the shutter in the corner by her thumb. */
 .vf-bar {
