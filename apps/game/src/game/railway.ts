@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { geo, mat, part, group, m4, textTexture } from "../engine/kit";
 import { hazardStripes, worldUVBox } from "../engine/textures";
 import type { GameCtx } from "./context";
-import { stampPodium, bench } from "./props";
+import { bench } from "./props";
 import { subjectOn } from "./snaps";
 import { Boarding } from "./boarding";
 import type { AirportId } from "./worlds";
@@ -21,9 +21,9 @@ const CALL = 90;
 
 /**
  * A local line running across the island: track on an embankment, a level crossing (踏切) with
- * flashing lights, bells and barriers, a small station with a passport stamp, and a two-car train
- * that stops there every so often. Getting on it takes her to `airport`; while she waits on the
- * platform the next one comes soon, and it keeps its doors open while she stands at one.
+ * flashing lights, bells and barriers, a small station, and a two-car train that stops there every
+ * so often. Getting on it takes her to `airport`; while she waits on the platform the next one
+ * comes soon, and it keeps its doors open while she stands at one.
  */
 export function railway(
   ctx: GameCtx,
@@ -32,8 +32,6 @@ export function railway(
     crossX: number;
     landHalf: number;
     platform: { x0: number; x1: number };
-    onStamp: () => boolean;
-    stamped: boolean;
     airport: AirportId;
   },
 ) {
@@ -122,7 +120,6 @@ export function railway(
   }
   part(ctx.scene, geo.rbox(2.04, 0.08, 0.1, 0.02), mat("#3f8f8a"), bx, PH + 1.22, pz + 0.5);
   ctx.physics.box(bx, PH + 0.9, pz + 0.5, 1.0, 0.9, 0.08);
-  stampPodium(ctx, px1 - 1.6, PH, pz + 0.3, Math.PI, o.onStamp, o.stamped, "📕");
 
   // --- Level crossing ---
   const stripes = new THREE.MeshStandardMaterial({ map: hazardStripes(), roughness: 0.6 });

@@ -26,6 +26,7 @@ import {
   levelById,
   worldById,
   worldOf,
+  isCity,
   isKit,
   isAirport,
   airportById,
@@ -124,7 +125,7 @@ async function main() {
   const progress = {
     hasStamp: (id: string) => save.stamps.includes(id),
     stamp: (id: string) => {
-      if (save.stamps.includes(id)) return false;
+      if (!started || busy || cutscene || passport || save.stamps.includes(id)) return false;
       save.stamps.push(id);
       writeSave(save);
       void showPassport(save.stamps.slice(), save.stamps.length - 1);
@@ -562,6 +563,11 @@ async function main() {
 
   /** How the current level was entered (the title screen rebuilds it the same way for a new language). */
   let lastStart: SessionStart = {};
+  /**
+   * Pending automatic city stamp on arrival: waits until she has had a moment in the city (a few
+   * steps or a couple of seconds) so the passport never stacks straight onto a train cutscene.
+   */
+  let pendingStamp: { id: string; origin: THREE.Vector3; elapsed: number } | null = null;
 
   /** Build a level, put her in it and point the camera. Disposes the previous level first. */
   const enter = async (def: LevelDef, start: SessionStart = {}) => {
@@ -630,6 +636,10 @@ async function main() {
     showWishes();
     hud.setGoalsVisible(goalsVisible(), false);
     hud.setGoalsFresh(goalsVisible() && save.snaps.length > 0 && !save.story.includes(NOTEBOOK_OPENED));
+    pendingStamp =
+      isCity(def.id) && !save.stamps.includes(cityById(def.id).stamp.id)
+        ? { id: cityById(def.id).stamp.id, origin: session.player.pos.clone(), elapsed: 0 }
+        : null;
     host.dev?.entered();
     void finale();
   };
@@ -1055,6 +1065,15 @@ async function main() {
 
     photo.update(dt);
     const free = started && !busy && !cutscene && !frozen && !photo.active && !drawingView.active;
+    if (free && pendingStamp && !passport && !notebook.active) {
+      pendingStamp.elapsed += dt;
+      const moved = Math.hypot(player.pos.x - pendingStamp.origin.x, player.pos.z - pendingStamp.origin.z);
+      if ((moved >= 1.5 && pendingStamp.elapsed >= 0.4) || pendingStamp.elapsed >= 2.2) {
+        const id = pendingStamp.id;
+        pendingStamp = null;
+        progress.stamp(id);
+      }
+    }
     const it = free ? session.nearest() : null;
     const action = free ? session.action(it) : null;
     hud.setAction(action);

@@ -246,8 +246,6 @@ export function build(ctx: GameCtx): BuiltWorld {
     landHalf: Math.sqrt(ISLAND_R * ISLAND_R - RAIL_Z * RAIL_Z) - 0.5,
     platform: { x0: 10.5, x1: 22.5 },
     airport: "kix",
-    onStamp: () => ctx.progress.stamp("konan-station"),
-    stamped: ctx.progress.hasStamp("konan-station"),
   });
   // Timetable on the platform: the train to Kansai Airport.
   const PLATFORM_Z = RAIL_Z + 2.65;

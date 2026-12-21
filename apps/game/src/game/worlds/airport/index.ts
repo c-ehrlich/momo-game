@@ -94,11 +94,11 @@ export function build(ctx: GameCtx, themeId: AirportThemeId): BuiltWorld {
   walkways(ctx, belts);
   carousel(ctx, th);
 
-  // Security on the way out, passport control on the way in.
+  // Security on the way out, passport control on the way in (both auto-stamp as she walks past).
   xrayArch(ctx, SEC_X, F2, ARCH_Z, Math.PI / 2);
   bagTunnel(ctx, th, SEC_X, F2, -10);
-  passportControl(ctx, th, { x: -2.2, z: -11.2, ry: 0 }, { x: -3.2, z: -9.3, ry: 0 }, F2);
-  passportControl(ctx, th, { x: 30.6, z: -8, ry: -Math.PI / 2 }, { x: 26.4, z: -8.6, ry: Math.PI / 2 }, F2);
+  passportControl(ctx, th, { x: -2.2, z: -11.2, ry: 0 }, { x0: -5.0, x1: 0.5, z0: -13.5, z1: -2.2 }, F2);
+  passportControl(ctx, th, { x: 30.6, z: -8, ry: -Math.PI / 2 }, { x0: 24.0, x1: 31.8, z0: -9.5, z1: -4.5 }, F2);
 
   // Upstairs: the café and the play plane before security; food, shops and seats after it.
   cafe(ctx, th, CAFE.x, F2, CAFE.z);
