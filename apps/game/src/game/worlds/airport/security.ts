@@ -1,7 +1,6 @@
 import * as THREE from "three";
 import { geo, glows, mat, part, group, m4 } from "../../../engine/kit";
-import type { GameCtx } from "../../context";
-import { stampPodium } from "../../props";
+import type { GameCtx, Rect } from "../../context";
 import { shopkeeper } from "../../people";
 import { heldModel, type CarriedKind, type HeldItem, type ItemKind } from "../../items";
 import type { AirportTheme } from "./themes";
@@ -263,7 +262,7 @@ export function passportBooth(ctx: GameCtx, th: AirportTheme, x: number, y: numb
   signPlane(ctx, "🛂", x + Math.sin(ry) * 0.95, y + 2.7, z + Math.cos(ry) * 0.95, 0.5, 0.25, "#9be3b4", "#2f3a4a", ry);
   localBox(ctx, o, ry, 0, 0.6, 0.3, 0.8, 0.6, 0.65);
   localBox(ctx, o, ry, 0, 1.2, -0.5, 0.8, 1.2, 0.3);
-  shopkeeper(ctx, x - Math.sin(ry) * 0.66, y, z - Math.cos(ry) * 0.66, ry, {
+  return shopkeeper(ctx, x - Math.sin(ry) * 0.66, y, z - Math.cos(ry) * 0.66, ry, {
     skin: th.staff.skin[0],
     hair: th.staff.hair[0],
     shirt: th.staff.uniform,
@@ -272,27 +271,23 @@ export function passportBooth(ctx: GameCtx, th: AirportTheme, x: number, y: numb
   });
 }
 
-/** Passport control: a booth and the stamp podium for this airport's stamp. */
+/**
+ * Passport control: a booth with an officer who automatically stamps her passport as she walks
+ * through `zone` (either past security on departures or down the arrivals corridor after landing).
+ */
 export function passportControl(
   ctx: GameCtx,
   th: AirportTheme,
   booth: { x: number; z: number; ry: number },
-  podium: { x: number; z: number; ry: number },
+  zone: Rect,
   y: number,
 ) {
-  passportBooth(ctx, th, booth.x, y, booth.z, booth.ry);
-  stampPodium(
-    ctx,
-    podium.x,
-    y,
-    podium.z,
-    podium.ry,
-    () => {
-      // Done either way: the other podium (departures or arrivals) may have stamped it already.
-      ctx.progress.stamp(th.stamp);
-      return true;
-    },
-    ctx.progress.hasStamp(th.stamp),
-    "🛂",
-  );
+  const officer = passportBooth(ctx, th, booth.x, y, booth.z, booth.ry);
+  ctx.updaters.push(() => {
+    if (ctx.progress.hasStamp(th.stamp)) return;
+    const p = ctx.playerPos;
+    if (Math.abs(p.y - y) > 1.2) return;
+    if (p.x < zone.x0 || p.x > zone.x1 || p.z < zone.z0 || p.z > zone.z1) return;
+    if (ctx.progress.stamp(th.stamp)) officer.wave();
+  });
 }

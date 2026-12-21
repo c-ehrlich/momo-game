@@ -4,7 +4,6 @@ import { geo, grime, mat, mergeInstances, noDetailShadows, part } from "../../..
 import type { Surface } from "../../../engine/audio";
 import type { GameCtx } from "../../context";
 import { travelBoard } from "../../travel";
-import { stampPodium } from "../../props";
 import { bakery } from "../../bakery";
 import { t } from "../../../i18n";
 import type { BuiltWorld, DevSpot } from "../types";
@@ -149,23 +148,13 @@ export function build(ctx: GameCtx): BuiltWorld {
   const refs: PropRefs = {};
   for (const p of PROPS) buildProp(ctx, p, refs);
 
-  // The tram stop's board shows where the tram goes (Vienna Airport); the passport stamp waits beside it.
+  // The tram stop's board shows where the tram goes (Vienna Airport).
   travelBoard(ctx, STOP.x1 - 1.9, CURB, WALK_S.z0 + 0.45, 0, "vie", {
     title: t("board.timetable"),
     frame: "#c8102e",
     accent: "#c8102e",
     row: "#fbeeee",
   });
-  stampPodium(
-    ctx,
-    STOP.x1 + 0.9,
-    CURB,
-    WALK_S.z0 + 0.5,
-    0,
-    () => ctx.progress.stamp("vienna-tram"),
-    ctx.progress.hasStamp("vienna-tram"),
-    "📕",
-  );
 
   // Treats at each stand.
   bakery(ctx, BAKERY.x, BAKERY.z, {

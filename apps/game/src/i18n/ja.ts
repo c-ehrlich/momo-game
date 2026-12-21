@@ -64,7 +64,6 @@ export const ja: Catalog = {
   "act.drink": "のむ",
   "act.pray": "おまいり",
   "act.toss": "なげる",
-  "act.stamp": "スタンプ",
   "act.snowball": "ゆきだま",
   "act.honk": "ブッブー",
   "act.lift": "エレベーター",
