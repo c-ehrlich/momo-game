@@ -75,6 +75,6 @@ export function bakery(ctx: GameCtx, x: number, z: number, o: { y?: number; rot?
     label: t("act.please"),
     enabled: () => true,
     act: give,
-    onUse: { bread: give, squirtGun: null, snowball: null },
+    onUse: { bread: give, tomato: null, squirtGun: null, snowball: null },
   });
 }

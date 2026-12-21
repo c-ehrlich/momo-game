@@ -60,6 +60,10 @@ export const ja: Catalog = {
   "act.ring": "ならす",
   "act.ride": "のる",
   "act.take": "もらう",
+  "act.give": "どうぞ！",
+  "act.come": "いっしょに！",
+  "act.bye": "ばいばい",
+  "act.hello": "こんにちは",
   "act.please": "ください",
   "act.drink": "のむ",
   "act.pray": "おまいり",
@@ -112,6 +116,7 @@ export const ja: Catalog = {
   "drawing.eraser": "けしゴム",
   "home.xylophone": "ポロン",
   "home.luckyCat": "おいで",
+  "dinner.done": "おいしいね！",
 
   // --- Jiji's field ---
   "field.pick": "とる",

@@ -43,7 +43,7 @@ export class Boarding {
     const radius = o.radius ?? 1.4;
     this.rest = ctx.arriving ? 3 : 0;
     ctx.interactables.push({
-      onUse: { bread: null, squirtGun: null, snowball: null },
+      onUse: { bread: null, tomato: null, squirtGun: null, snowball: null },
       pos: () => this.nearest(),
       radius,
       icon: o.icon ?? "🚆",

@@ -237,7 +237,7 @@ export function poolDeckLevel(ctx: GameCtx, at: { x: number; y: number; z: numbe
     }
   });
   ctx.interactables.push({
-    onUse: { bread: null, squirtGun: null, snowball: null },
+    onUse: { bread: null, tomato: null, squirtGun: null, snowball: null },
     pos: () => duckPos.set(dpos.x, waterY, dpos.y),
     radius: 1.35,
     icon: "🦆",

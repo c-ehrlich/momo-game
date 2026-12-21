@@ -57,7 +57,7 @@ export function treatSpot(
   o: { radius?: number; hold?: HeldItem; onGive?: () => void } = {},
 ) {
   ctx.interactables.push({
-    onUse: { bread: null, squirtGun: null, snowball: null },
+    onUse: { bread: null, tomato: null, squirtGun: null, snowball: null },
     pos: () => at,
     radius: o.radius ?? 1.4,
     icon,
@@ -327,7 +327,7 @@ function snow(ctx: GameCtx, p: Prop) {
       ctx.sfx.noise(0.18, { vol: 0.08, freq: 900, q: 0.5 });
       ctx.hold({ kind: "snowball" });
     },
-    onUse: { bread: null, squirtGun: null, snowball: null },
+    onUse: { bread: null, tomato: null, squirtGun: null, snowball: null },
   });
 }
 

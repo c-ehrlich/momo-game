@@ -258,6 +258,12 @@ export function worldTab(host: DevHost): Tab & {
           () => void st.replayIntro().then(render),
           "Take the camera away and start the day at home: she wakes up and Mama brings her the camera",
         ),
+        button(
+          "↺ Dinner",
+          false,
+          () => void st.resetDinner().then(render),
+          "Reset Baba's Dinner mission and go home to playtest it from the start",
+        ),
       ),
     );
     const fin = st.finale;

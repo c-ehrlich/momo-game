@@ -12,6 +12,7 @@ import { bedroom, BED } from "./bedroom";
 import { bath, TUB } from "./bath";
 import { garden, pondD } from "./garden";
 import { field, FIELD } from "./field";
+import { dinner } from "./dinner";
 import { intro } from "./intro";
 import { packScenery } from "./bits";
 
@@ -28,6 +29,7 @@ export function build(ctx: GameCtx): BuiltWorld {
   inst.define("canopy", new THREE.IcosahedronGeometry(1, 2), mat("#ffffff", { rough: 0.9 }));
   inst.define("rock", new THREE.IcosahedronGeometry(1, 1), mat("#ffffff", { rough: 0.95 }));
 
+  const homeBounds = rectBounds(FIELD.x0, 7.35, -4.85, 11.25);
   const { sandals } = garden(ctx, rnd);
   const shell = buildShell(ctx);
   genkan(ctx, shell, sandals);
@@ -35,7 +37,8 @@ export function build(ctx: GameCtx): BuiltWorld {
   living(ctx, shell);
   bedroom(ctx, shell);
   bath(ctx, shell);
-  field(ctx);
+  const { jiji, flow } = field(ctx, homeBounds);
+  dinner(ctx, shell, jiji, flow, homeBounds);
   // A new game: Mama comes in with a present once she's up.
   const story = intro(ctx);
   buildClouds(ctx, rnd);
@@ -71,7 +74,7 @@ export function build(ctx: GameCtx): BuiltWorld {
     // Just inside the front door, on the doma, facing into the house.
     entries: { front: { pos: new THREE.Vector3(DOOR_X, 0, 2.45), yaw: 0 } },
     // The house and garden, plus Jiji's field to the west.
-    bounds: rectBounds(FIELD.x0, 7.35, -4.85, 11.25),
+    bounds: homeBounds,
     surfaceAt,
     cats: [
       { x: CAT_SPOT.x, z: CAT_SPOT.z, y: CAT_SPOT.y, r: 0, nap: true, yaw: CAT_SPOT.yaw },

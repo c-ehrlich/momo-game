@@ -143,7 +143,7 @@ export function checkIn(ctx: GameCtx, th: AirportTheme, booking: Booking) {
   let picking = false;
   for (const at of desks) {
     ctx.interactables.push({
-      onUse: { bread: null, squirtGun: null, snowball: null },
+      onUse: { bread: null, tomato: null, squirtGun: null, snowball: null },
       pos: () => at,
       radius: 1.2,
       icon: "🧳",
@@ -224,7 +224,7 @@ export function gates(ctx: GameCtx, th: AirportTheme, booking: Booking) {
     const door = new THREE.Vector3(gx, F2 + 0.06, Z0 + 0.9);
     signs.push({ mesh: g, city, y, door });
     ctx.interactables.push({
-      onUse: { bread: null, squirtGun: null, snowball: null },
+      onUse: { bread: null, tomato: null, squirtGun: null, snowball: null },
       pos: () => door,
       radius: 1.5,
       get icon() {

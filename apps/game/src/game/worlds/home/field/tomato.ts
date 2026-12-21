@@ -124,6 +124,7 @@ export function tomatoes({ ctx, flow, jiji, harvest }: FieldEnv, x: number, zs: 
                   pick.m.visible = false;
                   ctx.sfx.pop();
                   harvest.add("tomato", target);
+                  ctx.hold({ kind: "tomato" });
                   for (let i = 0; i < 6; i++)
                     ctx.fx.sparkle.spawn(
                       target.clone(),

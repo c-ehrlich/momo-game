@@ -62,6 +62,8 @@ export interface DevHost {
     finishWishes(): void;
     /** Forget that this world's finale played, and play it (if she has all its wishes). */
     replayFinale(): void;
+    /** Reset Baba's Dinner mission and jump home to playtest it again. */
+    resetDinner(): Promise<void>;
   };
   /** The game calls these every frame while the dev panel is loaded. */
   dev: DevHooks | null;

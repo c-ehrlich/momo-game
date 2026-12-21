@@ -15,6 +15,7 @@ import type { MsgKey } from "../i18n";
 export type HeldItem =
   | { kind: "none" }
   | { kind: "bread"; bites: number }
+  | { kind: "tomato" }
   | { kind: "squirtGun" }
   | { kind: "snowball" };
 
@@ -104,6 +105,42 @@ export const ITEMS: { [K in CarriedKind]: ItemBehavior<K> } = {
         );
       }
       u.hold(item.bites > 1 ? { kind: "bread", bites: item.bites - 1 } : NONE);
+    },
+  },
+  tomato: {
+    icon: "🍅",
+    label: "item.eat",
+    model: tomatoItem,
+    aroma: { near: "#ff8c7a", far: "#fff5ea" },
+    use: (_item, u) => {
+      u.ctx.sfx.yum();
+      for (let i = 0; i < 10; i++) {
+        u.ctx.fx.dust.spawn(
+          u.hand.clone(),
+          new THREE.Vector3((Math.random() - 0.5) * 1.4, 0.5 + Math.random() * 0.9, (Math.random() - 0.5) * 1.4),
+          {
+            life: 0.55,
+            size: 0.025,
+            grav: 6,
+            color: i % 2 ? "#e2473b" : "#ffe082",
+          },
+        );
+      }
+      for (let i = 0; i < 3; i++) {
+        u.ctx.fx.hearts.spawn(
+          tmp
+            .copy(u.hand)
+            .add(new THREE.Vector3(0, 0.35, 0))
+            .clone(),
+          new THREE.Vector3((Math.random() - 0.5) * 0.4, 0.9, (Math.random() - 0.5) * 0.4),
+          {
+            life: 1.0,
+            size: 0.1,
+            color: "#ff7a9c",
+          },
+        );
+      }
+      u.hold(NONE);
     },
   },
   squirtGun: {
@@ -222,6 +259,21 @@ function croissant() {
     sy: 0.85,
     shadow: false,
   });
+  return g;
+}
+
+function tomatoItem() {
+  const g = new THREE.Group();
+  part(g, geo.sphere(0.075, 12, 10), mat("#e2473b", { rough: 0.35 }), 0, 0.02, 0.02, { sy: 0.88, shadow: false });
+  const leaf = mat("#4e8e3e", { rough: 0.7 });
+  for (let i = 0; i < 5; i++) {
+    const a = (i / 5) * Math.PI * 2;
+    part(g, geo.cone(0.014, 0.045, 4), leaf, Math.cos(a) * 0.02, 0.085, 0.02 + Math.sin(a) * 0.02, {
+      rx: Math.PI / 2,
+      rz: -a + Math.PI / 2,
+      shadow: false,
+    });
+  }
   return g;
 }
 

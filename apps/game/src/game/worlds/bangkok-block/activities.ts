@@ -14,7 +14,7 @@ export function streetActivities(ctx: GameCtx) {
   ] as const) {
     const at = new THREE.Vector3(x, CURB, 20.75);
     ctx.interactables.push({
-      onUse: { bread: null, squirtGun: null, snowball: null },
+      onUse: { bread: null, tomato: null, squirtGun: null, snowball: null },
       pos: () => at,
       radius: 1.15,
       icon,

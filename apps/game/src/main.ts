@@ -52,6 +52,10 @@ import type { AirportId, CityId, WorldId } from "./game/worlds/types";
 import {
   CAMERA,
   CAMERA_DRAGGED,
+  DINNER_BREAD,
+  DINNER_PHOTO,
+  DINNER_SEATED,
+  DINNER_TOMATO,
   INTRO_LIVING,
   NOTEBOOK_OPENED,
   allWishes,
@@ -59,6 +63,7 @@ import {
   type CameraLessonHandle,
   type CameraLessonOpts,
   type CameraLessonStep,
+  type PhotoTaken,
   type Story,
 } from "./game/story";
 
@@ -268,7 +273,19 @@ async function main() {
       return def && { icon: def.icon, picture: album.picture(key) };
     },
     captured: (id, pic) => {
-      if (lesson) lesson.opts.onShot?.({ view: lesson.pendingView, id, canvas: pic, hit: lesson.pendingHit });
+      if (lesson) {
+        lesson.opts.onShot?.({ view: lesson.pendingView, id, canvas: pic, hit: lesson.pendingHit });
+        return;
+      }
+      if (photoListeners.length) {
+        const view = pendingShotView;
+        const hits = pendingShotSubjects;
+        for (const l of [...photoListeners]) {
+          const matched = new Set<string>();
+          for (const s of l.subjects) if (hits.has(s)) matched.add(s);
+          l.cb({ id, canvas: pic, view, subjects: matched });
+        }
+      }
     },
   });
   photo.onShot = () => viewfinder.shot();
@@ -404,6 +421,10 @@ async function main() {
   };
   const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
   let selfieListeners: ((id: string, canvas?: HTMLCanvasElement) => void)[] = [];
+  let dinnerPhotoListeners: ((id: string, canvas?: HTMLCanvasElement) => void)[] = [];
+  let photoListeners: { subjects: readonly string[]; cb: (shot: PhotoTaken) => void }[] = [];
+  let pendingShotSubjects = new Set<string>();
+  let pendingShotView: "eye" | "selfie" = "eye";
 
   const flyCameraButton = async (at: THREE.Vector3) => {
     const p = at.clone().project(camera);
@@ -419,6 +440,9 @@ async function main() {
     },
     get mamaSelfie() {
       return save.mamaSelfie;
+    },
+    get dinnerPhoto() {
+      return save.dinnerPhoto;
     },
     has: (beat) => save.story.includes(beat),
     add: async (beat, at) => {
@@ -517,6 +541,24 @@ async function main() {
         selfieListeners = selfieListeners.filter((x) => x !== cb);
       };
     },
+    setDinnerPhoto: (id, pic) => {
+      save.dinnerPhoto = id;
+      writeSave(save);
+      for (const cb of dinnerPhotoListeners) cb(id, pic);
+    },
+    onDinnerPhoto: (cb) => {
+      dinnerPhotoListeners.push(cb);
+      return () => {
+        dinnerPhotoListeners = dinnerPhotoListeners.filter((x) => x !== cb);
+      };
+    },
+    onPhoto: (subjects, cb) => {
+      const entry = { subjects, cb };
+      photoListeners.push(entry);
+      return () => {
+        photoListeners = photoListeners.filter((x) => x !== entry);
+      };
+    },
     setMoveHint: (on) => input.setMoveHint(on),
     revealNotebook: () => hud.setGoalsVisible(true, true),
   };
@@ -576,6 +618,8 @@ async function main() {
     const mod = await def.load();
     endLesson();
     selfieListeners = [];
+    dinnerPhotoListeners = [];
+    photoListeners = [];
     input.setMoveHint(false);
     hud.cancelActionPrompt();
     photo.abort();
@@ -684,7 +728,16 @@ async function main() {
       save.stamps = [];
       save.snaps = [];
       save.mamaSelfie = undefined;
-      save.story = save.story.filter((b) => !b.startsWith("finale.") && b !== NOTEBOOK_OPENED);
+      save.dinnerPhoto = undefined;
+      save.story = save.story.filter(
+        (b) =>
+          !b.startsWith("finale.") &&
+          b !== NOTEBOOK_OPENED &&
+          b !== DINNER_BREAD &&
+          b !== DINNER_TOMATO &&
+          b !== DINNER_SEATED &&
+          b !== DINNER_PHOTO,
+      );
       await photos.clearSlot(loadedSlot).catch(() => {});
       viewfinder.load(loadedSlot);
       album.resetSeen();
@@ -753,6 +806,18 @@ async function main() {
         save.story = save.story.filter((b) => b !== key);
         writeSave(save);
         void finale();
+      },
+      resetDinner: async () => {
+        if (busy) return;
+        save.story = save.story.filter(
+          (b) => b !== DINNER_BREAD && b !== DINNER_TOMATO && b !== DINNER_SEATED && b !== DINNER_PHOTO,
+        );
+        save.dinnerPhoto = undefined;
+        writeSave(save);
+        busy = true;
+        await enter(levelById(DEFAULT_LEVEL)!, { entry: "front" });
+        busy = false;
+        controls();
       },
     },
     dev: null,
@@ -1147,6 +1212,16 @@ async function main() {
           hud.bumpGoals();
           if (goalsVisible() && !save.story.includes(NOTEBOOK_OPENED)) hud.setGoalsFresh(true);
           if (allWishes(w, save.snaps)) void celebrate(w, caught.length);
+        }
+        pendingShotView = photo.view;
+        if (photoListeners.length) {
+          const watch = new Set<string>();
+          for (const l of photoListeners) for (const s of l.subjects) watch.add(s);
+          pendingShotSubjects = new Set(
+            inPicture(session.ctx.subjects, watch, camera, viewfinder.frameRect(canvas), session.physics).keys(),
+          );
+        } else {
+          pendingShotSubjects = new Set();
         }
       }
     }

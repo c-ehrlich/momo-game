@@ -12,6 +12,22 @@ const CT = FLOOR + 0.75;
 const FRONT = -4.34;
 const STAND = -3.78;
 
+/** Shared coordinates in the kitchen, used by Baba's Dinner (`dinner.ts`). */
+export const KITCHEN_SPOTS = {
+  /** Open right burner of the stove (left burner holds the yellow kettle). */
+  stovePot: new THREE.Vector3(-3.23, CT + 0.04, -4.62),
+  /** Where Baba stands while cooking (clear of the kettle and toaster buttons). */
+  babaCook: new THREE.Vector3(-2.95, FLOOR, -3.45),
+  /** Center of the kitchen table top. */
+  tableTop: new THREE.Vector3(-4.5, FLOOR + 0.645, -2.25),
+  /** North chair (Baba's seat at dinner, facing south). */
+  babaSeat: { pos: new THREE.Vector3(-4.5, FLOOR + 0.45, -2.87), yaw: 0 },
+  /** East chair (Jiji's seat at dinner, facing west). */
+  jijiSeat: { pos: new THREE.Vector3(-3.71, FLOOR + 0.45, -2.25), yaw: -Math.PI / 2 },
+  /** Wall spot on the east kitchen wall for the framed family dinner photo. */
+  photoFrame: { pos: new THREE.Vector3(-2.07, FLOOR + 1.4, -2.25), yaw: -Math.PI / 2 },
+};
+
 /**
  * The kitchen: a fridge that opens (with pudding inside), a tap, a rice cooker that sings when the
  * rice is done, a kettle that whistles, a toaster that pops, and a table to sit at (and eat the
@@ -437,12 +453,13 @@ function table(ctx: GameCtx, x: number, z: number) {
   bun.userData.dynamic = true;
   part(bun, geo.torus(0.05, 0.03, Math.PI * 1.25), mat("#e3a04f", { rough: 0.7 }), 0, 0, 0, { rx: Math.PI / 2 });
   bun.visible = false;
-  const chairs: [number, number][] = [
-    [z + 0.68, Math.PI],
-    [z - 0.68, 0],
+  const chairs: [number, number, number][] = [
+    [x, z + 0.68, Math.PI],
+    [x, z - 0.68, 0],
+    [x + 0.85, z, -Math.PI / 2],
   ];
-  for (const [cz, yaw] of chairs) {
-    const c = group(s, x, FLOOR, cz, yaw);
+  for (const [cx, cz, yaw] of chairs) {
+    const c = group(s, cx, FLOOR, cz, yaw);
     part(c, geo.rbox(0.4, 0.05, 0.4, 0.02), wood, 0, 0.4, 0);
     for (const [dx, dz] of [
       [-0.17, -0.17],
@@ -452,7 +469,7 @@ function table(ctx: GameCtx, x: number, z: number) {
     ])
       part(c, geo.box(0.04, 0.4, 0.04), wood, dx, 0.2, dz);
     part(c, geo.rbox(0.4, 0.35, 0.04, 0.02), wood, 0, 0.62, -0.18);
-    ctx.physics.box(x, FLOOR + 0.2, cz, 0.2, 0.2, 0.2);
+    ctx.physics.box(cx, FLOOR + 0.2, cz, 0.2, 0.2, 0.2);
   }
   const seat = new THREE.Vector3(x, FLOOR + 0.45, z + 0.62);
   const sit = () => ctx.sitPlayer?.(seat, Math.PI);

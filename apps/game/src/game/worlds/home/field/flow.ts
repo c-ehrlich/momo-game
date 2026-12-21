@@ -46,12 +46,22 @@ const ZERO = new THREE.Vector2();
 
 /**
  * Someone the field's scripts move around: a `Player` with nobody on the controls. `walkTo` sends
- * them (straight there, at a walk), `face` turns them on the spot, `free` lets them stand.
+ * them (straight there, at a walk), `face` turns them on the spot, `free` lets them stand, and
+ * `followLeader` makes them walk (and jump) after another `Player`.
  */
 export class Npc {
   readonly player: Player;
   private dir: Direction | null = null;
   private arrive: (() => void) | null = null;
+  private leader: {
+    target: Player;
+    slot: [number, number];
+    onStep?: (p: Player) => void;
+    stuck: number;
+    wasAir: boolean;
+    jumpAt: number | null;
+    mv: THREE.Vector2;
+  } | null = null;
   private tick: (dt: number, t: number) => void;
   private bubble: Bubble | null = null;
 
@@ -68,7 +78,14 @@ export class Npc {
     this.player.yaw = yaw;
     this.tick = (dt, t) => {
       const p = this.player;
-      p.update(dt, ZERO, false, false, 0, bounds);
+      const f = this.leader;
+      if (f) {
+        this.stepFollow(f, dt, t, bounds);
+        f.onStep?.(p);
+      } else {
+        p.speedScale = 1;
+        p.update(dt, ZERO, false, false, 0, bounds);
+      }
       p.animate(dt, t);
       const d = this.dir;
       if (d && this.arrive) {
@@ -85,12 +102,79 @@ export class Npc {
     ctx.updaters.push(this.tick);
   }
 
+  private stepFollow(f: NonNullable<Npc["leader"]>, dt: number, t: number, bounds: (p: THREE.Vector3) => void) {
+    const p = this.player;
+    const lead = f.target;
+    const [sx, sz] = f.slot;
+    const fx = Math.sin(lead.yaw);
+    const fz = Math.cos(lead.yaw);
+    const tx = lead.pos.x + fz * sx + fx * sz;
+    const tz = lead.pos.z - fx * sx + fz * sz;
+    const dx = tx - p.pos.x;
+    const dz = tz - p.pos.z;
+    const d = Math.hypot(dx, dz);
+    // Way behind or on another level: hop neatly right behind the leader.
+    if (d > 11 || Math.abs(lead.pos.y - p.pos.y) > 3.5) {
+      const bx = lead.pos.x - fx * 1.05;
+      const bz = lead.pos.z - fz * 1.05;
+      p.teleport(bx, this.ctx.physics.groundY(bx, bz, lead.pos.y + 2), bz);
+      f.stuck = 0;
+      return;
+    }
+    const mag = THREE.MathUtils.clamp((d - 0.35) / 1.1, 0, 1);
+    p.speedScale = d > 2.6 ? 1.35 : 1;
+    if (mag > 0) f.mv.set((dx / d) * mag, (-dz / d) * mag);
+    else f.mv.set(0, 0);
+    // Snagged behind a fence post or doorframe: hop behind the leader so she never has to backtrack.
+    f.stuck = d > 2.2 && Math.hypot(p.vel.x, p.vel.z) < 0.35 ? f.stuck + dt : 0;
+    if (f.stuck > 1.2) {
+      const bx = lead.pos.x - fx * 1.05;
+      const bz = lead.pos.z - fz * 1.05;
+      p.teleport(bx, this.ctx.physics.groundY(bx, bz, lead.pos.y + 2), bz);
+      f.stuck = 0;
+      return;
+    }
+    if (!lead.grounded && !f.wasAir && lead.vel.y > 3) f.jumpAt = t + 0.09;
+    f.wasAir = !lead.grounded;
+    const jump = f.jumpAt !== null && t >= f.jumpAt;
+    if (jump) f.jumpAt = null;
+    p.update(dt, f.mv, jump, jump || p.vel.y > 0, 0, bounds);
+    if (mag === 0) {
+      const look = Math.atan2(lead.pos.x - p.pos.x, lead.pos.z - p.pos.z);
+      p.yaw += wrap(look - p.yaw) * (1 - Math.exp(-3.5 * dt));
+    }
+  }
+
   get pos() {
     return this.player.pos;
   }
 
+  /** Follow `leader` (or pass `null` to stop following). */
+  followLeader(leader: Player | null, opts: { slot?: [number, number]; onStep?: (p: Player) => void } = {}) {
+    if (!leader) {
+      this.leader = null;
+      this.player.speedScale = 1;
+      return;
+    }
+    this.free();
+    this.leader = {
+      target: leader,
+      slot: opts.slot ?? [-0.95, -0.55],
+      onStep: opts.onStep,
+      stuck: 0,
+      wasAir: !leader.grounded,
+      jumpAt: null,
+      mv: new THREE.Vector2(),
+    };
+  }
+
+  get following() {
+    return this.leader !== null;
+  }
+
   /** Walk to `pos` and turn to `yaw`. Resolves on arrival (a later order replaces this one, which then never resolves). */
   walkTo(pos: THREE.Vector3, yaw: number) {
+    this.leader = null;
     this.dir = { pos: pos.clone(), yaw };
     this.player.direct(this.dir);
     return new Promise<void>((done) => (this.arrive = done));
@@ -98,6 +182,7 @@ export class Npc {
 
   /** Turn on the spot to `yaw`. */
   face(yaw: number) {
+    this.leader = null;
     this.dir = { yaw };
     this.player.direct(this.dir);
     return new Promise<void>((done) => (this.arrive = done));
@@ -110,12 +195,13 @@ export class Npc {
 
   /** Stop directing: they stand where they are. */
   free() {
+    this.leader = null;
     this.dir = null;
     this.arrive = null;
     this.player.direct(null);
   }
 
-  /** A picture bubble over their head for `seconds`. */
+  /** A picture bubble over their head for `seconds` (pass `Infinity` to keep it up until replaced or `quiet()`). */
   say(icons: string[], seconds = 1.8) {
     this.bubble?.dispose();
     this.bubble = new Bubble(this.ctx, icons);
@@ -125,6 +211,12 @@ export class Npc {
     this.bubble.onGone = () => {
       if (this.bubble === b) this.bubble = null;
     };
+  }
+
+  /** Dismiss the current speech bubble. */
+  quiet() {
+    this.bubble?.dispose();
+    this.bubble = null;
   }
 
   /** Take them out of the world. */

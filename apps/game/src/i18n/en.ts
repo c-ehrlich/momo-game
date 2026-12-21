@@ -69,6 +69,10 @@ export const en = {
   "act.ring": "Ring",
   "act.ride": "Ride",
   "act.take": "Take",
+  "act.give": "Give!",
+  "act.come": "Come!",
+  "act.bye": "Bye-bye",
+  "act.hello": "Hello!",
   "act.please": "Please!",
   "act.drink": "Drink",
   "act.pray": "Pray",
@@ -122,6 +126,7 @@ export const en = {
   "drawing.eraser": "Eraser",
   "home.xylophone": "Plink!",
   "home.luckyCat": "Come here!",
+  "dinner.done": "Yummy!",
 
   // --- Jiji's field ---
   "field.pick": "Pick",
