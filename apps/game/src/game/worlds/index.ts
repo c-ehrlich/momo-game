@@ -172,6 +172,10 @@ export function airportById(id: AirportId): AirportDef {
   return AIRPORTS.find((a) => a.id === id)!;
 }
 
+export function isCity(id: string): id is CityId {
+  return CITIES.some((c) => c.id === id);
+}
+
 export function isAirport(id: string): id is AirportId {
   return AIRPORTS.some((a) => a.id === id);
 }

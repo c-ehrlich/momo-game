@@ -73,7 +73,6 @@ export const en = {
   "act.drink": "Drink",
   "act.pray": "Pray",
   "act.toss": "Toss",
-  "act.stamp": "Stamp",
   "act.snowball": "Snowball",
   "act.honk": "Honk!",
   "act.lift": "Lift",

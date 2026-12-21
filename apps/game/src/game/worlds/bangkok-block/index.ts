@@ -7,7 +7,6 @@ import { treeWind } from "../../trees";
 import type { Surface } from "../../../engine/audio";
 import { t } from "../../../i18n";
 import type { GameCtx } from "../../context";
-import { stampPodium } from "../../props";
 import { rectBounds } from "../../scenery";
 import { travelBoard } from "../../travel";
 import { cityById } from "../index";
@@ -148,16 +147,6 @@ export function build(ctx: GameCtx): BuiltWorld {
     title: t("board.skytrain"),
     accent: "#1f5fbf",
   });
-  stampPodium(
-    ctx,
-    boardX - 2.1,
-    LAND_Y,
-    boardZ,
-    0,
-    () => ctx.progress.stamp(city.stamp.id),
-    ctx.progress.hasStamp(city.stamp.id),
-    "📕",
-  );
   streetActivities(ctx);
 
   const moverLabels =
