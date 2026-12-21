@@ -25,6 +25,8 @@ export class Hud {
   private actionIcon: HTMLElement;
   private actionLabel: HTMLElement;
   private current: { icon: string; label: string } | null = null;
+  private promptResolve: (() => void) | null = null;
+  private promptTimer = 0;
   private debugEl: HTMLElement | null = null;
   private titleScreen: TitleScreen | null = null;
   private passEl: HTMLElement;
@@ -53,7 +55,9 @@ export class Hud {
     this.actionLabel = el("div", "label");
     this.actionBtn.append(this.actionIcon, this.actionLabel);
     pressable(this.actionBtn, (down) => {
-      if (down) input.pressAction();
+      if (!down) return;
+      if (this.promptResolve) this.promptResolve();
+      else input.pressAction();
     });
 
     this.passEl = el("div", "pass");
@@ -100,9 +104,80 @@ export class Hud {
     if (newInside) this.cover.classList.add("new");
   }
 
-  /** The notebook was opened: the red dot goes. */
+  /** The notebook was opened: the red dot and first-time pointer go. */
   clearGoalsDot() {
-    this.cover.classList.remove("new");
+    this.cover.classList.remove("new", "fresh");
+  }
+
+  /** Hide the top-left notebook and wish strip during the bedroom intro, then pop them in. */
+  setGoalsVisible(on: boolean, animate = false) {
+    const wasHidden = this.goals.classList.contains("hidden");
+    this.goals.classList.toggle("hidden", !on);
+    if (on && animate && wasHidden) {
+      restart(this.goals, "reveal");
+      this.sfx.chime();
+      this.bumpGoals(false);
+    }
+  }
+
+  /** One-time 👆 pointer on the notebook cover after her very first wish so she discovers it. */
+  setGoalsFresh(on: boolean) {
+    this.cover.classList.toggle("fresh", on);
+  }
+
+  /**
+   * Pause inside a cutscene until she taps the big action button (or presses E / Enter / Space).
+   * After a short pause, a friendly 👆 pointer appears so she knows to tap it.
+   */
+  promptAction(icon: string, label: string): Promise<void> {
+    this.cancelActionPrompt();
+    this.current = null;
+    this.actionIcon.textContent = icon;
+    this.actionLabel.textContent = label;
+    this.root.classList.add("prompt-action");
+    this.actionBtn.classList.add("show");
+    this.sfx.pop();
+    this.promptTimer = window.setTimeout(() => {
+      if (this.promptResolve) this.actionBtn.classList.add("fresh");
+    }, 2000);
+    return new Promise<void>((resolve) => {
+      const done = () => {
+        window.removeEventListener("keydown", onKey, true);
+        clearTimeout(this.promptTimer);
+        this.promptResolve = null;
+        this.root.classList.remove("prompt-action");
+        this.actionBtn.classList.remove("show", "fresh", "nudge");
+        this.sfx.pop();
+        resolve();
+      };
+      const onKey = (e: KeyboardEvent) => {
+        if (e.repeat) return;
+        if (e.code === "KeyE" || e.code === "Enter" || e.code === "Space") {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          done();
+        }
+      };
+      this.promptResolve = done;
+      window.addEventListener("keydown", onKey, true);
+    });
+  }
+
+  /** Gentle bounce on the prompted action button if she taps the 3D scene instead. */
+  nudgeAction() {
+    if (this.promptResolve) {
+      this.actionBtn.classList.add("fresh");
+      restart(this.actionBtn, "nudge");
+    }
+  }
+
+  /** Drop an active action prompt if the level changes or a cutscene ends unexpectedly. */
+  cancelActionPrompt() {
+    if (!this.promptResolve) return;
+    clearTimeout(this.promptTimer);
+    this.promptResolve = null;
+    this.root.classList.remove("prompt-action");
+    this.actionBtn.classList.remove("show", "fresh", "nudge");
   }
 
   toast(text: string, sub?: string, seconds = 2.2) {
@@ -113,7 +188,7 @@ export class Hud {
   }
 
   setAction(it: { icon: string; label: string } | null) {
-    if (it === this.current) return;
+    if (this.promptResolve || it === this.current) return;
     this.current = it;
     if (it) {
       this.actionIcon.textContent = it.icon;
@@ -341,6 +416,7 @@ export class Hud {
   /** While a cutscene plays, the buttons and the notebook step aside. */
   setCutscene(on: boolean) {
     this.root.classList.toggle("cutscene", on);
+    if (!on) this.cancelActionPrompt();
   }
 
   /** Dismiss the title screen as if she picked her last slot (the dev panel does this when it opens). */

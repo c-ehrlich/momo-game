@@ -9,7 +9,7 @@ const TV = { x: 1.0, z: -0.24 };
 const KOTATSU = { x: 1.0, z: 1.6 };
 /** The east cushion, clear of the quilt: the napping cat curls up on it, lying along the kotatsu. */
 const CAT_CUSHION = 1.05;
-export const CAT_SPOT = { x: KOTATSU.x + CAT_CUSHION, z: KOTATSU.z, y: FLOOR + 0.09, yaw: 0 };
+export const CAT_SPOT = { x: KOTATSU.x + CAT_CUSHION, z: KOTATSU.z, y: FLOOR + 0.08, yaw: 0.45 };
 
 /**
  * The living room: a kotatsu (sit with your legs under the warm quilt, eat mikan), a TV with

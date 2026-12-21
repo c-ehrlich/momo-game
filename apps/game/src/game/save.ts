@@ -58,6 +58,8 @@ export interface SaveData {
   name?: string;
   /** Story beats that have happened (`story.ts`): "camera" (Mama gave it to her), `finale.<world>`. */
   story: string[];
+  /** PhotoStore id of her intro selfie with Mama (framed on her bedroom wall). */
+  mamaSelfie?: string;
   /** When this slot was last saved (ms since epoch). */
   played?: number;
 }
@@ -77,6 +79,7 @@ function read(s: number): SaveData | null {
         name: typeof d.name === "string" && d.name ? d.name : undefined,
         // Saves from before the story already had the camera: they skip the intro.
         story: Array.isArray(d.story) ? d.story.filter((b): b is string => typeof b === "string") : ["camera"],
+        mamaSelfie: typeof d.mamaSelfie === "string" && d.mamaSelfie ? d.mamaSelfie : undefined,
         played: typeof d.played === "number" ? d.played : undefined,
       };
     }

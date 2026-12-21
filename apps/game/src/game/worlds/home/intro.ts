@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { geo, mat, part } from "../../../engine/kit";
+import { t } from "../../../i18n";
 import type { AvatarRig } from "../../anim/avatarRig";
 import { CLIPS } from "../../anim/clips";
 import type { GameCtx } from "../../context";
@@ -7,15 +8,15 @@ import { buildPerson } from "../../family/person";
 import { personById } from "../../family/specs";
 import { buildCamera } from "../../photo";
 import type { Player } from "../../player";
-import { CAMERA } from "../../story";
+import { CAMERA, INTRO_LIVING, type LessonShot } from "../../story";
 import { canvasTexture } from "./bits";
-import { FLOOR } from "./shell";
+import { BEDROOM, FLOOR, inRect } from "./shell";
 import { Flow, Npc } from "./field/flow";
 
 /** Where Mama waits, out of sight, and the doorway she comes in through (the bedroom's, from the living room). */
 const OFFSTAGE = new THREE.Vector3(4.9, FLOOR, 1.6);
 const DOORWAY = new THREE.Vector3(4.9, FLOOR, -0.85);
-/** Where she goes afterwards: the living room, by the kotatsu. */
+/** Where she goes afterwards: the living room, near the kotatsu and the napping cat. */
 const AFTER = new THREE.Vector3(3.3, FLOOR, 0.9);
 /** The present: a box this big (meters), wrapped in pink with a yellow ribbon. */
 const BOX = { w: 0.3, h: 0.22, d: 0.24 };
@@ -30,28 +31,71 @@ const ease = (x: number) => x * x * (3 - 2 * x);
 const outBack = (x: number) => 1 + 2.7 * (x - 1) ** 3 + 1.7 * (x - 1) ** 2;
 
 /**
- * The first morning: she wakes up, and Mama comes into her bedroom with a present. She holds it out,
- * Momo takes it, the lid pops off and her very own camera floats up out of it in a burst of
- * sparkles. It flies up into the corner of the screen, where the 📷 button appears, and Mama goes
- * to the living room.
+ * The first morning, designed as a wordless, one-button-at-a-time onboarding for a 6–7 year old:
  *
- * Built by the house only while she has no camera (`story.ts`). Returns what to run once she's out
- * of bed (`BuiltWorld.wake.then`). The cutscene starts right away, so she stays put through the
- * wake-up too.
+ * 1. She wakes up and Mama brings a wrapped present with her name on it. The big yellow action
+ *    button (`🎁`) pops up so she learns tap-to-interact by unwrapping her gift.
+ * 2. Her camera rises out of the box in sparkles and flies into the top-right `📷` button.
+ * 3. Mama stays in the bedroom and crouches to her eye level for a two-photo lesson:
+ *    - Open the camera (`📷`) → snap a photo of Mama (only the shutter is shown; a glowing Mama
+ *      chip teaches the photo-wish framing cue).
+ *    - Mama steps beside her shoulder → flip to selfie (`🤳`) → snap a selfie together (both cheer,
+ *      and their selfie is framed on her bedroom wall for good).
+ *    - Put the camera away (`✕`).
+ * 4. Mama claps, walks to the bedroom doorway and waves her over to the living room (giving her a
+ *    clear target for her very first joystick push, with a gentle idle slide hint if she pauses).
+ * 5. Stepping into the living room pops in her top-left notebook and wish strip, right beside the
+ *    napping cat on the kotatsu (wish #1 on Konan's list).
  */
-export function intro(ctx: GameCtx): { asleep: () => void; then: () => void } | undefined {
-  if (ctx.story.has(CAMERA)) return undefined;
+export function intro(ctx: GameCtx): { asleep?: () => void; then: () => void } | undefined {
   const { fx, sfx } = ctx;
   const flow = new Flow(ctx);
-  // Made once the day starts with her asleep (not if she comes in through the door without a camera).
+  const spawnMama = (at: THREE.Vector3, yaw: number) => {
+    const mamaDef = personById("mama")!;
+    return new Npc(ctx, buildPerson(mamaDef.look, mamaDef.outfits[0]), at, yaw, (v) => v);
+  };
+
+  /**
+   * Once the bedroom camera lesson is done, watch for her first steps (clearing the joystick hint)
+   * and for stepping into the living room (revealing the notebook and pointing out the cat).
+   */
+  const watchLivingRoom = async (mama: Npc) => {
+    const me = ctx.player!();
+    const start = me.pos.clone();
+    ctx.story.setMoveHint(true);
+    let moved = false;
+    await flow.until(() => {
+      if (!moved && Math.hypot(me.pos.x - start.x, me.pos.z - start.z) > 0.65) {
+        moved = true;
+        ctx.story.setMoveHint(false);
+      }
+      return !inRect(BEDROOM, me.pos.x, me.pos.z) || me.pos.z > -0.3;
+    }, Infinity);
+    ctx.story.setMoveHint(false);
+    if (!ctx.story.has(INTRO_LIVING)) return;
+    ctx.story.remove(INTRO_LIVING);
+    ctx.story.revealNotebook();
+    await mama.faceTo(me.pos);
+    mama.player.play(CLIPS.wave);
+    mama.say(["🐱", "📷"], 3.2);
+  };
+
+  // Reloaded after the bedroom camera lesson, before stepping into the living room: Mama waits
+  // by the kotatsu so stepping out still reveals the notebook cleanly.
+  if (ctx.story.has(CAMERA)) {
+    if (!ctx.story.has(INTRO_LIVING)) return undefined;
+    const mama = spawnMama(AFTER, Math.PI);
+    return { then: () => void watchLivingRoom(mama) };
+  }
+
+  // Fresh save: build Mama and the camera when the day starts asleep on the futon.
   // The present is made when Mama brings it: her name on its tag is typed after the house is built.
   let mama!: Npc;
   let box!: ReturnType<typeof present>;
   let cam!: THREE.Group;
   const asleep = () => {
     ctx.story.cutscene(true);
-    const mamaDef = personById("mama")!;
-    mama = new Npc(ctx, buildPerson(mamaDef.look, mamaDef.outfits[0]), OFFSTAGE, Math.PI, (v) => v);
+    mama = spawnMama(OFFSTAGE, Math.PI);
     mama.player.avatar.root.visible = false;
     cam = buildCamera();
     cam.visible = false;
@@ -111,6 +155,15 @@ export function intro(ctx: GameCtx): { asleep: () => void; then: () => void } | 
     }
   };
 
+  const heartsOver = (p: Player, n = 5) => {
+    for (let i = 0; i < n; i++)
+      fx.hearts.spawn(
+        p.visualPos.clone().setY(p.visualPos.y + p.avatar.height + 0.1),
+        new THREE.Vector3((Math.random() - 0.5) * 0.5, 0.8 + Math.random() * 0.4, (Math.random() - 0.5) * 0.5),
+        { life: 1.2, size: 0.08, grav: -0.2, drag: 1, color: "#ff7fa0" },
+      );
+  };
+
   const play = async () => {
     const me = ctx.player!();
     const meAt = me.pos.clone();
@@ -125,17 +178,30 @@ export function intro(ctx: GameCtx): { asleep: () => void; then: () => void } | 
     // Mama, with the present.
     const boxPos = new THREE.Vector3();
     let mamaHold = 1;
+    let mamaCrouch = 0;
+    let mamaCrouchGoal = 0;
+    const mamaLook = new THREE.Vector3();
+    let mamaLookLens = false;
     let meHold = 0;
     let meLook = 0;
     let meSmile = 0;
     const lookAt = new THREE.Vector3();
+    let lensPosOf: (() => THREE.Vector3) | null = null;
+    const crouchTick = (dt: number) => {
+      mamaCrouch += (mamaCrouchGoal - mamaCrouch) * (1 - Math.exp(-7 * dt));
+    };
+    ctx.updaters.push(crouchTick);
+
     mama.player.pose = (rig) => {
       holdAt(mama.player, boxPos, 0.32, 0.5);
-      hands(rig, mama.player, boxPos, BOX.w / 2 + 0.01, mamaHold);
-      rig.lookAt.copy(me.visualPos).setY(me.visualPos.y + me.avatar.height * 0.8);
+      if (mamaHold > 0.001) hands(rig, mama.player, boxPos, BOX.w / 2 + 0.01, mamaHold);
+      if (mamaCrouch > 0.001) rig.set("crouch", mamaCrouch);
+      if (mamaLookLens && lensPosOf) rig.lookAt.copy(lensPosOf());
+      else rig.lookAt.copy(mamaLook);
       rig.set("look", 1);
       rig.set("smile", 1);
     };
+    mamaLook.copy(me.visualPos).setY(me.visualPos.y + me.avatar.height * 0.8);
     me.pose = (rig) => {
       rig.lookAt.copy(lookAt);
       rig.set("look", meLook);
@@ -145,8 +211,11 @@ export function intro(ctx: GameCtx): { asleep: () => void; then: () => void } | 
     mama.player.avatar.root.visible = true;
     box = present(ctx.story.name);
     ctx.scene.add(box.root);
-    const follow = () => {
+    let giftBob = 0;
+    const follow = (dt: number) => {
+      giftBob += dt;
       box.root.position.copy(boxPos);
+      box.root.position.y += Math.sin(giftBob * 3) * 0.008;
       box.root.rotation.y = mama.player.yaw;
     };
     ctx.updaters.push(follow);
@@ -156,9 +225,12 @@ export function intro(ctx: GameCtx): { asleep: () => void; then: () => void } | 
     await mama.walkTo(spot, Math.PI);
     lookAt.copy(box.root.position);
     meLook = 1;
-    mama.say(["🎁", "💕"], 1.6);
+    mama.say(["🎁", "💕"], 2.4);
     sfx.chime();
-    await flow.sleep(1.4);
+    await flow.sleep(0.5);
+
+    // Step 1: Teach the Action Button by letting her unwrap the present herself.
+    await ctx.story.promptAction("🎁", t("home.open"));
 
     // She holds it out, and Momo takes it.
     ctx.updaters.splice(ctx.updaters.indexOf(follow), 1);
@@ -174,8 +246,9 @@ export function intro(ctx: GameCtx): { asleep: () => void; then: () => void } | 
     });
     mamaHold = 0;
     sfx.pop();
-    // Mama steps back to watch (and out of the close-up).
-    void mama.walkTo(spot.clone().setZ(spot.z + 0.45), Math.PI);
+    // Mama steps back to a comfy photo distance (~1.8 m) inside the bedroom.
+    const photoSpot = new THREE.Vector3(meAt.x, FLOOR, meAt.z + 1.8);
+    void mama.walkTo(photoSpot, Math.PI);
     me.bounce(-5);
     await flow.sleep(0.5);
     // A happy little shake, then the lid pops.
@@ -276,33 +349,155 @@ export function intro(ctx: GameCtx): { asleep: () => void; then: () => void } | 
     });
     sfx.tone(988, 0.12, { vol: 0.07, type: "triangle" });
     sfx.tone(1319, 0.2, { vol: 0.07, type: "triangle", delay: 0.1 });
-    await flow.sleep(0.9);
+    await flow.sleep(0.7);
 
-    // It's hers: it flies up into the corner, where the 📷 button appears, and she cheers.
+    // It's hers: the 📷 flies up into the corner, she cheers, and Mama stays to try it out together!
     const flyFrom = cam.position.clone();
     cam.visible = false;
     meHold = 0;
     meLook = 0;
-    const given = ctx.story.add(CAMERA, flyFrom);
+    me.pose = null;
     me.play(CLIPS.cheer);
     burst(flyFrom, 24, ["#fff2a0", "#ffffff", "#ff9fb8"], 1.2);
-    for (let i = 0; i < 5; i++)
-      fx.hearts.spawn(
-        mama.player.visualPos.clone().setY(mama.player.visualPos.y + mama.player.avatar.height + 0.1),
-        new THREE.Vector3((Math.random() - 0.5) * 0.5, 0.8 + Math.random() * 0.4, (Math.random() - 0.5) * 0.5),
-        { life: 1.2, size: 0.08, grav: -0.2, drag: 1, color: "#ff7fa0" },
-      );
-    mama.say(["👏", "💕"], 1.8);
-    await given;
-    await flow.sleep(0.4);
+    heartsOver(mama.player, 5);
+    mama.say(["👏", "💕"], 1.6);
+    await ctx.story.revealCamera(flyFrom);
+    await flow.sleep(0.35);
 
-    // Back to her. Mama goes to the living room.
-    mama.player.pose = null;
-    me.pose = null;
+    // --- Step 2: Guided camera lesson (open → photo of Mama → selfie with Mama → close) ---
+    // Mama bends down gently so her face is nicely centered right when the camera opens.
+    mamaCrouchGoal = 0.34;
+    let opened = false;
+    let flippedToSelfie = false;
+    let closed = false;
+    let gotMamaPhoto = false;
+    let selfieShot: LessonShot | null = null;
+    let checkTarget = false;
+    const mamaHead = new THREE.Vector3();
+
+    const lesson = ctx.story.cameraLesson({
+      chipObject: mama.player.avatar.root,
+      chipName: t("snap.mama"),
+      chipIcon: "👩",
+      target: () => {
+        if (!checkTarget) return null;
+        mama.player.avatar.headCenter.getWorldPosition(mamaHead);
+        return { center: mamaHead, r: 0.45 };
+      },
+      onOpen: () => {
+        opened = true;
+      },
+      onFlip: (view) => {
+        if (view === "selfie") flippedToSelfie = true;
+      },
+      onShot: (shot) => {
+        if (!gotMamaPhoto && shot.view === "eye") {
+          if (shot.hit) {
+            gotMamaPhoto = true;
+          } else {
+            // Friendly, no-fail nudge: Mama waves and gently guides the viewfinder back to her.
+            sfx.chime();
+            mama.player.play(CLIPS.wave);
+            mama.say(["👋", "📷"], 2.2);
+            const toMama = Math.atan2(mama.pos.x - me.pos.x, mama.pos.z - me.pos.z);
+            lesson.aimEye(toMama, 0.02);
+          }
+        } else if (gotMamaPhoto && !selfieShot && shot.view === "selfie") {
+          if (shot.hit) {
+            selfieShot = shot;
+          } else {
+            sfx.chime();
+            mama.player.play(CLIPS.wave);
+            mama.say(["🤳", "👋"], 2.2);
+            lesson.aimSelfieYaw(0);
+          }
+        }
+      },
+      onClose: () => {
+        closed = true;
+      },
+    });
+    lensPosOf = () => lesson.lensPos;
+
+    // 2a. Open the camera (only 📷 is clickable, bouncing with 👆).
     me.direct(null);
+    me.yaw = 0;
+    lesson.setStep("open");
+    mama.player.play(CLIPS.wave);
+    mama.say(["📷", "✨"], 2.4);
+    let openWait = 0;
+    await flow.until(() => {
+      if (opened) return true;
+      openWait += 1 / 60;
+      if (openWait > 5.5) {
+        openWait = 0;
+        mama.player.play(CLIPS.wave);
+        mama.say(["📷"], 2.0);
+      }
+      return false;
+    }, Infinity);
+
+    // 2b. Photo #1: Take a photo of Mama.
     ctx.stageCamera?.(null);
+    mamaLookLens = true;
+    checkTarget = true;
+    lesson.setStep("shoot");
+    await flow.until(() => gotMamaPhoto, Infinity);
+    checkTarget = false;
+    mama.player.play(CLIPS.cheer);
+    heartsOver(mama.player, 6);
+    mama.say(["💕", "✨"], 2.0);
+    // Let the first print develop and fly into the roll before moving on.
+    await flow.sleep(2.3);
+
+    // 2c. Mama walks beside Momo's shoulder, then prompt her to flip to selfie mode (🤳).
+    // Gently center eye view toward +Z so flipping to selfie frames both of them over open tatami.
+    lesson.aimEye(0, 0.02);
+    mamaCrouchGoal = 0;
+    mamaLookLens = false;
+    const selfieSpot = new THREE.Vector3(meAt.x - 0.48, FLOOR, meAt.z - 0.22);
+    await mama.walkTo(selfieSpot, 0.14);
+    mamaCrouchGoal = 0.38;
+    mamaLookLens = true;
+    mama.say(["🤳", "💕"], 2.6);
+    lesson.setStep("flip");
+    await flow.until(() => flippedToSelfie, Infinity);
+
+    // 2d. Photo #2: Take a selfie together!
+    checkTarget = true;
+    lesson.setStep("selfie");
+    await flow.until(() => selfieShot !== null, Infinity);
+    checkTarget = false;
+    mama.player.play(CLIPS.cheer);
+    heartsOver(mama.player, 7);
+    // Frame their very first selfie on her bedroom wall right away.
+    ctx.story.setMamaSelfie(selfieShot!.id, selfieShot!.canvas);
+    await flow.sleep(2.4);
+
+    // 2e. Close the camera (✕ pulses with 👆; she can also peek at her roll/album first).
+    lesson.setStep("close");
+    await flow.until(() => closed, Infinity);
+
+    // Lesson done! Save progress and hand full control back to her.
+    lesson.end();
+    ctx.updaters.splice(ctx.updaters.indexOf(crouchTick), 1);
+    mama.player.pose = null;
+    mamaCrouchGoal = 0;
+    await ctx.story.add(CAMERA);
+    await ctx.story.add(INTRO_LIVING);
     ctx.story.cutscene(false);
-    void mama.walkTo(DOORWAY, 0).then(() => mama.walkTo(AFTER, -Math.PI / 2));
+
+    // Mama claps, then walks to the bedroom doorway and waves her over to the living room!
+    void watchLivingRoom(mama);
+    mama.player.play(CLIPS.cheer);
+    heartsOver(mama.player, 5);
+    mama.say(["👏", "💕"], 1.8);
+    await flow.sleep(0.8);
+    await mama.walkTo(DOORWAY, Math.PI);
+    mama.player.play(CLIPS.wave);
+    mama.say(["👋"], 1.8);
+    await flow.sleep(1.3);
+    await mama.walkTo(AFTER, -Math.PI / 2);
   };
 
   return { asleep, then: () => void play() };
