@@ -401,11 +401,14 @@ export class Cat implements Pettable {
     this.body.position.y = 0.2 - 0.03 * this.sit + Math.abs(Math.sin(this.phase)) * 0.012;
     this.legs.forEach((leg, i) => {
       const s = Math.sin(this.phase + (i === 0 || i === 3 ? 0 : Math.PI)) * 0.6 * (1 - this.sit);
-      leg.rotation.x = s + (i < 2 ? 0.45 * this.sit : -0.2 * this.sit);
+      leg.rotation.set(s + (i < 2 ? 0.45 * this.sit : -0.2 * this.sit), 0, 0);
+      leg.scale.set(1, 1, 1);
     });
     // The old petting: no clip, just a wobble.
     const petted = this.state === "petted" && !this.scene;
+    this.head.position.set(0, 0.1, 0.2);
     this.head.rotation.x = 0.45 * this.sit + (petted ? Math.sin(t * 6) * 0.08 - 0.2 : 0);
+    this.head.rotation.y = 0;
     this.head.rotation.z = petted ? Math.sin(t * 3) * 0.2 : Math.sin(t * 0.7) * 0.08;
     if (this.hop) {
       // Stretched out in the air: nose up on the way up, down on the way down.
@@ -423,16 +426,29 @@ export class Cat implements Pettable {
     }
     this.body.rotation.z = 0;
     if (this.home.nap && this.state !== "petted") {
-      // Curled up asleep: belly down, legs tucked, chin on the paws, slow breathing.
+      // Cozy cat loaf: plump belly down, front paws tucked neatly under its chin, hind legs folded
+      // forward alongside the body, tail curled around its flank, slow breathing.
+      const breath = Math.sin(t * 1.6);
       this.body.rotation.x = 0;
-      this.body.position.y = 0.11 + Math.sin(t * 1.6) * 0.006;
-      this.body.scale.set(1 + Math.sin(t * 1.6) * 0.02, 1, 1);
-      for (const leg of this.legs) leg.rotation.x = Math.PI / 2;
-      this.head.rotation.x = 0.35;
-      this.head.rotation.z = 0.25;
+      this.body.position.y = 0.105 + breath * 0.004;
+      this.body.scale.set(1.14 + breath * 0.025, 0.92 - breath * 0.015, 0.92);
+      // Front legs tucked gently forward & inward so white paws peek out beneath its chin.
+      this.legs[0].rotation.set(-Math.PI * 0.42, 0, -0.28);
+      this.legs[1].rotation.set(-Math.PI * 0.42, 0, 0.28);
+      this.legs[0].scale.set(1, 0.68, 1);
+      this.legs[1].scale.set(1, 0.68, 1);
+      // Hind legs tucked forward into the loaf so nothing sticks out behind.
+      this.legs[2].rotation.set(-Math.PI * 0.46, 0, 0.18);
+      this.legs[3].rotation.set(-Math.PI * 0.46, 0, -0.18);
+      this.legs[2].scale.set(1, 0.62, 1);
+      this.legs[3].scale.set(1, 0.62, 1);
+      // Head resting low and tilted sweetly to the side.
+      this.head.position.set(0.01, 0.042, 0.175);
+      this.head.rotation.set(0.24 + breath * 0.03, -0.32, 0.16);
+      // Tail curled snugly around its side onto the cushion, tip twitching softly.
       this.tail.forEach((seg, i) => {
-        seg.rotation.y = 0.55 + Math.sin(t * 0.8 - i) * 0.05;
-        seg.rotation.x = 0.1;
+        seg.rotation.y = -(i === 0 ? 0.78 : 0.56) + Math.sin(t * 0.85 - i * 0.5) * 0.025;
+        seg.rotation.x = i === 0 ? 0.08 : 0.02;
       });
       return;
     }
@@ -454,8 +470,10 @@ export class Cat implements Pettable {
       r.set("body.sy", r.get("body.sy") * (1 - 0.05 * dip));
     }
 
+    const napping = !!this.home.nap && this.state !== "petted" && this.state !== "wet";
     const happy = clamp01(r.get("happy"));
-    this.happyEyes.visible = happy > 0.7;
+    this.happyEyes.visible = happy > 0.7 || napping;
+    this.happyEyes.scale.y = napping && happy <= 0.7 ? -1 : 1;
     this.eyes.visible = !this.happyEyes.visible;
     if (happy > 0 && this.eyes.visible) r.set("eyes.sy", 1 - happy * 1.15);
 

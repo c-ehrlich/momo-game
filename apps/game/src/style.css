@@ -284,21 +284,22 @@ body {
   animation: cam-fresh 1.2s ease-in-out infinite;
 }
 .btn-action.fresh::after {
-  content: "👆";
+  content: "👇";
   position: absolute;
-  bottom: 100%;
+  bottom: calc(100% + 4px);
   left: 50%;
-  font-size: 36px;
-  translate: -35% 6px;
+  font-size: 38px;
+  translate: -50% -6px;
   pointer-events: none;
-  animation: action-point 1.2s ease-in-out infinite;
+  filter: drop-shadow(0 3px 4px rgba(74, 59, 54, 0.25));
+  animation: action-point 1.1s ease-in-out infinite;
 }
 .btn-action.nudge {
   animation: goals-hop 0.45s cubic-bezier(0.3, 1.6, 0.5, 1);
 }
 @keyframes action-point {
   50% {
-    translate: -35% -6px;
+    translate: -50% 4px;
   }
 }
 .btn-action .icon {
@@ -2780,14 +2781,15 @@ body {
   animation: cam-fresh 1.2s ease-in-out infinite;
 }
 .cam-btn.close-hint::after {
-  content: "👆";
+  content: "👉";
   position: absolute;
-  top: 100%;
-  left: 50%;
+  right: calc(100% + 10px);
+  top: 50%;
   font-size: 34px;
-  translate: -30% 4px;
+  translate: 0 -50%;
   pointer-events: none;
-  animation: cam-point 1.2s ease-in-out infinite;
+  filter: drop-shadow(0 3px 4px rgba(40, 28, 40, 0.35));
+  animation: lesson-point-right 1.1s ease-in-out infinite;
 }
 .cam-btn.nudge {
   animation: goals-hop 0.45s cubic-bezier(0.3, 1.6, 0.5, 1);

@@ -100,13 +100,6 @@ export class Viewfinder {
     private sfx: Sfx,
     private on: ViewfinderHandlers,
   ) {
-    this.btn = el("div", "cam-btn", hudRoot);
-    this.btn.textContent = "📷";
-    tap(this.btn, () => {
-      if (this.closeBlocked()) return;
-      on.toggle();
-    });
-
     const root = (this.root = el("div", "vf", hudRoot));
     root.inert = true;
     // The picture is what's inside the frame; the strip on the right holds the buttons.
@@ -133,6 +126,15 @@ export class Viewfinder {
     this.rollImg = el("img", "", this.roll) as HTMLImageElement;
     this.rollCount = el("div", "vf-roll-count", this.roll);
     tap(this.roll, () => this.showAlbum());
+
+    // Mounted after `.vf` so ✕ stays crisp above the viewfinder's dimmed strip and roll,
+    // while flashes, developing prints, and the album still layer above it.
+    this.btn = el("div", "cam-btn", hudRoot);
+    this.btn.textContent = "📷";
+    tap(this.btn, () => {
+      if (this.closeBlocked()) return;
+      on.toggle();
+    });
 
     this.flash = el("div", "vf-flash", hudRoot);
     this.blink = el("div", "vf-blink", hudRoot);
