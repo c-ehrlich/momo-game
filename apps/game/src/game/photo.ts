@@ -4,13 +4,20 @@ import type { FollowCamera } from "../engine/camera";
 import type { Sfx } from "../engine/audio";
 import type { Player } from "./player";
 import type { AvatarRig } from "./anim/avatarRig";
+import type { FrameRect } from "./snaps";
 
 /** Looking out through the camera at her eyes, or holding it out at arm's length, facing her. */
 export type PhotoView = "eye" | "selfie";
 
 /** Seconds to raise the camera to her eye (and to put it away). */
 const RAISE = 0.6;
-const FOV: Record<PhotoView, number> = { eye: 60, selfie: 72 };
+/**
+ * The angle the long side of a 3:2 picture covers, in degrees: about a 28 mm lens, and a wider one
+ * for selfies. It's the same on every screen, and whichever way round she holds the camera.
+ */
+const LENS: Record<PhotoView, number> = { eye: 65, selfie: 80 };
+/** From the long side of a 3:2 picture to its diagonal. */
+const DIAGONAL = Math.hypot(3, 2) / 3;
 /** She walks slower while looking through the camera. */
 const WALK = 0.5;
 /**
@@ -19,9 +26,9 @@ const WALK = 0.5;
  * `SELFIE_HAND` in front of it and just below the bottom of the picture, so the arm reaches out of
  * the frame like in a real selfie and never comes close enough to the lens to fill it.
  */
-const SELFIE_DIST = 0.85;
+const SELFIE_DIST = 1.03;
 const SELFIE_ASIDE = 0.38;
-const SELFIE_STRETCH = 4;
+const SELFIE_STRETCH = 7;
 const SELFIE_HAND = 0.24;
 const SELFIE_PITCH = 0.14;
 const LOOK_SPEED = 0.005;
@@ -78,6 +85,8 @@ export class PhotoMode {
   private lensSet = false;
   private cheerT = CHEER;
   private shotT = -1;
+  /** The picture on the screen (NDC, see `place`). */
+  private pic: FrameRect = { x0: -1, x1: 1, y0: -1, y1: 1 };
   private baseFov = 50;
   private baseNear = 0.1;
   private fromPos = new THREE.Vector3();
@@ -276,9 +285,10 @@ export class PhotoMode {
 
   /**
    * Puts the game camera where the photo camera is (blending from the follow camera). After the
-   * follow camera. `center` is where the middle of the viewfinder is across the screen (-1..1).
+   * follow camera. `pic` is where the picture is on the screen (`Viewfinder.frameRect`).
    */
-  place(center = 0) {
+  place(pic: FrameRect) {
+    this.pic = pic;
     const p = this.player;
     if (!this.active || !p) return;
     const a = p.avatar;
@@ -303,16 +313,18 @@ export class PhotoMode {
 
     cam.position.lerpVectors(this.fromPos, aim.position, k);
     cam.quaternion.slerpQuaternions(this.fromQ, this.toQ, k);
-    const fov = lerp(this.baseFov, FOV[this.view], k);
+    const fov = lerp(this.baseFov, 2 * THREE.MathUtils.radToDeg(Math.atan(this.screenTan())), k);
     const near = k > 0.5 ? 0.03 : this.baseNear;
     // Shift the lens so the middle of the picture is the middle of the viewfinder, not the screen.
-    const half = Math.tan(THREE.MathUtils.degToRad(fov / 2)) * cam.aspect;
-    const film = -center * k * half * cam.getFilmWidth();
-    if (cam.fov !== fov || cam.near !== near || cam.filmOffset !== film) {
+    const w = cam.aspect;
+    const ox = (-(pic.x0 + pic.x1) * k * w) / 4;
+    const oy = ((pic.y0 + pic.y1) * k) / 4;
+    const v = cam.view;
+    if (cam.fov !== fov || cam.near !== near || v?.fullWidth !== w || v.offsetX !== ox || v.offsetY !== oy) {
       cam.fov = fov;
       cam.near = near;
-      cam.filmOffset = film;
-      cam.updateProjectionMatrix();
+      // In units of the screen's height; this also updates the projection.
+      cam.setViewOffset(w, 1, ox, oy, w, 1);
     }
 
     // Looking through it, she's behind the lens (and the camera with her).
@@ -390,13 +402,16 @@ export class PhotoMode {
       .add(face);
     this.lens.lerp(t, this.lensSet ? r : 1);
     this.lensSet = true;
-    // Her hand: in front of the lens, just under the bottom edge of the picture and toward her
-    // side of it (her right is the picture's left), with room for the hand itself.
+    // Her hand: in front of the lens, just under the bottom edge of the screen (so it isn't in the
+    // dimmed part around the picture either) and toward her side of the picture (her right is the
+    // picture's left), with room for the hand itself.
     const aim = this.aimSelfie(face);
     aim.updateMatrixWorld();
     const d = SELFIE_HAND * k;
-    const h = d * Math.tan(THREE.MathUtils.degToRad(FOV.selfie / 2));
-    const hand = aim.localToWorld(tmp2.set(-0.75 * h * this.camera.aspect, -(h + 0.1 * k), -d));
+    const { x0, x1, y0, y1 } = this.pic;
+    const h = d * this.screenTan();
+    const side = 0.75 * h * this.camera.aspect * ((x1 - x0) / 2);
+    const hand = aim.localToWorld(tmp2.set(-side, -(h * (1 + (y0 + y1) / 2) + 0.1 * k), -d));
     this.reachR.lerp(hand, this.reachSet ? r : 1);
     this.reachSet = true;
     aimArm(rig, a.armR, "armR", this.reachR, arm);
@@ -413,6 +428,16 @@ export class PhotoMode {
       rig.set("head.rz", rig.get("head.rz") + 0.18 * cheer);
     }
   };
+
+  /**
+   * The slope from the middle of the screen to its top edge that gives the picture its lens. Goes by
+   * the picture's diagonal, which changes smoothly while the frame turns.
+   */
+  private screenTan() {
+    const { x0, x1, y0, y1 } = this.pic;
+    const diagonal = Math.hypot(((x1 - x0) / 2) * this.camera.aspect, (y1 - y0) / 2);
+    return (Math.tan(THREE.MathUtils.degToRad(LENS[this.view] / 2)) * DIAGONAL) / Math.max(0.05, diagonal);
+  }
 
   /** Selfie: the stand-in camera at the lens, aimed a little above her face so she sits low in the picture with the place behind her. */
   private aimSelfie(face: THREE.Vector3) {
@@ -439,8 +464,7 @@ export class PhotoMode {
     const cam = this.camera;
     cam.fov = this.baseFov;
     cam.near = this.baseNear;
-    cam.filmOffset = 0;
-    cam.updateProjectionMatrix();
+    cam.clearViewOffset();
   }
 }
 
