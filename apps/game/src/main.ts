@@ -45,11 +45,22 @@ import { t, onLocaleChange } from "./i18n";
 import { PhotoMode } from "./game/photo";
 import { Viewfinder, type Caught } from "./ui/viewfinder";
 import { photos } from "./game/photoStore";
-import { SNAPS, snapKey, inPicture, type SnapDef } from "./game/snaps";
+import { SNAPS, snapKey, inPicture, type SnapDef, type Subject } from "./game/snaps";
 import { DrawingPaper, readDrawingSave, type DrawingDeskPort } from "./game/drawing";
 import { DrawingDeskView } from "./ui/drawingDesk";
 import type { AirportId, CityId, WorldId } from "./game/worlds/types";
-import { CAMERA, allWishes, finaleKey, type Story } from "./game/story";
+import {
+  CAMERA,
+  CAMERA_DRAGGED,
+  INTRO_LIVING,
+  NOTEBOOK_OPENED,
+  allWishes,
+  finaleKey,
+  type CameraLessonHandle,
+  type CameraLessonOpts,
+  type CameraLessonStep,
+  type Story,
+} from "./game/story";
 
 /** A flight or train ride (`ui/flight`, `ui/train`), drawn over the game after its frame. */
 interface Ride {
@@ -196,23 +207,84 @@ async function main() {
 
   // --- The camera mode: 📷 in the top-right corner, first person or selfie, and photos ---
   const photo = new PhotoMode(camera, cam, scene, sfx);
-  const shoot = () => photo.shoot();
+  interface ActiveLesson {
+    opts: CameraLessonOpts;
+    step: CameraLessonStep;
+    chipPic?: string;
+    inView: boolean;
+    offViewT: number;
+    pendingHit: boolean;
+    pendingView: "eye" | "selfie";
+  }
+  let lesson: ActiveLesson | null = null;
+  let eyeIdleT = 0;
+  const LESSON_KEY = "lesson.mama";
+
+  const endLesson = () => {
+    if (!lesson) return;
+    lesson = null;
+    photo.lockMove = false;
+    viewfinder.setLesson(null);
+    showWishes();
+    controls();
+  };
+
+  const lessonTargetInView = () => {
+    if (!lesson) return false;
+    const t = lesson.opts.target();
+    if (!t) return false;
+    const sub: Subject = { id: "mama", pos: () => t.center, r: t.r };
+    return inPicture([sub], new Set(["mama"]), camera, viewfinder.frameRect(canvas), session.physics).size > 0;
+  };
+
+  const shoot = () => {
+    if (lesson?.step === "flip") return false;
+    return photo.shoot();
+  };
   const viewfinder = new Viewfinder(hudRoot, sfx, {
     toggle: () => {
-      if (photo.active) photo.close();
-      else if (photoAllowed()) photo.open(session.player);
+      if (photo.active) {
+        photo.close();
+        if (lesson) {
+          photo.lockMove = false;
+          controls();
+          lesson.opts.onClose?.();
+        }
+      } else if (photoAllowed()) {
+        photo.open(session.player);
+        eyeIdleT = 0;
+        if (lesson) {
+          photo.lockMove = true;
+          controls();
+          lesson.opts.onOpen?.();
+        }
+      }
     },
     shoot,
-    flip: () => photo.flip(),
+    flip: () => {
+      photo.flip();
+      eyeIdleT = 0;
+      viewfinder.setDragHint(false);
+      lesson?.opts.onFlip?.(photo.view);
+    },
     sticker: (key) => {
+      if (key === LESSON_KEY) return { icon: "👩", picture: album.picture(LESSON_KEY) };
       const dot = key.indexOf(".");
       const list: readonly SnapDef[] | undefined = SNAPS[key.slice(0, dot) as WorldId];
       const def = list?.find((s) => s.id === key.slice(dot + 1));
       return def && { icon: def.icon, picture: album.picture(key) };
     },
+    captured: (id, pic) => {
+      if (lesson) lesson.opts.onShot?.({ view: lesson.pendingView, id, canvas: pic, hit: lesson.pendingHit });
+    },
   });
   photo.onShot = () => viewfinder.shot();
   viewfinder.load(loadedSlot);
+
+  input.onSurfaceTap = () => {
+    hud.nudgeAction();
+    if (lesson?.step === "open") viewfinder.nudgeOpen();
+  };
 
   // --- Photo wishes: a few things in each world she wants a picture of (`game/snaps.ts`) ---
   const wishWorld = () => worldOf(session.def).id;
@@ -266,7 +338,7 @@ async function main() {
       const key = snapKey(w, s.id);
       return { id: s.id, icon: s.icon, name: t(s.name), picture: album.picture(key), got: save.snaps.includes(key) };
     });
-    viewfinder.setWishes(list);
+    if (!lesson) viewfinder.setWishes(list);
     const wd = worldById(w)!;
     hud.setGoals(wd.icon, wd.color, list);
   };
@@ -301,13 +373,18 @@ async function main() {
   };
   /** Her notebook, open on this world's page. Tapping the stamp in it opens the passport. */
   const openNotebook = async () => {
-    if (!started || busy || notebook.active || photo.active || passport || drawingView.active) return;
+    if (!started || busy || notebook.active || photo.active || passport || drawingView.active || !goalsVisible())
+      return;
     const pages = notebookPages();
     const here = Math.max(
       0,
       pages.findIndex((p) => p.id === wishWorld()),
     );
     hud.clearGoalsDot();
+    if (!save.story.includes(NOTEBOOK_OPENED)) {
+      save.story.push(NOTEBOOK_OPENED);
+      writeSave(save);
+    }
     input.enabled = false;
     const closed = notebook.open(pages, here);
     album.markSeen(pages.flatMap((p) => p.wishes.filter((x) => x.got).map((x) => x.key)));
@@ -319,16 +396,18 @@ async function main() {
   const wishesInView = () =>
     inPicture(session.ctx.subjects, wanted(), camera, viewfinder.frameRect(canvas), session.physics);
   let wishCheckIn = 0;
+  /** The notebook and wish strip stay tucked away during the bedroom intro until she enters the living room. */
+  const goalsVisible = () => save.story.includes(CAMERA) && !save.story.includes(INTRO_LIVING);
   /** Not on the title screen, while traveling, during the passport or while the dev panel drives the camera. */
   const photoAllowed = () =>
     started &&
     !busy &&
-    !cutscene &&
-    save.story.includes(CAMERA) &&
+    (!cutscene || lesson !== null) &&
+    (save.story.includes(CAMERA) || lesson !== null) &&
     !passport &&
     !notebook.active &&
     !drawingView.active &&
-    !session.player.directed &&
+    (!session.player.directed || lesson !== null) &&
     !(host.dev?.ownsCamera ?? false);
   let look: Look;
   let session: WorldSession;
@@ -340,14 +419,25 @@ async function main() {
   let cutscene = false;
   /** The controls work once the game has started, and not while something else has them. */
   const controls = () => {
-    input.enabled = started && !busy && !cutscene;
+    input.enabled = started && !busy && (!cutscene || (lesson !== null && photo.active));
   };
   const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  let selfieListeners: ((id: string, canvas?: HTMLCanvasElement) => void)[] = [];
+
+  const flyCameraButton = async (at: THREE.Vector3) => {
+    const p = at.clone().project(camera);
+    const r = canvas.getBoundingClientRect();
+    await viewfinder.reveal({ x: r.left + ((p.x + 1) / 2) * r.width, y: r.top + ((1 - p.y) / 2) * r.height });
+    hud.toast("📷", t("ui.camera"));
+  };
 
   // --- The story (`game/story.ts`): her name, Mama's camera, and each world's finale ---
   const story: Story = {
     get name() {
       return heroName();
+    },
+    get mamaSelfie() {
+      return save.mamaSelfie;
     },
     has: (beat) => save.story.includes(beat),
     add: async (beat, at) => {
@@ -355,12 +445,12 @@ async function main() {
         save.story.push(beat);
         writeSave(save);
       }
-      if (beat !== CAMERA) return;
-      // The camera flies from her hands into its button in the corner.
-      const p = (at ?? session.player.visualPos).clone().project(camera);
-      const r = canvas.getBoundingClientRect();
-      await viewfinder.reveal({ x: r.left + ((p.x + 1) / 2) * r.width, y: r.top + ((1 - p.y) / 2) * r.height });
-      hud.toast("📷", t("ui.camera"));
+      if (beat === CAMERA && at) await flyCameraButton(at);
+    },
+    remove: (beat) => {
+      if (!save.story.includes(beat)) return;
+      save.story = save.story.filter((b) => b !== beat);
+      writeSave(save);
     },
     cutscene: (on) => {
       cutscene = on;
@@ -373,6 +463,81 @@ async function main() {
       }
       controls();
     },
+    revealCamera: (at) => flyCameraButton(at),
+    promptAction: (icon, label) => hud.promptAction(icon, label),
+    cameraLesson: (opts): CameraLessonHandle => {
+      endLesson();
+      let chipPic = album.picture(LESSON_KEY);
+      if (!chipPic) {
+        try {
+          const q = opts.chipObject.getWorldQuaternion(new THREE.Quaternion());
+          const pic = wishPicture(renderer, look, opts.chipObject, new THREE.Vector3(0.35, 0, 0.94).applyQuaternion(q));
+          chipPic = pic.toDataURL("image/png");
+          album.setPicture(LESSON_KEY, chipPic);
+        } catch {
+          // Fallback to emoji chip if snapshot fails.
+        }
+      }
+      const active: ActiveLesson = {
+        opts,
+        step: "open",
+        chipPic,
+        inView: false,
+        offViewT: 0,
+        pendingHit: false,
+        pendingView: "eye",
+      };
+      lesson = active;
+      viewfinder.setLesson("open");
+      return {
+        setStep: (step) => {
+          if (lesson !== active) return;
+          active.step = step;
+          active.inView = false;
+          active.offViewT = 0;
+          viewfinder.setDragHint(false);
+          viewfinder.setFocusLocked(false);
+          if (step === "shoot" || step === "selfie") {
+            viewfinder.setWishes([
+              {
+                id: "mama",
+                icon: step === "selfie" ? "🤳" : opts.chipIcon,
+                name: opts.chipName,
+                picture: active.chipPic,
+                got: false,
+              },
+            ]);
+          } else {
+            viewfinder.setWishes([]);
+          }
+          viewfinder.setLesson(step);
+        },
+        aimEye: (yaw, pitch) => photo.aimEye(yaw, pitch),
+        aimSelfieYaw: (yaw) => photo.aimSelfieYaw(yaw),
+        get lensPos() {
+          return photo.lensPos;
+        },
+        get yaw() {
+          return photo.currentYaw;
+        },
+        end: () => {
+          if (lesson === active) endLesson();
+        },
+      };
+    },
+    setMamaSelfie: (id, pic) => {
+      save.mamaSelfie = id;
+      writeSave(save);
+      for (const cb of selfieListeners) cb(id, pic);
+    },
+    onMamaSelfie: (cb) => {
+      selfieListeners.push(cb);
+      return () => {
+        selfieListeners = selfieListeners.filter((x) => x !== cb);
+      };
+    },
+    setMoveHint: (on) => input.setMoveHint(on),
+    revealNotebook: () => hud.setGoalsVisible(true, true),
   };
 
   /** Waits until nothing else is going on (travel, the passport, the notebook, the title screen). */
@@ -423,7 +588,16 @@ async function main() {
     lastStart = start;
     drawingView.close();
     const mod = await def.load();
+    endLesson();
+    selfieListeners = [];
+    input.setMoveHint(false);
+    hud.cancelActionPrompt();
     photo.abort();
+    // Leaving home for another world finishes the living-room notebook wait automatically.
+    if (def.id !== "home" && save.story.includes(INTRO_LIVING)) {
+      save.story = save.story.filter((b) => b !== INTRO_LIVING);
+      if (started) writeSave(save);
+    }
     // A cutscene in the old level ends with it (the new one may start its own while it's built).
     if (cutscene) story.cutscene(false);
     zones?.dispose();
@@ -474,6 +648,8 @@ async function main() {
     }
     makeWishPictures();
     showWishes();
+    hud.setGoalsVisible(goalsVisible(), false);
+    hud.setGoalsFresh(goalsVisible() && save.snaps.length > 0 && !save.story.includes(NOTEBOOK_OPENED));
     host.dev?.entered();
     void finale();
   };
@@ -518,7 +694,8 @@ async function main() {
       save.gifts = [];
       save.stamps = [];
       save.snaps = [];
-      save.story = save.story.filter((b) => !b.startsWith("finale."));
+      save.mamaSelfie = undefined;
+      save.story = save.story.filter((b) => !b.startsWith("finale.") && b !== NOTEBOOK_OPENED);
       await photos.clearSlot(loadedSlot).catch(() => {});
       viewfinder.load(loadedSlot);
       album.resetSeen();
@@ -558,13 +735,15 @@ async function main() {
         await rebuild();
       },
       setCamera: (on: boolean) => {
-        save.story = save.story.filter((b) => b !== CAMERA);
+        save.story = save.story.filter((b) => b !== CAMERA && b !== INTRO_LIVING);
         if (on) save.story.push(CAMERA);
         writeSave(save);
+        hud.setGoalsVisible(goalsVisible(), false);
       },
       replayIntro: async () => {
         if (busy) return;
-        save.story = save.story.filter((b) => b !== CAMERA);
+        save.story = save.story.filter((b) => b !== CAMERA && b !== INTRO_LIVING);
+        save.mamaSelfie = undefined;
         writeSave(save);
         busy = true;
         await enter(levelById(DEFAULT_LEVEL)!);
@@ -861,6 +1040,19 @@ async function main() {
     // With the camera up, dragging aims it, the stick walks (or swings a selfie) and jump or action take a photo.
     const shooting = photo.active;
     if (shooting) {
+      if (!lesson && photo.ready && photo.view === "eye") {
+        if (input.look.lengthSq() > 9) {
+          eyeIdleT = 0;
+          viewfinder.setDragHint(false);
+          if (!save.story.includes(CAMERA_DRAGGED)) {
+            save.story.push(CAMERA_DRAGGED);
+            writeSave(save);
+          }
+        } else if (!save.story.includes(CAMERA_DRAGGED)) {
+          eyeIdleT += dt;
+          if (eyeIdleT > 4.5) viewfinder.setDragHint(true);
+        }
+      }
       photo.steer(dt, input.look, input.move);
       if (presses.jump || presses.action) shoot();
     }
@@ -884,7 +1076,7 @@ async function main() {
     session.update(dt, t);
 
     photo.update(dt);
-    const free = started && !busy && !frozen && !photo.active && !drawingView.active;
+    const free = started && !busy && !cutscene && !frozen && !photo.active && !drawingView.active;
     const it = free ? session.nearest() : null;
     const action = free ? session.action(it) : null;
     hud.setAction(action);
@@ -898,10 +1090,23 @@ async function main() {
     viewfinder.setAvailable(photoAllowed());
     viewfinder.setActive(photo.active);
     viewfinder.setOpen(photo.ready, photo.view);
-    // A few times a second, light up the wishes that would be in the picture.
+    // A few times a second, light up the wishes that would be in the picture (or Mama during the lesson).
     if (photo.ready && (wishCheckIn -= dt) <= 0) {
-      wishCheckIn = 0.2;
-      viewfinder.setInView(new Set(wishesInView().keys()));
+      wishCheckIn = 0.18;
+      if (lesson) {
+        const checking = lesson.step === "shoot" || lesson.step === "selfie";
+        const inView = checking && lessonTargetInView();
+        if (inView && !lesson.inView) sfx.tone(1046, 0.08, { vol: 0.035, type: "sine" });
+        lesson.inView = inView;
+        lesson.offViewT = checking && !inView ? lesson.offViewT + 0.18 : 0;
+        viewfinder.setInView(inView ? new Set(["mama"]) : new Set());
+        viewfinder.setFocusLocked(inView);
+        viewfinder.setDragHint(checking && lesson.offViewT > 2.4);
+      } else {
+        const ids = new Set(wishesInView().keys());
+        viewfinder.setInView(ids);
+        viewfinder.setFocusLocked(ids.size > 0);
+      }
     }
     input.endFrame();
     fx.dust.update(dt);
@@ -925,19 +1130,27 @@ async function main() {
     // with the camera that drew it.
     let caught: Caught[] = [];
     if (viewfinder.capturing) {
-      const w = wishWorld();
-      const found = wishesInView();
-      caught = SNAPS[w]
-        .filter((s) => found.has(s.id))
-        .map((s) => ({ id: s.id, key: snapKey(w, s.id), icon: s.icon, picture: album.picture(snapKey(w, s.id)) }));
-      for (const s of caught) {
-        save.snaps.push(s.key);
-        hud.wishGot(s.id);
-      }
-      if (caught.length) {
-        writeSave(save);
-        hud.bumpGoals();
-        if (allWishes(w, save.snaps)) void celebrate(w, caught.length);
+      if (lesson) {
+        const hit = lessonTargetInView();
+        lesson.pendingHit = hit;
+        lesson.pendingView = photo.view;
+        if (hit) caught = [{ id: "mama", key: LESSON_KEY, icon: lesson.opts.chipIcon, picture: lesson.chipPic }];
+      } else {
+        const w = wishWorld();
+        const found = wishesInView();
+        caught = SNAPS[w]
+          .filter((s) => found.has(s.id))
+          .map((s) => ({ id: s.id, key: snapKey(w, s.id), icon: s.icon, picture: album.picture(snapKey(w, s.id)) }));
+        for (const s of caught) {
+          save.snaps.push(s.key);
+          hud.wishGot(s.id);
+        }
+        if (caught.length) {
+          writeSave(save);
+          hud.bumpGoals();
+          if (goalsVisible() && !save.story.includes(NOTEBOOK_OPENED)) hud.setGoalsFresh(true);
+          if (allWishes(w, save.snaps)) void celebrate(w, caught.length);
+        }
       }
     }
     viewfinder.afterRender(canvas, session.def.id, caught);

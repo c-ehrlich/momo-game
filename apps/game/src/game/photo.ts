@@ -49,6 +49,8 @@ export class PhotoMode {
   view: PhotoView = "eye";
   /** Called at the moment the picture is taken (after the selfie cheer has started). */
   onShot: (() => void) | null = null;
+  /** Keep her standing on her mark while looking through the camera (used during the bedroom lesson). */
+  lockMove = false;
 
   /** 0 = put away, 1 = up (hands first, then the camera view follows). */
   private b = 0;
@@ -58,6 +60,10 @@ export class PhotoMode {
   /** Eye view: where she looks (facing (sin yaw, cos yaw)), pitch up. */
   private yaw = 0;
   private pitch = 0;
+  /** Optional gentle auto-aim target in eye view or selfie view (cleared on arrival or as soon as she drags). */
+  private guideYaw: number | null = null;
+  private guidePitch = 0.02;
+  private guideSelfieYaw: number | null = null;
   /** Selfie: the direction from her face to the camera. */
   private sYaw = 0;
   private sPitch = SELFIE_PITCH;
@@ -102,6 +108,27 @@ export class PhotoMode {
     return this.want === 1 && this.b >= 1;
   }
 
+  /** Current camera yaw (eye direction, or selfie orbit direction). */
+  get currentYaw() {
+    return this.view === "eye" ? this.yaw : this.sYaw;
+  }
+
+  /** Where the photo lens is in the world (for Mama to look straight into the selfie lens). */
+  get lensPos() {
+    return this.view === "selfie" && this.lensSet ? this.lens : this.camera.position;
+  }
+
+  /** Gently ease the eye-view aim toward `(yaw, pitch)` (cancelled as soon as she drags). */
+  aimEye(yaw: number, pitch = 0.02) {
+    this.guideYaw = yaw;
+    this.guidePitch = pitch;
+  }
+
+  /** Gently ease the selfie orbit yaw back toward `yaw` (cancelled as soon as she drags). */
+  aimSelfieYaw(yaw: number) {
+    this.guideSelfieYaw = yaw;
+  }
+
   /** Pull the camera out. */
   open(player: Player) {
     if (this.active) return;
@@ -115,6 +142,8 @@ export class PhotoMode {
     if (!(this.eyeH > 0.3)) this.eyeH = a.height * 0.78;
     this.yaw = player.yaw;
     this.pitch = 0.02;
+    this.guideYaw = null;
+    this.guideSelfieYaw = null;
     this.reachSet = false;
     this.lensSet = false;
     this.cheerT = CHEER;
@@ -187,7 +216,7 @@ export class PhotoMode {
 
   /** What the stick does to her: walk in the eye view, nothing in a selfie (the stick swings the camera). */
   move(stick: THREE.Vector2, still: THREE.Vector2) {
-    return this.ready && this.view === "eye" ? stick : still;
+    return this.ready && this.view === "eye" && !this.lockMove ? stick : still;
   }
 
   /** The yaw her walking is relative to (the follow camera's convention: it looks along -sin, -cos). */
@@ -199,11 +228,28 @@ export class PhotoMode {
   steer(dt: number, look: THREE.Vector2, stick: THREE.Vector2) {
     if (!this.ready) return;
     if (this.view === "eye") {
+      if (look.lengthSq() > 0.25) this.guideYaw = null;
       this.yaw -= look.x * LOOK_SPEED;
       this.pitch = clamp(this.pitch - look.y * PITCH_SPEED, -0.9, 1.0);
+      if (this.guideYaw !== null) {
+        const dy = wrap(this.guideYaw - this.yaw);
+        const dp = this.guidePitch - this.pitch;
+        const r = 1 - Math.exp(-5 * dt);
+        this.yaw += dy * r;
+        this.pitch += dp * r;
+        if (Math.abs(dy) < 0.02 && Math.abs(dp) < 0.02) this.guideYaw = null;
+      }
     } else {
+      if (look.lengthSq() > 0.25 || stick.lengthSq() > 0.04) this.guideSelfieYaw = null;
       this.sYaw -= look.x * LOOK_SPEED * 1.2 + stick.x * dt * 1.8;
       this.sPitch = clamp(this.sPitch + look.y * PITCH_SPEED + stick.y * dt * 1.2, -0.2, 0.85);
+      if (this.guideSelfieYaw !== null) {
+        const dy = wrap(this.guideSelfieYaw - this.sYaw);
+        const r = 1 - Math.exp(-5 * dt);
+        this.sYaw += dy * r;
+        this.sPitch += (SELFIE_PITCH - this.sPitch) * r;
+        if (Math.abs(dy) < 0.02) this.guideSelfieYaw = null;
+      }
     }
   }
 

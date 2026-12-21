@@ -1,6 +1,7 @@
 import type { Sfx } from "../engine/audio";
 import type { PhotoView } from "../game/photo";
 import { keepStorage, photos, type PhotoMeta } from "../game/photoStore";
+import type { CameraLessonStep } from "../game/story";
 import { PhotoViewer, type ViewerPhoto } from "./photoViewer";
 
 export interface ViewfinderHandlers {
@@ -12,6 +13,8 @@ export interface ViewfinderHandlers {
   flip(): void;
   /** The sticker of a photo wish a saved photo caught (`${world}.${id}`), if that wish still exists. */
   sticker(key: string): Sticker | undefined;
+  /** Called right after a photo is cropped and added to the roll. */
+  captured?(id: string, canvas: HTMLCanvasElement): void;
 }
 
 /** A sticker on a print: the wish's 3D picture, or its emoji. */
@@ -60,7 +63,9 @@ const THUMB_QUALITY = 0.8;
 export class Viewfinder {
   private btn: HTMLElement;
   private root: HTMLElement;
+  private shutterBtn: HTMLElement;
   private flipBtn: HTMLElement;
+  private dragHint: HTMLElement;
   private roll: HTMLElement;
   private rollImg: HTMLImageElement;
   private rollCount: HTMLElement;
@@ -77,6 +82,8 @@ export class Viewfinder {
   private open = false;
   private view: PhotoView | null = null;
   private flipping = false;
+  private lesson: CameraLessonStep | null = null;
+  private hintTimer = 0;
   /** The save slot whose photos these are (-1: none yet). */
   private slot = -1;
   /** Its photos, oldest first. */
@@ -95,7 +102,10 @@ export class Viewfinder {
   ) {
     this.btn = el("div", "cam-btn", hudRoot);
     this.btn.textContent = "📷";
-    tap(this.btn, () => on.toggle());
+    tap(this.btn, () => {
+      if (this.closeBlocked()) return;
+      on.toggle();
+    });
 
     const root = (this.root = el("div", "vf", hudRoot));
     root.inert = true;
@@ -106,10 +116,15 @@ export class Viewfinder {
     this.wishRow = el("div", "vf-wishes", this.frame);
     this.focus = el("div", "vf-focus", this.frame);
     for (const c of ["tl", "tr", "bl", "br"]) el("div", `vf-corner ${c}`, this.focus);
+    this.dragHint = el("div", "vf-drag-hint", this.frame);
+    this.dragHint.innerHTML = `<span class="vf-drag-arrows">◀ ▶</span><span class="vf-drag-hand">👆</span>`;
 
-    const shutter = el("div", "vf-shutter", root);
+    const shutter = (this.shutterBtn = el("div", "vf-shutter", root));
     el("div", "vf-shutter-in", shutter);
-    tap(shutter, () => on.shoot());
+    tap(shutter, () => {
+      if (this.lesson === "flip") return;
+      on.shoot();
+    });
 
     this.flipBtn = el("div", "vf-flip", root);
     tap(this.flipBtn, () => this.flip());
@@ -140,9 +155,11 @@ export class Viewfinder {
     );
     window.addEventListener("keydown", (e) => {
       if (e.repeat || isTyping(e.target)) return;
-      if (e.code === "KeyC") on.toggle();
-      else if (this.open && e.code === "Escape") on.toggle();
-      else if (this.open && e.code === "KeyF") this.flip();
+      if (e.code === "KeyC") {
+        if (!this.closeBlocked()) on.toggle();
+      } else if (this.open && e.code === "Escape") {
+        if (!this.closeBlocked()) on.toggle();
+      } else if (this.open && e.code === "KeyF") this.flip();
     });
   }
 
@@ -215,7 +232,63 @@ export class Viewfinder {
     if (on) this.btn.classList.remove("fresh");
     this.btn.textContent = on ? "✕" : "📷";
     this.hudRoot.classList.toggle("photo-on", on);
-    if (!on) this.closeAlbum();
+    if (!on) {
+      this.closeAlbum();
+      this.setDragHint(false);
+      this.setFocusLocked(false);
+    }
+  }
+
+  /**
+   * Guided bedroom lesson (`worlds/home/intro.ts`): reveals one camera control at a time and
+   * adds a gentle delayed 👆 pointer if she pauses, without nagging fast players.
+   */
+  setLesson(step: CameraLessonStep | null) {
+    if (this.lesson === step) return;
+    this.lesson = step;
+    clearTimeout(this.hintTimer);
+    this.shutterBtn.classList.remove("hint");
+    this.flipBtn.classList.remove("hint");
+    this.btn.classList.remove("close-hint");
+    if (step) this.hudRoot.dataset.lesson = step;
+    else delete this.hudRoot.dataset.lesson;
+    if (step === "open") {
+      this.btn.classList.add("fresh");
+    } else if (step === "shoot" || step === "selfie") {
+      this.hintTimer = window.setTimeout(() => {
+        if (this.lesson === step) this.shutterBtn.classList.add("hint");
+      }, 2200);
+    } else if (step === "flip") {
+      this.hintTimer = window.setTimeout(() => {
+        if (this.lesson === "flip") this.flipBtn.classList.add("hint");
+      }, 850);
+    } else if (step === "close") {
+      this.hintTimer = window.setTimeout(() => {
+        if (this.lesson === "close" && !this.album) this.btn.classList.add("close-hint");
+      }, 1300);
+    } else {
+      this.setDragHint(false);
+      this.setFocusLocked(false);
+    }
+  }
+
+  /** Glow the center focus brackets when a wanted subject (or Mama in the lesson) is framed. */
+  setFocusLocked(locked: boolean) {
+    this.focus.classList.toggle("locked", locked);
+  }
+
+  /** Show a subtle side-to-side drag hint in the viewfinder (teaches aiming if she pauses). */
+  setDragHint(on: boolean) {
+    this.dragHint.classList.toggle("show", on);
+  }
+
+  /** Gentle bounce on the 📷 button if she taps the world instead of it while waiting to open. */
+  nudgeOpen() {
+    restart(this.btn, "nudge");
+  }
+
+  private closeBlocked() {
+    return this.open && (this.lesson === "shoot" || this.lesson === "flip" || this.lesson === "selfie");
   }
 
   /** The viewfinder shows once the camera is all the way up. */
@@ -265,6 +338,8 @@ export class Viewfinder {
   /** The shutter fired: blades, flash, and a photo of the next frame. */
   shot() {
     this.pending = true;
+    clearTimeout(this.hintTimer);
+    this.shutterBtn.classList.remove("hint");
     for (const b of this.blades) restart(b, "go");
     restart(this.flash, "go");
     restart(this.focus, "go");
@@ -322,9 +397,11 @@ export class Viewfinder {
     c.toBlob(
       (full) => {
         if (!full) return;
+        const id = crypto.randomUUID();
         // After the blades and the flash.
         setTimeout(() => this.print(URL.createObjectURL(full), c.width / c.height, caught), 320);
-        void this.keep(c, full, level, caught);
+        void this.keep(id, c, full, level, caught);
+        this.on.captured?.(id, c);
       },
       "image/jpeg",
       PHOTO_QUALITY,
@@ -332,7 +409,7 @@ export class Viewfinder {
   }
 
   /** Add a new photo to the roll and save it, with a thumbnail, in the slot's photos. */
-  private async keep(c: HTMLCanvasElement, full: Blob, level: string, caught: readonly Caught[]) {
+  private async keep(id: string, c: HTMLCanvasElement, full: Blob, level: string, caught: readonly Caught[]) {
     const ts = Math.min(1, THUMB_SIZE / Math.max(c.width, c.height));
     const t = document.createElement("canvas");
     t.width = Math.max(1, Math.round(c.width * ts));
@@ -341,7 +418,7 @@ export class Viewfinder {
     const thumb = await new Promise<Blob | null>((ok) => t.toBlob(ok, "image/jpeg", THUMB_QUALITY));
     if (!thumb) return;
     const meta: PhotoMeta = {
-      id: crypto.randomUUID(),
+      id,
       slot: this.slot,
       taken: Date.now(),
       level,
@@ -374,7 +451,8 @@ export class Viewfinder {
   }
 
   private flip() {
-    if (!this.open || this.flipping) return;
+    if (!this.open || this.flipping || this.lesson === "shoot" || this.lesson === "selfie" || this.lesson === "close")
+      return;
     this.flipping = true;
     restart(this.blink, "go");
     setTimeout(() => this.on.flip(), 170);

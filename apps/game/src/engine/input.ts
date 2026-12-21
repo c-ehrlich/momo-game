@@ -22,6 +22,8 @@ export class Input {
   readonly look = new THREE.Vector2();
   jumpHeld = false;
   enabled = false;
+  /** Fired on a quick tap on the 3D canvas (used to nudge an onboarding button if she taps the world). */
+  onSurfaceTap: (() => void) | null = null;
 
   private jumpQueued = false;
   private actionQueued = false;
@@ -31,10 +33,17 @@ export class Input {
   private joyVec = new THREE.Vector2();
   private lookId: number | null = null;
   private lookLast = new THREE.Vector2();
+  private tapId: number | null = null;
+  private tapStart = new THREE.Vector2();
+  private tapMoved = false;
+  private moveHint = false;
+  private moveHintShown = false;
+  private moveHintTimer = 0;
 
   private joyWrap: HTMLElement;
   private joyBase: HTMLElement;
   private joyKnob: HTMLElement;
+  private joyHand: HTMLElement;
 
   constructor(surface: HTMLElement, hudRoot: HTMLElement) {
     this.joyWrap = document.createElement("div");
@@ -43,7 +52,10 @@ export class Input {
     this.joyBase.className = "joy-base";
     this.joyKnob = document.createElement("div");
     this.joyKnob.className = "joy-knob";
-    this.joyWrap.append(this.joyBase, this.joyKnob);
+    this.joyHand = document.createElement("div");
+    this.joyHand.className = "joy-hand";
+    this.joyHand.textContent = "👆";
+    this.joyWrap.append(this.joyBase, this.joyKnob, this.joyHand);
     hudRoot.append(this.joyWrap);
     this.resetJoystickVisual();
     window.addEventListener("resize", () => this.resetJoystickVisual());
@@ -71,6 +83,36 @@ export class Input {
     document.addEventListener("dblclick", (e) => e.preventDefault());
   }
 
+  /**
+   * Gentle idle hint on the touch joystick right after the bedroom intro: after a few seconds of
+   * standing still, the resting knob slides softly to show "touch and drag" until she walks.
+   */
+  setMoveHint(on: boolean) {
+    if (this.moveHint === on) return;
+    this.moveHint = on;
+    this.moveHintShown = false;
+    clearTimeout(this.moveHintTimer);
+    this.joyWrap.classList.remove("joy-hint", "joy-nudge");
+    if (on) {
+      this.moveHintTimer = window.setTimeout(() => {
+        if (this.moveHint && this.joyId === null) {
+          this.moveHintShown = true;
+          this.joyWrap.classList.add("joy-hint");
+        }
+      }, 3200);
+    }
+  }
+
+  /** Pulse the resting joystick if she taps the floor instead of sliding it while learning to move. */
+  nudgeJoystick() {
+    if (!this.moveHint || this.joyId !== null) return;
+    this.moveHintShown = true;
+    this.joyWrap.classList.add("joy-hint");
+    this.joyWrap.classList.remove("joy-nudge");
+    void this.joyWrap.offsetWidth;
+    this.joyWrap.classList.add("joy-nudge");
+  }
+
   /** Drop any walking, looking or button press carried into or out of an activity. */
   reset() {
     this.keys.clear();
@@ -78,6 +120,7 @@ export class Input {
     this.look.set(0, 0);
     this.lookId = null;
     this.joyId = null;
+    this.tapId = null;
     this.joyVec.set(0, 0);
     this.jumpHeld = this.jumpQueued = this.actionQueued = false;
     this.resetJoystickVisual();
@@ -131,6 +174,11 @@ export class Input {
 
   private onDown = (e: PointerEvent) => {
     const touchLike = e.pointerType !== "mouse";
+    if (this.tapId === null) {
+      this.tapId = e.pointerId;
+      this.tapStart.set(e.clientX, e.clientY);
+      this.tapMoved = false;
+    }
     if (touchLike && this.joyId === null && e.clientX < window.innerWidth * 0.45) {
       this.joyId = e.pointerId;
       this.joyOrigin.set(e.clientX, e.clientY);
@@ -145,6 +193,9 @@ export class Input {
   };
 
   private onMove = (e: PointerEvent) => {
+    if (e.pointerId === this.tapId && !this.tapMoved) {
+      if (Math.hypot(e.clientX - this.tapStart.x, e.clientY - this.tapStart.y) > 12) this.tapMoved = true;
+    }
     if (e.pointerId === this.joyId) {
       const dx = e.clientX - this.joyOrigin.x;
       const dy = e.clientY - this.joyOrigin.y;
@@ -167,6 +218,14 @@ export class Input {
   };
 
   private onUp = (e: PointerEvent) => {
+    if (e.pointerId === this.tapId) {
+      const wasTap = !this.tapMoved;
+      this.tapId = null;
+      if (wasTap) {
+        this.nudgeJoystick();
+        this.onSurfaceTap?.();
+      }
+    }
     if (e.pointerId === this.joyId) {
       this.joyId = null;
       this.joyVec.set(0, 0);
@@ -181,11 +240,13 @@ export class Input {
     this.joyBase.style.top = `${by}px`;
     this.joyKnob.style.left = `${kx}px`;
     this.joyKnob.style.top = `${ky}px`;
+    this.joyHand.style.left = `${kx}px`;
+    this.joyHand.style.top = `${ky}px`;
   }
 
   private resetJoystickVisual() {
     if (this.joyId !== null) return;
-    this.joyWrap.className = "joy-idle";
+    this.joyWrap.className = this.moveHint && this.moveHintShown ? "joy-idle joy-hint" : "joy-idle";
     // The resting spot comes from the stylesheet, which moves it in on phones.
     const css = getComputedStyle(document.documentElement);
     const x = parseFloat(css.getPropertyValue("--joy-rest-x")) || 130;
