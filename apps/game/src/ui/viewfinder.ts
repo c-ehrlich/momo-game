@@ -41,6 +41,9 @@ export interface Wish {
   got: boolean;
 }
 
+/** A 3:2 picture lying down, and an arrow turning it (style.css stands it up in portrait). */
+const TURN_ICON = `<svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect class="vf-turn-pic" x="9.5" y="13" width="21" height="14" rx="3"/><path d="M20 4.5A15.5 15.5 0 0 1 35.5 20M31 16.5l4.5 4.5 3-5.5"/><path d="M20 35.5A15.5 15.5 0 0 1 4.5 20M9 23.5L4.5 19l-3 5.5"/></svg>`;
+
 /** Keep this many photos per save slot; the oldest go first. */
 const MAX_PHOTOS = 200;
 /**
@@ -57,7 +60,7 @@ const THUMB_QUALITY = 0.8;
 /**
  * The camera's UI. The 📷 button in the top-right corner, and while the camera is up: a viewfinder
  * frame over the game, the shutter, a selfie button, the flash and shutter blades, and the print
- * that develops and flies into the roll in the top-left corner (tap it to see every photo).
+ * that develops and flies into the roll (tap it to see every photo).
  * Photos are taken from the game canvas right after a frame is drawn (`afterRender`).
  */
 export class Viewfinder {
@@ -65,6 +68,7 @@ export class Viewfinder {
   private root: HTMLElement;
   private shutterBtn: HTMLElement;
   private flipBtn: HTMLElement;
+  private area: HTMLElement;
   private dragHint: HTMLElement;
   private roll: HTMLElement;
   private rollImg: HTMLImageElement;
@@ -82,6 +86,9 @@ export class Viewfinder {
   private open = false;
   private view: PhotoView | null = null;
   private flipping = false;
+  /** The screen is taller than wide, and so is the picture (she can turn it). */
+  private screenTall: boolean | null = null;
+  private tall = false;
   private lesson: CameraLessonStep | null = null;
   private hintTimer = 0;
   /** The save slot whose photos these are (-1: none yet). */
@@ -102,30 +109,46 @@ export class Viewfinder {
   ) {
     const root = (this.root = el("div", "vf", hudRoot));
     root.inert = true;
-    // The picture is what's inside the frame; the strip on the right holds the buttons.
-    this.frame = el("div", "vf-frame", root);
+    // The picture is what's inside the frame; the buttons are in a strip on the right, or in a bar
+    // along the bottom when the screen is taller than wide (style.css).
+    this.area = el("div", "vf-area", root);
+    this.frame = el("div", "vf-frame", this.area);
     el("div", "vf-grid", this.frame);
     for (const c of ["tl", "tr", "bl", "br"]) el("div", `vf-corner ${c}`, this.frame);
-    this.wishRow = el("div", "vf-wishes", this.frame);
+    this.wishRow = el("div", "vf-wishes", this.area);
     this.focus = el("div", "vf-focus", this.frame);
     for (const c of ["tl", "tr", "bl", "br"]) el("div", `vf-corner ${c}`, this.focus);
     this.dragHint = el("div", "vf-drag-hint", this.frame);
     this.dragHint.innerHTML = `<span class="vf-drag-arrows">◀ ▶</span><span class="vf-drag-hand">👆</span>`;
 
-    const shutter = (this.shutterBtn = el("div", "vf-shutter", root));
+    // Turns the camera on its side. The icon is the picture's shape, lying down or standing up.
+    const turn = el("div", "vf-turn", this.frame);
+    turn.innerHTML = TURN_ICON;
+    tap(turn, () => this.turn());
+    // She holds the camera the way the screen is until she turns it herself; turning the device
+    // starts over.
+    new ResizeObserver(() => {
+      const tall = hudRoot.clientHeight >= hudRoot.clientWidth;
+      if (tall === this.screenTall) return;
+      this.screenTall = tall;
+      this.setTall(tall);
+    }).observe(hudRoot);
+
+    const bar = el("div", "vf-bar", root);
+    this.roll = el("div", "vf-roll", bar);
+    this.rollImg = el("img", "", this.roll) as HTMLImageElement;
+    this.rollCount = el("div", "vf-roll-count", this.roll);
+    tap(this.roll, () => this.showAlbum());
+
+    this.flipBtn = el("div", "vf-flip", bar);
+    tap(this.flipBtn, () => this.flip());
+
+    const shutter = (this.shutterBtn = el("div", "vf-shutter", bar));
     el("div", "vf-shutter-in", shutter);
     tap(shutter, () => {
       if (this.lesson === "flip") return;
       on.shoot();
     });
-
-    this.flipBtn = el("div", "vf-flip", root);
-    tap(this.flipBtn, () => this.flip());
-
-    this.roll = el("div", "vf-roll", root);
-    this.rollImg = el("img", "", this.roll) as HTMLImageElement;
-    this.rollCount = el("div", "vf-roll-count", this.roll);
-    tap(this.roll, () => this.showAlbum());
 
     // Mounted after `.vf` so ✕ stays crisp above the viewfinder's dimmed strip and roll,
     // while flashes, developing prints, and the album still layer above it.
@@ -162,6 +185,7 @@ export class Viewfinder {
       } else if (this.open && e.code === "Escape") {
         if (!this.closeBlocked()) on.toggle();
       } else if (this.open && e.code === "KeyF") this.flip();
+      else if (this.open && e.code === "KeyR") this.turn();
     });
   }
 
@@ -231,7 +255,10 @@ export class Viewfinder {
   setActive(on: boolean) {
     if (this.btn.classList.contains("on") === on) return;
     this.btn.classList.toggle("on", on);
-    if (on) this.btn.classList.remove("fresh");
+    if (on) {
+      this.btn.classList.remove("fresh");
+      this.setTall(this.screenTall ?? false);
+    }
     this.btn.textContent = on ? "✕" : "📷";
     this.hudRoot.classList.toggle("photo-on", on);
     if (!on) {
@@ -348,30 +375,22 @@ export class Viewfinder {
   }
 
   /**
-   * Where the middle of the frame is across the canvas, from -1 (left edge) to 1 (right edge). The
-   * photo camera shifts its lens by this much, so what she aims at is in the middle of the picture.
-   */
-  frameCenter(canvas: HTMLCanvasElement) {
-    const f = this.frame.getBoundingClientRect();
-    const c = canvas.getBoundingClientRect();
-    if (!(f.width > 0 && c.width > 0)) return 0;
-    return ((f.left + f.width / 2 - c.left) / c.width) * 2 - 1;
-  }
-
-  /**
    * The picture's edges in normalized device coordinates of the canvas (-1..1, +y up): what a photo
-   * keeps. The photo camera's lens shift is already part of its projection.
+   * keeps. The photo camera's lens (its angle, and the shift that puts what she aims at in the
+   * middle of the picture) follows from it. Layout sizes, so the pop when it opens doesn't count.
    */
   frameRect(canvas: HTMLCanvasElement) {
-    const f = this.frame.getBoundingClientRect();
-    const c = canvas.getBoundingClientRect();
-    const w = Math.max(1, c.width);
-    const h = Math.max(1, c.height);
+    const f = this.frame;
+    const a = this.area;
+    const w = Math.max(1, canvas.clientWidth);
+    const h = Math.max(1, canvas.clientHeight);
+    const left = a.offsetLeft + f.offsetLeft;
+    const top = a.offsetTop + f.offsetTop;
     return {
-      x0: ((f.left - c.left) / w) * 2 - 1,
-      x1: ((f.right - c.left) / w) * 2 - 1,
-      y0: 1 - ((f.bottom - c.top) / h) * 2,
-      y1: 1 - ((f.top - c.top) / h) * 2,
+      x0: (left / w) * 2 - 1,
+      x1: ((left + f.offsetWidth) / w) * 2 - 1,
+      y0: 1 - ((top + f.offsetHeight) / h) * 2,
+      y1: 1 - (top / h) * 2,
     };
   }
 
@@ -459,6 +478,19 @@ export class Viewfinder {
     restart(this.blink, "go");
     setTimeout(() => this.on.flip(), 170);
     setTimeout(() => (this.flipping = false), 380);
+  }
+
+  /** Portrait ⇄ landscape (not during the lesson, which has enough buttons to learn). */
+  private turn() {
+    if (!this.open || this.lesson) return;
+    this.setTall(!this.tall);
+    this.sfx.flip();
+  }
+
+  /** Hold the camera upright or on its side. The frame eases over (style.css). */
+  private setTall(tall: boolean) {
+    this.tall = tall;
+    this.root.classList.toggle("tall", tall);
   }
 
   /** The print: pops up overexposed, develops, then flies into the roll. Tap it to send it sooner. */
@@ -623,6 +655,8 @@ export class Viewfinder {
       img.draggable = false;
       imgs.set(img, m);
       seen.observe(img);
+      card.style.setProperty("--aspect", String(m.w / Math.max(1, m.h)));
+      card.classList.toggle("tall", m.h > m.w);
       card.style.setProperty("--tilt", `${(Math.random() - 0.5) * 6}deg`);
       // On release, and only if the finger didn't scroll the grid.
       let downY = 0;

@@ -48,6 +48,8 @@ body {
   position: fixed;
   inset: 0;
   pointer-events: none;
+  /* Smaller than the window next to the dev panel, so the camera's layout asks this, not the window. */
+  container: hud / size;
 }
 
 /* --- her notebook and this world's photo wishes (top left) --- */
@@ -1548,7 +1550,7 @@ body {
 .cam-btn.on {
   background: var(--paper);
 }
-@media (max-width: 600px), (max-height: 500px) {
+@container hud ((max-width: 600px) or (max-height: 500px)) {
   .cam-btn {
     top: calc(10px + var(--safe-t));
     right: calc(44px + var(--safe-r));
@@ -1567,7 +1569,16 @@ body {
   transition: opacity 0.2s;
 }
 
+/*
+ * Two layouts, by the shape of the screen: the buttons in a strip on the right (wide), or in a bar
+ * along the bottom with the ✕ and the wishes above the picture (tall). Both scale down to phones.
+ */
 .vf {
+  --vf-shutter: clamp(72px, 24cqh, 116px);
+  /* Around the picture; the strip or bar of buttons; from the top down to below ✕. */
+  --vf-pad: 20px;
+  --vf-strip: 172px;
+  --vf-top: 104px;
   position: absolute;
   inset: 0;
   pointer-events: none;
@@ -1581,16 +1592,86 @@ body {
   opacity: 1;
   transform: scale(1);
 }
+@container hud ((max-width: 600px) or (max-height: 500px)) {
+  .vf {
+    --vf-pad: 12px;
+    --vf-strip: 140px;
+    --vf-top: 74px;
+  }
+}
+@container hud (orientation: portrait) {
+  .vf {
+    --vf-shutter: clamp(76px, 24cqw, 116px);
+    --vf-strip: calc(var(--vf-shutter) + 2.4 * var(--vf-pad));
+  }
+}
 /* The picture area. Outside it the screen is dimmed, like the body of a camera. */
-.vf-frame {
+.vf-area {
   position: absolute;
-  top: calc(20px + var(--safe-t));
-  bottom: calc(20px + var(--safe-b));
-  left: calc(20px + var(--safe-l));
-  right: calc(172px + var(--safe-r));
+  top: calc(var(--vf-pad) + var(--safe-t));
+  bottom: calc(var(--vf-pad) + var(--safe-b));
+  left: calc(var(--vf-pad) + var(--safe-l));
+  right: calc(var(--vf-strip) + var(--safe-r));
+  container-type: size;
+}
+@container hud (orientation: portrait) {
+  .vf-area {
+    top: calc(var(--vf-top) + var(--safe-t));
+    bottom: calc(var(--vf-strip) + var(--safe-b));
+    right: calc(var(--vf-pad) + var(--safe-r));
+  }
+}
+/* The picture: always 3:2, upright (`.tall`) or on its side, as big as fits. */
+.vf-frame {
+  --vf-ratio: 1.5;
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: min(100cqw, 100cqh * var(--vf-ratio));
+  height: min(100cqh, 100cqw / var(--vf-ratio));
+  transition:
+    width 0.3s ease-in-out,
+    height 0.3s ease-in-out;
   border-radius: 22px;
   box-shadow: 0 0 0 100vmax rgba(36, 26, 38, 0.42);
   background: radial-gradient(ellipse at center, transparent 60%, rgba(30, 20, 30, 0.22) 100%);
+}
+.vf.tall .vf-frame {
+  --vf-ratio: 0.66667;
+}
+/* Turns the picture: in its bottom corner, so it's in the same place in every layout. */
+.vf-turn {
+  position: absolute;
+  right: 14px;
+  bottom: 14px;
+  width: 52px;
+  height: 52px;
+  padding: 8px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--paper) 88%, transparent);
+  box-shadow: 0 3px 0 rgba(74, 59, 54, 0.2);
+  color: var(--ink);
+  pointer-events: auto;
+  touch-action: none;
+  transition: transform 0.08s;
+}
+.vf-turn svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.vf-turn.down {
+  transform: translateY(3px) scale(0.93);
+}
+.vf-turn-pic {
+  transform-origin: 20px 20px;
+  transition: transform 0.3s ease-in-out;
+}
+.vf.tall .vf-turn-pic {
+  transform: rotate(90deg);
+}
+#hud[data-lesson] .vf-turn {
+  display: none;
 }
 .vf-grid {
   position: absolute;
@@ -1777,9 +1858,45 @@ body {
   height: 170px;
   border-radius: 50%;
 }
+/* The buttons. On the right: the roll under ✕, the shutter in the corner by her thumb. */
+.vf-bar {
+  position: absolute;
+  top: calc(var(--vf-top) + var(--safe-t));
+  bottom: calc(1.4 * var(--vf-pad) + var(--safe-b));
+  right: var(--safe-r);
+  width: var(--vf-strip);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: min(26px, 2.5cqh);
+}
+/* Along the bottom: the roll, the shutter in the middle, the selfie button. */
+@container hud (orientation: portrait) {
+  .vf-bar {
+    top: auto;
+    bottom: var(--safe-b);
+    left: var(--safe-l);
+    width: auto;
+    height: var(--vf-strip);
+    max-width: 620px;
+    margin: 0 auto;
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    justify-items: center;
+    gap: 0;
+  }
+  .vf-shutter {
+    order: 1;
+  }
+  .vf-flip {
+    order: 2;
+  }
+}
 .vf-shutter,
 .vf-flip {
-  position: absolute;
+  position: relative;
+  flex: none;
   pointer-events: auto;
   touch-action: none;
   border-radius: 50%;
@@ -1788,10 +1905,8 @@ body {
   justify-content: center;
 }
 .vf-shutter {
-  right: calc(28px + var(--safe-r));
-  bottom: calc(28px + var(--safe-b));
-  width: 116px;
-  height: 116px;
+  width: var(--vf-shutter);
+  height: var(--vf-shutter);
   border: 7px solid #fff;
   background: rgba(255, 255, 255, 0.18);
   box-shadow:
@@ -1799,8 +1914,8 @@ body {
     inset 0 0 0 3px rgba(74, 59, 54, 0.12);
 }
 .vf-shutter-in {
-  width: 82px;
-  height: 82px;
+  width: 80%;
+  height: 80%;
   border-radius: 50%;
   background: #fff;
   box-shadow: 0 3px 0 rgba(74, 59, 54, 0.2);
@@ -1811,25 +1926,23 @@ body {
   background: #ffe3ea;
 }
 .vf-flip {
-  right: calc(47px + var(--safe-r));
-  bottom: calc(170px + var(--safe-b));
-  width: 78px;
-  height: 78px;
+  width: calc(0.67 * var(--vf-shutter));
+  height: calc(0.67 * var(--vf-shutter));
   background: color-mix(in srgb, var(--paper) 88%, transparent);
   box-shadow: 0 4px 0 rgba(74, 59, 54, 0.2);
-  font-size: 40px;
+  font-size: calc(0.34 * var(--vf-shutter));
   transition: transform 0.08s;
 }
 .vf-flip.down {
   transform: translateY(3px) scale(0.93);
 }
 
-/* The roll: the last photo, top left. Tap it for the album. */
+/* The roll: the last photo. Tap it for the album. */
 .vf-roll {
-  position: absolute;
-  top: calc(104px + var(--safe-t));
-  right: calc(44px + var(--safe-r));
-  width: 84px;
+  position: relative;
+  flex: none;
+  width: calc(0.72 * var(--vf-shutter));
+  margin-bottom: auto;
   padding: 5px 5px 14px;
   border-radius: 6px;
   background: #fffdf7;
@@ -1842,11 +1955,9 @@ body {
 .vf-roll.has {
   transform: rotate(-6deg) scale(1);
 }
-@media (orientation: landscape) and (max-height: 480px) {
+@container hud (orientation: portrait) {
   .vf-roll {
-    top: calc(16px + var(--safe-t));
-    left: calc(28px + var(--safe-l));
-    right: auto;
+    margin-bottom: 0;
   }
 }
 .vf-roll.bump {
@@ -1980,7 +2091,7 @@ body {
   position: absolute;
   left: 50%;
   top: 48%;
-  width: min(54vw, 64vh * var(--aspect), 560px);
+  width: min(54cqw, 64cqh * var(--aspect), 560px);
   padding: 14px 14px 48px;
   border-radius: 8px;
   background: #fffdf7;
@@ -1988,6 +2099,11 @@ body {
   transform: translate(-50%, -50%);
   pointer-events: auto;
   touch-action: none;
+}
+@container hud (orientation: portrait) {
+  .vf-print {
+    width: min(74cqw, 54cqh * var(--aspect), 560px);
+  }
 }
 .vf-print img {
   display: block;
@@ -2006,8 +2122,52 @@ body {
   display: flex;
   gap: 8px;
   padding: 6px 10px;
+  max-width: calc(100% - 24px);
   border-radius: 999px;
   background: rgba(36, 26, 38, 0.32);
+}
+/* An upright picture on a wide screen: in the empty room beside it instead. */
+@container hud (orientation: landscape) {
+  .vf.tall .vf-wishes {
+    top: 50%;
+    left: 0;
+    transform: translateY(-50%);
+    flex-direction: column;
+    max-width: none;
+    max-height: 100%;
+    padding: 10px 6px;
+  }
+}
+@container hud ((orientation: landscape) and (max-height: 500px)) {
+  .vf.tall .vf-wishes {
+    gap: 5px;
+    padding: 8px 5px;
+  }
+  .vf.tall .vf-wish {
+    width: 42px;
+    font-size: 24px;
+  }
+}
+/* Above the picture, in line with ✕ and stopping short of it; the chips shrink to fit. */
+@container hud (orientation: portrait) {
+  .vf-wishes {
+    top: calc(-1 * var(--vf-top) + 48px);
+    left: 0;
+    max-width: calc(100% - 118px + var(--vf-pad));
+    transform: translateY(-50%);
+  }
+}
+@container hud ((orientation: portrait) and (max-width: 600px)) {
+  .vf-wishes {
+    top: calc(-1 * var(--vf-top) + 36px);
+    max-width: calc(100% - 104px + var(--vf-pad));
+    gap: 5px;
+    padding: 5px 8px;
+  }
+  .vf-wishes .vf-wish {
+    width: 42px;
+    font-size: 24px;
+  }
 }
 .vf-wishes:empty {
   display: none;
@@ -2015,7 +2175,8 @@ body {
 .vf-wish {
   position: relative;
   width: 50px;
-  height: 50px;
+  min-width: 0;
+  aspect-ratio: 1;
   border-radius: 50%;
   display: flex;
   align-items: center;
@@ -2031,8 +2192,8 @@ body {
 }
 /* In the picture right now: it lights up and bobs, so she knows to press the shutter. */
 .vf-wish.pic img {
-  width: 44px;
-  height: 44px;
+  width: 88%;
+  aspect-ratio: 1;
   object-fit: contain;
 }
 .vf-wish.near {
@@ -2137,6 +2298,7 @@ body {
 .vf-album-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  align-items: center;
   gap: 26px;
   max-width: 1100px;
   margin: 0 auto;
@@ -2148,10 +2310,14 @@ body {
   box-shadow: 0 6px 0 rgba(74, 59, 54, 0.15);
   transform: rotate(var(--tilt));
 }
+.vf-album-print.tall {
+  width: 72%;
+  justify-self: center;
+}
 .vf-album-print img {
   display: block;
   width: 100%;
-  aspect-ratio: 4 / 3;
+  aspect-ratio: var(--aspect, 1.5);
   object-fit: cover;
   border-radius: 2px;
 }
@@ -2720,6 +2886,24 @@ body {
 @keyframes lesson-point-right {
   50% {
     translate: 10px -50%;
+  }
+}
+/* With the buttons along the bottom, something else stands to their left: point from above. */
+@container hud (orientation: portrait) {
+  .vf-shutter.hint::after,
+  .vf-flip.hint::after {
+    content: "👇";
+    right: auto;
+    top: auto;
+    left: 50%;
+    bottom: calc(100% + 12px);
+    translate: -50% 0;
+    animation-name: lesson-point-down;
+  }
+}
+@keyframes lesson-point-down {
+  50% {
+    translate: -50% 10px;
   }
 }
 .cam-btn.close-hint {

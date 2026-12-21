@@ -1064,7 +1064,7 @@ async function main() {
     if (!started) cam.yaw += dt * 0.08; // gentle idle orbit behind the title screen
     if (frozen) dev!.camera(dt, t);
     else cam.update(dt, t, player.visualPos, player.vel, shooting ? still : input.look, castCam);
-    photo.place(photo.active ? viewfinder.frameCenter(canvas) : 0);
+    if (photo.active) photo.place(viewfinder.frameRect(canvas));
     viewfinder.setAvailable(photoAllowed());
     viewfinder.setActive(photo.active);
     viewfinder.setOpen(photo.ready, photo.view);
