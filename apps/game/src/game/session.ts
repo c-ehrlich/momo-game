@@ -5,11 +5,10 @@ import type { Sfx } from "../engine/audio";
 import type { CameraStage } from "../engine/camera";
 import type { Hud } from "../ui/hud";
 import type { DrawingDeskPort } from "./drawing";
-import type { DoorTarget, Fx, GameCtx, GiftInfo, Interactable, Progress, Trip } from "./context";
+import type { DoorTarget, Fx, GameCtx, Interactable, Progress, Trip } from "./context";
 import { Player, type Direction } from "./player";
 import { buildAvatar, type AvatarConfig } from "./avatar";
 import { Cat, PigeonFlock, Butterflies, type CatHome } from "./critters";
-import { Pickup } from "./pickups";
 import { Scent } from "./scent";
 import type { Outfit } from "./family/types";
 import type { BuiltWorld, LevelDef, Spot, WorldModule } from "./worlds/types";
@@ -34,10 +33,8 @@ export interface SessionDeps {
   outfit: Outfit;
   /** Opens the outfit picker (`GameCtx.dressUp`). */
   dressUp: (mark?: Direction) => Promise<void>;
-  /** Saved progress. `onGift` runs after a gift is collected. */
+  /** Saved progress. */
   progress: {
-    hasGift(id: string): boolean;
-    addGift(gift: GiftInfo): void;
     hasStamp(id: string): boolean;
     stamp(id: string): boolean;
   };
@@ -82,7 +79,6 @@ export class WorldSession {
   readonly momo: Player;
   /** What Momo is wearing (`wear` changes it). */
   outfit: Outfit;
-  readonly pickups: Pickup[] = [];
   cats: Cat[];
   private flocks: PigeonFlock[];
   private butterflies: Butterflies | null;
@@ -110,8 +106,6 @@ export class WorldSession {
     this.outfit = deps.outfit;
     deps.scene.add(this.root);
     const progress: Progress = {
-      hasGift: (id) => deps.progress.hasGift(id),
-      giveGift: (gift) => this.giveGift(gift),
       hasStamp: (id) => deps.progress.hasStamp(id),
       stamp: (id) => deps.progress.stamp(id),
     };
@@ -159,10 +153,6 @@ export class WorldSession {
       `${def.id}: built in ${Math.round(performance.now() - t0)} ms, static batching ${baked.before} meshes -> ${baked.after}`,
     );
 
-    for (const g of world.gifts) {
-      if (!g.pos || deps.progress.hasGift(g.id)) continue;
-      this.pickups.push(new Pickup(ctx, g.pos, g, () => deps.progress.addGift(g)));
-    }
     this.cats = (world.cats ?? []).map((home, i) => new Cat(ctx, home, i));
     this.flocks = (world.birds ?? []).map((b) => new PigeonFlock(ctx, b.area, b.count, b.style));
     this.butterflies = world.butterflies?.length ? new Butterflies(ctx, world.butterflies) : null;
@@ -284,24 +274,6 @@ export class WorldSession {
     return (start.arriving || start.entry !== undefined) && w.arrival ? w.arrival : { pos: w.spawn, yaw: w.spawnYaw };
   }
 
-  /** Gifts on this island she has, and how many there are. */
-  giftCount(): [number, number] {
-    const g = this.world.gifts;
-    return [g.filter((x) => this.deps.progress.hasGift(x.id)).length, g.length];
-  }
-
-  private giveGift(gift: GiftInfo) {
-    if (this.deps.progress.hasGift(gift.id) || this.pickups.some((p) => p.info.id === gift.id && !p.collected))
-      return false;
-    const p = this.player.pos;
-    const v = this.player.vel;
-    const sp = Math.hypot(v.x, v.z);
-    // Pop up right where she stands (a little ahead if she's moving), so it's collected at once.
-    const at = new THREE.Vector3(p.x + (sp > 0.3 ? (v.x / sp) * 0.2 : 0), p.y, p.z + (sp > 0.3 ? (v.z / sp) * 0.2 : 0));
-    this.pickups.push(new Pickup(this.ctx, at, gift, () => this.deps.progress.addGift(gift), { appear: true }));
-    return true;
-  }
-
   get held() {
     return this.heldItem;
   }
@@ -355,7 +327,6 @@ export class WorldSession {
     for (const c of this.cats) c.update(dt, t);
     for (const f of this.flocks) f.update(dt, t);
     this.butterflies?.update(t);
-    for (const p of this.pickups) p.update(dt, t);
     for (const u of ctx.updaters) u(dt, t);
     const h = this.heldItem;
     this.player.hand.root.getWorldPosition(this.handPos);

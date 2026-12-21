@@ -1,18 +1,16 @@
 import * as THREE from "three";
 import { t } from "../../../i18n";
 import type { GameCtx } from "../../context";
-import type { BuiltWorld } from "../types";
-import { GIFTS } from "./gifts";
-import { CURB, PATH_Y, PORCH, STATION_Y } from "./plan";
+import { CURB } from "./plan";
 import { waterGunStand } from "./songkran";
 
-/** Keep the original city's omiyage and Songkran toys available on the new block. */
-export function streetActivities(ctx: GameCtx): BuiltWorld["gifts"] {
+/** Street food carts and Songkran water guns on the Bangkok block. */
+export function streetActivities(ctx: GameCtx) {
   waterGunStand(ctx, 5.6, 22.25, Math.PI, CURB);
   // The two carts face north onto the open sidewalk under the station landing.
-  for (const [x, icon, gift] of [
-    [20.4, "🥭", GIFTS.mango],
-    [24.2, "🧋", GIFTS.tea],
+  for (const [x, icon] of [
+    [20.4, "🥭"],
+    [24.2, "🧋"],
   ] as const) {
     const at = new THREE.Vector3(x, CURB, 20.75);
     ctx.interactables.push({
@@ -23,17 +21,18 @@ export function streetActivities(ctx: GameCtx): BuiltWorld["gifts"] {
       label: t("act.buy"),
       enabled: () => true,
       act: () => {
-        if (!ctx.progress.giveGift(gift)) ctx.sfx.yum();
+        ctx.sfx.yum();
+        for (let i = 0; i < 5; i++)
+          ctx.fx.hearts.spawn(
+            new THREE.Vector3(
+              ctx.playerPos.x + (Math.random() - 0.5) * 0.3,
+              ctx.playerPos.y + 1.2,
+              ctx.playerPos.z + (Math.random() - 0.5) * 0.3,
+            ),
+            new THREE.Vector3((Math.random() - 0.5) * 0.4, 1.0, (Math.random() - 0.5) * 0.4),
+            { life: 1.0, size: 0.1, color: "#ff8fa3" },
+          );
       },
     });
   }
-
-  return [
-    GIFTS.mango,
-    GIFTS.tea,
-    { ...GIFTS.snack, pos: new THREE.Vector3(43, CURB, 21) },
-    { ...GIFTS.elephant, pos: new THREE.Vector3(15.8, PATH_Y, 33.6) },
-    { ...GIFTS.train, pos: new THREE.Vector3(24, STATION_Y, 7.55) },
-    { ...GIFTS.garland, pos: new THREE.Vector3(29, PORCH.y, 43.6) },
-  ];
 }

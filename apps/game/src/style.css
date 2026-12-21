@@ -2530,61 +2530,6 @@ body {
     stroke-dashoffset: 0;
   }
 }
-.nb-gifts {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 10px;
-}
-.nb-gift {
-  position: relative;
-  height: 54px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-.nb-box {
-  position: relative;
-  width: 46px;
-  height: 38px;
-  border-radius: 6px;
-  border: 2px dashed #c4b8ae;
-}
-.nb-gift.got .nb-box {
-  border: none;
-  background: var(--box);
-  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.15);
-}
-.nb-gift.got .nb-box::before,
-.nb-gift.got .nb-box::after {
-  content: "";
-  position: absolute;
-  background: var(--ribbon);
-}
-.nb-gift.got .nb-box::before {
-  left: 42%;
-  width: 16%;
-  top: 0;
-  bottom: 0;
-}
-.nb-gift.got .nb-box::after {
-  top: 38%;
-  height: 20%;
-  left: 0;
-  right: 0;
-}
-.nb-q {
-  position: absolute;
-  font-size: 22px;
-  color: #c4b8ae;
-}
-.nb-check {
-  position: absolute;
-  right: 6px;
-  bottom: 0;
-  font-size: 22px;
-  font-weight: 600;
-  color: var(--nb-red);
-}
 .nb-stamp {
   display: flex;
   align-items: center;

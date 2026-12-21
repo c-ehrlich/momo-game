@@ -9,7 +9,6 @@ export interface SlotCard {
   /** Where she is (the level's icon and name). */
   icon: string;
   place: string;
-  gifts: number;
   stamps: number;
   stampTotal: number;
   snaps: number;
@@ -284,7 +283,7 @@ export class TitleScreen {
              <div class="slot-name"></div>
              <div class="slot-place"></div>
              <div class="slot-stats">
-               <span><b>🎁</b>${s.gifts}</span><span><b>📕</b>${s.stamps}/${s.stampTotal}</span><span><b>📷</b>${s.snaps}</span>
+               <span><b>📕</b>${s.stamps}/${s.stampTotal}</span><span><b>📷</b>${s.snaps}</span>
              </div>
              <div class="slot-erase">🗑</div>
              <div class="slot-confirm"><div class="slot-yes">🗑</div><div class="slot-no">✕</div></div>`

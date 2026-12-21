@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { RAPIER } from "../../../engine/physics";
 import { geo, grime, mat, mergeInstances, noDetailShadows, part } from "../../../engine/kit";
 import type { Surface } from "../../../engine/audio";
-import type { GameCtx, GiftInfo } from "../../context";
+import type { GameCtx } from "../../context";
 import { travelBoard } from "../../travel";
 import { stampPodium } from "../../props";
 import { bakery } from "../../bakery";
@@ -99,15 +99,6 @@ import { subject } from "../../snaps";
  * that tilt the camera up when she stands still at a key spot).
  */
 
-const GIFTS = {
-  pretzel: { id: "vie-pretzel", name: "gift.pretzel", box: "#d9a066", ribbon: "#ffffff" },
-  sausage: { id: "vie-sausage", name: "gift.sausage", box: "#e8735a", ribbon: "#ffd166" },
-  cake: { id: "vie-cake", name: "gift.cake", box: "#ffb3c7", ribbon: "#6b3e2e" },
-  cocoa: { id: "vie-cocoa", name: "gift.cocoa", box: "#9a6a50", ribbon: "#fff4e0" },
-  maroni: { id: "vie-maroni", name: "gift.chestnuts", box: "#c47a3a", ribbon: "#3fa37a" },
-  choco: { id: "vie-choco", name: "gift.chocolate", box: "#e94b4b", ribbon: "#ffd700" },
-} satisfies Record<string, GiftInfo>;
-
 /** Flat grey-box colors by category. */
 const COLORS: Record<Cat, string> = {
   edge: "#6e5d4b",
@@ -176,16 +167,15 @@ export function build(ctx: GameCtx): BuiltWorld {
     "📕",
   );
 
-  // Treats: a gift the first time at each stand.
+  // Treats at each stand.
   bakery(ctx, BAKERY.x, BAKERY.z, {
     y: TERRACE,
     rot: BAKERY.rot,
-    onGive: () => void ctx.progress.giveGift(GIFTS.pretzel),
   });
-  if (refs.wurst) treatSpot(ctx, refs.wurst, "🌭", t("act.buy"), GIFTS.sausage);
-  if (refs.cafe) treatSpot(ctx, refs.cafe, "🍰", t("act.buy"), GIFTS.cake);
-  if (refs.kiosk) treatSpot(ctx, refs.kiosk, "☕", t("act.buy"), GIFTS.cocoa);
-  if (refs.maroni) treatSpot(ctx, refs.maroni, "🌰", t("act.buy"), GIFTS.maroni);
+  if (refs.wurst) treatSpot(ctx, refs.wurst, "🌭", t("act.buy"));
+  if (refs.cafe) treatSpot(ctx, refs.cafe, "🍰", t("act.buy"));
+  if (refs.kiosk) treatSpot(ctx, refs.kiosk, "☕", t("act.buy"));
+  if (refs.maroni) treatSpot(ctx, refs.maroni, "🌰", t("act.buy"));
   fountainWater(ctx);
 
   const moverLabels = flag("labels", false) ? labels(ctx) : new Map<number | string, THREE.Sprite>();
@@ -217,15 +207,6 @@ export function build(ctx: GameCtx): BuiltWorld {
     arrival: { pos: new THREE.Vector3(SPAWN.x, SPAWN.y, SPAWN.z), yaw: Math.PI / 2 },
     bounds: unionBounds(BOUNDS),
     surfaceAt,
-    gifts: [
-      GIFTS.pretzel,
-      GIFTS.sausage,
-      GIFTS.cake,
-      GIFTS.cocoa,
-      GIFTS.maroni,
-      // A reward for walking all the way down the Prater street.
-      { ...GIFTS.choco, pos: new THREE.Vector3(PRATER_ST.x1 - 1.5, CURB + 1.1, (PRATER_ST.z0 + PRATER_ST.z1) / 2) },
-    ],
     birds: [{ area: { x: PIGEONS.x, z: PIGEONS.z, r: PIGEONS.r }, count: PIGEONS.count }],
     cats: [
       { x: CAT.x, z: CAT.z, y: CAT.y, r: 1, perch: true, nap: true, yaw: -Math.PI / 2 },

@@ -157,19 +157,10 @@ const KEY = "momo.notebook.v1";
 /** Bump to make every picture again (after changing how they're made). */
 const VERSION = 1;
 
-/** One gift as the notebook draws it: a wrapped box in its colors. */
-export interface GiftNote {
-  id: string;
-  box: string;
-  ribbon: string;
-}
-
 interface AlbumData {
   v: number;
   /** Pictures by `${world}.${wish}` (data URLs). */
   pics: Record<string, string>;
-  /** Each level's gifts, kept when she visits it, so its world's page can show them from anywhere. */
-  gifts: Record<string, GiftNote[]>;
   /** Wishes the notebook has already shown crossed off (newer ones get their はなまる drawn in). */
   seen: string[];
 }
@@ -179,7 +170,7 @@ interface AlbumData {
  * remade on the next visit if it's lost). Every access is guarded.
  */
 export class WishAlbum {
-  private d: AlbumData = { v: VERSION, pics: {}, gifts: {}, seen: [] };
+  private d: AlbumData = { v: VERSION, pics: {}, seen: [] };
 
   constructor() {
     try {
@@ -187,7 +178,6 @@ export class WishAlbum {
       const d = raw ? (JSON.parse(raw) as Partial<AlbumData>) : null;
       if (d && d.v === VERSION) {
         this.d.pics = d.pics ?? {};
-        this.d.gifts = d.gifts ?? {};
         this.d.seen = Array.isArray(d.seen) ? d.seen : [];
       }
     } catch {
@@ -208,15 +198,6 @@ export class WishAlbum {
   visited(world: string) {
     const p = `${world}.`;
     return Object.keys(this.d.pics).some((k) => k.startsWith(p));
-  }
-
-  gifts(level: string): GiftNote[] | undefined {
-    return this.d.gifts[level];
-  }
-
-  setGifts(level: string, gifts: GiftNote[]) {
-    this.d.gifts[level] = gifts;
-    this.write();
   }
 
   seen(key: string) {

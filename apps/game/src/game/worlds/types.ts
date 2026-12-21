@@ -1,5 +1,5 @@
 import type * as THREE from "three";
-import type { GameCtx, GiftInfo } from "../context";
+import type { GameCtx } from "../context";
 import type { SurfaceFn } from "../player";
 import type { BirdStyle, CatHome } from "../critters";
 import type { MsgKey } from "../../i18n";
@@ -41,9 +41,9 @@ export type DevSpot = {
 export type Bounds = (p: THREE.Vector3) => void;
 
 /**
- * What every world's `build()` returns. Shared critters (cats, birds, butterflies) and floating
- * gifts are created by the session from these lists; anything world-specific (tuk-tuks, trams,
- * swans) the world builds itself and animates through `ctx.updaters`.
+ * What every world's `build()` returns. Shared critters (cats, birds, butterflies) are created by
+ * the session from these lists; anything world-specific (tuk-tuks, trams, swans) the world builds
+ * itself and animates through `ctx.updaters`.
  */
 export interface BuiltWorld {
   /** Finalize fixed scenery before the session adds the player and critters. */
@@ -96,11 +96,6 @@ export interface BuiltWorld {
   bounds: Bounds;
   /** Ground type under a point, for footstep sounds and wading. */
   surfaceAt: SurfaceFn;
-  /**
-   * Every gift on this island. Gifts with `pos` float there until she walks into them; the rest are
-   * handed out by places or characters through `ctx.progress.giveGift`.
-   */
-  gifts: (GiftInfo & { pos?: THREE.Vector3 })[];
   cats?: CatHome[];
   birds?: { area: Area; count: number; style?: BirdStyle }[];
   butterflies?: THREE.Vector3[];

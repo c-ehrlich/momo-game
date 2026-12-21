@@ -158,7 +158,7 @@ export function build(ctx: GameCtx): BuiltWorld {
     ctx.progress.hasStamp(city.stamp.id),
     "📕",
   );
-  const gifts = streetActivities(ctx);
+  streetActivities(ctx);
 
   const moverLabels =
     new URLSearchParams(location.search).get("labels") === "1" ? labels(ctx) : new Map<number, THREE.Sprite>();
@@ -191,7 +191,6 @@ export function build(ctx: GameCtx): BuiltWorld {
     // North of the sidewalk only inside the condo (its lobby, and Papa's floor above it).
     bounds: (p) => (p.z < BOUNDS.z0 && p.x > CONDO_X.x0 && p.x < CONDO_X.x1 ? (p.z = Math.max(p.z, -9.5)) : street(p)),
     surfaceAt,
-    gifts,
     cats: [...ROOF_CATS, ...house.cats],
     zones: [...papa.zones, ...pool.zones, ...house.zones, ...streetViews()],
     devSpots: [

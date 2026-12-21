@@ -11,21 +11,20 @@ export interface NoteWish {
   fresh: boolean;
 }
 
-/** One world's page. `gifts` is null while the notebook doesn't know them yet (never visited). */
+/** One world's page. */
 export interface NotePage {
   id: string;
   name: string;
   icon: string;
   color: string;
   wishes: NoteWish[];
-  gifts: { box: string; ribbon: string; got: boolean }[] | null;
   stamp: { title: string; got: boolean };
 }
 
 /**
  * Her notebook: a handwritten list for each world she has been to. Photos first (the 3D picture
- * of each wish; caught ones are taped in, crossed out and get a red はなまる), then omiyage and the
- * passport stamp. Tabs on the side flip to other worlds. Tapping the stamp opens the passport.
+ * of each wish; caught ones are taped in, crossed out and get a red はなまる), then the passport
+ * stamp. Tabs on the side flip to other worlds. Tapping the stamp opens the passport.
  */
 export class Notebook {
   private wrap: HTMLElement | null = null;
@@ -157,24 +156,6 @@ export class Notebook {
       }
     });
     if (fresh) setTimeout(() => this.wrap && this.sfx.fanfare(), 350 + fresh * 550 + 400);
-
-    // Omiyage (worlds that have some).
-    if (p.gifts?.length) {
-      heading(right, "🎁", `${p.gifts.filter((g) => g.got).length} / ${p.gifts.length}`);
-      const row = el("div", "nb-gifts", right);
-      for (const g of p.gifts) {
-        const b = el("div", g.got ? "nb-gift got" : "nb-gift", row);
-        if (g.got) {
-          b.style.setProperty("--box", g.box);
-          b.style.setProperty("--ribbon", g.ribbon);
-          el("div", "nb-box", b);
-          el("div", "nb-check", b).textContent = "✓";
-        } else {
-          el("div", "nb-box", b);
-          el("div", "nb-q", b).textContent = "?";
-        }
-      }
-    }
 
     // The passport stamp.
     heading(right, "📕", "");

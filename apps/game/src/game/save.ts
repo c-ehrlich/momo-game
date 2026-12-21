@@ -45,7 +45,6 @@ export function useSlot(s: number) {
 export const fieldKey = (s = slot) => `momo.field.v1${suffix(s)}`;
 
 export interface SaveData {
-  gifts: string[];
   stamps: string[];
   /** Photo wishes she has a picture of (`snaps.ts`, `${world}.${id}`). */
   snaps: string[];
@@ -70,7 +69,6 @@ function read(s: number): SaveData | null {
     if (raw) {
       const d = JSON.parse(raw) as Partial<SaveData>;
       return {
-        gifts: Array.isArray(d.gifts) ? d.gifts : [],
         stamps: Array.isArray(d.stamps) ? d.stamps : [],
         snaps: Array.isArray(d.snaps) ? d.snaps : [],
         world: typeof d.world === "string" ? d.world : undefined,
@@ -90,7 +88,7 @@ function read(s: number): SaveData | null {
 }
 
 export function loadSave(s = slot): SaveData {
-  return read(s) ?? { gifts: [], stamps: [], snaps: [], story: [] };
+  return read(s) ?? { stamps: [], snaps: [], story: [] };
 }
 
 /** Save to the active slot. */
@@ -109,9 +107,9 @@ export function peekSlots(): (SaveData | null)[] {
 }
 
 /**
- * Forget a slot's progress (the active one by default): gifts, stamps, her name and story, her
- * outfit, where she was, what grows in the field and her photos. Resolves once the photos are gone
- * too (before a reload).
+ * Forget a slot's progress (the active one by default): stamps, her name and story, her outfit,
+ * where she was, what grows in the field and her photos. Resolves once the photos are gone too
+ * (before a reload).
  */
 export function clearSave(s = slot): Promise<void> {
   try {

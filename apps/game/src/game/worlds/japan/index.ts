@@ -6,7 +6,6 @@ import type { GameCtx, Rect } from "../../context";
 import { shop, crate, bench, postBox, utilityPoles, vendingMachine, ball, tree, rock, shrine } from "../../props";
 import { minka, blockWall, gatePost, lantern, niwaki, gutterX, gutterZ, paddies, scarecrow } from "../../japan";
 import { railway } from "../../railway";
-import { OMIYAGE } from "../../pickups";
 import { EGRET } from "../../critters";
 import { travelBoard } from "../../travel";
 import { bakery } from "../../bakery";
@@ -304,14 +303,6 @@ export function build(ctx: GameCtx): BuiltWorld {
     return "grass";
   };
 
-  const omiyageSpots = [
-    new THREE.Vector3(shopX, 3.0, shopZ - 0.6), // shop roof
-    new THREE.Vector3(hill.x, hill.top, hill.z), // top of the hill
-    new THREE.Vector3(31.3, 1.6, 15.2), // behind the shrine
-    new THREE.Vector3(-17.2, 0, -21.3), // next to the scarecrow, in the paddy
-    new THREE.Vector3(-25, 1.06, WALL_Z + 3.2), // on top of a garden wall
-    new THREE.Vector3(21.6, 0.9, RAIL_Z + 2.65), // end of the station platform
-  ];
   return {
     spawn: new THREE.Vector3(-30, 0, 0.6),
     spawnYaw: -Math.PI / 2,
@@ -322,7 +313,6 @@ export function build(ctx: GameCtx): BuiltWorld {
     entries: { home: { pos: new THREE.Vector3(homeDoor.x, 0, homeDoor.z + 2.0), yaw: 0.6 } },
     bounds: circleBounds(BOUNDS_R),
     surfaceAt,
-    gifts: omiyageSpots.map((pos, i) => ({ id: `gift-${i}`, ...OMIYAGE[i % OMIYAGE.length], pos })),
     cats: [
       { x: -18, z: 0, r: 3 },
       { x: 15, z: 6.5, r: 3 },

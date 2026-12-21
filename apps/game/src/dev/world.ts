@@ -292,9 +292,8 @@ export function worldTab(host: DevHost): Tab & {
           () => host.previewPassport(),
           "Play the passport moment with her next stamp (not saved)",
         ),
-        button("Reset gifts, stamps & photos", false, () => {
-          if (confirm("Forget every gift, stamp and photo wish in this browser?"))
-            void host.resetProgress().then(render);
+        button("Reset stamps & photos", false, () => {
+          if (confirm("Forget every stamp and photo wish in this browser?")) void host.resetProgress().then(render);
         }),
         button(
           "New game",
@@ -308,7 +307,7 @@ export function worldTab(host: DevHost): Tab & {
 
   /** Wipe the save and reload into a fresh game. Drops `?world=` and `?reset` so it starts at home. */
   const newGame = async () => {
-    if (!confirm("Start a new game? Every gift, stamp, photo and where she was is forgotten.")) return;
+    if (!confirm("Start a new game? Every stamp, photo and where she was is forgotten.")) return;
     await clearSave();
     const url = new URL(location.href);
     url.searchParams.delete("world");

@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { geo, glows, group, mat, part, seeded } from "../../../engine/kit";
-import type { GameCtx, GiftInfo } from "../../context";
+import type { GameCtx } from "../../context";
 import type { HeldItem } from "../../items";
 import { bench } from "../../props";
 import { plantTree } from "../../trees";
@@ -46,15 +46,14 @@ function kit(ctx: GameCtx, g: THREE.Object3D, p: Prop, y = p.y ?? CURB) {
 }
 
 /**
- * A place that hands out a treat: the first time a gift, after that a happy yum and hearts. With
- * `hold`, it also puts something in her hand every time.
+ * A place that hands out a treat: a happy yum and hearts. With `hold`, it also puts something in
+ * her hand every time.
  */
 export function treatSpot(
   ctx: GameCtx,
   at: THREE.Vector3,
   icon: string,
   label: string,
-  gift: GiftInfo,
   o: { radius?: number; hold?: HeldItem; onGive?: () => void } = {},
 ) {
   ctx.interactables.push({
@@ -67,19 +66,17 @@ export function treatSpot(
     act: () => {
       o.onGive?.();
       if (o.hold) ctx.hold(o.hold);
-      if (!ctx.progress.giveGift(gift)) {
-        ctx.sfx.yum();
-        for (let i = 0; i < 5; i++)
-          ctx.fx.hearts.spawn(
-            new THREE.Vector3(
-              ctx.playerPos.x + (Math.random() - 0.5) * 0.3,
-              ctx.playerPos.y + 1.2,
-              ctx.playerPos.z + (Math.random() - 0.5) * 0.3,
-            ),
-            new THREE.Vector3((Math.random() - 0.5) * 0.4, 1.0, (Math.random() - 0.5) * 0.4),
-            { life: 1.0, size: 0.1, color: "#ff8fa3" },
-          );
-      }
+      ctx.sfx.yum();
+      for (let i = 0; i < 5; i++)
+        ctx.fx.hearts.spawn(
+          new THREE.Vector3(
+            ctx.playerPos.x + (Math.random() - 0.5) * 0.3,
+            ctx.playerPos.y + 1.2,
+            ctx.playerPos.z + (Math.random() - 0.5) * 0.3,
+          ),
+          new THREE.Vector3((Math.random() - 0.5) * 0.4, 1.0, (Math.random() - 0.5) * 0.4),
+          { life: 1.0, size: 0.1, color: "#ff8fa3" },
+        );
     },
   });
 }

@@ -39,7 +39,7 @@ export interface DevHost {
   activeStyle(): Style;
   /** Go to a world right away (no picker). */
   travel(id: string): Promise<void>;
-  /** Forget every gift and stamp, and reload the current world. */
+  /** Forget every stamp, photo and wish, and reload the current world. */
   resetProgress(): Promise<void>;
   /** Momo changes into this outfit (an id from `MOMO_OUTFITS`), as her closet does; the save remembers it. */
   wear(id: string): void;

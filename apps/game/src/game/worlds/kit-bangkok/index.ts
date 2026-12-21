@@ -226,7 +226,6 @@ export function build(ctx: GameCtx): BuiltWorld {
     spawnYaw: 0,
     bounds: rectBounds(-45, 45, -60, 30),
     surfaceAt: () => "stone",
-    gifts: [],
     camera: { collide: false },
     devSpots: [
       { group: "Kit sheet", spots: rows },
