@@ -73,7 +73,6 @@ export function build(ctx: GameCtx): BuiltWorld {
     // The house and garden, plus Jiji's field to the west.
     bounds: rectBounds(FIELD.x0, 7.35, -4.85, 11.25),
     surfaceAt,
-    gifts: [],
     cats: [
       { x: CAT_SPOT.x, z: CAT_SPOT.z, y: CAT_SPOT.y, r: 0, nap: true, yaw: CAT_SPOT.yaw },
       { x: -3.5, z: 8.2, r: 2.2 },

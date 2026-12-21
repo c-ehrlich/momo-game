@@ -182,14 +182,7 @@ export function foodStall(ctx: GameCtx, th: AirportTheme, s: Stall, x: number, y
   });
   foodProps(ctx, s.kind, x, y + 1.05, front, back + 0.35);
   ctx.physics.box(x, y + 1.35, z - 0.1, W / 2 + 0.1, 1.35, D / 2 - 0.05);
-  counter(
-    ctx,
-    new THREE.Vector3(x, y + 0.06, front + 1.0),
-    s.icon,
-    s.gift,
-    new THREE.Vector3(x, y + 1.3, front),
-    s.color,
-  );
+  counter(ctx, new THREE.Vector3(x, y + 0.06, front + 1.0), s.icon, new THREE.Vector3(x, y + 1.3, front), s.color);
 }
 
 /**
@@ -243,14 +236,7 @@ export function cafe(ctx: GameCtx, th: AirportTheme, cx: number, y: number, cz: 
       seatSpot(ctx, new THREE.Vector3(chx, y + 0.47, tz), rot);
     }
   }
-  counter(
-    ctx,
-    new THREE.Vector3(cx + 1.2, y + 0.06, cz),
-    c.icon,
-    c.gift,
-    new THREE.Vector3(cx, y + 1.3, cz - 0.8),
-    c.color,
-  );
+  counter(ctx, new THREE.Vector3(cx + 1.2, y + 0.06, cz), c.icon, new THREE.Vector3(cx, y + 1.3, cz - 0.8), c.color);
 }
 
 /** Things on the shop's feature table, by airport: lucky cats, little elephants, snow globes. */
@@ -328,8 +314,7 @@ export function souvenirShop(ctx: GameCtx, th: AirportTheme, x: number, y: numbe
   part(ctx.scene, geo.rbox(2.6, 1.0, 0.7, 0.06), mat(th.colors.accent2), x - 1.6, y + 0.5, cz);
   part(ctx.scene, geo.rbox(2.7, 0.06, 0.8, 0.02), mat("#fffaf0"), x - 1.6, y + 1.02, cz);
   part(ctx.scene, geo.rbox(0.4, 0.3, 0.35, 0.05), mat("#4a5260"), x - 0.8, y + 1.2, cz);
-  for (let i = 0; i < 3; i++)
-    ctx.inst.add("giftBox", m4(x - 2.4 + i * 0.32, y + 1.17, cz, 0.2 * i, 1), th.shop.gift.box);
+  for (let i = 0; i < 3; i++) ctx.inst.add("giftBox", m4(x - 2.4 + i * 0.32, y + 1.17, cz, 0.2 * i, 1), th.shop.box);
   ctx.physics.box(x - 1.6, y + 0.5, cz, 1.3, 0.5, 0.35);
   // A table of the airport's own treasures.
   part(ctx.scene, geo.rbox(1.8, 0.8, 0.8, 0.06), mat("#fffaf0"), x + 1.8, y + 0.4, z);
@@ -345,7 +330,6 @@ export function souvenirShop(ctx: GameCtx, th: AirportTheme, x: number, y: numbe
     ctx,
     new THREE.Vector3(x - 1.6, y + 0.06, cz + 1.0),
     "🛍️",
-    th.shop.gift,
     new THREE.Vector3(x - 1.6, y + 1.3, cz),
     th.shop.color,
   );
@@ -376,7 +360,7 @@ export function toyStand(ctx: GameCtx, th: AirportTheme, x: number, y: number, z
     toy.rotation.y = 0.5 - i * 0.3;
   });
   ctx.physics.box(x, y + 0.55, z, 0.9, 0.55, 0.4);
-  counter(ctx, new THREE.Vector3(x, y + 0.06, z + 1.1), "✈️", th.toy.gift, new THREE.Vector3(x, y + 1.2, z), "#7ec8ff");
+  counter(ctx, new THREE.Vector3(x, y + 0.06, z + 1.1), "✈️", new THREE.Vector3(x, y + 1.2, z), "#7ec8ff");
 }
 
 /** A row of gate seats from x0 to x1 at z, looking out at the planes (−z). Some can be sat on. */

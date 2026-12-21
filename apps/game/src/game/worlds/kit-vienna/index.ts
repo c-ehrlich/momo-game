@@ -360,7 +360,6 @@ export function build(ctx: GameCtx): BuiltWorld {
     spawnYaw: 0,
     bounds: rectBounds(X0 + 2, X1 - 2, Z0 + 2, Z1 - 2),
     surfaceAt: () => "stone",
-    gifts: [],
     camera: { collide: false },
     devSpots: [
       { group: "Kit sheet", spots: rows },

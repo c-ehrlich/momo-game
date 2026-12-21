@@ -12,7 +12,6 @@ import type { Direction } from "./player";
 import type { LevelId, WorldId } from "./worlds/types";
 import type { Player } from "./player";
 import type { CameraStage } from "../engine/camera";
-import type { MsgKey } from "../i18n";
 
 /** A door: the level it leads to and the named spot there (`BuiltWorld.entries`). */
 export interface DoorTarget {
@@ -69,23 +68,8 @@ export interface Fx {
 /** Axis-aligned area to keep clear of grass and flowers. */
 export type Rect = { x0: number; z0: number; x1: number; z1: number };
 
-/** A gift (omiyage) she can collect. `id` is what the save remembers. */
-export interface GiftInfo {
-  id: string;
-  /** Shown in the toast when she gets it (a message key). */
-  name: MsgKey;
-  box: string;
-  ribbon: string;
-}
-
-/** Progress shared by every world: gifts and passport stamps. */
+/** Progress shared by every world: passport stamps. */
 export interface Progress {
-  hasGift(id: string): boolean;
-  /**
-   * A place or character hands her a gift (bread from the bakery, mango from the cart): it pops up
-   * next to her and she gets it. Returns false (and does nothing) if she already has it.
-   */
-  giveGift(gift: GiftInfo): boolean;
   hasStamp(id: string): boolean;
   /** Stamp her passport with a stamp from the registry (`WorldDef.stamp`). Returns false if she already has it. */
   stamp(id: string): boolean;

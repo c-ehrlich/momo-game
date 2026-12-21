@@ -10,7 +10,7 @@ import { CameraZones } from "./engine/cameraZones";
 import { Sfx } from "./engine/audio";
 import { Particles, heartGeometry } from "./engine/particles";
 import { Hud } from "./ui/hud";
-import type { DoorTarget, GiftInfo, Trip } from "./game/context";
+import type { DoorTarget, Trip } from "./game/context";
 import { DEFAULT_AVATAR } from "./game/avatar";
 import { MOMO_OUTFITS, momoOutfit, outfitName } from "./game/outfits";
 import { outfitCard, snapshot } from "./ui/snapshot";
@@ -22,7 +22,6 @@ import { WorldSession, type SessionStart } from "./game/session";
 import type { Direction } from "./game/player";
 import {
   WORLDS,
-  PLACES,
   LEVELS,
   levelById,
   worldById,
@@ -123,13 +122,6 @@ async function main() {
   });
   const stampTotal = WORLDS.length;
   const progress = {
-    hasGift: (id: string) => save.gifts.includes(id),
-    addGift: (g: GiftInfo) => {
-      if (!save.gifts.includes(g.id)) save.gifts.push(g.id);
-      writeSave(save);
-      hud.bumpGoals();
-      hud.toast(t("ui.giftGet"), t(g.name));
-    },
     hasStamp: (id: string) => save.stamps.includes(id),
     stamp: (id: string) => {
       if (save.stamps.includes(id)) return false;
@@ -293,12 +285,12 @@ async function main() {
     const w = wishWorld();
     return new Set(SNAPS[w].filter((s) => !save.snaps.includes(snapKey(w, s.id))).map((s) => s.id));
   };
-  /** Pictures of the wishes, gifts of the levels she has been to, and what the notebook has shown. */
+  /** Pictures of the wishes and what the notebook has shown. */
   const album = new WishAlbum();
   const notebook = new Notebook(hudRoot, sfx);
   /**
    * Make the pictures of this level's wishes the album doesn't have yet, from the models themselves
-   * (right after a level loads), and remember its gifts for the notebook. `force` remakes them all.
+   * (right after a level loads). `force` remakes them all.
    */
   const makeWishPictures = (force = false) => {
     const w = wishWorld();
@@ -324,12 +316,6 @@ async function main() {
       }
       album.setPicture(key, pic.toDataURL("image/png"));
     }
-    const gifts = session.world.gifts;
-    if (gifts.length && !isKit(session.def))
-      album.setGifts(
-        session.def.id,
-        gifts.map((g) => ({ id: g.id, box: g.box, ribbon: g.ribbon })),
-      );
   };
   /** This world's wishes in the strip by the notebook and along the top of the viewfinder. */
   const showWishes = () => {
@@ -345,31 +331,25 @@ async function main() {
   /** A page for every world she has been to (and the one she's in). */
   const notebookPages = (): NotePage[] => {
     const here = wishWorld();
-    return WORLDS.filter((w) => w.id === here || album.visited(w.id) || save.stamps.includes(w.stamp.id)).map((w) => {
-      const levels = [w.id, ...PLACES.filter((p) => p.world === w.id).map((p) => p.id)];
-      const known = levels.some((l) => album.gifts(l));
-      const gifts = levels.flatMap((l) => album.gifts(l) ?? []);
-      return {
-        id: w.id,
-        name: t(w.name),
-        icon: w.icon,
-        color: w.color,
-        wishes: SNAPS[w.id].map((s) => {
-          const key = snapKey(w.id, s.id);
-          const got = save.snaps.includes(key);
-          return {
-            key,
-            name: t(s.name),
-            icon: s.icon,
-            picture: album.picture(key),
-            got,
-            fresh: got && !album.seen(key),
-          };
-        }),
-        gifts: known ? gifts.map((g) => ({ box: g.box, ribbon: g.ribbon, got: save.gifts.includes(g.id) })) : null,
-        stamp: { title: t(w.stamp.title), got: save.stamps.includes(w.stamp.id) },
-      };
-    });
+    return WORLDS.filter((w) => w.id === here || album.visited(w.id) || save.stamps.includes(w.stamp.id)).map((w) => ({
+      id: w.id,
+      name: t(w.name),
+      icon: w.icon,
+      color: w.color,
+      wishes: SNAPS[w.id].map((s) => {
+        const key = snapKey(w.id, s.id);
+        const got = save.snaps.includes(key);
+        return {
+          key,
+          name: t(s.name),
+          icon: s.icon,
+          picture: album.picture(key),
+          got,
+          fresh: got && !album.seen(key),
+        };
+      }),
+      stamp: { title: t(w.stamp.title), got: save.stamps.includes(w.stamp.id) },
+    }));
   };
   /** Her notebook, open on this world's page. Tapping the stamp in it opens the passport. */
   const openNotebook = async () => {
@@ -691,7 +671,6 @@ async function main() {
       busy = false;
     },
     resetProgress: async () => {
-      save.gifts = [];
       save.stamps = [];
       save.snaps = [];
       save.mamaSelfie = undefined;
@@ -954,7 +933,6 @@ async function main() {
         hero: d.name,
         icon: def.icon,
         place: t(def.name),
-        gifts: d.gifts.length,
         stamps: d.stamps.length,
         stampTotal,
         snaps: d.snaps.length,
@@ -1197,9 +1175,6 @@ async function main() {
       get cats() {
         return session.cats;
       },
-      get pickups() {
-        return session.pickups;
-      },
       cam,
       get zones() {
         return zones;
@@ -1233,7 +1208,6 @@ async function main() {
       dressUp,
       previewPassport,
       progress: () => ({
-        gifts: save.gifts.length,
         stamps: save.stamps.length,
         world: session.def.id,
         name: heroName(),

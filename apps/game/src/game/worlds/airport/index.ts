@@ -4,7 +4,7 @@ import type { Surface } from "../../../engine/audio";
 import type { GameCtx } from "../../context";
 import { rectBounds } from "../../scenery";
 import type { BuiltWorld } from "../types";
-import { THEMES, themeGifts, type AirportThemeId } from "./themes";
+import { THEMES, type AirportThemeId } from "./themes";
 import {
   ARCH_Z,
   ARR_GATE,
@@ -234,10 +234,5 @@ export function build(ctx: GameCtx, themeId: AirportThemeId): BuiltWorld {
     surfaceAt,
     conveyor,
     camera: { distance: 6, pitch: 0.38 },
-    gifts: [
-      ...themeGifts(th),
-      { ...th.hidden.carousel, pos: new THREE.Vector3(CAROUSEL.x, CAROUSEL.hood, CAROUSEL.z) }, // on top of the baggage carousel
-      { ...th.hidden.play, pos: new THREE.Vector3(PLAY.x, F2 + 2.0, PLAY.z + 1.3) }, // over the play plane's cockpit
-    ],
   };
 }

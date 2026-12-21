@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { geo, glows, mat, part, textTexture } from "../../../engine/kit";
-import type { GameCtx, GiftInfo } from "../../context";
+import type { GameCtx } from "../../context";
 import { t, translate, type MsgKey } from "../../../i18n";
 import type { AirportTheme } from "./themes";
 
@@ -105,14 +105,12 @@ export function wallCollider(
 }
 
 /**
- * A counter to buy something at: the first time it hands her `gift` (if any), after that just a
- * happy thank-you, with sparkles in the gift's (or `color`'s) color either way.
+ * A counter to buy something at: a happy thank-you, with sparkles in `color`.
  */
 export function counter(
   ctx: GameCtx,
   at: THREE.Vector3,
   icon: string,
-  gift: GiftInfo | undefined,
   fxAt: THREE.Vector3,
   color = "#ffd166",
   onBuy?: () => void,
@@ -125,10 +123,8 @@ export function counter(
     label: t("act.buy"),
     enabled: () => true,
     act: () => {
-      if (!gift || !ctx.progress.giveGift(gift)) {
-        ctx.sfx.yum();
-        ctx.hud.toast(t("ui.thanks"));
-      }
+      ctx.sfx.yum();
+      ctx.hud.toast(t("ui.thanks"));
       onBuy?.();
       for (let i = 0; i < 10; i++) {
         ctx.fx.sparkle.spawn(
@@ -138,7 +134,7 @@ export function counter(
             life: 0.8,
             size: 0.08,
             drag: 2,
-            color: gift?.box ?? color,
+            color,
           },
         );
       }
