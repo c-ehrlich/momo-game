@@ -69,6 +69,8 @@ export class TalkBox {
   private svg = document.createElementNS(SVG, "svg");
   private name = el("div", "talk-name", this.bubble);
   private text = el("div", "talk-text", this.bubble);
+  /** What the line asks for (`Line.icon`). */
+  private icon = el("div", "talk-icon", this.bubble);
   private next = el("div", "talk-next", this.bubble);
   private face = el("div", "talk-face", this.row);
   private puppet = new Puppet();
@@ -215,6 +217,14 @@ export class TalkBox {
     this.portrait = this.portraits.get(line.who, mood);
     this.puppet.show(this.portrait, mood, line.who === "hero" ? -1 : 1, line.who === this.who);
     this.write(line[locale()], line.who, r.params);
+    this.icon.textContent = line.icon ?? "";
+    this.icon.hidden = !line.icon;
+    if (line.icon) {
+      // Pop in again on every line that has one.
+      this.icon.style.animation = "none";
+      void this.icon.offsetWidth;
+      this.icon.style.animation = "";
+    }
     this.clock = 0;
     this.shown = 0;
     this.readyAt = null;

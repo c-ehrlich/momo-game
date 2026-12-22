@@ -65,8 +65,27 @@ export interface DevHost {
     finishWishes(): void;
     /** Forget that this world's finale played, and play it (if she has all its wishes). */
     replayFinale(): void;
-    /** Reset Baba's Dinner mission and jump home to playtest it again. */
-    resetDinner(): Promise<void>;
+  };
+  /** Her quests (`game/quests/`). Jumping and resetting rebuild the level around her. */
+  quests: {
+    list(): {
+      id: string;
+      title: string;
+      icon: string;
+      steps: number;
+      /** The step she's on (`steps`: all done). */
+      step: number;
+      asked: boolean;
+      done: boolean;
+      /** Things of the step she's on still to do. */
+      missing: string[];
+    }[];
+    /** Start a quest over at `step` (everything before it done; `steps`: all done; -1: never asked). */
+    jump(id: string, step: number): Promise<void>;
+    /** Forget a quest (and its keepsake). */
+    reset(id: string): Promise<void>;
+    /** The quest marker is on (saved in this browser). */
+    marker: boolean;
   };
   /** The game calls these every frame while the dev panel is loaded. */
   dev: DevHooks | null;

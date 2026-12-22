@@ -21,6 +21,11 @@ export interface Line {
   mood?: Mood;
   /** A clip the speaker plays in the world as the line starts. */
   act?: "wave" | "cheer";
+  /**
+   * A picture in the bubble: what the line asks for (🥐, 🍅, 📷). Every line that asks her to bring
+   * or do something has one, so it's clear without reading.
+   */
+  icon?: string;
 }
 
 type SameParams<L> = L extends { en: infer E extends string; ja: infer J extends string }

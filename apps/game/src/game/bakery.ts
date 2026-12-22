@@ -61,6 +61,8 @@ export function bakery(ctx: GameCtx, x: number, z: number, o: { y?: number; rot?
   pictureBubble(ctx, bubble.x, bubble.y, bubble.z, ["🥐"]);
 
   const at = world(0, 0, cz + 0.75);
+  // Quests send her here for bread (`Where` spot "bakery").
+  ctx.quests.spot("bakery", () => at, 2.5);
   const give = () => {
     baker.wave();
     ctx.sfx.pop();
