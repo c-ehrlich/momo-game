@@ -59,6 +59,8 @@ export interface SaveData {
   story: string[];
   /** PhotoStore id of her intro selfie with Mama (framed on her bedroom wall). */
   mamaSelfie?: string;
+  /** PhotoStore id of her family dinner photo with Baba & Jiji (framed on the kitchen wall). */
+  dinnerPhoto?: string;
   /** When this slot was last saved (ms since epoch). */
   played?: number;
 }
@@ -78,6 +80,7 @@ function read(s: number): SaveData | null {
         // Saves from before the story already had the camera: they skip the intro.
         story: Array.isArray(d.story) ? d.story.filter((b): b is string => typeof b === "string") : ["camera"],
         mamaSelfie: typeof d.mamaSelfie === "string" && d.mamaSelfie ? d.mamaSelfie : undefined,
+        dinnerPhoto: typeof d.dinnerPhoto === "string" && d.dinnerPhoto ? d.dinnerPhoto : undefined,
         played: typeof d.played === "number" ? d.played : undefined,
       };
     }

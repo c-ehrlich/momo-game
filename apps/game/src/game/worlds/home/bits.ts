@@ -19,7 +19,7 @@ export function packProp(parent: THREE.Object3D, ...keep: THREE.Object3D[]) {
 }
 
 /** Nothing special for any item: pressing just does the thing. */
-export const PLAIN: UseHandlers = { bread: null, squirtGun: null, snowball: null };
+export const PLAIN: UseHandlers = { bread: null, tomato: null, squirtGun: null, snowball: null };
 
 /** Something to press: the action button shows `icon` and `label` within `radius` of `at`. */
 export function press(

@@ -157,7 +157,7 @@ export class Cat implements Pettable {
     this.ears.forEach((e, i) => this.rig.joint(`ear${i}`, e));
 
     this.item = {
-      onUse: { bread: null, squirtGun: null, snowball: null },
+      onUse: { bread: null, tomato: null, squirtGun: null, snowball: null },
       pos: () => this.interactPos.copy(this.pos),
       radius: 1.0,
       icon: "🐾",

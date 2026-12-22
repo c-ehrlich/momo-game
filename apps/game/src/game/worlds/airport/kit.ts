@@ -116,7 +116,7 @@ export function counter(
   onBuy?: () => void,
 ) {
   ctx.interactables.push({
-    onUse: { bread: null, squirtGun: null, snowball: null },
+    onUse: { bread: null, tomato: null, squirtGun: null, snowball: null },
     pos: () => at,
     radius: 1.3,
     icon,
@@ -145,7 +145,7 @@ export function counter(
 /** A chair or seat she can sit on. */
 export function seatSpot(ctx: GameCtx, seat: THREE.Vector3, yaw: number) {
   ctx.interactables.push({
-    onUse: { bread: null, squirtGun: null, snowball: null },
+    onUse: { bread: null, tomato: null, squirtGun: null, snowball: null },
     pos: () => seat,
     radius: 0.9,
     icon: "🪑",

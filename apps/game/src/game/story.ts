@@ -26,8 +26,22 @@ export const INTRO_LIVING = "intro.living";
 export const NOTEBOOK_OPENED = "notebook.opened";
 /** She has dragged to aim in eye-view camera mode at least once. */
 export const CAMERA_DRAGGED = "camera.dragged";
+/** Baba's Dinner mission milestones (`worlds/home/dinner.ts`). */
+export const DINNER_BREAD = "dinner.bread";
+export const DINNER_TOMATO = "dinner.tomato";
+export const DINNER_SEATED = "dinner.seated";
+export const DINNER_PHOTO = "dinner.photo";
 /** This world's finale has played. */
 export const finaleKey = (world: WorldId) => `finale.${world}`;
+
+/** Info delivered to `Story.onPhoto` listeners whenever she takes a photo outside the intro lesson. */
+export interface PhotoTaken {
+  view: "eye" | "selfie";
+  id: string;
+  canvas: HTMLCanvasElement;
+  /** Subject ids (from the listener's requested set) framed in this shot. */
+  subjects: ReadonlySet<string>;
+}
 
 /** Guided camera-lesson stages in her bedroom (`worlds/home/intro.ts`). */
 export type CameraLessonStep = "open" | "shoot" | "flip" | "selfie" | "close";
@@ -78,6 +92,8 @@ export interface Story {
   readonly name: string;
   /** Photo id of her intro selfie with Mama (framed on her bedroom wall), if she has taken it. */
   readonly mamaSelfie: string | undefined;
+  /** Photo id of her family dinner photo (framed on the kitchen wall), if she has taken it. */
+  readonly dinnerPhoto: string | undefined;
   has(beat: string): boolean;
   /**
    * Something happened (saved at once). "camera" also brings out the 📷 button: a camera flies into
@@ -107,6 +123,12 @@ export interface Story {
   setMamaSelfie(id: string, canvas?: HTMLCanvasElement): void;
   /** Subscribe to the bedroom keepsake photo being updated during this session. */
   onMamaSelfie(cb: (id: string, canvas?: HTMLCanvasElement) => void): () => void;
+  /** Save her family dinner photo (and notify the kitchen wall frame if it's mounted). */
+  setDinnerPhoto(id: string, canvas?: HTMLCanvasElement): void;
+  /** Subscribe to the kitchen dinner photo being updated during this session. */
+  onDinnerPhoto(cb: (id: string, canvas?: HTMLCanvasElement) => void): () => void;
+  /** Listen for photos taken during this level, checking visibility for `subjects`. */
+  onPhoto(subjects: readonly string[], cb: (shot: PhotoTaken) => void): () => void;
   /** Show or hide the gentle idle joystick-slide hint until she first walks. */
   setMoveHint(on: boolean): void;
   /** Pop in the top-left notebook and wish strip (after she steps out of the bedroom). */

@@ -40,9 +40,9 @@ const JIJI_HOME = { pos: new THREE.Vector3(-15.2, 0, 5.9), yaw: -Math.PI / 2 };
 export const SOIL = "#9a7353";
 const SOIL_DARK = "#86603f";
 
-export function field(ctx: GameCtx) {
+export function field(ctx: GameCtx, npcBounds?: (p: THREE.Vector3) => void) {
   const flow = new Flow(ctx);
-  const bounds = rectBounds(FIELD.x0, FIELD.x1, FIELD.z0, FIELD.z1);
+  const bounds = npcBounds ?? rectBounds(FIELD.x0, FIELD.x1, FIELD.z0, FIELD.z1);
   ground(ctx);
   fence(ctx);
   shed(ctx);
@@ -59,7 +59,7 @@ export function field(ctx: GameCtx) {
   // For poking from the console and automated checks.
   const w = window as unknown as { __field?: Record<string, unknown> };
   w.__field = { ...w.__field, jiji, harvest };
-  return { jiji, harvest };
+  return { jiji, harvest, flow };
 }
 
 /** What every game in the field gets. */

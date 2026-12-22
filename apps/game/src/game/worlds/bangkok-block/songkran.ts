@@ -68,7 +68,7 @@ export function waterGunStand(ctx: GameCtx, x: number, z: number, rot: number, y
     label: t("act.take"),
     enabled: () => ctx.held().kind !== "squirtGun",
     act: take,
-    onUse: { bread: null, squirtGun: null, snowball: null },
+    onUse: { bread: null, tomato: null, squirtGun: null, snowball: null },
   });
 }
 
