@@ -310,7 +310,8 @@ function kotatsu(ctx: GameCtx) {
   part(s, geo.rbox(0.95, 0.05, 0.95, 0.02), mat("#b98257", { rough: 0.5 }), x, FLOOR + 0.37, z);
   ctx.physics.box(x, FLOOR + 0.2, z, 0.62, 0.2, 0.62);
   // The heater's glow along the bottom of the quilt.
-  const glowMat = new THREE.MeshBasicMaterial({ color: "#ff9a3c", transparent: true, opacity: 0 });
+  // No depth: the ink outlines are drawn from it, and would ring the kotatsu even with the glow off.
+  const glowMat = new THREE.MeshBasicMaterial({ color: "#ff9a3c", transparent: true, opacity: 0, depthWrite: false });
   const glow = new THREE.Mesh(new THREE.RingGeometry(0.66, 0.85, 32), glowMat);
   glow.rotation.x = -Math.PI / 2;
   glow.position.set(x, FLOOR + 0.01, z);
