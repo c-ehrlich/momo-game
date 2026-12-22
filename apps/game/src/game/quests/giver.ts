@@ -2,10 +2,10 @@ import * as THREE from "three";
 import { t } from "../../i18n";
 import { CLIPS } from "../anim/clips";
 import type { GameCtx } from "../context";
-import { NONE, type ItemKind, type UseHandlers } from "../items";
+import { NONE, type UseHandlers } from "../items";
 import type { Player } from "../player";
 import type { SpeakerId } from "../talk/types";
-import { questById, type QuestId, type ThingOf } from ".";
+import { holds, questById, thingBeat, type QuestId, type ThingOf } from ".";
 import type { QuestDef, QuestTalk, ThingDef } from "./types";
 
 /** Someone in the world who gives a quest: an `Npc` (`worlds/home/field/flow.ts`) will do. */
@@ -15,6 +15,8 @@ export interface GiverBody {
   /** A picture bubble over their head (`Infinity`: until replaced or `quiet()`). */
   say(icons: string[], seconds?: number): void;
   quiet(): void;
+  /** The bubble up now (its icons, joined by commas), so a quest's bubble comes back after a short one. */
+  readonly saying?: string | null;
 }
 
 export interface GiverOpts<K extends QuestId> {
@@ -31,11 +33,18 @@ export interface GiverOpts<K extends QuestId> {
   along?: () => boolean;
   /** A thing was just done: stage it in the world (the tomato goes in the pot). Before the giver reacts. */
   onDone?: (thing: ThingOf<K>) => void;
+  /**
+   * Other places that take what she brings for a step whose `at` is that spot (the suitcase): she
+   * hands it over there, and the giver reacts. Registers the spot for the marker.
+   */
+  drops?: readonly { spot: string; pos: () => THREE.Vector3; lift?: number; radius?: number }[];
+  /** Their buttons win over others in reach (`Interactable.priority`): Jiji's over his 🤝. */
+  priority?: number;
   /** She's picking from the cards (true), or has finished (false): hold them out, move the camera. */
   onChoosing?: (on: boolean) => void;
 }
 
-const PLAIN: UseHandlers = { bread: null, tomato: null, squirtGun: null, snowball: null };
+const PLAIN: UseHandlers = { bread: null, tomato: null, squirtGun: null, snowball: null, thing: null };
 const UP = new THREE.Vector3(0, 0.7, 0);
 
 /**
@@ -46,8 +55,11 @@ const UP = new THREE.Vector3(0, 0.7, 0);
  * - Over their head, a picture bubble of what's still missing (or the step's `bubble`), so she
  *   never needs to read.
  * - Their action button talks again: the step's `remind`, or `thanks` once it's all done.
- * - While she holds an item they want, the button takes it, and they react (`got`, then the next
- *   step's `start`, or the quest's `done`).
+ * - While she holds an item or a thing (`carry`) they want, the button takes it, and they react
+ *   (`got`, then the next step's `start`, or the quest's `done`). `drops` are other places that
+ *   take things (the suitcase).
+ * - While she has a photo of a city they want one of (`photoIn`), a button opens her album on that
+ *   city's photos, and the one she picks is theirs (kept as keepsake `<quest>.<thing>`).
  * - A step where she chooses (`StepDef.choose`): after its `start` the cards come up, and they say
  *   `picked` to her plan. Closing the cards is fine: their button asks again. Then `remind` of each
  *   thing is said when its turn comes.
@@ -87,27 +99,49 @@ export class QuestGiver<K extends QuestId> {
       enabled: () =>
         this.state.open &&
         !this.blocked() &&
-        !this.wanted(ctx.held().kind) &&
+        !this.wantsHeld() &&
+        !this.wantsPhoto() &&
         !(o.along?.() && ctx.held().kind !== "none"),
       last: () => !!o.along?.(),
       act: () => void this.hello(),
       onUse: PLAIN,
+      priority: o.priority,
     });
-    // One button per item it takes, so the action button shows what she's giving.
+    for (const d of o.drops ?? []) ctx.quests.spot(d.spot, d.pos, d.lift);
+    // One button per thing it takes, so the action button shows what she's giving.
     for (const step of this.def.steps)
       for (const thing of step.things) {
-        const item = thing.item;
-        if (!item || step.at.spot !== this.def.giver.at.spot) continue;
-        const give = () => void this.take(thing);
-        ctx.interactables.push({
-          pos: () => body.pos,
-          radius: reach,
-          icon: thing.icon,
-          label: t("act.give"),
-          enabled: () => !this.blocked() && ctx.held().kind === item && this.wants(thing),
-          act: give,
-          onUse: { ...PLAIN, [item]: give },
-        });
+        const drop =
+          step.at.spot === this.def.giver.at.spot
+            ? { pos: () => body.pos, radius: reach }
+            : o.drops?.find((d) => d.spot === step.at.spot);
+        if (!drop) continue;
+        if (thing.item || thing.carry) {
+          const give = () => void this.take(thing);
+          const kind = thing.carry ? "thing" : thing.item!;
+          ctx.interactables.push({
+            pos: drop.pos,
+            radius: drop.radius ?? reach,
+            icon: thing.icon,
+            label: t("act.give"),
+            enabled: () => !this.blocked() && holds(ctx.held(), this.def, thing) && this.wants(thing),
+            act: give,
+            onUse: { ...PLAIN, [kind]: () => (holds(ctx.held(), this.def, thing) ? give() : this.hello()) },
+            priority: (o.priority ?? 0) + 1,
+          });
+        }
+        const city = thing.photoIn;
+        if (city)
+          ctx.interactables.push({
+            pos: drop.pos,
+            radius: drop.radius ?? reach,
+            icon: thing.icon,
+            label: t("act.give"),
+            enabled: () => !this.blocked() && this.wants(thing) && ctx.quests.hasPhotoIn(city),
+            act: () => void this.takePhoto(thing, city),
+            onUse: PLAIN,
+            priority: (o.priority ?? 0) + 1,
+          });
       }
 
     ctx.updaters.push(() => {
@@ -140,8 +174,15 @@ export class QuestGiver<K extends QuestId> {
     return this.state.now.includes(thing);
   }
 
-  private wanted(kind: ItemKind | "none") {
-    return this.state.now.some((x) => x.item === kind);
+  /** She holds something it wants now. */
+  private wantsHeld() {
+    const held = this.ctx.held();
+    return this.state.now.some((x) => holds(held, this.def, x));
+  }
+
+  /** It wants a photo she has. */
+  private wantsPhoto() {
+    return this.state.now.some((x) => x.photoIn && this.ctx.quests.hasPhotoIn(x.photoIn));
   }
 
   private talk(...ids: (QuestTalk | undefined)[]) {
@@ -149,7 +190,10 @@ export class QuestGiver<K extends QuestId> {
     return list.length ? this.ctx.talk(list, { cast: this.cast }) : Promise.resolve();
   }
 
-  /** The picture bubble over their head: what's still missing. */
+  /**
+   * The picture bubble over their head: what's still missing. Two quests can share a giver (Jiji):
+   * one that has nothing to show leaves the bubble alone unless it was its own.
+   */
   refresh(force = false) {
     const st = this.state;
     const step = this.def.steps[st.step];
@@ -158,10 +202,13 @@ export class QuestGiver<K extends QuestId> {
         ? []
         : [...(st.choosing?.bubble ?? step.bubble ?? st.now.map((x) => x.icon))];
     const key = icons.join(",");
-    if (!force && key === this.bubbleKey) return;
+    // Someone else's short bubble went: put this one back.
+    const lost = !!key && this.body.saying === null;
+    if (!force && key === this.bubbleKey && !lost) return;
+    const mine = this.bubbleKey !== "" && this.body.saying === this.bubbleKey;
     this.bubbleKey = key;
     if (icons.length) this.body.say(icons, Infinity);
-    else this.body.quiet();
+    else if (mine || this.body.saying === undefined) this.body.quiet();
   }
 
   /** Talk to them: the opening the first time, then a reminder, or thanks once it's all done. */
@@ -204,6 +251,17 @@ export class QuestGiver<K extends QuestId> {
   private async take(thing: ThingDef) {
     if (this.blocked() || !this.wants(thing)) return;
     this.ctx.hold(NONE);
+    await this.complete(thing.id as ThingOf<K>);
+  }
+
+  /** She picks a photo of `city` from her album and hands it over. */
+  private async takePhoto(thing: ThingDef, city: NonNullable<ThingDef["photoIn"]>) {
+    if (this.blocked() || !this.wants(thing)) return;
+    this.busy = true;
+    const id = await this.ctx.quests.pickPhoto(city);
+    this.busy = false;
+    if (!id || !this.wants(thing)) return;
+    this.ctx.story.setKeepsake(thingBeat(this.def, thing), id);
     await this.complete(thing.id as ThingOf<K>);
   }
 

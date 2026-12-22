@@ -62,6 +62,11 @@ export interface SaveData {
    * Mama, a quest's id the photo it ended in. Saves from before had `mamaSelfie` and `dinnerPhoto`.
    */
   keepsakes: Record<string, string>;
+  /**
+   * What she chose in quests (`Quests.choose`), by `<quest>.<key>`: the scarecrow's face, what went
+   * in her suitcase. Saves from before have none.
+   */
+  picks?: Record<string, string>;
   /** When this slot was last saved (ms since epoch). */
   played?: number;
 }
@@ -76,6 +81,13 @@ const OLD_STAMPS: Record<string, string | null> = {
   "bkk-airport": "bangkok-skytrain",
   "vie-airport": "vienna-tram",
 };
+
+function readPicks(d: unknown): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (d && typeof d === "object")
+    for (const [k, v] of Object.entries(d as Record<string, unknown>)) if (typeof v === "string") out[k] = v;
+  return out;
+}
 
 function readStamps(ids: unknown): string[] {
   if (!Array.isArray(ids)) return [];
@@ -108,6 +120,7 @@ function read(s: number): SaveData | null {
         // Saves from before the story already had the camera: they skip the intro.
         story: Array.isArray(d.story) ? d.story.filter((b): b is string => typeof b === "string") : ["camera"],
         keepsakes: readKeepsakes(d),
+        picks: readPicks(d.picks),
         played: typeof d.played === "number" ? d.played : undefined,
       };
     }

@@ -38,6 +38,12 @@ export class Boarding {
       icon?: string;
       label?: string;
       radius?: number;
+      /**
+       * It doesn't take her yet (Konan's train before she has packed for a trip): the doors stay
+       * shut for her, and `onLocked` hears when she stands at one, so the level can show why.
+       */
+      locked?: () => boolean;
+      onLocked?: (door: THREE.Vector3) => void;
     },
   ) {
     const radius = o.radius ?? 1.4;
@@ -47,12 +53,12 @@ export class Boarding {
     const stop = new THREE.Vector3((r.x0 + r.x1) / 2, r.minY ?? 0, (r.z0 + r.z1) / 2);
     ctx.quests.exit(o.trip.to, () => (o.open() ? this.nearest() : stop));
     ctx.interactables.push({
-      onUse: { bread: null, tomato: null, squirtGun: null, snowball: null },
+      onUse: { bread: null, tomato: null, squirtGun: null, snowball: null, thing: null },
       pos: () => this.nearest(),
       radius,
       icon: o.icon ?? "🚆",
       label: o.label ?? t("travel.airport"),
-      enabled: () => this.rest <= 0 && !this.walking && !this.aboard && o.open(),
+      enabled: () => this.rest <= 0 && !this.walking && !this.aboard && o.open() && !o.locked?.(),
       act: () => this.board(),
     });
     ctx.updaters.push((dt) => this.update(dt));
@@ -68,7 +74,11 @@ export class Boarding {
   /** She stands at a door, or is on her way in: keep the doors open. */
   holding() {
     if (this.walking) return true;
-    if (this.aboard || this.rest > 0) return false;
+    if (this.aboard || this.rest > 0 || this.o.locked?.()) return false;
+    return this.atDoor();
+  }
+
+  private atDoor() {
     const p = this.ctx.playerPos;
     const d = this.nearest();
     return Math.hypot(p.x - d.x, p.z - d.z) < (this.o.radius ?? 1.4) + 0.3 && Math.abs(p.y - d.y) < 1;
@@ -98,8 +108,16 @@ export class Boarding {
     player.direct({ pos: this.target, yaw: this.o.inward });
   }
 
+  private lockedT = 0;
+
   private update(dt: number) {
     this.rest -= dt;
+    // Locked: when she walks up to a door of the waiting train, the level shows why (now and then).
+    this.lockedT -= dt;
+    if (this.o.locked?.() && this.o.open() && this.lockedT <= 0 && this.atDoor()) {
+      this.lockedT = 3.5;
+      this.o.onLocked?.(this.nearest());
+    }
     if (!this.walking && !this.aboard) return;
     const player = this.ctx.player?.();
     if (!player) return;

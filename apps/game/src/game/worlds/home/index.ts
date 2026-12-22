@@ -14,6 +14,9 @@ import { GARDEN, garden, pondD } from "./garden";
 import { field, FIELD } from "./field";
 import { dinner } from "./dinner";
 import { intro } from "./intro";
+import { scarecrowQuest } from "./scarecrow";
+import { travelWall } from "./travelWall";
+import { packing } from "./packing";
 import { packScenery } from "./bits";
 
 /**
@@ -37,8 +40,12 @@ export function build(ctx: GameCtx): BuiltWorld {
   living(ctx, shell);
   bedroom(ctx, shell);
   bath(ctx, shell);
-  const { jiji, flow } = field(ctx, homeBounds);
-  dinner(ctx, shell, table, jiji, flow, homeBounds);
+  const env = field(ctx, homeBounds);
+  const { jiji, flow } = env;
+  const { baba } = dinner(ctx, shell, table, jiji, flow, homeBounds);
+  scarecrowQuest(ctx, env, baba);
+  travelWall(ctx, env);
+  packing(ctx, shell, homeBounds);
   // A new game: Mama comes in with a present once she's up.
   const story = intro(ctx);
   buildClouds(ctx, rnd);

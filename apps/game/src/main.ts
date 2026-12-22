@@ -34,7 +34,10 @@ import {
   questState,
   thingBeat,
   thingByBeat,
+  type Carrying,
   type Quest,
+  type QuestPic,
+  type ThingDef,
   type QuestLine,
   type Quests,
 } from "./game/quests";
@@ -68,7 +71,7 @@ import { devButton } from "./dev/button";
 import type { PassportShow, StampDef } from "./ui/passport/show";
 import { t, onLocaleChange } from "./i18n";
 import { PhotoMode } from "./game/photo";
-import { Viewfinder, type Caught } from "./ui/viewfinder";
+import { Viewfinder, type Caught, type Wish } from "./ui/viewfinder";
 import { photos } from "./game/photoStore";
 import { SNAPS, snapKey, inPicture, type SnapDef, type Subject } from "./game/snaps";
 import { DrawingPaper, readDrawingSave, type DrawingDeskPort } from "./game/drawing";
@@ -336,7 +339,25 @@ async function main() {
 
   // --- Quests: what people asked her to do (`game/quests.ts`) ---
   const questPics = new QuestPictures(renderer, () => look);
-  const myQuests = () => questLog(save.story, session.held, QUESTS);
+  /** Cities she has photos of (`ThingDef.photoIn`): a place counts for its city. */
+  let photoCitiesKey: ReadonlySet<string> | null = null;
+  let photoCitySet: ReadonlySet<CityId> = new Set();
+  const photoCities = () => {
+    const levels = viewfinder.photoLevels();
+    if (levels !== photoCitiesKey) {
+      photoCitiesKey = levels;
+      const cities = new Set<CityId>();
+      for (const l of levels) {
+        const def = levelById(l);
+        const w = def && worldOf(def).id;
+        if (w && CITIES.some((c) => c.id === w)) cities.add(w as CityId);
+      }
+      photoCitySet = cities;
+    }
+    return photoCitySet;
+  };
+  const carrying = (): Carrying => ({ held: session.held, photos: photoCities() });
+  const myQuests = () => questLog(save.story, carrying(), QUESTS);
   /** Photos her quests are waiting for right now, in this world: by beat, with the sticker of who's in them. */
   const questShots = () =>
     myQuests()
@@ -346,19 +367,44 @@ async function main() {
           .filter((l) => l.def.photoOf && !l.done)
           .map((l) => ({ beat: l.beat, thing: l.def, to: q.def.steps[q.step].to })),
       );
+  /**
+   * Photos of a city her quests want (`ThingDef.photoIn`) while she's in it: any picture will do,
+   * so their chip is always lit until she has one.
+   */
+  const cityShots = () => {
+    const w = wishWorld();
+    return myQuests().flatMap((q) =>
+      q.now
+        .filter((l) => l.def.photoIn === w && !l.done)
+        .map((l) => ({
+          beat: l.beat,
+          thing: l.def,
+          to: q.def.steps[q.step].to,
+          got: photoCities().has(w as CityId),
+        })),
+    );
+  };
+  /** A photo she handed over for a quest (`ThingDef.photoIn`), if it's still in her roll. */
+  const handedPhoto = (key: string) => {
+    const id = save.keepsakes[key];
+    return id && viewfinder.has(id) ? id : undefined;
+  };
   const questLine = (l: QuestLine): CheckLine => ({
     key: l.beat,
     name: t(l.def.name),
     picture: questPics.get(l.def.pic),
     done: l.done,
     to: l.to && questPics.get(l.to),
+    photo: l.done && l.def.photoIn ? handedPhoto(l.beat) : undefined,
     nr: l.nr,
   });
   /** A quest in the notebook. A finished one is a single line, with the photo it ended in. */
   const noteQuest = (q: Quest): NoteQuest => {
     const { id, title, giver, prize, keepsake } = q.def;
     const last = questBeats(q.def).at(-1)!;
-    const photo = keepsake ? save.keepsakes[id] : undefined;
+    // Its keepsake, or else the first photo she handed over for it.
+    const handed = q.def.steps.flatMap((st) => st.things).find((x) => x.photoIn && save.keepsakes[thingBeat(q.def, x)]);
+    const photo = keepsake ? save.keepsakes[id] : handed && save.keepsakes[thingBeat(q.def, handed)];
     const lines = q.done
       ? [
           {
@@ -414,13 +460,17 @@ async function main() {
       const key = snapKey(w, s.id);
       return { id: s.id, icon: s.icon, name: t(s.name), picture: album.picture(key), got: save.snaps.includes(key) };
     });
-    const quest = questShots().map((x) => ({
+    const shotChip = (x: { beat: string; thing: ThingDef }, pic: QuestPic, got: boolean): Wish => ({
       id: x.beat,
       icon: x.thing.icon,
       name: t(x.thing.name),
-      picture: questPics.get(x.to),
-      got: false,
-    }));
+      picture: questPics.get(pic),
+      got,
+    });
+    const quest = [
+      ...questShots().map((x) => shotChip(x, x.to, false)),
+      ...cityShots().map((x) => shotChip(x, x.thing.pic, x.got)),
+    ];
     if (!lesson) viewfinder.setWishes([...quest, ...list]);
     const wd = worldById(w)!;
     hud.setGoals(wd.icon, wd.color);
@@ -754,6 +804,29 @@ async function main() {
     spot: (name, pos, lift = 1.6) => void questSpots.set(name, { pos, lift }),
     exit: (to, pos) => void questExits.push({ to, mark: { pos, lift: 2.4 } }),
     onChange: (cb) => void questListeners.push(cb),
+    hasPhotoIn: (city) => photoCities().has(city),
+    pickPhoto: async (city) => {
+      const inCity = (level: string) => {
+        const def = levelById(level);
+        return !!def && worldOf(def).id === city;
+      };
+      input.enabled = false;
+      const id = await viewfinder.pickPhoto((m) => inCity(m.level));
+      controls();
+      return id;
+    },
+    remembered: (id, key) => save.picks?.[`${id}.${key}`],
+    remember: (id, key, value) => {
+      save.picks = { ...save.picks, [`${id}.${key}`]: value };
+      writeSave(save);
+    },
+    pickPicture: async (options) => {
+      input.enabled = false;
+      input.reset();
+      const id = await hud.pickPicture(options.map((o) => ({ id: o.id, picture: questPics.get(o.pic) })));
+      controls();
+      return id;
+    },
   };
   const marker = new QuestMarker(hudRoot);
   let markerOn = questMarkerOn();
@@ -777,7 +850,7 @@ async function main() {
     if (!show) return null;
     const level = session.def.id;
     const offers = QUESTS.map((q) => quests.state(q.id));
-    const list = goals(myQuests(), offers, session.held, bringing, level);
+    const list = goals(myQuests(), offers, carrying(), bringing, level);
     const p = session.player.pos;
     const hit = aim(list, level, p, questSpots, questExits, markerFrom);
     if (!hit) return null;
@@ -952,6 +1025,7 @@ async function main() {
       save.stamps = [];
       save.snaps = [];
       save.keepsakes = {};
+      save.picks = {};
       save.story = save.story.filter((b) => !b.startsWith("finale.") && b !== NOTEBOOK_OPENED && !QUEST_BEATS.has(b));
       await photos.clearSlot(loadedSlot).catch(() => {});
       viewfinder.load(loadedSlot);
@@ -1051,6 +1125,12 @@ async function main() {
           save.story.push(...things.map((x) => thingBeat(q, x)));
         }
         if (step < q.steps.length) delete save.keepsakes[q.id];
+        // Photos it was handed (`photoIn`) and what she chose, beyond the step she's on.
+        q.steps.forEach((s, i) => {
+          if (i >= step) for (const x of s.things) delete save.keepsakes[thingBeat(q, x)];
+        });
+        if (step <= 0 && save.picks)
+          for (const k of Object.keys(save.picks)) if (k.startsWith(`${q.id}.`)) delete save.picks[k];
         writeSave(save);
         await rebuild();
       },
@@ -1407,7 +1487,13 @@ async function main() {
         viewfinder.setFocusLocked(inView);
         viewfinder.setDragHint(checking && lesson.offViewT > 2.4);
       } else {
-        const ids = new Set([...wishesInView().keys(), ...questShotsInView().map((x) => x.beat)]);
+        const ids = new Set([
+          ...wishesInView().keys(),
+          ...questShotsInView().map((x) => x.beat),
+          ...cityShots()
+            .filter((x) => !x.got)
+            .map((x) => x.beat),
+        ]);
         viewfinder.setInView(ids);
         viewfinder.setFocusLocked(ids.size > 0);
         // A picture she's meant to be in: the selfie button says so.
@@ -1459,6 +1545,9 @@ async function main() {
         // A quest's photo gets a sticker too; its place ticks it off (`Story.onPhoto`).
         for (const x of questShotsInView())
           caught.push({ id: x.beat, key: x.beat, icon: x.thing.icon, picture: questPics.get(x.to) });
+        // Her first photo of a city a quest wants one of: a sticker of who it's for.
+        for (const x of cityShots())
+          if (!x.got) caught.push({ id: x.beat, key: x.beat, icon: x.thing.icon, picture: questPics.get(x.to) });
         pendingShotView = photo.view;
         if (photoListeners.length) {
           const watch = new Set<string>();

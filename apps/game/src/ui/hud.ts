@@ -2,6 +2,7 @@ import type { Input } from "../engine/input";
 import type { Sfx } from "../engine/audio";
 import { t } from "../i18n";
 import { TitleScreen, type TitleOpts } from "./title";
+import { buyTicket } from "./ticketMachine";
 import type { BoardingPass } from "../game/context";
 
 /** DOM overlay: the notebook, buttons, toasts, the travel picker and the start screen. */
@@ -314,6 +315,62 @@ export class Hud {
         ok.classList.add("down");
         done();
       });
+    });
+  }
+
+  /** Konan station's ticket machine, up close (`ticketMachine.ts`): true once she took her ticket. */
+  buyTicket(to: string): Promise<boolean> {
+    return buyTicket(this.root, this.sfx, { to });
+  }
+
+  /**
+   * A row of pictures to choose from, like the closet's tray but pictures only (the scarecrow's
+   * face, what goes in her suitcase): one tap picks and closes it. Keys 1–n pick too.
+   */
+  pickPicture(items: readonly { id: string; picture: string }[]): Promise<string> {
+    this.sfx.pop();
+    const wrap = el("div", "closet pick");
+    const tray = el("div", "closet-tray");
+    const cards = el("div", "closet-cards");
+    tray.append(cards);
+    wrap.append(tray);
+    this.root.append(wrap);
+    this.root.classList.add("dressing");
+    requestAnimationFrame(() => wrap.classList.add("show"));
+    return new Promise((resolve) => {
+      let done = false;
+      const pick = (id: string, card?: HTMLElement) => {
+        if (done) return;
+        done = true;
+        card?.classList.add("on");
+        window.removeEventListener("keydown", onKey);
+        this.sfx.pop();
+        setTimeout(() => {
+          wrap.classList.remove("show");
+          this.root.classList.remove("dressing");
+          setTimeout(() => wrap.remove(), 300);
+          resolve(id);
+        }, 250);
+      };
+      const onKey = (e: KeyboardEvent) => {
+        const n = Number(e.key);
+        if (n >= 1 && n <= items.length) pick(items[n - 1].id, cards.children[n - 1] as HTMLElement);
+      };
+      window.addEventListener("keydown", onKey);
+      for (const it of items) {
+        const card = el("div", "closet-card");
+        card.dataset.pick = it.id;
+        const img = document.createElement("img");
+        img.src = it.picture;
+        img.draggable = false;
+        card.append(img);
+        card.addEventListener("pointerdown", (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          pick(it.id, card);
+        });
+        cards.append(card);
+      }
     });
   }
 

@@ -97,6 +97,10 @@ export class Viewfinder {
   /** Photos taken this visit that aren't in the store (yet, or at all when it's full). */
   private fresh = new Map<string, { full: Blob; thumb: Blob }>();
   private rollId = "";
+  /** The album is open to pick a photo: called with nothing if it closes first. */
+  private picking: ((id: string | null) => void) | null = null;
+  private levels: ReadonlySet<string> = new Set();
+  private levelsKey = "";
   /** Object URLs of the album's thumbnails (freed when it closes), and what stops its loading. */
   private albumUrls: string[] = [];
   private albumStop = () => {};
@@ -649,12 +653,13 @@ export class Viewfinder {
    * Every photo of this slot, newest first. Thumbnails load as they scroll into view. Tap one to
    * see it big; tap beside them to close.
    */
-  private showAlbum() {
+  private showAlbum(pick?: { only: (m: PhotoMeta) => boolean; done: (id: string | null) => void }) {
     if (this.album || !this.shots.length) return;
     this.sfx.pop();
-    const a = (this.album = el("div", "vf-album", this.hudRoot));
+    const a = (this.album = el("div", pick ? "vf-album picking" : "vf-album", this.hudRoot));
+    this.picking = pick?.done ?? null;
     const grid = el("div", "vf-album-grid", a);
-    const list = this.shots.slice().reverse();
+    const list = this.shots.filter((m) => !pick || pick.only(m)).reverse();
     const urls: string[] = [];
     this.albumUrls = urls;
     const imgs = new Map<Element, PhotoMeta>();
@@ -690,6 +695,17 @@ export class Viewfinder {
       card.addEventListener("pointerdown", (e) => (downY = e.clientY));
       card.addEventListener("click", (e) => {
         if (Math.abs(e.clientY - downY) > 10 || this.viewer) return;
+        if (pick) {
+          // Picked: it hops, then the album closes and it's handed over.
+          card.classList.add("picked");
+          this.sfx.pop();
+          this.picking = null;
+          setTimeout(() => {
+            this.closeAlbum();
+            pick.done(m.id);
+          }, 380);
+          return;
+        }
         this.viewer = new PhotoViewer(this.hudRoot, items, i, this.sfx, () => (this.viewer = null));
       });
     });
@@ -704,10 +720,32 @@ export class Viewfinder {
     this.albumStop = () => seen.disconnect();
   }
 
+  /**
+   * Her album, showing only the photos `only` lets through: tapping one picks it (resolves with its
+   * id), ✕ or a tap beside them picks nothing (null). Null at once if there are none.
+   */
+  pickPhoto(only: (m: PhotoMeta) => boolean): Promise<string | null> {
+    if (this.album || !this.shots.some(only)) return Promise.resolve(null);
+    return new Promise((done) => this.showAlbum({ only, done }));
+  }
+
+  /** The levels she has taken photos in (PhotoMeta.level). */
+  photoLevels(): ReadonlySet<string> {
+    const key = `${this.shots.length}:${this.shots.at(-1)?.id ?? ""}`;
+    if (key !== this.levelsKey) {
+      this.levelsKey = key;
+      this.levels = new Set(this.shots.map((m) => m.level));
+    }
+    return this.levels;
+  }
+
   private closeAlbum() {
     this.viewer?.close();
     const a = this.album;
     if (!a) return;
+    const picking = this.picking;
+    this.picking = null;
+    picking?.(null);
     this.album = null;
     this.albumStop();
     const urls = this.albumUrls;

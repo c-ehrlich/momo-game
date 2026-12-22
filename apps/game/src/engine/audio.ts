@@ -189,6 +189,13 @@ export class Sfx {
     this.tone(330, 0.18, { vol: 0.05, slideTo: 290 });
     this.tone(300, 0.28, { vol: 0.05, slideTo: 250, delay: 0.2 });
   }
+  /** A crow, far off and friendly: "kaa, kaa". */
+  caw() {
+    for (const d of [0, 0.32]) {
+      this.tone(520, 0.2, { type: "sawtooth", vol: 0.025, slideTo: 380, delay: d });
+      this.noise(0.16, { vol: 0.02, freq: 900, q: 2, delay: d });
+    }
+  }
   bell() {
     [1320, 1980, 2970, 3960].forEach((f, i) => this.tone(f, 1.6 - i * 0.3, { vol: 0.08 / (i + 1), attack: 0.002 }));
     this.tone(1340, 1.2, { vol: 0.03, delay: 0.25 });

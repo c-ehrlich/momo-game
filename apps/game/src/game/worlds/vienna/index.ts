@@ -513,7 +513,7 @@ function fountainWater(ctx: GameCtx) {
     label: t("act.drink"),
     enabled: () => true,
     act: drink,
-    onUse: { bread: null, tomato: null, squirtGun: null, snowball: null },
+    onUse: { bread: null, tomato: null, squirtGun: null, snowball: null, thing: null },
   });
 }
 

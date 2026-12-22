@@ -7,6 +7,7 @@ import { ITEMS } from "../game/items";
 import { buildCamera } from "../game/photo";
 import { mangoRice, planCards } from "../game/quests/props";
 import type { QuestDef, QuestPic } from "../game/quests";
+import { THING_MODELS, scarecrow } from "../game/quests/models";
 import {
   archModel,
   cake,
@@ -52,6 +53,19 @@ function stew() {
       0.152,
       Math.sin(i) * 0.08,
     );
+  return g;
+}
+
+/** Heads side by side, tilted in a little. */
+function heads(ids: readonly string[]) {
+  const g = new THREE.Group();
+  ids.forEach((id, i) => {
+    const h = head(id);
+    const k = i - (ids.length - 1) / 2;
+    h.position.x = k * 0.5;
+    h.rotation.z = k * 0.14;
+    g.add(h);
+  });
   return g;
 }
 
@@ -128,8 +142,21 @@ function pair(a: THREE.Object3D, b: THREE.Object3D) {
 }
 
 const MODELS: Record<QuestPic, () => THREE.Object3D> = {
+  ...THING_MODELS,
   baba: () => head("baba"),
   jiji: () => head("jiji"),
+  mama: () => head("mama"),
+  family: () => heads(["baba", "mama", "jiji"]),
+  jijiScarecrow: () => {
+    const g = new THREE.Group();
+    const s = scarecrow();
+    s.scale.setScalar(0.6);
+    s.position.set(0.35, -0.9, 0);
+    const h = head("jiji");
+    h.position.x = -0.25;
+    g.add(s, h);
+    return g;
+  },
   bread: () => {
     // Tipped toward the camera, or its curve doesn't show and it looks like a potato.
     const g = new THREE.Group();
@@ -183,6 +210,18 @@ const MODELS: Record<QuestPic, () => THREE.Object3D> = {
   rooftop,
 };
 
+/** Seen straight from the front (groups and the things that only read face on). */
+const FRONT: ReadonlySet<QuestPic> = new Set<QuestPic>([
+  "babaJiji",
+  "papaMomo",
+  "papaTobi",
+  "plan",
+  "family",
+  "jijiScarecrow",
+  "travelWall",
+  "vienna",
+]);
+
 /** Stickers of what's on her quest lists (`game/quests.ts`), made like the wish pictures. Each is made once per visit. */
 export class QuestPictures {
   private made = new Map<QuestPic, string>();
@@ -202,7 +241,7 @@ export class QuestPictures {
     let url = this.made.get(id);
     if (!url) {
       const m = MODELS[id]();
-      const from = new THREE.Vector3(["babaJiji", "papaMomo", "papaTobi", "plan"].includes(id) ? 0 : 0.3, 0, 1);
+      const from = new THREE.Vector3(FRONT.has(id) ? 0 : 0.3, id.startsWith("face") ? 0.1 : 0, 1);
       url = wishPicture(this.renderer, this.look(), m, from).toDataURL("image/png");
       disposeTree(m);
       this.made.set(id, url);

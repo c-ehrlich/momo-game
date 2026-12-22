@@ -1461,6 +1461,25 @@ body {
   box-shadow: 0 1px 0 #5aa864;
 }
 
+/* --- picture picker (a scarecrow's face, what goes in her suitcase): the closet's tray, pictures only --- */
+.closet.pick {
+  align-items: center;
+  background: rgba(74, 59, 54, 0.18);
+}
+.closet.pick .closet-cards {
+  grid-template-columns: repeat(4, clamp(96px, 19vw, 170px));
+  gap: 14px;
+}
+.closet.pick .closet-card img {
+  width: 100%;
+  height: auto;
+  display: block;
+  pointer-events: none;
+}
+.closet.pick .closet-card:active {
+  transform: scale(0.96);
+}
+
 /* --- making a plan (`ui/planPicker.ts`): numbered places on top, cards to pick below --- */
 .plan-tray {
   position: relative;
@@ -2563,6 +2582,32 @@ body {
   border-radius: 2px;
 }
 
+/* Picking a photo to give someone: the prints wiggle to say "tap one". */
+.vf-album.picking .vf-album-print {
+  animation: vf-pick-wiggle 1.6s ease-in-out infinite;
+  cursor: pointer;
+}
+.vf-album.picking .vf-album-print:nth-child(2n) {
+  animation-delay: -0.8s;
+}
+.vf-album.picking .vf-album-print.picked {
+  animation: none;
+  transform: translateY(-14px) scale(1.08) rotate(0deg);
+  box-shadow:
+    0 0 0 6px var(--accent),
+    0 10px 0 rgba(74, 59, 54, 0.15);
+  transition: transform 0.25s cubic-bezier(0.3, 1.8, 0.5, 1);
+}
+@keyframes vf-pick-wiggle {
+  0%,
+  100% {
+    transform: rotate(var(--tilt));
+  }
+  50% {
+    transform: rotate(calc(var(--tilt) * -1)) translateY(-4px);
+  }
+}
+
 /* --- one photo, big (tap a print in the album) --- */
 .vf-view {
   position: absolute;
@@ -3103,5 +3148,171 @@ body {
 @keyframes all-spin {
   to {
     rotate: 1turn;
+  }
+}
+
+/* --- the ticket machine at Konan station (`ui/ticketMachine.ts`) --- */
+.tkm {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(74, 59, 54, 0.35);
+  pointer-events: auto;
+  opacity: 0;
+  transition: opacity 0.25s;
+}
+.tkm.show {
+  opacity: 1;
+}
+.tkm-box {
+  position: relative;
+  width: min(86vw, 520px);
+  padding: 22px 22px 96px;
+  border-radius: 34px;
+  background: #3f8f8a;
+  box-shadow:
+    inset 0 -8px 0 rgba(0, 0, 0, 0.15),
+    0 10px 0 rgba(74, 59, 54, 0.25);
+  transform: scale(0.85);
+  transition: transform 0.35s cubic-bezier(0.3, 1.5, 0.5, 1);
+}
+.tkm.show .tkm-box {
+  transform: scale(1);
+}
+.tkm-screen {
+  padding: 14px;
+  border-radius: 18px;
+  background: #1f3b40;
+  color: #bff5e8;
+  font-size: clamp(34px, 7vmin, 56px);
+  font-weight: 900;
+  text-align: center;
+}
+.tkm-row {
+  display: flex;
+  gap: 18px;
+  margin-top: 18px;
+  justify-content: center;
+}
+.tkm-go,
+.tkm-pay {
+  flex: 1;
+  height: clamp(110px, 20vmin, 150px);
+  border-radius: 26px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #fff6e6;
+  box-shadow: 0 7px 0 #c9b79a;
+  font-size: clamp(56px, 11vmin, 84px);
+  transition: transform 0.08s;
+}
+.tkm-go.on {
+  background: #ffd35c;
+  box-shadow: 0 2px 0 #c99a2a;
+  transform: translateY(5px);
+}
+.tkm-pay {
+  gap: 4px;
+  background: #fff1c9;
+}
+.tkm-coin {
+  width: clamp(40px, 8vmin, 58px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at 35% 35%, #fff3b0, #e8b84a 60%, #c48f22);
+  box-shadow: 0 3px 0 #a8761a;
+  color: #8a5a10;
+  font-size: clamp(20px, 4vmin, 30px);
+  font-weight: 900;
+  transition:
+    transform 0.4s cubic-bezier(0.5, -0.3, 0.7, 0.3),
+    opacity 0.4s;
+}
+.tkm-coin.drop {
+  transform: translateY(-150px) scale(0.4);
+  opacity: 0;
+}
+.tkm-coinslot {
+  position: absolute;
+  right: 40px;
+  top: 112px;
+  width: 64px;
+  height: 10px;
+  border-radius: 5px;
+  background: #1f3b40;
+}
+.tkm-out {
+  position: absolute;
+  left: 50%;
+  bottom: 22px;
+  width: 200px;
+  height: 52px;
+  margin-left: -100px;
+  border-radius: 14px;
+  background: #1f3b40;
+  overflow: visible;
+}
+.tkm-ticket {
+  position: absolute;
+  left: 20px;
+  right: 20px;
+  bottom: 24px;
+  height: 70px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  background: #ffb347;
+  box-shadow: 0 4px 0 #c97c1a;
+  font-size: 38px;
+  transform: translateY(60px) scaleY(0.2);
+  opacity: 0;
+  transition:
+    transform 0.5s cubic-bezier(0.3, 1.5, 0.5, 1),
+    opacity 0.2s;
+}
+.tkm-out.show .tkm-ticket {
+  transform: translateY(0);
+  opacity: 1;
+}
+.tkm-out.show .tkm-ticket.taken {
+  transform: translateY(-260px) scale(1.5) rotate(-8deg);
+  opacity: 0;
+  transition:
+    transform 0.6s ease-in,
+    opacity 0.6s ease-in;
+}
+.tkm .hint {
+  animation: tkm-glow 1.1s ease-in-out infinite;
+}
+.tkm-out.show .tkm-ticket.hint {
+  animation: tkm-hop 0.9s ease-in-out infinite;
+}
+@keyframes tkm-glow {
+  0%,
+  100% {
+    box-shadow:
+      0 7px 0 #c9b79a,
+      0 0 0 0 rgba(255, 211, 92, 0.9);
+  }
+  50% {
+    box-shadow:
+      0 7px 0 #c9b79a,
+      0 0 0 12px rgba(255, 211, 92, 0);
+  }
+}
+@keyframes tkm-hop {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-10px);
   }
 }

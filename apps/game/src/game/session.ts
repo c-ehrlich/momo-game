@@ -348,6 +348,7 @@ export class WorldSession {
     let best: Interactable | null = null;
     let bestD = Infinity;
     let bestLast = true;
+    let bestP = -Infinity;
     const p = this.player.pos;
     const throwing = this.throwing();
     for (const it of this.ctx.interactables) {
@@ -356,10 +357,14 @@ export class WorldSession {
       if (Math.abs(q.y - p.y) > 1.2) continue;
       const d = Math.hypot(q.x - p.x, q.z - p.z);
       const last = it.last?.() ?? false;
-      if (d < it.radius && (last === bestLast ? d < bestD : bestLast)) {
+      const pr = it.priority ?? 0;
+      // Not the last resort first, then the higher priority, then the nearer.
+      const better = last !== bestLast ? bestLast : pr !== bestP ? pr > bestP : d < bestD;
+      if (d < it.radius && better) {
         best = it;
         bestD = d;
         bestLast = last;
+        bestP = pr;
       }
     }
     return best;

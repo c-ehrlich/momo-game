@@ -3,6 +3,7 @@ import { geo, mat, part } from "../engine/kit";
 import type { GameCtx } from "./context";
 import type { Aroma } from "./scent";
 import type { MsgKey } from "../i18n";
+import { thingModel } from "./quests/models";
 
 /**
  * Things she can carry in her hand. One at a time; taking something new replaces what she holds,
@@ -17,7 +18,9 @@ export type HeldItem =
   | { kind: "bread"; bites: number }
   | { kind: "tomato" }
   | { kind: "squirtGun" }
-  | { kind: "snowball" };
+  | { kind: "snowball" }
+  /** Something a quest has her fetch and carry to someone (`QuestDef` things with `carry`). */
+  | { kind: "thing"; quest: string; thing: string };
 
 export type ItemKind = HeldItem["kind"];
 /** Kinds she can actually hold. */
@@ -45,6 +48,8 @@ export interface Target {
 }
 
 export const NONE: HeldItem = { kind: "none" };
+/** An interactable that does the same whatever she holds. */
+export const PLAIN_USE: UseHandlers = { bread: null, tomato: null, squirtGun: null, snowball: null, thing: null };
 
 /** Context an item's own use (no interactable nearby) gets. */
 export interface ItemUse {
@@ -179,7 +184,30 @@ export const ITEMS: { [K in CarriedKind]: ItemBehavior<K> } = {
       u.hold(NONE);
     },
   },
+  thing: {
+    icon: "✨",
+    label: "item.show",
+    model: () => new THREE.Group(),
+    aroma: null,
+    use: (_item, u) => {
+      // Show it off: a little sparkle over it.
+      u.ctx.sfx.pop();
+      for (let i = 0; i < 8; i++)
+        u.ctx.fx.sparkle.spawn(
+          u.hand.clone().add(new THREE.Vector3(0, 0.1, 0)),
+          new THREE.Vector3((Math.random() - 0.5) * 1.2, 0.8 + Math.random() * 0.8, (Math.random() - 0.5) * 1.2),
+          { life: 0.7, size: 0.04, grav: 2, color: i % 2 ? "#ffd166" : "#ffffff" },
+        );
+    },
+  },
 };
+
+/** The model of what she holds: quest things have their own (`quests/models.ts`). */
+function itemModel(item: Carried) {
+  return item.kind === "thing" ? thingModel(item.quest, item.thing) : ITEMS[item.kind].model();
+}
+type Carried = Exclude<HeldItem, { kind: "none" }>;
+const modelKey = (item: Carried) => (item.kind === "thing" ? `thing:${item.quest}.${item.thing}` : item.kind);
 
 /** Run `kind`'s hit handler on every target in front of her within `range`. */
 function hitInCone(u: ItemUse, range: number, kind: Projectile) {
@@ -325,7 +353,7 @@ function snowball() {
  */
 export class HandSlot {
   readonly root = new THREE.Group();
-  private models = new Map<CarriedKind, THREE.Object3D>();
+  private models = new Map<string, THREE.Object3D>();
   current: HeldItem = NONE;
 
   constructor(hand: THREE.Object3D, handY = -0.24) {
@@ -340,10 +368,11 @@ export class HandSlot {
     this.current = item;
     for (const m of this.models.values()) m.visible = false;
     if (item.kind === "none") return;
-    let m = this.models.get(item.kind);
+    const key = modelKey(item);
+    let m = this.models.get(key);
     if (!m) {
-      m = ITEMS[item.kind].model();
-      this.models.set(item.kind, m);
+      m = itemModel(item);
+      this.models.set(key, m);
       this.root.add(m);
     }
     m.visible = true;
@@ -354,5 +383,5 @@ export class HandSlot {
 
 /** A model of what she's holding, for things that show it elsewhere (the airport X-ray). */
 export function heldModel(item: HeldItem): THREE.Object3D | null {
-  return item.kind === "none" ? null : ITEMS[item.kind].model();
+  return item.kind === "none" ? null : itemModel(item);
 }

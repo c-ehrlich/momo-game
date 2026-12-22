@@ -4,15 +4,28 @@ import { CAKE } from "./cake";
 import { DAYOFF } from "./dayoff";
 import { DINNER } from "./dinner";
 import { HOME } from "./home";
+import { PACKING } from "./packing";
 import { POSTCARD } from "./postcard";
+import { SCARECROW } from "./scarecrow";
 import { SNOW } from "./snow";
+import { TRAVEL_WALL } from "./travelWall";
 import type { SpeakerId } from "./types";
 
 /**
  * Everything people say, by conversation. Each place has its own file next to this one, with every
  * language of a line side by side; add a new file's conversations here (and to `accept` below).
  */
-export const TALKS = { ...HOME, ...DINNER, ...DAYOFF, ...POSTCARD, ...CAKE, ...SNOW };
+export const TALKS = {
+  ...HOME,
+  ...DINNER,
+  ...DAYOFF,
+  ...POSTCARD,
+  ...CAKE,
+  ...SNOW,
+  ...SCARECROW,
+  ...PACKING,
+  ...TRAVEL_WALL,
+};
 
 export type TalkId = keyof typeof TALKS;
 
@@ -43,9 +56,20 @@ export function onTalksChanged(f: () => void) {
 // Saving a script swaps its lines in the running game: no reload, the bubble on screen updates too.
 if (import.meta.hot)
   import.meta.hot.accept(
-    ["./home", "./dinner", "./dayoff", "./postcard", "./cake", "./snow"],
-    ([home, dinner, dayoff, postcard, cake, snow]) => {
-      Object.assign(TALKS, home?.HOME, dinner?.DINNER, dayoff?.DAYOFF, postcard?.POSTCARD, cake?.CAKE, snow?.SNOW);
+    ["./home", "./dinner", "./dayoff", "./postcard", "./cake", "./snow", "./scarecrow", "./packing", "./travelWall"],
+    ([home, dinner, dayoff, postcard, cake, snow, scarecrow, packing, travelWall]) => {
+      Object.assign(
+        TALKS,
+        home?.HOME,
+        dinner?.DINNER,
+        dayoff?.DAYOFF,
+        postcard?.POSTCARD,
+        cake?.CAKE,
+        snow?.SNOW,
+        scarecrow?.SCARECROW,
+        packing?.PACKING,
+        travelWall?.TRAVEL_WALL,
+      );
       for (const f of listeners) f();
     },
   );

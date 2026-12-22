@@ -1,7 +1,7 @@
 import * as THREE from "three";
-import { AIRPORTS, CITIES, PLACES } from "../worlds";
-import type { HeldItem } from "../items";
+import { AIRPORTS, CITIES, PLACES, levelById, worldOf } from "../worlds";
 import type { LevelId } from "../worlds/types";
+import { brings, type Carrying } from ".";
 import type { Quest } from "./log";
 import type { QuestDef, QuestPic, QuestState, Where } from "./types";
 
@@ -60,28 +60,37 @@ export interface Goal {
 /**
  * Where she should go next. The quest she last got further with, if she's on one: each thing still
  * missing in its step, at the thing's place, or at the step's place once she brings it (in her hand,
- * or `bringing`). Otherwise someone in this level who has a quest for her.
+ * a photo of its city, or `bringing`). A photo of a city with no place given is anywhere in that
+ * city. What she brings goes first. Otherwise someone who has a quest for her, in this level or another of its world (Mama at
+ * home, seen from Konan; the marker prefers one here).
  */
 export function goals(
   log: readonly Quest[],
   offers: readonly QuestState[],
-  held: HeldItem,
+  carrying: Carrying,
   bringing: ReadonlySet<string>,
   level: LevelId,
 ): Goal[] {
   const on = log.find((q) => !q.done);
   if (on) {
     const step = on.def.steps[on.step];
-    return on.now
+    const list = on.now
       .filter((l) => !l.done)
       .map((l) => {
-        const brings =
-          (l.def.item !== undefined && l.def.item === held.kind) || bringing.has(`${on.def.id}.${l.def.id}`);
-        return { quest: on.def, where: brings || !l.def.at ? step.at : l.def.at, pic: brings ? step.to : l.def.pic };
+        const has = brings(carrying, on.def, l.def) || bringing.has(`${on.def.id}.${l.def.id}`);
+        const at = l.def.at ?? (l.def.photoIn ? { level: l.def.photoIn } : undefined);
+        return { goal: { quest: on.def, where: has || !at ? step.at : at, pic: has ? step.to : l.def.pic }, has };
       });
+    // Bringing something: take it there first.
+    const bring = list.filter((g) => g.has);
+    return (bring.length ? bring : list).map((g) => g.goal);
   }
+  const world = (id: LevelId) => {
+    const def = levelById(id);
+    return def ? worldOf(def).id : id;
+  };
   return offers
-    .filter((s) => s.open && !s.asked && s.def.giver.at.level === level)
+    .filter((s) => s.open && !s.asked && world(s.def.giver.at.level) === world(level))
     .map((s) => ({ quest: s.def, where: s.def.giver.at, pic: s.def.giver.pic }));
 }
 
@@ -114,7 +123,8 @@ export function aim(
   };
   for (const g of list) {
     if (g.where.level === level) {
-      const s = spots.get(g.where.spot);
+      // Anywhere here: she's there.
+      const s = g.where.spot === undefined ? undefined : spots.get(g.where.spot);
       if (s) consider(g, s, false);
       continue;
     }

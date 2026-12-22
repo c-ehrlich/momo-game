@@ -1,5 +1,5 @@
-import type { HeldItem } from "../items";
 import type { QuestDef, QuestPic, QuestState, StepDef, ThingDef } from "./types";
+import { brings, type Carrying } from ".";
 
 /**
  * Where she is with her quests, worked out from the story beats alone (`<quest>.asked`,
@@ -52,7 +52,7 @@ export interface QuestLine {
   /** Its story beat (the line's key). */
   beat: string;
   done: boolean;
-  /** Where it goes, when that's the next thing to know: she has it in her hand, or it's all that's left to do. */
+  /** Where it goes, when that's the next thing to know: she has it with her, or it's all that's left to do. */
   to?: QuestPic;
   /** Its place in the plan she made (1, 2, 3…). */
   nr?: number;
@@ -71,7 +71,7 @@ export interface Quest {
 }
 
 /** Her quests: the unfinished ones first, and the one she last got further with before the others. */
-export function questLog(story: readonly string[], held: HeldItem, defs: readonly QuestDef[]): Quest[] {
+export function questLog(story: readonly string[], c: Carrying, defs: readonly QuestDef[]): Quest[] {
   const list: { q: Quest; latest: number }[] = [];
   for (const def of defs) {
     const st = questState(def, story);
@@ -91,7 +91,7 @@ export function questLog(story: readonly string[], held: HeldItem, defs: readonl
       return things.map((x, i): QuestLine => {
         const done = st.has(x.id);
         const alone = s.things.length === 1;
-        const here = !done && (alone || (x.item !== undefined && x.item === held.kind));
+        const here = !done && (alone || brings(c, def, x));
         return { def: x, beat: beatOf(def, x), done, to: here ? s.to : undefined, nr: s.choose && i + 1 };
       });
     });
