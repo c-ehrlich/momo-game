@@ -92,7 +92,7 @@ export class Cat implements Pettable {
     this.build(coatIdx);
 
     this.item = {
-      onUse: { bread: null, tomato: null, squirtGun: null, snowball: null },
+      onUse: { bread: null, tomato: null, squirtGun: null, snowball: null, thing: null },
       pos: () => this.interactPos.copy(this.pos),
       radius: 1.0,
       icon: "🐾",
@@ -512,6 +512,8 @@ export interface BirdStyle {
   scale: number;
   /** Egrets have long necks and legs. */
   tall: boolean;
+  /** What it says now and then: pigeons coo (the default), crows caw. */
+  voice?: "coo" | "caw" | null;
 }
 
 export const PIGEON: BirdStyle = {
@@ -531,6 +533,17 @@ export const EGRET: BirdStyle = {
   legs: "#3a3632",
   scale: 1.6,
   tall: true,
+};
+/** Crows: glossy black and a bit bigger than pigeons (Jiji's field until the scarecrow is up). */
+export const CROW: BirdStyle = {
+  body: "#34353f",
+  head: "#26272f",
+  neck: "#3d3f4c",
+  beak: "#4a4a52",
+  legs: "#4a4448",
+  scale: 1.45,
+  tall: false,
+  voice: "caw",
 };
 export const GULL: BirdStyle = {
   body: "#f4f6f8",
@@ -694,7 +707,7 @@ export class PigeonFlock {
       const r = Math.sqrt(Math.random()) * area.r;
       this.birds.push(new Pigeon(ctx.scene, area.x + Math.cos(a) * r, area.z + Math.sin(a) * r, style));
     }
-    if (count > 1 && (style === PIGEON || style === EGRET))
+    if (count > 1 && (style === PIGEON || style === EGRET || style === CROW))
       this.instances = new PigeonInstances(ctx, this.birds, style);
     this.center = new THREE.Vector3(area.x, 0, area.z);
     const scare = () => (this.scareAt = this.center.clone());
@@ -718,6 +731,17 @@ export class PigeonFlock {
     this.scareAt = at.clone();
   }
 
+  /** They all take off, fly away over `away` (a direction) and don't come back. */
+  leave(away = new THREE.Vector3(0, 0, -1)) {
+    this.away = away.clone().setY(0).normalize();
+    this.scareAt = this.center.clone();
+  }
+  private away: THREE.Vector3 | null = null;
+  /** Gone for good (`leave`), and out of sight. */
+  get gone() {
+    return this.away !== null && this.birds.every((b) => b.state !== "ground" && b.pos.y > 14);
+  }
+
   update(dt: number, t: number) {
     const p = this.ctx.playerPos;
     const pv = this.ctx.playerVel;
@@ -735,6 +759,12 @@ export class PigeonFlock {
       const dz = b.pos.z - p.z;
       const d = Math.hypot(dx, dz);
       b.timer -= dt;
+
+      if (this.away && b.state !== "fly") {
+        b.state = "fly";
+        b.vel.set(this.away.x * 3 + rand(-1, 1), rand(4, 6), this.away.z * 3 + rand(-1, 1));
+        scared = true;
+      }
 
       if (b.state === "ground" && bread && d < 10 && !scareAt) {
         // Line up behind her, one after another.
@@ -788,6 +818,13 @@ export class PigeonFlock {
           }
           b.pos.y = this.ctx.physics.groundY(b.pos.x, b.pos.z, b.pos.y + 0.5);
         }
+      } else if (b.state === "fly" && this.away) {
+        // Off over the fields, climbing, never to land again.
+        b.vel.x = damp(b.vel.x, this.away.x * 5, 1, dt);
+        b.vel.z = damp(b.vel.z, this.away.z * 5, 1, dt);
+        b.vel.y = damp(b.vel.y, 1.6, 1, dt);
+        b.yaw = Math.atan2(b.vel.x, b.vel.z);
+        b.pos.addScaledVector(b.vel, dt);
       } else if (b.state === "fly") {
         b.vel.y = damp(b.vel.y, (6 - b.pos.y) * 0.8, 2, dt);
         b.yaw = Math.atan2(b.vel.x, b.vel.z);
@@ -828,7 +865,8 @@ export class PigeonFlock {
     }
     if (Math.random() < dt * 0.15) {
       const near = this.birds.some((b) => b.state === "ground" && b.pos.distanceTo(p) < 6);
-      if (near && !this.style.tall) this.ctx.sfx.coo();
+      const voice = this.style.voice ?? (this.style.tall ? null : "coo");
+      if (near && voice) this.ctx.sfx[voice]();
     }
   }
 }

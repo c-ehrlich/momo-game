@@ -2,7 +2,8 @@ import type { MsgKey } from "../../i18n";
 import type { ItemKind } from "../items";
 import type { TalkArgs, TalkId } from "../talk";
 import type { SpeakerId } from "../talk/types";
-import type { LevelId, WorldId } from "../worlds/types";
+import type { CityId, LevelId, WorldId } from "../worlds/types";
+import type { THING_MODELS } from "./models";
 
 /**
  * Quests as data (`QUESTS` in `index.ts`). A quest is someone asking her for something: a few steps
@@ -11,8 +12,22 @@ import type { LevelId, WorldId } from "../worlds/types";
  * the viewfinder and the quest marker read these definitions and know nothing else about it.
  */
 
-/** The people and things on quest lists, drawn from the game's own models (`ui/questPictures.ts`). */
-export type QuestPic = "baba" | "jiji" | "bread" | "tomato" | "stew" | "camera" | "babaJiji";
+/**
+ * The people and things on quest lists, drawn from the game's own models (`ui/questPictures.ts`;
+ * things are in `models.ts`).
+ */
+export type QuestPic =
+  | "baba"
+  | "jiji"
+  | "mama"
+  | "bread"
+  | "tomato"
+  | "stew"
+  | "camera"
+  | "babaJiji"
+  | "family"
+  | "jijiScarecrow"
+  | keyof typeof THING_MODELS;
 
 /** A conversation a quest can play: one that needs nothing but her name (`game/talk/`). */
 export type QuestTalk = { [K in TalkId]: [] extends TalkArgs<K> ? K : never }[TalkId];
@@ -24,7 +39,8 @@ export type QuestTalk = { [K in TalkId]: [] extends TalkArgs<K> ? K : never }[Ta
  */
 export interface Where {
   level: LevelId;
-  spot: string;
+  /** Leave it out for "anywhere in that level": the marker leads there and rests once she's in it. */
+  spot?: string;
 }
 
 /** One thing to do. Its story beat is `<quest>.<id>`. */
@@ -41,6 +57,16 @@ export interface ThingDef {
   item?: ItemKind;
   /** It's a photo of any of these subjects (`snaps.ts`): it joins the wishes in the viewfinder. */
   photoOf?: readonly string[];
+  /**
+   * She fetches it from `at` and carries it to the step's `at` (a `HeldItem` of kind `thing`, drawn
+   * from `models.ts` by its `pic`). The level puts it where she gets it with `questPickup`.
+   */
+  carry?: true;
+  /**
+   * Any photo she took in this city (or a place in it), her choice: once she has one, the giver
+   * takes it from her album (`Quests.pickPhoto`), and it's kept as keepsake `<quest>.<thing>`.
+   */
+  photoIn?: CityId;
   /** What the giver says when it's done (before the next step's `start`). */
   got?: QuestTalk;
   /** What the giver says about it while it's still missing, when she talks to them again. */
@@ -73,7 +99,7 @@ export interface QuestDef {
   giver: {
     who: SpeakerId;
     pic: QuestPic;
-    at: Where;
+    at: Required<Where>;
     /** On her action button when she can talk to them. */
     icon: string;
   };

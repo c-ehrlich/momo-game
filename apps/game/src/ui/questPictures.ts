@@ -5,6 +5,7 @@ import { personById } from "../game/family/specs";
 import { ITEMS } from "../game/items";
 import { buildCamera } from "../game/photo";
 import type { QuestDef, QuestPic } from "../game/quests";
+import { THING_MODELS, scarecrow } from "../game/quests/models";
 import type { Look } from "../style/look";
 import { wishPicture } from "./wishPictures";
 
@@ -36,9 +37,35 @@ function stew() {
   return g;
 }
 
+/** Heads side by side, tilted in a little. */
+function heads(ids: readonly string[]) {
+  const g = new THREE.Group();
+  ids.forEach((id, i) => {
+    const h = head(id);
+    const k = i - (ids.length - 1) / 2;
+    h.position.x = k * 0.5;
+    h.rotation.z = k * 0.14;
+    g.add(h);
+  });
+  return g;
+}
+
 const MODELS: Record<QuestPic, () => THREE.Object3D> = {
+  ...THING_MODELS,
   baba: () => head("baba"),
   jiji: () => head("jiji"),
+  mama: () => head("mama"),
+  family: () => heads(["baba", "mama", "jiji"]),
+  jijiScarecrow: () => {
+    const g = new THREE.Group();
+    const s = scarecrow();
+    s.scale.setScalar(0.6);
+    s.position.set(0.35, -0.9, 0);
+    const h = head("jiji");
+    h.position.x = -0.25;
+    g.add(s, h);
+    return g;
+  },
   bread: () => {
     // Tipped toward the camera, or its curve doesn't show and it looks like a potato.
     const g = new THREE.Group();
@@ -50,20 +77,11 @@ const MODELS: Record<QuestPic, () => THREE.Object3D> = {
   tomato: ITEMS.tomato.model,
   stew,
   camera: buildCamera,
-  babaJiji: () => {
-    const g = new THREE.Group();
-    for (const [id, s] of [
-      ["baba", -1],
-      ["jiji", 1],
-    ] as const) {
-      const h = head(id);
-      h.position.x = s * 0.27;
-      h.rotation.z = s * 0.08;
-      g.add(h);
-    }
-    return g;
-  },
+  babaJiji: () => heads(["baba", "jiji"]),
 };
+
+/** Seen straight from the front (groups and the things that only read face on). */
+const FRONT: ReadonlySet<QuestPic> = new Set<QuestPic>(["babaJiji", "family", "jijiScarecrow", "travelWall", "vienna"]);
 
 /** Stickers of what's on her quest lists (`game/quests.ts`), made like the wish pictures. Each is made once per visit. */
 export class QuestPictures {
@@ -84,7 +102,7 @@ export class QuestPictures {
     let url = this.made.get(id);
     if (!url) {
       const m = MODELS[id]();
-      const from = new THREE.Vector3(id === "babaJiji" ? 0 : 0.3, 0, 1);
+      const from = new THREE.Vector3(FRONT.has(id) ? 0 : 0.3, id.startsWith("face") ? 0.1 : 0, 1);
       url = wishPicture(this.renderer, this.look(), m, from).toDataURL("image/png");
       disposeTree(m);
       this.made.set(id, url);

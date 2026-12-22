@@ -20,7 +20,7 @@ export function doorway(
   ctx.quests.exit(to, () => at);
   const door: DoorTarget = { to, entry, icon: o.icon ?? "🚪", label: o.label ?? t("door.enter") };
   ctx.interactables.push({
-    onUse: { bread: null, tomato: null, squirtGun: null, snowball: null },
+    onUse: { bread: null, tomato: null, squirtGun: null, snowball: null, thing: null },
     pos: () => at,
     radius: o.radius ?? 1.1,
     icon: door.icon,

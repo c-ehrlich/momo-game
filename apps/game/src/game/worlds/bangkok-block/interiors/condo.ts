@@ -779,7 +779,7 @@ function buildLift(
 
   // In the cabin: one button that opens three big picture buttons, one per stop (this one marked).
   ctx.interactables.push({
-    onUse: { bread: null, tomato: null, squirtGun: null, snowball: null },
+    onUse: { bread: null, tomato: null, squirtGun: null, snowball: null, thing: null },
     pos: () => pos.set(lift.x, y, lift.z),
     radius: 0.95,
     icon: "🛗",

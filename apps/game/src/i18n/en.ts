@@ -62,6 +62,7 @@ export const en = {
   "item.eat": "Eat",
   "item.squirt": "Squirt!",
   "item.throw": "Throw",
+  "item.show": "Show",
 
   // --- Action button ---
   "act.buy": "Buy",
@@ -134,6 +135,19 @@ export const en = {
   "quest.bread": "Bread",
   "quest.tomato": "Tomato",
   "quest.photo": "Photo",
+  "quest.scarecrow": "Scarecrow",
+  "quest.hat": "Hat",
+  "quest.shirt": "Shirt",
+  "quest.straw": "Straw",
+  "quest.bucket": "Bucket",
+  "quest.face": "Face",
+  "quest.packing": "Trip",
+  "quest.toothbrush": "Toothbrush",
+  "quest.clothes": "Clothes",
+  "quest.passport": "Passport",
+  "quest.fun": "Favorite",
+  "quest.ticket": "Ticket",
+  "quest.travelWall": "Photo wall",
   "note.photos": "Photos",
   "note.stamp": "Stamp",
 

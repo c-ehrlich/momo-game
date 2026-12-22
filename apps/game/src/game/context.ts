@@ -59,6 +59,8 @@ export interface Interactable {
   act(): void;
   /** What it does when she holds an item. Every item kind must be listed (`null` = just `act()`). */
   onUse: UseHandlers;
+  /** Among the buttons in reach, a higher one wins over a nearer one (default 0). */
+  priority?: number;
 }
 
 export interface Fx {

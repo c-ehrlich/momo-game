@@ -59,7 +59,7 @@ export function field(ctx: GameCtx, npcBounds?: (p: THREE.Vector3) => void) {
   // For poking from the console and automated checks.
   const w = window as unknown as { __field?: Record<string, unknown> };
   w.__field = { ...w.__field, jiji, harvest };
-  return { jiji, harvest, flow };
+  return { ctx, jiji, harvest, flow } satisfies FieldEnv;
 }
 
 /** What every game in the field gets. */
@@ -125,21 +125,69 @@ function fence(ctx: GameCtx) {
   run(x0, z0, -7.0, z0);
 }
 
-/** Jiji's tool shed: boards, a sloping tin roof, tools leaning on it. */
+/**
+ * Jiji's tool shed: three board walls under a tin roof, open to the field at the front, so his
+ * corkboard on the back wall shows (`travelWall.ts` pins her photos on it). Shelves with pots, tools
+ * on hooks, a broom leaning outside. The old bucket by the front is the scarecrow's head
+ * (`scarecrow.ts` makes it a pickup).
+ */
 function shed(ctx: GameCtx) {
   const g = group(ctx.scene, SHED.x, 0, SHED.z);
   const board = mat("#8a6a4c", { rough: 0.9 });
   const trim = mat("#5e4632", { rough: 0.9 });
-  part(g, geo.box(2.2, 1.8, 1.3), board, 0, 0.9, 0);
-  for (let i = 0; i < 10; i++) part(g, geo.box(0.02, 1.8, 0.02), trim, -1.0 + i * 0.22, 0.9, 0.66, { shadow: false });
-  part(g, geo.box(0.8, 1.45, 0.04), mat("#6f5238"), 0.35, 0.74, 0.67);
-  part(g, geo.box(2.5, 0.06, 1.7), mat("#7b8a93", { rough: 0.5 }), 0, 1.95, 0.05, { rx: -0.12 });
-  // A bucket and a broom by the door.
-  part(g, geo.cyl(0.15, 0.12, 0.28, 12), mat("#5c8fb8", { rough: 0.5 }), -0.7, 0.14, 0.9);
-  part(g, geo.cyl(0.015, 0.015, 1.3, 6), mat("#a57b4f"), 1.0, 0.65, 0.75, { rz: 0.25 });
-  part(g, geo.cone(0.1, 0.3, 8), mat("#d9c27a"), 1.17, 0.12, 0.75, { rz: 0.25 });
-  ctx.physics.box(SHED.x, 0.9, SHED.z, 1.1, 0.9, 0.65);
+  const W = 2.2;
+  const D = 1.3;
+  // Back wall and the two sides, battened outside.
+  part(g, geo.box(W, 1.95, 0.08), board, 0, 0.975, -D / 2 + 0.04);
+  for (let i = 0; i < 10; i++)
+    part(g, geo.box(0.02, 1.95, 0.02), trim, -1.0 + i * 0.22, 0.975, -D / 2 - 0.01, { shadow: false });
+  for (const s of [-1, 1]) {
+    part(g, geo.box(0.08, 1.95, D), board, s * (W / 2 - 0.04), 0.975, 0);
+    part(g, geo.box(0.1, 2.25, 0.1), trim, s * (W / 2 - 0.04), 1.12, D / 2 - 0.05);
+    ctx.physics.box(SHED.x + s * (W / 2 - 0.04), 0.975, SHED.z, 0.04, 0.975, D / 2);
+  }
+  ctx.physics.box(SHED.x, 0.975, SHED.z - D / 2 + 0.04, W / 2, 0.975, 0.04);
+  // Packed earth floor, and the roof: higher at the open front so the back wall shows.
+  part(g, geo.box(W - 0.16, 0.02, D - 0.1), mat("#8f7356", { rough: 1 }), 0, 0.01, 0.02, { shadow: false });
+  part(g, geo.box(2.5, 0.06, 1.75), mat("#7b8a93", { rough: 0.5 }), 0, 2.12, 0.1, { rx: 0.28 });
+  part(g, geo.box(W, 0.1, 0.1), trim, 0, 2.27, D / 2 - 0.05, { shadow: false });
+  // A shelf on the west wall with pots and a watering can.
+  const shelf = mat("#9b7a55", { rough: 0.85 });
+  for (const y of [0.55, 1.05]) part(g, geo.box(0.32, 0.04, 1.0), shelf, -W / 2 + 0.24, y, -0.05, { shadow: false });
+  const clay = mat("#c27a52", { rough: 0.8 });
+  for (const [y, z] of [
+    [0.6, -0.35],
+    [0.6, -0.1],
+    [1.1, 0.25],
+  ])
+    part(g, geo.cyl(0.07, 0.05, 0.1, 10), clay, -W / 2 + 0.24, y + 0.05, z, { shadow: false });
+  part(g, geo.cyl(0.08, 0.08, 0.14, 10), mat("#5aa86a", { rough: 0.5 }), -W / 2 + 0.24, 1.15, -0.25, { shadow: false });
+  // Tools hanging on the east wall: a sickle and a rake.
+  const wood = mat("#a57b4f", { rough: 0.7 });
+  part(g, geo.cyl(0.015, 0.015, 1.1, 6), wood, W / 2 - 0.12, 1.05, -0.2, { rz: 0.06 });
+  part(g, geo.box(0.02, 0.04, 0.3), mat("#8e959c", { rough: 0.4 }), W / 2 - 0.13, 0.5, -0.2);
+  part(g, geo.cyl(0.012, 0.012, 0.45, 6), wood, W / 2 - 0.12, 1.25, 0.25);
+  part(g, geo.torus(0.07, 0.01, Math.PI), mat("#8e959c", { rough: 0.4 }), W / 2 - 0.12, 1.5, 0.3, { ry: Math.PI / 2 });
+  // His corkboard on the back wall, inside.
+  part(g, geo.rbox(1.5, 0.75, 0.03, 0.01), mat("#c9955f", { rough: 0.95 }), 0.1, 1.2, -D / 2 + 0.1, { shadow: false });
+  part(g, geo.box(1.56, 0.81, 0.02), trim, 0.1, 1.2, -D / 2 + 0.085, { shadow: false });
+  // A broom leaning by the front.
+  part(g, geo.cyl(0.015, 0.015, 1.3, 6), mat("#a57b4f"), 1.25, 0.65, 0.75, { rz: 0.25 });
+  part(g, geo.cone(0.1, 0.3, 8), mat("#d9c27a"), 1.42, 0.12, 0.75, { rz: 0.25 });
 }
+
+/** On Jiji's corkboard in his shed: where pictures go (world space, facing +z), left to right. */
+export const SHED_BOARD = {
+  pos: new THREE.Vector3(SHED.x + 0.1, 1.2, SHED.z - 0.65 + 0.12),
+  w: 1.5,
+  h: 0.75,
+};
+/** By the shed's front: his old bucket, and where to stand to take it. */
+export const SHED_BUCKET = new THREE.Vector3(SHED.x + 1.45, 0, SHED.z + 0.25);
+/** Where Jiji raises the scarecrow, at the south end of his rows. */
+export const SCARECROW_POST = new THREE.Vector3(-13.3, 0, 8.7);
+/** Over his rows, where the crows come down to peck. */
+export const CROW_AREA = { x: -11.8, z: 3.3, r: 2.4 };
 
 /** The last row: round cabbages and a line of leeks, just to look at. */
 function cabbages(ctx: GameCtx) {

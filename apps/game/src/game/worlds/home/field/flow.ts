@@ -64,6 +64,8 @@ export class Npc {
   } | null = null;
   private tick: (dt: number, t: number) => void;
   private bubble: Bubble | null = null;
+  /** The bubble over their head now: its icons, joined by commas (null: none). */
+  saying: string | null = null;
 
   constructor(
     private ctx: GameCtx,
@@ -208,8 +210,11 @@ export class Npc {
     this.bubble.follow(this.player.visualPos, this.player.avatar.height + 0.42);
     const b = this.bubble;
     this.bubble.life = seconds;
+    this.saying = icons.join(",");
     this.bubble.onGone = () => {
-      if (this.bubble === b) this.bubble = null;
+      if (this.bubble !== b) return;
+      this.bubble = null;
+      this.saying = null;
     };
   }
 
@@ -217,6 +222,7 @@ export class Npc {
   quiet() {
     this.bubble?.dispose();
     this.bubble = null;
+    this.saying = null;
   }
 
   /** Take them out of the world. */

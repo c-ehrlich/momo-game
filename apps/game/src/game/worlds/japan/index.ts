@@ -28,6 +28,7 @@ import {
 } from "../../scenery";
 import { t } from "../../../i18n";
 import { subject } from "../../snaps";
+import { trip } from "./trip";
 
 // Layout (meters). +x = east, −z = north.
 const LANE_HALF = 2.3; // narrow village lane along x, like the street in Konan
@@ -240,12 +241,16 @@ export function build(ctx: GameCtx): BuiltWorld {
   subject(ctx, "scarecrow", new THREE.Vector3(-14, 1.1, 23.6), 0.7);
 
   // --- Railway with a level crossing and a small station ---
+  // The trip with Mama (and the straw for Jiji's scarecrow); the train waits for it.
+  const { locked, onLocked } = trip(ctx, circleBounds(BOUNDS_R));
   railway(ctx, {
     z: RAIL_Z,
     crossX: CROSS_X,
     landHalf: Math.sqrt(ISLAND_R * ISLAND_R - RAIL_Z * RAIL_Z) - 0.5,
     platform: { x0: 10.5, x1: 22.5 },
     airport: "kix",
+    locked,
+    onLocked,
   });
   // Timetable on the platform: the train to Kansai Airport.
   const PLATFORM_Z = RAIL_Z + 2.65;

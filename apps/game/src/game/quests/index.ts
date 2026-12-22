@@ -1,7 +1,11 @@
 import type * as THREE from "three";
-import type { LevelId } from "../worlds/types";
+import type { HeldItem } from "../items";
+import type { CityId, LevelId } from "../worlds/types";
 import { DINNER } from "./dinner";
-import type { QuestDef, QuestState, ThingDef } from "./types";
+import { PACKING } from "./packing";
+import { SCARECROW } from "./scarecrow";
+import { TRAVEL_WALL } from "./travelWall";
+import type { QuestDef, QuestPic, QuestState, ThingDef } from "./types";
 
 /**
  * Quests: what people ask her to do (see "Quests" in CLAUDE.md). Each one is a definition (data,
@@ -9,7 +13,7 @@ import type { QuestDef, QuestState, ThingDef } from "./types";
  * (`giver.ts`). Progress is story beats, `<quest>.asked` and `<quest>.<thing>`, in the order they
  * happened.
  */
-export const QUESTS = [DINNER] as const;
+export const QUESTS = [DINNER, SCARECROW, PACKING, TRAVEL_WALL] as const;
 
 export type QuestId = (typeof QUESTS)[number]["id"];
 type DefOf<K extends QuestId> = Extract<(typeof QUESTS)[number], { id: K }>;
@@ -35,6 +39,31 @@ export const questBeats = (q: QuestDef) => [
 ];
 /** Every beat of every quest (starting over forgets them). */
 export const QUEST_BEATS: ReadonlySet<string> = new Set(QUESTS.flatMap(questBeats));
+
+/** What she holds while she carries a `carry` thing. */
+export const carried = (q: QuestDef | string, thing: ThingDef | string): HeldItem => ({
+  kind: "thing",
+  quest: typeof q === "string" ? q : q.id,
+  thing: typeof thing === "string" ? thing : thing.id,
+});
+
+/** She has `thing` in her hand: its item, or the thing itself (`carry`). */
+export function holds(held: HeldItem, q: QuestDef, thing: ThingDef) {
+  if (thing.carry) return held.kind === "thing" && held.quest === q.id && held.thing === thing.id;
+  return thing.item !== undefined && held.kind === thing.item;
+}
+
+/** What she brings to quests without it being a thing in a level: what's in her hand, and her photos. */
+export interface Carrying {
+  held: HeldItem;
+  /** Cities she has photos of (`ThingDef.photoIn`). */
+  photos: ReadonlySet<CityId>;
+}
+
+/** She has what `thing` needs with her: in her hand, or a photo of its city. */
+export function brings(c: Carrying, q: QuestDef, thing: ThingDef) {
+  return holds(c.held, q, thing) || (thing.photoIn !== undefined && c.photos.has(thing.photoIn));
+}
 
 /** A thing by its beat, with the step it's in. */
 export function thingByBeat(beat: string) {
@@ -68,4 +97,19 @@ export interface Quests {
   exit(to: LevelId, pos: () => THREE.Vector3): void;
   /** Called whenever any quest gets further, while this level is loaded. */
   onChange(cb: () => void): void;
+  /** She has a photo she took in `city` (or a place in it). */
+  hasPhotoIn(city: CityId): boolean;
+  /**
+   * Her album opens on the photos she took in `city`: tapping one picks it (its PhotoStore id),
+   * ✕ picks nothing (null).
+   */
+  pickPhoto(city: CityId): Promise<string | null>;
+  /** What she chose for a quest (a face, what goes in the suitcase), saved with her progress. */
+  choice(id: QuestId, key: string): string | undefined;
+  choose(id: QuestId, key: string, value: string): void;
+  /**
+   * A row of pictures to choose from (the scarecrow's faces), pictures only: resolves with the id
+   * she tapped.
+   */
+  pickPicture(options: readonly { id: string; pic: QuestPic }[]): Promise<string>;
 }

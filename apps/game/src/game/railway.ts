@@ -33,6 +33,9 @@ export function railway(
     landHalf: number;
     platform: { x0: number; x1: number };
     airport: AirportId;
+    /** The train doesn't take her yet (`Boarding`'s `locked`), and what to show when she tries. */
+    locked?: () => boolean;
+    onLocked?: (door: THREE.Vector3) => void;
   },
 ) {
   const { z, crossX } = o;
@@ -184,6 +187,8 @@ export function railway(
     open: () => state === "stopped",
     platform: { x0: o.platform.x0 - 1.6, x1: o.platform.x1, z0: z + 1.45, z1: z + 3.85, minY: 0.5 },
     onBoard: () => (timer = Math.min(timer, 1.2)),
+    locked: o.locked,
+    onLocked: o.onLocked,
   });
   let bellT = 0;
   let bellAlt = false;

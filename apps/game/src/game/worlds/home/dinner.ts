@@ -308,6 +308,7 @@ export function dinner(ctx: GameCtx, shell: Shell, jiji: Jiji, flow: Flow, bound
     startFollowing,
     stopFollowing,
   };
+  return { baba };
 }
 
 /** Simmering clay stew pot: starts on the stove's open right burner, moves to the dinner table once served. */
