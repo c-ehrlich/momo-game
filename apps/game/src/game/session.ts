@@ -8,6 +8,7 @@ import type { DrawingDeskPort } from "./drawing";
 import type { DoorTarget, Fx, GameCtx, GiftInfo, Interactable, Progress, Trip } from "./context";
 import { Player, type Direction } from "./player";
 import { buildAvatar, type AvatarConfig } from "./avatar";
+import type { CatModelId } from "./cats";
 import { Cat, PigeonFlock, Butterflies, type CatHome } from "./critters";
 import { Pickup } from "./pickups";
 import { Scent } from "./scent";
@@ -263,8 +264,8 @@ export class WorldSession {
   }
 
   /** One more cat (the dev panel's animation lab brings its own). */
-  addCat(home: CatHome, coat = this.cats.length) {
-    const c = new Cat(this.ctx, home, coat);
+  addCat(home: CatHome, coat = this.cats.length, model?: CatModelId) {
+    const c = new Cat(this.ctx, home, coat, model);
     this.cats.push(c);
     return c;
   }

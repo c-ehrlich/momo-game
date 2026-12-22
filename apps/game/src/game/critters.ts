@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { geo, mat, part, group, damp, rand, mergeChildren, disposeTree } from "../engine/kit";
+import { CAT_MODELS, catModel, type CatModelId, type CatParts } from "./cats";
 import { wrapAngle } from "../engine/camera";
 import { Animator } from "../engine/anim/animator";
 import { Rig } from "../engine/anim/rig";
@@ -10,12 +11,6 @@ import type { Player } from "./player";
 import { PET, PetScene, pickPetStyle, type Pettable } from "./anim/petting";
 import { PET_STYLES, type PetStyleId, type Spot } from "./anim/petClips";
 import { t } from "../i18n";
-
-const CAT_COATS = [
-  { body: "#f2a65a", accent: "#ffffff" },
-  { body: "#3b3540", accent: "#ffffff" },
-  { body: "#b9b4ae", accent: "#7d7772" },
-];
 
 type CatState = "sit" | "walk" | "curious" | "petted" | "wet" | "hop";
 
@@ -51,22 +46,23 @@ const mix = THREE.MathUtils.lerp;
 export class Cat implements Pettable {
   readonly root = new THREE.Group();
   readonly pos: THREE.Vector3;
-  readonly rig = new Rig();
-  readonly anim = new Animator(this.rig);
+  rig!: Rig;
+  anim!: Animator;
   /** The petting in progress, if any (the dev panel scrubs its playhead). */
   scene: PetScene | null = null;
   private yaw = rand(0, 6);
   private state: CatState = "sit";
   private timer = rand(1, 4);
   private target = new THREE.Vector3();
-  private body: THREE.Group;
-  private head: THREE.Group;
-  private legs: THREE.Group[] = [];
-  private tail: THREE.Group[] = [];
-  private ears: THREE.Group[] = [];
-  private eyes: THREE.Group;
-  private happyEyes: THREE.Group;
-  private spots: Record<Spot, THREE.Object3D>;
+  /** The model's joints and the numbers that fit the poses to them (`cats/`). */
+  private parts!: CatParts;
+  private body!: THREE.Group;
+  private head!: THREE.Group;
+  private legs!: THREE.Group[];
+  private tail!: THREE.Group[];
+  private ears!: THREE.Group[];
+  private eyes!: THREE.Group;
+  private happyEyes!: THREE.Group;
   private phase = 0;
   private sit = 1;
   private meowT = rand(4, 10);
@@ -83,78 +79,14 @@ export class Cat implements Pettable {
   constructor(
     private ctx: GameCtx,
     private home: CatHome,
-    coatIdx: number,
+    private coatIdx: number,
+    model: CatModelId = catModel(),
   ) {
     if (home.nap) home.perch = true;
     if (home.yaw !== undefined) this.yaw = home.yaw;
-    const coat = CAT_COATS[coatIdx % CAT_COATS.length];
-    const fur = mat(coat.body, { rough: 0.95 });
-    const accent = mat(coat.accent, { rough: 0.95 });
-    const dark = mat("#2b1d1b", { rough: 0.3 });
     this.pos = new THREE.Vector3(home.x, home.y ?? 0, home.z);
     ctx.scene.add(this.root);
-
-    this.body = group(this.root, 0, 0.2, 0);
-    part(this.body, geo.capsule(0.1, 0.2), fur, 0, 0, 0, { rx: Math.PI / 2 });
-    part(this.body, geo.sphere(0.085, 12, 8), accent, 0, -0.03, 0.1, { sx: 0.9, sz: 0.8 });
-    for (const [x, z] of [
-      [0.06, 0.12],
-      [-0.06, 0.12],
-      [0.06, -0.12],
-      [-0.06, -0.12],
-    ]) {
-      const leg = group(this.body, x, -0.04, z);
-      part(leg, geo.capsule(0.032, 0.1), fur, 0, -0.08, 0);
-      part(leg, geo.sphere(0.036, 8, 6), accent, 0, -0.15, 0.01);
-      this.legs.push(leg);
-    }
-    this.head = group(this.body, 0, 0.1, 0.2);
-    part(this.head, geo.sphere(0.11, 16, 12), fur, 0, 0, 0, { sx: 1.1, sy: 0.95 });
-    part(this.head, geo.sphere(0.06, 10, 8), accent, 0, -0.035, 0.07, { sy: 0.7, sz: 0.6 });
-    // Ears and eyes are their own parts, so they can fold back and close.
-    this.eyes = group(this.head, 0, 0.015, 0.098);
-    this.happyEyes = group(this.head, 0, 0.008, 0.101);
-    for (const s of [1, -1]) {
-      const ear = group(this.head, s * 0.065, 0.06, -0.01);
-      part(ear, geo.cone(0.045, 0.09, 4), fur, 0, 0.04, 0, { rz: -s * 0.3, ry: Math.PI / 4 });
-      this.ears.push(ear);
-      part(this.eyes, geo.sphere(0.018, 8, 6), dark, s * 0.045, 0, 0, { sy: 1.3, shadow: false });
-      part(this.happyEyes, geo.torus(0.02, 0.0065, Math.PI), dark, s * 0.045, 0, 0, { shadow: false });
-    }
-    this.happyEyes.visible = false;
-    part(this.head, geo.sphere(0.012, 6, 4), mat("#ff8fa3"), 0, -0.01, 0.115, { shadow: false });
-    let parent: THREE.Object3D = group(this.body, 0, 0.04, -0.2);
-    for (let i = 0; i < 5; i++) {
-      const seg = group(parent, 0, 0, i === 0 ? 0 : -0.055);
-      part(seg, geo.sphere(0.03 - i * 0.002, 8, 6), i === 4 ? accent : fur, 0, 0, -0.03, { sz: 1.5 });
-      this.tail.push(seg);
-      parent = seg;
-    }
-
-    for (const g of [this.eyes, this.happyEyes, this.head, this.body]) mergeChildren(g);
-
-    // Places a hand can go; each one's +Y points off the fur.
-    const spot = (on: THREE.Object3D, x: number, y: number, z: number, rx = 0) => {
-      const o = new THREE.Object3D();
-      o.position.set(x, y, z);
-      o.rotation.x = rx;
-      on.add(o);
-      return o;
-    };
-    this.spots = {
-      headTop: spot(this.head, 0, 0.1, 0.005),
-      face: spot(this.head, 0, 0, 0.06),
-      chin: spot(this.head, 0, -0.07, 0.075, 2.6),
-      neck: spot(this.body, 0, 0.1, 0.1),
-      back: spot(this.body, 0, 0.1, 0),
-      rump: spot(this.body, 0, 0.1, -0.15),
-      belly: spot(this.body, 0, -0.1, 0.02, Math.PI),
-    };
-
-    this.rig.joint("body", this.body).joint("head", this.head).joint("eyes", this.eyes);
-    this.legs.forEach((l, i) => this.rig.joint(`leg${i}`, l));
-    this.tail.forEach((s, i) => this.rig.joint(`tail${i}`, s));
-    this.ears.forEach((e, i) => this.rig.joint(`ear${i}`, e));
+    this.setModel(model);
 
     this.item = {
       onUse: { bread: null, squirtGun: null, snowball: null },
@@ -167,6 +99,30 @@ export class Cat implements Pettable {
       act: () => this.pet(),
     };
     ctx.interactables.push(this.item);
+  }
+
+  /** Swap the whole model (cats look different, but they all move the same way). */
+  setModel(id: CatModelId) {
+    this.endScene();
+    disposeTree(this.root);
+    this.root.clear();
+    const p = CAT_MODELS[id].build(this.root, this.coatIdx);
+    this.parts = p;
+    ({
+      body: this.body,
+      head: this.head,
+      legs: this.legs,
+      tail: this.tail,
+      ears: this.ears,
+      eyes: this.eyes,
+      happyEyes: this.happyEyes,
+    } = p);
+    this.happyEyes.visible = false;
+    this.rig = new Rig().joint("body", p.body).joint("head", p.head).joint("eyes", p.eyes);
+    p.legs.forEach((l, i) => this.rig.joint(`leg${i}`, l));
+    p.tail.forEach((s, i) => this.rig.joint(`tail${i}`, s));
+    p.ears.forEach((e, i) => this.rig.joint(`ear${i}`, e));
+    this.anim = new Animator(this.rig);
   }
 
   /**
@@ -223,7 +179,7 @@ export class Cat implements Pettable {
   // --- What petting needs from it (`Pettable`) ---
 
   spot(name: Spot, out: THREE.Vector3, normal?: THREE.Vector3) {
-    const o = this.spots[name];
+    const o = this.parts.spots[name];
     o.getWorldPosition(out);
     normal?.set(0, 1, 0).transformDirection(o.matrixWorld);
     return out;
@@ -397,17 +353,22 @@ export class Cat implements Pettable {
     this.phase += speed * dt * 16;
     this.root.position.copy(this.pos);
     this.root.rotation.y = this.yaw;
-    this.body.rotation.x = -0.45 * this.sit;
-    this.body.position.y = 0.2 - 0.03 * this.sit + Math.abs(Math.sin(this.phase)) * 0.012;
+    const P = this.parts.pose;
+    const S = P.sit;
+    this.body.rotation.x = S.pitch * this.sit;
+    this.body.position.y = P.y - S.drop * this.sit + Math.abs(Math.sin(this.phase)) * 0.012;
+    this.body.position.z = -S.back * this.sit;
     this.legs.forEach((leg, i) => {
-      const s = Math.sin(this.phase + (i === 0 || i === 3 ? 0 : Math.PI)) * 0.6 * (1 - this.sit);
-      leg.rotation.set(s + (i < 2 ? 0.45 * this.sit : -0.2 * this.sit), 0, 0);
-      leg.scale.set(1, 1, 1);
+      const s = Math.sin(this.phase + (i === 0 || i === 3 ? 0 : Math.PI)) * P.swing * (1 - this.sit);
+      const front = i < 2;
+      const side = i % 2 ? -1 : 1;
+      leg.rotation.set(s + (front ? S.front : S.hind) * this.sit, 0, front ? 0 : side * S.splay * this.sit);
+      leg.scale.set(1, mix(1, front ? S.frontLen : S.hindLen, this.sit), 1);
     });
     // The old petting: no clip, just a wobble.
     const petted = this.state === "petted" && !this.scene;
-    this.head.position.set(0, 0.1, 0.2);
-    this.head.rotation.x = 0.45 * this.sit + (petted ? Math.sin(t * 6) * 0.08 - 0.2 : 0);
+    this.head.position.set(P.head[0], P.head[1] + S.headShift[0] * this.sit, P.head[2] + S.headShift[1] * this.sit);
+    this.head.rotation.x = S.head * this.sit + (petted ? Math.sin(t * 6) * 0.08 - 0.2 : 0);
     this.head.rotation.y = 0;
     this.head.rotation.z = petted ? Math.sin(t * 3) * 0.2 : Math.sin(t * 0.7) * 0.08;
     if (this.hop) {
@@ -430,33 +391,32 @@ export class Cat implements Pettable {
       // forward alongside the body, tail curled around its flank, slow breathing.
       const breath = Math.sin(t * 1.6);
       this.body.rotation.x = 0;
-      this.body.position.y = 0.105 + breath * 0.004;
-      this.body.scale.set(1.14 + breath * 0.025, 0.92 - breath * 0.015, 0.92);
-      // Front legs tucked gently forward & inward so white paws peek out beneath its chin.
-      this.legs[0].rotation.set(-Math.PI * 0.42, 0, -0.28);
-      this.legs[1].rotation.set(-Math.PI * 0.42, 0, 0.28);
-      this.legs[0].scale.set(1, 0.68, 1);
-      this.legs[1].scale.set(1, 0.68, 1);
-      // Hind legs tucked forward into the loaf so nothing sticks out behind.
-      this.legs[2].rotation.set(-Math.PI * 0.46, 0, 0.18);
-      this.legs[3].rotation.set(-Math.PI * 0.46, 0, -0.18);
-      this.legs[2].scale.set(1, 0.62, 1);
-      this.legs[3].scale.set(1, 0.62, 1);
+      const N = P.nap;
+      this.body.position.set(0, N.y + breath * 0.004, 0);
+      this.body.scale.set(N.scale[0] + breath * 0.025, N.scale[1] - breath * 0.015, N.scale[2]);
+      // Front legs tucked gently forward & inward so white paws peek out beneath its chin, hind legs
+      // tucked forward into the loaf so nothing sticks out behind.
+      this.legs.forEach((leg, i) => {
+        const [rx, roll, len] = i < 2 ? N.front : N.hind;
+        leg.rotation.set(rx, 0, i % 2 ? roll : -roll);
+        leg.scale.set(1, len, 1);
+      });
       // Head resting low and tilted sweetly to the side.
-      this.head.position.set(0.01, 0.042, 0.175);
-      this.head.rotation.set(0.24 + breath * 0.03, -0.32, 0.16);
+      this.head.position.set(...N.head);
+      this.head.rotation.set(N.headTurn[0] + breath * 0.03, N.headTurn[1], N.headTurn[2]);
       // Tail curled snugly around its side onto the cushion, tip twitching softly.
       this.tail.forEach((seg, i) => {
-        seg.rotation.y = -(i === 0 ? 0.78 : 0.56) + Math.sin(t * 0.85 - i * 0.5) * 0.025;
-        seg.rotation.x = i === 0 ? 0.08 : 0.02;
+        seg.rotation.y = -N.tail.turn[i] + Math.sin(t * 0.85 - i * 0.5) * 0.025;
+        seg.rotation.x = N.tail.pitch[i];
       });
       return;
     }
     this.body.scale.set(1, 1, 1);
     const wag = petted ? 3 : 1;
     this.tail.forEach((seg, i) => {
-      seg.rotation.y = Math.sin(t * 2.2 * wag - i * 0.6) * 0.25 * wag;
-      seg.rotation.x = i === 0 ? -0.9 + this.sit * 0.4 : 0.2;
+      const T = P.tail;
+      seg.rotation.y = Math.sin(t * 2.2 * wag - i * 0.6) * 0.25 * wag - T.wrap * this.sit;
+      seg.rotation.x = i === 0 ? mix(T.stand, T.sit, this.sit) : mix(T.bend, T.sitBend, this.sit);
     });
   }
 
@@ -472,9 +432,16 @@ export class Cat implements Pettable {
 
     const napping = !!this.home.nap && this.state !== "petted" && this.state !== "wet";
     const happy = clamp01(r.get("happy"));
-    this.happyEyes.visible = happy > 0.7 || napping;
-    this.happyEyes.scale.y = napping && happy <= 0.7 ? -1 : 1;
-    this.eyes.visible = !this.happyEyes.visible;
+    const asleep = napping && happy <= 0.7;
+    const sleepEyes = this.parts.sleepEyes;
+    this.happyEyes.visible = happy > 0.7 || (asleep && !sleepEyes);
+    if (sleepEyes) sleepEyes.visible = asleep;
+    else this.happyEyes.scale.y = asleep ? -1 : 1;
+    this.eyes.visible = !this.happyEyes.visible && !asleep;
+    if (sleepEyes) {
+      // Her notebook's sticker shows hidden parts too: make these too small to see.
+      for (const g of [this.eyes, this.happyEyes, sleepEyes]) g.scale.x = g.visible ? 1 : 1e-4;
+    }
     if (happy > 0 && this.eyes.visible) r.set("eyes.sy", 1 - happy * 1.15);
 
     const ears = THREE.MathUtils.clamp(r.get("earsBack"), -1, 1);
@@ -491,12 +458,16 @@ export class Cat implements Pettable {
       // On its back, belly a little toward +X (where she squats), paws in the air.
       r.set("body.rz", r.get("body.rz") + 2.6 * flop);
       r.set("body.rx", mix(r.get("body.rx"), 0, flop));
-      r.set("body.y", mix(r.get("body.y"), 0.115, flop));
-      r.set("head.rz", r.get("head.rz") - 1.35 * flop);
+      const F = this.parts.pose.flop;
+      r.set("body.y", mix(r.get("body.y"), F.y, flop));
+      r.set("head.rz", r.get("head.rz") + F.head * flop);
+      r.set("head.y", r.get("head.y") - F.headUp * flop);
       r.set("head.rx", mix(r.get("head.rx"), 0.15, flop));
       this.legs.forEach((_, i) => {
         const kick = Math.sin(t * 9 + i * 1.9) * 0.4 * knead;
-        r.set(`leg${i}.rx`, mix(r.get(`leg${i}.rx`), (i < 2 ? -0.55 : 0.55) + kick, flop));
+        r.set(`leg${i}.rx`, mix(r.get(`leg${i}.rx`), (i < 2 ? -F.leg : F.leg) + kick, flop));
+        r.set(`leg${i}.sy`, mix(r.get(`leg${i}.sy`), 1, flop));
+        r.set(`leg${i}.rz`, mix(r.get(`leg${i}.rz`), 0, flop));
       });
       r.set("tail0.rx", mix(r.get("tail0.rx"), 0.15, flop));
     } else if (knead > 0) {

@@ -428,6 +428,7 @@ export function disposeTree(root: THREE.Object3D) {
       }
     }
     if ((o as THREE.InstancedMesh).isInstancedMesh) (o as THREE.InstancedMesh).dispose();
+    if ((o as THREE.SkinnedMesh).isSkinnedMesh) (o as THREE.SkinnedMesh).skeleton.dispose();
   });
   for (const g of geoms) g.dispose();
   for (const m of mats) m.dispose();
