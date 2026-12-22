@@ -149,32 +149,6 @@
   rotate: 2.5deg;
 }
 
-/* What it's about, stuck onto the far corner. */
-.talk-icon {
-  position: absolute;
-  top: calc(var(--size) * -0.95);
-  right: calc(var(--size) * 0.9);
-  font-size: 1.75em;
-  line-height: 1;
-  z-index: 1;
-  rotate: 9deg;
-  filter: drop-shadow(0 3px 0 rgba(74, 59, 54, 0.2));
-}
-.talk[data-side="right"] .talk-icon {
-  right: auto;
-  left: calc(var(--size) * 0.9);
-  rotate: -9deg;
-}
-.talk-icon.in {
-  animation: talk-stick 0.45s cubic-bezier(0.3, 1.8, 0.5, 1) 0.2s backwards;
-}
-@keyframes talk-stick {
-  from {
-    scale: 0;
-    rotate: -50deg;
-  }
-}
-
 /* Tap for more. */
 .talk-next {
   position: absolute;
@@ -223,35 +197,89 @@
   margin: 0 calc(var(--size) * 0.15) calc(var(--size) * -0.5);
   z-index: 2;
 }
-.talk-face canvas {
+.puppet {
+  position: absolute;
+  inset: 0;
+}
+/* What a mood puts in the air around someone (puppet.ts). --n counts them. */
+.puppet-extras {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.puppet-extras i {
+  position: absolute;
+}
+.puppet-extras svg {
   display: block;
   width: 100%;
-  height: 100%;
-  transform-origin: 50% 100%;
+  overflow: visible;
 }
-.talk-sign {
+/* Hearts drift up behind them, on both sides of the head. */
+.puppet .heart {
+  --right: mod(var(--n), 2);
+  left: calc(var(--right) * 78% + mod(var(--n) * 7, 5) * 3% - 4%);
+  bottom: calc(18% + mod(var(--n) * 5, 4) * 7%);
+  width: calc(13% + mod(var(--n) * 3, 4) * 3%);
+  opacity: 0;
+  animation: puppet-heart 2.8s linear calc(var(--n) * -0.4s + 0.1s) infinite;
+}
+.puppet .heart path {
+  fill: #ff6f91;
+  stroke: #fff;
+  stroke-width: 5px;
+  stroke-linejoin: round;
+  paint-order: stroke;
+}
+@keyframes puppet-heart {
+  0% {
+    transform: translate(0, 0) rotate(-14deg) scale(0.2);
+    opacity: 0;
+  }
+  14% {
+    transform: translate(12%, -60%) rotate(8deg) scale(1.1);
+    opacity: 1;
+  }
+  45% {
+    transform: translate(-14%, -190%) rotate(-10deg) scale(1);
+  }
+  75% {
+    transform: translate(14%, -320%) rotate(10deg) scale(0.95);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(0, -420%) rotate(-6deg) scale(0.6);
+    opacity: 0;
+  }
+}
+/* Dashes burst out over the head, then keep pulsing. */
+.puppet .dash {
+  left: 47%;
+  bottom: 50%;
+  width: 6%;
+  height: 0;
+  rotate: calc(var(--n) * 27deg);
+  transform-origin: 50% 0;
+}
+.puppet .dash svg {
   position: absolute;
-  top: 2%;
-  right: 0;
-  font-size: calc(var(--size) * 1.7);
-  font-weight: 900;
-  line-height: 1;
-  color: var(--strong);
-  -webkit-text-stroke: 9px #fff;
-  paint-order: stroke fill;
+  bottom: 0;
+  transform: translateY(-370%);
+  animation: puppet-dash 0.9s cubic-bezier(0.2, 1.4, 0.4, 1) 0.06s infinite alternate backwards;
 }
-.talk[data-side="right"] .talk-sign {
-  right: auto;
-  left: 0;
+.puppet .dash path {
+  fill: none;
+  stroke: var(--strong);
+  stroke-width: 6px;
+  stroke-linecap: round;
 }
-.talk-sign.in {
-  animation:
-    talk-stick 0.4s cubic-bezier(0.3, 1.8, 0.5, 1) 0.15s backwards,
-    talk-float 1.6s ease-in-out 0.6s infinite;
+.puppet .dash .edge {
+  stroke: #fff;
+  stroke-width: 13px;
 }
-@keyframes talk-float {
-  50% {
-    transform: translateY(-7px) rotate(8deg);
+@keyframes puppet-dash {
+  from {
+    transform: translateY(-250%) scale(0.3);
   }
 }
 
@@ -311,7 +339,8 @@
 
 @media (prefers-reduced-motion: reduce) {
   .talk-letter.strong.on,
-  .talk-sign.in {
+  .puppet-extras i,
+  .puppet-extras svg {
     animation: none;
   }
 }

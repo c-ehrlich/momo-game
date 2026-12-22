@@ -7,9 +7,10 @@ import { setMouth } from "../../game/mouth";
 import type { Player } from "../../game/player";
 import { SPEAKERS, speakerName } from "../../game/talk/speakers";
 import { onTalksChanged } from "../../game/talk";
-import type { Line, Mood, SpeakerId } from "../../game/talk/types";
+import type { Line, SpeakerId } from "../../game/talk/types";
 import { locale } from "../../i18n";
-import { FACE_OF, type Face, type Portrait, type Portraits } from "./portraits";
+import { BOX, type Portrait, type Portraits } from "./portraits";
+import { Puppet } from "./puppet";
 import { cloud, MOTIFS, type Aim } from "./shapes";
 
 /** What the dev panel's Talk tab can change: how people sound, how fast they talk. */
@@ -32,8 +33,6 @@ const HINT_AFTER = 4;
 
 /** The tail may lap over long hair, but stays this far from the mouth (in portrait widths), off the face. */
 const CLEAR = 0.26;
-
-const SIGNS: Record<Mood, string> = { calm: "", happy: "♪", wow: "!", love: "♥", ask: "?" };
 
 const SVG = "http://www.w3.org/2000/svg";
 
@@ -69,12 +68,10 @@ export class TalkBox {
   private bubble = el("div", "talk-bubble", this.row);
   private svg = document.createElementNS(SVG, "svg");
   private name = el("div", "talk-name", this.bubble);
-  private icon = el("div", "talk-icon", this.bubble);
   private text = el("div", "talk-text", this.bubble);
   private next = el("div", "talk-next", this.bubble);
   private face = el("div", "talk-face", this.row);
-  private canvas = el("canvas", "", this.face);
-  private sign = el("div", "talk-sign", this.face);
+  private puppet = new Puppet();
 
   private run: Running | null = null;
   private who: SpeakerId | null = null;
@@ -84,20 +81,16 @@ export class TalkBox {
   /** When the last letter appeared (null while still talking). */
   private readyAt: number | null = null;
   private portrait: Portrait | null = null;
-  private drawn: HTMLCanvasElement | null = null;
   private vowel: Vowel | null = null;
   private mouthShut = 0;
-  private blinkIn = 2;
-  /** A little spring: the portrait hops on every syllable. */
-  private hop = 0;
-  private hopV = 0;
 
   constructor(
     hudRoot: HTMLElement,
     private sfx: Sfx,
-    private portraits: Portraits,
+    readonly portraits: Portraits,
   ) {
     this.root.setAttribute("aria-live", "polite");
+    this.face.append(this.puppet.el);
     this.svg.setAttribute("class", "talk-shape");
     this.bubble.prepend(this.svg);
     this.next.innerHTML = `<svg viewBox="0 0 24 20"><path d="M4.500 3h15c2.200 0 3.400 2.300 2.100 4l-7.500 9.500c-1.100 1.300-3.100 1.300-4.200 0L2.400 7C1.100 5.300 2.300 3 4.500 3Z"/></svg>`;
@@ -215,15 +208,12 @@ export class TalkBox {
 
     const { root } = this;
     root.dataset.side = line.who === "hero" ? "right" : "left";
-    root.dataset.mood = mood;
     for (const [k, v] of Object.entries(s.colors)) root.style.setProperty(`--${k}`, v);
     root.classList.remove("ready", "hint");
     this.name.textContent = speakerName(line.who);
-    this.icon.textContent = line.icon ?? "";
-    this.sign.textContent = SIGNS[mood];
 
     this.portrait = this.portraits.get(line.who, mood);
-    this.drawFace("rest");
+    this.puppet.show(this.portrait, mood, line.who === "hero" ? -1 : 1, line.who === this.who);
     this.write(line[locale()], line.who, r.params);
     this.clock = 0;
     this.shown = 0;
@@ -233,11 +223,10 @@ export class TalkBox {
     // Someone else speaks up: their portrait comes in from their side. The same one: a nod.
     restart(this.face, line.who === this.who ? "nod" : "enter");
     restart(this.bubble, line.who === this.who ? "nod" : "enter");
-    restart(this.icon, "in");
-    restart(this.sign, "in");
+    const starts = line.who !== this.who;
     this.who = line.who;
     const p = r.cast[line.who];
-    p?.bounce(-1.6);
+    if (starts) p?.bounce(-1.6);
     if (line.act) p?.play(CLIPS[line.act]);
   }
 
@@ -302,21 +291,15 @@ export class TalkBox {
 
     if (this.readyAt !== null && this.clock - this.readyAt > HINT_AFTER) this.root.classList.add("hint");
 
-    // The mouth closes shortly after each syllable, and she blinks now and then between them.
+    // The mouth closes shortly after each syllable.
     if (this.vowel && this.clock > this.mouthShut) this.shape(null);
-    this.blinkIn -= dt;
-    if (this.blinkIn < 0) this.blinkIn = 1.8 + Math.random() * 2.5;
-    this.drawFace(this.vowel ? FACE_OF[this.vowel] : this.blinkIn < 0.12 ? "blink" : "rest");
-
-    this.hopV += (-this.hop * 320 - this.hopV * 17) * dt;
-    this.hop += this.hopV * dt;
-    this.canvas.style.transform = `translateY(${(-this.hop * 100).toFixed(2)}%) scale(${(1 - this.hop * 0.5).toFixed(3)}, ${(1 + this.hop * 0.5).toFixed(3)})`;
+    this.puppet.update(dt, this.vowel, this.readyAt === null);
   }
 
   private say(s: Syllable, bend: number) {
     this.shape(s.vowel);
     this.mouthShut = this.clock + 0.09;
-    this.hopV += 0.42;
+    this.puppet.bump();
     const { voice } = SPEAKERS[this.who!];
     if (TALK.voice === "babble") this.sfx.speak(s, voice, bend);
     else if (TALK.voice === "beeps")
@@ -330,32 +313,23 @@ export class TalkBox {
     if (p) setMouth(p.avatar, v);
   }
 
-  private drawFace(f: Face) {
-    const pic = this.portrait?.pics[f];
-    if (!pic || pic === this.drawn) return;
-    this.drawn = pic;
-    // Setting the size also clears it.
-    this.canvas.width = pic.width;
-    this.canvas.height = pic.height;
-    this.canvas.getContext("2d")!.drawImage(pic, 0, 0);
-  }
-
   /** Where the tail points: the portrait's mouth, seen from the bubble (mirrored when it's on the right). */
   private aimAt(): Aim {
-    const { portrait, bubble, face, canvas } = this;
+    const { portrait, bubble, face } = this;
     if (!portrait) return { mouth: [0, 0], stop: 0 };
     // Offsets, not `getBoundingClientRect`: the hops and entrances don't move the tail.
     const flip = this.root.dataset.side === "right";
-    const left = face.offsetLeft + canvas.offsetLeft - bubble.offsetLeft;
-    const top = face.offsetTop + canvas.offsetTop - bubble.offsetTop;
-    const x = (u: number) => {
-      const at = left + u * canvas.offsetWidth;
+    const left = face.offsetLeft - bubble.offsetLeft;
+    const top = face.offsetTop - bubble.offsetTop;
+    const k = face.offsetWidth / BOX;
+    const x = (px: number) => {
+      const at = left + px * k;
       return flip ? bubble.offsetWidth - at : at;
     };
     const mouth = x(portrait.mouth[0]);
     // It never goes past the edge of the head, except over long hair, up to the cheek.
-    const stop = Math.min(x(portrait.edge), mouth + CLEAR * canvas.offsetWidth);
-    return { mouth: [mouth, top + portrait.mouth[1] * canvas.offsetHeight], stop };
+    const stop = Math.min(x(portrait.edge), mouth + CLEAR * face.offsetWidth);
+    return { mouth: [mouth, top + portrait.mouth[1] * k], stop };
   }
 
   /** The bubble's outline, fitted to its box. */
@@ -383,7 +357,7 @@ function el<K extends keyof HTMLElementTagNameMap>(
 
 /** Play a one-shot CSS animation class again (`enter` and `nod` replace each other). */
 function restart(e: HTMLElement, cls: string) {
-  e.classList.remove("enter", "nod", "in");
+  e.classList.remove("enter", "nod");
   void e.offsetWidth;
   e.classList.add(cls);
 }

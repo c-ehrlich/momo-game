@@ -261,13 +261,14 @@ function buildFace(head: THREE.Group, f: HeadFrame, L: PersonLook, hr: number) {
   // Brows: three overlapping strokes along an arc.
   const b = L.brows;
   const bm = mat(b.color, { rough: 0.6 });
-  for (const side of [1, -1]) {
+  const brows = [1, -1].map((side) => {
+    const brow = group(head);
     const fr = f.at(side * (e.spacing + 0.03), e.y + b.y, 0.004 * hr, side * b.tilt);
     const len = 0.26 * hr * b.length;
     const t = 0.036 * hr * b.thick;
     for (const k of [-1, 0, 1]) {
       put(
-        head,
+        brow,
         fr,
         bm,
         k * len * 0.33,
@@ -279,7 +280,8 @@ function buildFace(head: THREE.Group, f: HeadFrame, L: PersonLook, hr: number) {
         Math.atan(-b.arch * k * 0.7),
       );
     }
-  }
+    return brow;
+  });
 
   // Nose.
   const n = L.nose;
@@ -333,6 +335,15 @@ function buildFace(head: THREE.Group, f: HeadFrame, L: PersonLook, hr: number) {
       put(head, f.at(side * 0.56, -0.3, 0.002 * hr), bl, 0, 0, 0, r, r * 0.72, r * 0.3);
     }
   }
+
+  // Where a mood can add more.
+  const cheeks = [1, -1].map((side) => {
+    const g = group(head);
+    const at = f.at(side * 0.56, -0.3, 0.004 * hr);
+    g.position.copy(at.p);
+    g.quaternion.copy(at.q);
+    return g;
+  });
 
   if (h.ears) {
     for (const side of [1, -1]) {
@@ -404,7 +415,7 @@ function buildFace(head: THREE.Group, f: HeadFrame, L: PersonLook, hr: number) {
     );
   }
 
-  return { eyes, mouth: { rest, open } };
+  return { eyes, mouth: { rest, open }, face: { eyeR: 0.13 * hr * e.size, brows, cheeks, cheekR: 0.13 * hr } };
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1094,7 +1105,7 @@ export function buildPerson(L: PersonLook, o: Outfit): PersonModel {
   });
   const neckTop = hc.y - radii.y * 0.5;
   part(head, geo.capsule(q(nr, 0.002), q(Math.max(0.02, neckTop + 0.02), 0.01)), skin, 0, (neckTop - 0.02) / 2, -0.01);
-  const { eyes, mouth } = buildFace(head, frame, L, hr);
+  const { eyes, mouth, face } = buildFace(head, frame, L, hr);
   const hatted = o.extras.includes("beanie") || o.extras.includes("sunHat") || o.extras.includes("cap");
   buildHair(head, frame, L, hr, hatted);
   const center = new THREE.Object3D();
@@ -1278,6 +1289,7 @@ export function buildPerson(L: PersonLook, o: Outfit): PersonModel {
     legR: legs[1],
     eyes,
     mouth,
+    face,
     tails: [],
     hipY,
     height: H,

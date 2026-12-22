@@ -1,16 +1,17 @@
 import { TALKS, onTalksChanged, type TalkId } from "../game/talk";
 import { SPEAKERS } from "../game/talk/speakers";
-import type { Line, SpeakerId } from "../game/talk/types";
+import type { Line, Mood, SpeakerId } from "../game/talk/types";
 import { LOCALES, locale, onLocaleChange, setLocale, type Locale } from "../i18n";
 import { TALK } from "../ui/talk/box";
 import type { DevHost } from "./host";
 import type { Tab } from "./panel";
+import { TalkStudio } from "./talkStudio";
 import { button, copyText, el, heading, hint, loadUi, row, saveJson } from "./ui";
 
 const UI_KEY = "momo.dev.talk.v1";
 
-/** The dialogue lab: voices and every line of every conversation in both languages. */
-export function talkTab(host: DevHost): Tab & { play(id: TalkId, from?: number): void } {
+/** The dialogue lab: voices, moods and every line of every conversation in both languages. */
+export function talkTab(host: DevHost): Tab & { play(id: TalkId, from?: number): void; studio: TalkStudio } {
   const root = el("div");
   const saved = loadUi(UI_KEY, {
     ...TALK,
@@ -33,16 +34,17 @@ export function talkTab(host: DevHost): Tab & { play(id: TalkId, from?: number):
     void host.talkBox.play((): readonly Line[] => TALKS[id], { from, cast: { hero: host.session.momo } });
   };
 
-  /** One line to hear a voice with. */
-  const sample = (who: SpeakerId) => {
+  /** One line to hear a voice (and see a mood) with. */
+  const SAMPLES: Record<Mood, Pick<Line, "en" | "ja">> = {
+    calm: { en: "The *tea* is still warm.", ja: "*おちゃ*が まだ あったかいよ。" },
+    happy: { en: "Hello, {name}! Shall we go for a *walk*?", ja: "{name}、 こんにちは！ *おさんぽ*に いく？" },
+    wow: { en: "Wow! Look how *big* it is!", ja: "わあ！ すごく *おおきい*！" },
+    love: { en: "Thank you, {name}. I *love* it!", ja: "{name}、 ありがとう。 *だいすき*！" },
+    ask: { en: "Hmm… Where did the *cat* go?", ja: "あれ？ *ねこちゃん*は どこかな？" },
+  };
+  const sample = (who: SpeakerId, mood: Mood = "happy") => {
     host.sfx.unlock();
-    const line: Line = {
-      who,
-      mood: "happy",
-      en: "Hello, {name}! Shall we go for a *walk*?",
-      ja: "{name}、 こんにちは！ *おさんぽ* に いく？",
-    };
-    void host.talkBox.play(() => [line], { cast: { hero: host.session.momo } });
+    void host.talkBox.play(() => [{ who, mood, ...SAMPLES[mood] }], { cast: { hero: host.session.momo } });
   };
 
   const slider = (label: string, v: number, min: number, max: number, step: number, on: (v: number) => void) => {
@@ -60,8 +62,10 @@ export function talkTab(host: DevHost): Tab & { play(id: TalkId, from?: number):
   };
 
   let voiceOf: SpeakerId = "mama";
+  const studio = new TalkStudio(host, sample, () => render());
   const render = () => {
     root.replaceChildren();
+    root.append(heading("Studio"), row(button("Everyone, every mood", studio.open, () => studio.toggle())));
     root.append(heading("Language"));
     root.append(
       row(...(Object.keys(LOCALES) as Locale[]).map((l) => button(LOCALES[l], l === locale(), () => setLocale(l)))),
@@ -108,7 +112,7 @@ export function talkTab(host: DevHost): Tab & { play(id: TalkId, from?: number):
       box.append(row(button(`▶ ${id}`, false, () => play(id))));
       (TALKS[id] as readonly Line[]).forEach((l, i) => {
         const line = el("div", "dev-talk-line");
-        line.append(el("b", "", `${l.who} ${l.icon ?? ""}`), el("div", "", l.en), el("div", "", l.ja));
+        line.append(el("b", "", `${l.who} · ${l.mood ?? "calm"}`), el("div", "", l.en), el("div", "", l.ja));
         line.onclick = () => play(id, i);
         box.append(line);
       });
@@ -116,7 +120,19 @@ export function talkTab(host: DevHost): Tab & { play(id: TalkId, from?: number):
     }
   };
   onTalksChanged(render);
-  onLocaleChange(render);
+  onLocaleChange(() => {
+    render();
+    studio.rebuild();
+  });
 
-  return { id: "talk", title: "Talk", el: root, shown: render, play };
+  return {
+    id: "talk",
+    title: "Talk",
+    el: root,
+    shown: render,
+    play,
+    studio,
+    afterPhysics: (dt) => studio.update(dt),
+    entered: () => studio.rebuild(),
+  };
 }

@@ -35,6 +35,11 @@ export interface Avatar {
   eyes: THREE.Object3D[];
   /** The mouth at rest, and the open one that takes its place while they talk (`setMouth`). */
   mouth: { rest: THREE.Object3D; open: THREE.Object3D };
+  /**
+   * For redrawing the face in another mood (`ui/talk/expressions.ts`): an eye's radius, the brows
+   * (if any show), empties on the cheeks facing outward and how big a cheek is. Left (+x) first.
+   */
+  face: { eyeR: number; brows: THREE.Object3D[]; cheeks: THREE.Object3D[]; cheekR: number };
   tails: THREE.Object3D[];
   /** Height of the hip joints (where body and legs pivot) above the feet. */
   hipY: number;
@@ -169,6 +174,11 @@ export function buildAvatar(c: AvatarConfig, o: Outfit = DEFAULT_OUTFIT): Avatar
   const headCenter = new THREE.Object3D();
   headCenter.position.copy(hc);
   head.add(headCenter);
+  const cheeks = [1, -1].map((side) => {
+    const g = group(head, side * 0.155, hc.y - 0.075, 0.202);
+    g.rotation.y = side * 0.6;
+    return g;
+  });
 
   const shoes = {
     meshes: feet.map((f) => f.foot),
@@ -187,6 +197,7 @@ export function buildAvatar(c: AvatarConfig, o: Outfit = DEFAULT_OUTFIT): Avatar
     legR: legs[1],
     eyes,
     mouth,
+    face: { eyeR: 0.036, brows: [], cheeks, cheekR: 0.04 },
     tails,
     hipY: HIP_Y,
     height: 1.1,
