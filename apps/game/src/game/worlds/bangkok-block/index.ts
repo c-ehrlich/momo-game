@@ -12,6 +12,7 @@ import { travelBoard } from "../../travel";
 import { cityById } from "../index";
 import type { BuiltWorld } from "../types";
 import { streetActivities } from "./activities";
+import { dayoff } from "./dayoff";
 import { drains } from "./drains";
 import { poolDeckLevel } from "./pool";
 import { condoInteriors } from "./interiors/condo";
@@ -147,16 +148,23 @@ export function build(ctx: GameCtx): BuiltWorld {
     title: t("board.skytrain"),
     accent: "#1f5fbf",
   });
-  streetActivities(ctx);
 
   const moverLabels =
     new URLSearchParams(location.search).get("labels") === "1" ? labels(ctx) : new Map<number, THREE.Sprite>();
   hazeCards(ctx);
-  vehicles(ctx, moverLabels);
-  train(ctx, city.airport, moverLabels.get(1));
-  boat(ctx, moverLabels.get(21));
+  // Everyone the traffic stops for: her, and Papa when he walks along.
+  const walkers = [ctx.playerPos];
+  vehicles(ctx, moverLabels, walkers);
+  const skytrain = train(ctx, city.airport, moverLabels.get(1));
+  const canalBoat = boat(ctx, walkers, moverLabels.get(21));
 
   const street = rectBounds(BOUNDS.x0, BOUNDS.x1, BOUNDS.z0, BOUNDS.z1);
+  // North of the sidewalk only inside the condo (its lobby, and Papa's floor above it).
+  const bounds = (p: THREE.Vector3) =>
+    void (p.z < BOUNDS.z0 && p.x > CONDO_X.x0 && p.x < CONDO_X.x1 ? (p.z = Math.max(p.z, -9.5)) : street(p));
+  // Papa's Day Off: Papa outside his building, and what they do together.
+  const day = dayoff(ctx, { bounds, walkers, train: skytrain, boat: canalBoat, onDeck: pool.onDeck });
+  streetActivities(ctx, { mangoBusy: day.mango });
   const surfaceAt = (x: number, z: number, y: number): Surface => {
     if (house.inside(x, z) && y > 0) return "wood";
     const deck = pool.surfaceAt(x, z, y);
@@ -177,8 +185,7 @@ export function build(ctx: GameCtx): BuiltWorld {
     arrival: { pos: new THREE.Vector3(20, STATION_Y, 7.6), yaw: Math.PI / 2 },
     // Outside Papa's lobby door.
     entries: { papa: { pos: new THREE.Vector3(CONDO.x + CONDO.lobbyX, CURB, CONDO.z + 1.3), yaw: 0 } },
-    // North of the sidewalk only inside the condo (its lobby, and Papa's floor above it).
-    bounds: (p) => (p.z < BOUNDS.z0 && p.x > CONDO_X.x0 && p.x < CONDO_X.x1 ? (p.z = Math.max(p.z, -9.5)) : street(p)),
+    bounds,
     surfaceAt,
     cats: [...ROOF_CATS, ...house.cats],
     zones: [...papa.zones, ...pool.zones, ...house.zones, ...streetViews()],
@@ -329,12 +336,12 @@ function moverGroup(
 
 /**
  * Road traffic: a bus, two taxis and a tuk-tuk looping along the road and out of the block at both
- * ends. Each has a kinematic collider and stops for her when she's in its lane ahead or on the zebra
- * crossing, and keeps a gap. It's a cozy game: a vehicle must never push her (the character
+ * ends. Each has a kinematic collider and stops for her (and anyone else in `walkers`) when she's in
+ * its lane ahead or on the zebra crossing, and keeps a gap. It's a cozy game: a vehicle must never push her (the character
  * controller doesn't get shoved by kinematic bodies, so a vehicle driving on would trap her inside
  * it). It brakes when she's within a few meters ahead and stops dead within a meter of its bumper.
  */
-function vehicles(ctx: GameCtx, labels: Map<number, THREE.Sprite>) {
+function vehicles(ctx: GameCtx, labels: Map<number, THREE.Sprite>, walkers: readonly THREE.Vector3[]) {
   const X0 = SLAB.x0 - 3;
   const X1 = SLAB.x1 + 3;
   const LOOP = X1 - X0;
@@ -386,15 +393,18 @@ function vehicles(ctx: GameCtx, labels: Map<number, THREE.Sprite>) {
   subjectOn(ctx, "tuktuk", cars[2].group, 1.5, new THREE.Vector3(0, 1.0, 0));
   const xOf = (c: Car) => (c.dir > 0 ? X0 + c.s : X1 - c.s);
   ctx.updaters.push((dt) => {
-    const p = ctx.playerPos;
-    const onZebra = p.x > ZEBRA.x0 - 0.5 && p.x < ZEBRA.x1 + 0.5 && p.z > 7.5 && p.z < 18.5 && p.y < 1;
+    const onZebra = walkers.some(
+      (p) => p.x > ZEBRA.x0 - 0.5 && p.x < ZEBRA.x1 + 0.5 && p.z > 7.5 && p.z < 18.5 && p.y < 1,
+    );
     for (const c of cars) {
       const x = xOf(c);
-      const ahead = (p.x - x) * c.dir;
-      const inLane = Math.abs(p.z - c.lane) < c.half[1] + 0.9 && p.y < 3;
       let want = c.vmax;
-      if (inLane && ahead > 0 && ahead < c.half[0] + 3.5) want = 0;
-      if (inLane && ahead > 0 && ahead < c.half[0] + 1) c.v = 0;
+      for (const p of walkers) {
+        const ahead = (p.x - x) * c.dir;
+        const inLane = Math.abs(p.z - c.lane) < c.half[1] + 0.9 && p.y < 3;
+        if (inLane && ahead > 0 && ahead < c.half[0] + 3.5) want = 0;
+        if (inLane && ahead > 0 && ahead < c.half[0] + 1) c.v = 0;
+      }
       // Stop before the crossing while she's on it.
       const toZebra = (c.dir > 0 ? ZEBRA.x0 - x : x - ZEBRA.x1) - c.half[0];
       if (onZebra && toZebra > 0 && toZebra < 6) want = 0;
@@ -419,7 +429,7 @@ function vehicles(ctx: GameCtx, labels: Map<number, THREE.Sprite>) {
  * one comes at once when she waits on the platform and no train is passing, and when she arrives by
  * train it's still standing there.
  */
-function train(ctx: GameCtx, airport: AirportId, label?: THREE.Sprite) {
+function train(ctx: GameCtx, airport: AirportId, label?: THREE.Sprite): SkytrainPort {
   const CAR = 10;
   const parts: [number, number, number, number, number, number][] = [-1, 0, 1].map((i) => [
     CAR,
@@ -460,9 +470,15 @@ function train(ctx: GameCtx, airport: AirportId, label?: THREE.Sprite) {
     onBoard: () => (t = Math.max(t, 10)),
     icon: "🚝",
   });
+  let called = false;
   ctx.updaters.push((dt) => {
     const before = t;
     t = (t + dt) % 40;
+    // Someone's waiting on the bridge to wave at it: a westbound one, once the track is clear.
+    if (called && !group.visible) {
+      called = false;
+      t = 21.6;
+    }
     // Hold the doors while she's at one.
     if (ride.holding() && before >= 7 && before < 11) t = Math.min(t, 10.9);
     // Waiting on the platform with no train in sight: the next one is coming.
@@ -484,23 +500,32 @@ function train(ctx: GameCtx, airport: AirportId, label?: THREE.Sprite) {
     // While it's see-through, the outlines are hers, not the train's.
     m.depthWrite = opacity > 0.95;
   });
+  return {
+    passing: () => group.visible && group.position.x > 4 && group.position.x < 44,
+    call: () => (called = !group.visible || group.position.x < 4 || group.position.x > 44),
+  };
 }
 
 /**
  * The commuter boat: putters east along the canal, stops at the timber house's water deck. Like the
- * road traffic it has a kinematic collider and stops for her when she wades in front of it.
+ * road traffic it has a kinematic collider and stops for her when she wades in front of it. When
+ * someone wants to ride it (`BoatPort.wanted`), it hurries over and waits at the deck; while they
+ * do (`riding`), it goes straight on without stopping.
  */
-function boat(ctx: GameCtx, label?: THREE.Sprite) {
+function boat(ctx: GameCtx, walkers: readonly THREE.Vector3[], label?: THREE.Sprite): BoatPort {
   const W = WATER_Y;
   const group = moverGroup(
     ctx,
     [
-      [9, 0.6, 2.2, 0, W + 0.1, 0],
-      [7.6, 0.1, 2.0, -0.3, W + 1.45, 0],
-      [0.1, 1.0, 0.1, -3.8, W + 0.9, 0.9],
-      [0.1, 1.0, 0.1, -3.8, W + 0.9, -0.9],
-      [0.1, 1.0, 0.1, 3.2, W + 0.9, 0.9],
-      [0.1, 1.0, 0.1, 3.2, W + 0.9, -0.9],
+      // Its bow is at +z, like the cars' (turned to face east below). The bow stays open to the sky,
+      // with a bench across it.
+      [2.2, 0.6, 9, 0, W + 0.1, 0],
+      [2.0, 0.1, 6.2, 0, W + 1.45, -1.1],
+      [0.1, 1.0, 0.1, 0.9, W + 0.9, -4.0],
+      [0.1, 1.0, 0.1, -0.9, W + 0.9, -4.0],
+      [0.1, 1.0, 0.1, 0.9, W + 0.9, 1.8],
+      [0.1, 1.0, 0.1, -0.9, W + 0.9, 1.8],
+      [1.7, 0.14, 0.42, 0, W + 0.47, BOAT_BENCH],
     ],
     label,
     W + 2.6,
@@ -518,28 +543,76 @@ function boat(ctx: GameCtx, label?: THREE.Sprite) {
   let v = 3;
   let wait = 0;
   let stopped = false;
+  let riding = false;
+  const port: BoatPort = {
+    wanted: () => false,
+    get riding() {
+      return riding;
+    },
+    set riding(on) {
+      riding = on;
+      wait = 0;
+    },
+    docked: () => stopped && wait > 0 && v < 0.1,
+    get x() {
+      return x;
+    },
+    set x(to) {
+      x = to;
+      stopped = to > stopX;
+    },
+    seat: (side, out) => out.set(x + BOAT_BENCH, group.position.y + W + 0.54, BOAT_LANE + side * 0.42),
+  };
   ctx.updaters.push((dt) => {
-    const p = ctx.playerPos;
-    let want = 3;
-    const inLane = Math.abs(p.z - BOAT_LANE) < 2 && p.y < W + 0.6;
-    if (inLane && p.x - x > 0 && p.x - x < 8) want = 0;
-    if (inLane && p.x - x > 0 && p.x - x < 5.6) v = 0;
+    const hurry = riding || port.wanted();
+    let want = riding ? 4.6 : hurry ? 7 : 3;
+    for (const p of walkers) {
+      // Someone on the water deck beside the lane is out of its way.
+      const inLane = Math.abs(p.z - BOAT_LANE) < 1.6 && p.y < W + 0.6 && !riding;
+      if (inLane && p.x - x > 0 && p.x - x < 8) want = 0;
+      if (inLane && p.x - x > 0 && p.x - x < 5.6) v = 0;
+    }
     if (!stopped && x < stopX && stopX - x < 6) want = Math.min(want, 0.4 + (stopX - x) * 0.5);
     if (!stopped && x >= stopX) {
       stopped = true;
       wait = 4;
     }
+    // It waits for whoever wants to ride.
+    if (wait > 0 && hurry) wait = 4;
     if (wait > 0) {
       wait -= dt;
       want = 0;
     }
     v = damp(v, want, want < v ? 4 : 1, dt);
     x += v * dt;
-    if (x > X1) {
+    if (x > X1 && !riding) {
       x = X0;
       stopped = false;
     }
     group.position.set(x, Math.sin(x * 1.3) * 0.03, BOAT_LANE);
     body.setNextKinematicTranslation({ x, y: 0, z: BOAT_LANE });
   });
+  return port;
+}
+
+/** The bench in the boat's bow, this far ahead of its middle. */
+const BOAT_BENCH = 2.9;
+
+/** What Papa's day off needs from the Skytrain: is one passing, and please send one. */
+export interface SkytrainPort {
+  passing(): boolean;
+  call(): void;
+}
+
+/** What Papa's day off needs from the boat. */
+export interface BoatPort {
+  /** Someone wants to ride: it comes quickly and waits at the water deck. Set by whoever asks. */
+  wanted: () => boolean;
+  /** They're on it: true sends it off from the deck, and it doesn't start over at the canal's end. */
+  riding: boolean;
+  docked(): boolean;
+  /** Where its middle is along the canal. Put somewhere before the deck, it stops there again. */
+  x: number;
+  /** A seat on the bow's bench: `side` -1 or 1. */
+  seat(side: -1 | 1, out: THREE.Vector3): THREE.Vector3;
 }

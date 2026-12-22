@@ -4,8 +4,11 @@ import type { GameCtx } from "../../context";
 import { CURB } from "./plan";
 import { waterGunStand } from "./songkran";
 
-/** Street food carts and Songkran water guns on the Bangkok block. */
-export function streetActivities(ctx: GameCtx) {
+/**
+ * Street food carts and Songkran water guns on the Bangkok block. While `mangoBusy` holds, buying at
+ * the mango cart is part of Papa's day off (`dayoff.ts`), which has its own button there.
+ */
+export function streetActivities(ctx: GameCtx, o: { mangoBusy: () => boolean }) {
   waterGunStand(ctx, 5.6, 22.25, Math.PI, CURB);
   // The two carts face north onto the open sidewalk under the station landing.
   for (const [x, icon] of [
@@ -19,7 +22,7 @@ export function streetActivities(ctx: GameCtx) {
       radius: 1.15,
       icon,
       label: t("act.buy"),
-      enabled: () => true,
+      enabled: () => icon !== "🥭" || !o.mangoBusy(),
       act: () => {
         ctx.sfx.yum();
         for (let i = 0; i < 5; i++)
