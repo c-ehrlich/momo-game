@@ -158,6 +158,8 @@ export function condoInteriors(
         look: { yaw: -Math.PI / 4, pitch: 0.24, zoom: 1.35, height: 1.1, after: 0.25 },
       },
       show: [flatIn, lobbyIn],
+      // Riding up she sees into Papa's flat through its real windows, and its door isn't blocked.
+      hide: [facade],
     },
     {
       name: "papa's flat",

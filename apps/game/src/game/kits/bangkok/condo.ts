@@ -122,6 +122,9 @@ const railGlass = () => grime(mat("#bfe3dc", { rough: 0.1 }), 0);
 /** Window bands: blue-green by day; lit ones glow warm at night. */
 const litGlass = () =>
   glows(grime(mat("#5f9fa0", { rough: 0.15, emissive: "#f2dcb4", emissiveIntensity: 0.02 }), 0), 0.55);
+/** The same glass with a lamp and curtains behind it: a deeper, dimmer glow at night. */
+const cosyGlass = () =>
+  glows(grime(mat("#5f9fa0", { rough: 0.15, emissive: "#f0a860", emissiveIntensity: 0.02 }), 0), 0.38);
 const darkGlass = () => grime(mat("#4d878c", { rough: 0.15 }), 0);
 const lobbyGlass = () =>
   glows(grime(mat("#9cc6bf", { rough: 0.12, emissive: "#ffe2b0", emissiveIntensity: 0.06 }), 0), 1.6);
@@ -283,8 +286,38 @@ export function condoTower(o: CondoOpts = {}, rep?: Repeats) {
     box(bronze, TX + 1.6, L.roof + 4.6, TB + 1.7, 0.1, 3.2, 0.1, { cast: false });
     box(red, TX + 1.6, L.roof + 6.25, TB + 1.7, 0.16, 0.16, 0.16, { cast: false });
 
-    // Window bands: one per face per floor, about two thirds lit at night. Papa's floor, when
-    // hollow, goes to `facade` (the level's walls have real windows behind it).
+    // Window bands: one per face per floor, split into panes by white frames so they read as windows
+    // up close (the lift rides right past them). At night some rooms are lit, some dim, some dark.
+    // Papa's floor, when hollow, goes to `facade` (the level's walls have real windows behind it).
+    const rooms = seeded(7);
+    const band = (x: number, y: number, z: number, w: number, d: number, into?: Repeats, m?: () => THREE.Material) => {
+      const alongX = w > d;
+      const len = alongX ? w : d;
+      const n = Math.max(1, Math.round(len / 1.3));
+      const pane = len / n;
+      const o = { cast: false, into };
+      /** A box `s` along the band from its middle, standing `out` proud of the glass on both sides. */
+      const at = (mm: () => THREE.Material, s: number, dy: number, l: number, h: number, out: number) =>
+        alongX ? box(mm, x + s, y + dy, z, l, h, d + out, o) : box(mm, x, y + dy, z + s, w + out, h, l, o);
+      // Rooms are one to three panes wide.
+      for (let i = 0; i < n;) {
+        const k = Math.min(n - i, 1 + Math.floor(rooms() * 3));
+        const v = rooms();
+        at(
+          m ?? (v < 0.35 ? litGlass : v < 0.65 ? cosyGlass : darkGlass),
+          (i + k / 2) * pane - len / 2,
+          0,
+          k * pane,
+          2,
+          0,
+        );
+        i += k;
+      }
+      for (const s of [-1, 1]) at(white, 0, s * 0.97, len, 0.08, 0.08);
+      at(white, 0, 0.5, len, 0.05, 0.05);
+      for (let i = 0; i <= n; i++)
+        at(white, THREE.MathUtils.clamp(i * pane - len / 2, 0.04 - len / 2, len / 2 - 0.04), 0, 0.08, 2, 0.06);
+    };
     for (let n = 3; n <= L.topFloor; n++) {
       if (n === sky) continue;
       const y = L.floorY(n) + 1.55;
@@ -298,12 +331,9 @@ export function condoTower(o: CondoOpts = {}, rep?: Repeats) {
       faces.forEach(([x, z, w, d], f) => {
         // On Papa's floor the street face is split: his half is his own warm window.
         if (n === papa && f === 0) {
-          box(papaGlass, bal.x, y, z, bal.w - 0.3, 2.0, d, { cast: false, into });
-          box(litGlass, (bal.x + bal.w / 2 + L.towerX1) / 2, y, z, L.towerX1 - bal.x - bal.w / 2 - 0.4, 2.0, d, {
-            cast: false,
-            into,
-          });
-        } else box(rnd() < 0.65 ? litGlass : darkGlass, x, y, z, w, 2.0, d, { cast: false, into });
+          band(bal.x, y, z, bal.w - 0.3, d, into, papaGlass);
+          band((bal.x + bal.w / 2 + L.towerX1) / 2, y, z, L.towerX1 - bal.x - bal.w / 2 - 0.4, d, into);
+        } else band(x, y, z, w, d, into);
       });
     }
     // Balconies: two on the street face per floor (the east one stops short of the lift), one on
