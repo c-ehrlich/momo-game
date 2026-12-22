@@ -83,9 +83,13 @@ function sculpt() {
 const ell = (x: number, y: number, z: number, c: V, r: V) =>
   1 - Math.hypot((x - c[0]) / r[0], (y - c[1]) / r[1], (z - c[2]) / r[2]);
 
-function dress(k: number) {
+/** Size of the triangles, close up and far away (about 4x fewer). */
+const NEAR = 0.0145;
+const FAR = 0.029;
+
+function dress(k: number, h: number) {
   const C = COATS[k];
-  const c = sculpt().mesh(0.0145, C.base);
+  const c = sculpt().mesh(h, C.base);
   // Few, big markings.
   if (C.mark !== C.base) {
     const bar = (z0: number, w: number) => (x: number, y: number, z: number) =>
@@ -135,7 +139,7 @@ export function buildCat(root: THREE.Group, coat: number): CatParts {
   const j = rigCat(
     root,
     J,
-    cachedClay(`mochi${k}`, () => dress(k)),
+    cachedClay(`mochi${k}`, () => ({ near: dress(k, NEAR), far: dress(k, FAR) })),
   );
   const clay = sculpt();
   return {

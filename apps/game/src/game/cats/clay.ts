@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { fullDetail, SHADOW_ONLY } from "../../engine/kit";
 
 /**
  * Soft bodies in one skin. A model is a list of balls and limbs, each belonging to a joint; they melt
@@ -389,8 +390,17 @@ export interface Joints {
 
 const fur = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 });
 
-/** The joint groups under `root`, driving one skinned mesh of `geometry`. */
-export function rigCat(root: THREE.Group, j: Joints, geometry: THREE.BufferGeometry) {
+/** A cat's skin, full and coarse (for far away and for its shadow). */
+export interface Skin {
+  near: THREE.BufferGeometry;
+  far: THREE.BufferGeometry;
+}
+
+/**
+ * The joint groups under `root`, driving two skinned meshes: the one you see (`detail` picks its
+ * build) and the coarse one, which only the shadow camera sees.
+ */
+export function rigCat(root: THREE.Group, j: Joints, skin: Skin) {
   const joint = (parent: THREE.Object3D, x: number, y: number, z: number) => {
     const g = new THREE.Group();
     g.position.set(x, y, z);
@@ -411,22 +421,34 @@ export function rigCat(root: THREE.Group, j: Joints, geometry: THREE.BufferGeome
   root.position.set(0, 0, 0);
   root.rotation.set(0, 0, 0);
   root.updateMatrixWorld(true);
-  const mesh = new THREE.SkinnedMesh(geometry, fur);
-  mesh.castShadow = mesh.receiveShadow = true;
-  root.add(mesh);
-  mesh.bind(new THREE.Skeleton(bones as unknown as THREE.Bone[]), new THREE.Matrix4());
-  // Big enough for every pose (three would work it out from the pose it first sees).
-  mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.25, 0), 0.75);
+  const skeleton = new THREE.Skeleton(bones as unknown as THREE.Bone[]);
+  const skinned = (g: THREE.BufferGeometry) => {
+    const m = new THREE.SkinnedMesh(g, fur);
+    root.add(m);
+    m.bind(skeleton, new THREE.Matrix4());
+    // Big enough for every pose (three would work it out from the pose it first sees).
+    m.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.25, 0), 0.75);
+    return m;
+  };
+  const mesh = skinned(skin.near);
+  mesh.receiveShadow = true;
+  const shadow = skinned(skin.far);
+  shadow.castShadow = true;
+  shadow.layers.set(SHADOW_ONLY);
+  fullDetail.set(skin.far, skin.near);
   root.position.copy(keep.p);
   root.rotation.copy(keep.r);
   root.matrixWorld.copy(at);
   keep.parent?.add(root);
-  return { body, head, legs, ears, tail, mesh };
+  const detail = (near: boolean) => {
+    mesh.geometry = near ? skin.near : skin.far;
+  };
+  return { body, head, legs, ears, tail, detail };
 }
 
-/** Geometry by model and coat: built the first time a cat wears it, then shared. */
-const cache = new Map<string, THREE.BufferGeometry>();
-export function cachedClay(key: string, make: () => THREE.BufferGeometry) {
+/** Skins by model and coat: built the first time a cat wears one, then shared. */
+const cache = new Map<string, Skin>();
+export function cachedClay(key: string, make: () => Skin) {
   let g = cache.get(key);
   if (!g) cache.set(key, (g = make()));
   return g;

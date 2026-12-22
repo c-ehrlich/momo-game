@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { fullDetail } from "../engine/kit";
 import type { Look } from "../style/look";
 import { snapshot } from "./snapshot";
 
@@ -36,6 +37,10 @@ export function wishPicture(
     o.visible = true;
     const base = orig[i++]?.userData.baseMat;
     if (base) o.userData.baseMat = base;
+    // Close up, so no coarse stand-ins.
+    const mesh = o as THREE.Mesh;
+    const full = mesh.isMesh ? fullDetail.get(mesh.geometry) : undefined;
+    if (full) mesh.geometry = full;
   });
   if (model.parent) {
     // A live object: take its pose in the world.
