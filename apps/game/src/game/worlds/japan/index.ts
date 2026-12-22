@@ -169,12 +169,12 @@ export function build(ctx: GameCtx): BuiltWorld {
   vendingMachine(ctx, 18.65, -4.0, 0, "#3f7fd6");
   subject(ctx, "vending", new THREE.Vector3(18.1, 0.95, -4.0), 1.1, 0.5);
   postBox(ctx, 20.2, -3.9);
-  // Momo's house, on the bakery's street: its front door leads inside (worlds/home).
+  // Momo's house, on the bakery's street: its door leads in through her garden gate (worlds/home).
   const home = { x: 28.5, z: -9.4, w: 7, d: 6 };
   minka(ctx, home.x, home.z, { w: home.w, d: home.d, rot: 0, twoStory: true, entrance: false });
   const homeDoor = new THREE.Vector3(home.x - home.w * 0.22, 0, home.z + home.d / 2 + 0.05);
   nameplate(ctx, 26.0, -WALL_Z);
-  doorway(ctx, homePorch(ctx, homeDoor), "home", "front", {
+  doorway(ctx, homePorch(ctx, homeDoor), "home", "gate", {
     icon: "🏠",
     label: t("door.home"),
     radius: 1.2,
