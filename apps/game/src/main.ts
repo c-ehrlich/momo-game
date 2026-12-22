@@ -491,13 +491,15 @@ async function main() {
   /** What the camera sees right now (the frame as the photo would keep it). */
   const wishesInView = () =>
     inPicture(session.ctx.subjects, wanted(), camera, viewfinder.frameRect(canvas), session.physics);
-  /** Quest photos the camera would take right now, by beat: any one of their subjects will do. */
+  /** Quest photos the camera would take right now, by beat: any one of their subjects will do, a selfie needs them all. */
   const questShotsInView = () => {
     const shots = questShots().filter((x) => !x.thing.selfie || photo.view === "selfie");
     if (!shots.length) return [];
     const any = new Set(shots.flatMap((x) => x.thing.photoOf!));
     const seen = inPicture(session.ctx.subjects, any, camera, viewfinder.frameRect(canvas), session.physics);
-    return shots.filter((x) => x.thing.photoOf!.some((id) => seen.has(id)));
+    return shots.filter(({ thing }) =>
+      thing.selfie ? thing.photoOf!.every((id) => seen.has(id)) : thing.photoOf!.some((id) => seen.has(id)),
+    );
   };
   let wishCheckIn = 0;
   /** The notebook stays tucked away during the bedroom intro until she enters the living room. */
@@ -1408,6 +1410,8 @@ async function main() {
         const ids = new Set([...wishesInView().keys(), ...questShotsInView().map((x) => x.beat)]);
         viewfinder.setInView(ids);
         viewfinder.setFocusLocked(ids.size > 0);
+        // A picture she's meant to be in: the selfie button says so.
+        viewfinder.hintFlip(photo.view === "eye" && questShots().some((x) => x.thing.selfie));
       }
     }
     input.endFrame();

@@ -14,7 +14,7 @@ export function doorway(
   at: THREE.Vector3,
   to: LevelId,
   entry: string,
-  o: { icon?: string; label?: string; radius?: number } = {},
+  o: { icon?: string; label?: string; radius?: number; enabled?: () => boolean } = {},
 ) {
   // The quest marker points here when what she's after is on the other side.
   ctx.quests.exit(to, () => at);
@@ -25,7 +25,7 @@ export function doorway(
     radius: o.radius ?? 1.1,
     icon: door.icon,
     label: door.label,
-    enabled: () => true,
+    enabled: o.enabled ?? (() => true),
     act: () => ctx.goTo(door),
   });
 }

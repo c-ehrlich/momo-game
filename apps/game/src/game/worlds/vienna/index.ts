@@ -37,6 +37,7 @@ import { snowfall } from "./snow";
 import { facades } from "./facades";
 import { fiaker, tram, type Traffic } from "./movers";
 import { buildProp, treatSpot, type PropRefs } from "./props";
+import { viennaQuests } from "./quests";
 import {
   ARCH,
   ARM,
@@ -162,7 +163,9 @@ export function build(ctx: GameCtx): BuiltWorld {
     rot: BAKERY.rot,
   });
   if (refs.wurst) treatSpot(ctx, refs.wurst, "🌭", t("act.buy"));
-  if (refs.cafe) treatSpot(ctx, refs.cafe, "🍰", t("act.buy"));
+  const bounds = unionBounds(BOUNDS);
+  const quests = viennaQuests(ctx, bounds);
+  if (refs.cafe) treatSpot(ctx, refs.cafe, "🍰", t("act.buy"), { enabled: () => !quests.ordering() });
   if (refs.kiosk) treatSpot(ctx, refs.kiosk, "☕", t("act.buy"));
   if (refs.maroni) treatSpot(ctx, refs.maroni, "🌰", t("act.buy"));
   fountainWater(ctx);
@@ -194,13 +197,12 @@ export function build(ctx: GameCtx): BuiltWorld {
     spawnYaw: 0,
     // Off the tram, which still stands beside her: the camera looks west along the stop, not into it.
     arrival: { pos: new THREE.Vector3(SPAWN.x, SPAWN.y, SPAWN.z), yaw: Math.PI / 2 },
-    bounds: unionBounds(BOUNDS),
+    // `omi`: in front of Omi's door in the Innenhof.
+    entries: quests.entries,
+    bounds,
     surfaceAt,
     birds: [{ area: { x: PIGEONS.x, z: PIGEONS.z, r: PIGEONS.r }, count: PIGEONS.count }],
-    cats: [
-      { x: CAT.x, z: CAT.z, y: CAT.y, r: 1, perch: true, nap: true, yaw: -Math.PI / 2 },
-      { x: 30, z: 31.5, r: 3 },
-    ],
+    cats: [{ x: CAT.x, z: CAT.z, y: CAT.y, r: 1, perch: true, nap: true, yaw: -Math.PI / 2 }, quests.yardCat],
     devSpots: [
       { group: "Key views (follow camera)", spots: views },
       { group: "Orbit views", spots: orbit },
@@ -635,6 +637,11 @@ function cameraZones(ctx: GameCtx) {
   let still = 0;
   let active: (typeof zones)[number] | null = null;
   ctx.updaters.push((dt) => {
+    // A scene has the camera to itself; whatever was on is sorted out after it.
+    if (!ctx.story.free) {
+      still = 0;
+      return;
+    }
     const p = ctx.playerPos;
     const moved = Math.hypot(p.x - last.x, p.z - last.z);
     last.copy(p);

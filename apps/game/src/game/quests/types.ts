@@ -28,7 +28,20 @@ export type QuestPic =
   | "mango"
   | "squirt"
   | "skytrain"
-  | "rooftop";
+  | "rooftop"
+  | ViennaPic;
+type ViennaPic =
+  | "tobi"
+  | "omi"
+  | "papaTobi"
+  | "fountain"
+  | "arch"
+  | "door"
+  | "cup"
+  | "cake"
+  | "coins"
+  | "tray"
+  | "snowball";
 
 /** A conversation a quest can play: one that needs nothing but her name (`game/talk/`). */
 export type QuestTalk = { [K in TalkId]: [] extends TalkArgs<K> ? K : never }[TalkId];
@@ -57,7 +70,7 @@ export interface ThingDef {
   item?: ItemKind;
   /** It's a photo of any of these subjects (`snaps.ts`): it joins the wishes in the viewfinder. */
   photoOf?: readonly string[];
-  /** With `photoOf`: only a selfie counts (the two of them together). */
+  /** With `photoOf`: only a selfie with all of them counts (the viewfinder points at 🤳 until she flips). */
   selfie?: boolean;
   /** What the giver says when it's done (before the next step's `start`). */
   got?: QuestTalk;

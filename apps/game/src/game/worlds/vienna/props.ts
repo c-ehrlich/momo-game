@@ -54,7 +54,7 @@ export function treatSpot(
   at: THREE.Vector3,
   icon: string,
   label: string,
-  o: { radius?: number; hold?: HeldItem; onGive?: () => void } = {},
+  o: { radius?: number; hold?: HeldItem; onGive?: () => void; enabled?: () => boolean } = {},
 ) {
   ctx.interactables.push({
     onUse: { bread: null, tomato: null, squirtGun: null, snowball: null },
@@ -62,7 +62,7 @@ export function treatSpot(
     radius: o.radius ?? 1.4,
     icon,
     label,
-    enabled: () => true,
+    enabled: o.enabled ?? (() => true),
     act: () => {
       o.onGive?.();
       if (o.hold) ctx.hold(o.hold);
