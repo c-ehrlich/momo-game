@@ -1,17 +1,10 @@
-/** Outlines of speech bubbles, as SVG paths in pixels. The box is `w` × `h`; tails and puffs stick out of it. */
-
-export interface Shape {
-  /** The outline. */
-  d: string;
-  /** Sewn or drawn lines inside it. */
-  inner?: string;
-}
+/** The outline of a speech bubble, as an SVG path in pixels. The box is `w` × `h`; the tail and puffs stick out of it. */
 
 type Pt = [x: number, y: number];
 const n1 = (x: number) => x.toFixed(1);
 
 /** Points around a rounded rectangle, clockwise from the top left, about `step` apart. */
-function around(w: number, h: number, r: number, step: number, inset = 0): { p: Pt; n: Pt }[] {
+function around(w: number, h: number, r: number, step: number, inset: number): Pt[] {
   const x0 = inset;
   const y0 = inset;
   const x1 = w - inset;
@@ -32,107 +25,57 @@ function around(w: number, h: number, r: number, step: number, inset = 0): { p: 
   return Array.from({ length: count }, (_, i) => {
     let s = (i / count) * total;
     for (const [len, a, dir, c, from] of sides) {
-      if (s <= len) return { p: [a[0] + dir[0] * s, a[1] + dir[1] * s] as Pt, n: [dir[1], -dir[0]] as Pt };
+      if (s <= len) return [a[0] + dir[0] * s, a[1] + dir[1] * s];
       s -= len;
       if (s <= arc) {
         const q = from + s / rr;
-        const n: Pt = [Math.cos(q), Math.sin(q)];
-        return { p: [c[0] + n[0] * rr, c[1] + n[1] * rr] as Pt, n };
+        return [c[0] + Math.cos(q) * rr, c[1] + Math.sin(q) * rr];
       }
       s -= arc;
     }
-    return { p: [x0 + rr, y0] as Pt, n: [0, -1] as Pt };
+    return [x0 + rr, y0];
   });
 }
 
-/** A smooth closed curve through points. */
-function smooth(pts: Pt[]) {
-  const at = (i: number) => pts[(i + pts.length) % pts.length];
-  let d = `M${n1(pts[0][0])} ${n1(pts[0][1])}`;
-  for (let i = 0; i < pts.length; i++) {
-    const [a, b, c, e] = [at(i - 1), at(i), at(i + 1), at(i + 2)];
-    d += `C${n1(b[0] + (c[0] - a[0]) / 6)} ${n1(b[1] + (c[1] - a[1]) / 6)} ${n1(c[0] - (e[0] - b[0]) / 6)} ${n1(c[1] - (e[1] - b[1]) / 6)} ${n1(c[0])} ${n1(c[1])}`;
-  }
-  return `${d}Z`;
+/** Where the tail goes, in the bubble's own pixels (the speaker is on the left, so x is negative). */
+export interface Aim {
+  /** The speaker's mouth. */
+  mouth: Pt;
+  /** The furthest left the tail may get on its way there. */
+  stop: number;
 }
 
-/** A curl from the left edge at height `y`, pointing out at whoever talks. */
-const curl = (y: number, x: number, len: number) => {
-  // Clockwise like the outlines, so where they overlap stays filled; its root reaches well inside.
-  const root = x + 26;
-  return `M${root} ${n1(y + 19)}L${x + 4} ${n1(y + 19)}C${n1(x - len * 0.2)} ${n1(y + 14)} ${n1(x - len * 0.6)} ${n1(y + 12)} ${n1(x - len)} ${n1(y + 12)}C${n1(x - len * 0.8)} ${n1(y - 4)} ${n1(x - len * 0.5)} ${n1(y - 12)} ${x} ${n1(y - 17)}L${root} ${n1(y - 17)}Z`;
-};
+/** A tail from the left edge to the speaker's mouth: wide at the bubble, bending a little on its way to a point. */
+function tail(h: number, x: number, { mouth, stop }: Aim) {
+  // It starts a bit below the mouth, so it visibly reaches up to it.
+  const y = Math.max(h * 0.36, Math.min(h * 0.66, mouth[1] + h * 0.13));
+  // Short, the same for everyone: it only has to hint at the mouth, not reach it.
+  const len = Math.min(x - stop, h * 0.225);
+  const k = Math.min(1, len / Math.max(1, x - mouth[0]));
+  const [dx, dy] = [(mouth[0] - x) * k, (mouth[1] - y) * k];
+  const half = Math.min(23, h * 0.125);
+  // Both sides sag the same way, and run into the tip along the line to the mouth.
+  const side = (s: number, u: number) =>
+    `${n1(x + dx * u)} ${n1(y + dy * u + s * half * (1 - u) * 1.05 + 5 * (1 - u))}`;
+  const back = x + 26;
+  // Clockwise like the puffs, so where they overlap stays filled; its root reaches well inside.
+  return `M${n1(back)} ${n1(y + half)}L${n1(x)} ${n1(y + half)}C${side(1, 0.3)} ${side(1, 0.65)} ${n1(x + dx)} ${n1(y + dy)}C${side(-1, 0.65)} ${side(-1, 0.3)} ${n1(x)} ${n1(y - half)}L${n1(back)} ${n1(y - half)}Z`;
+}
 
-/** A puffy cloud. */
-export function cloud(w: number, h: number): Shape {
+/** A puffy cloud with a tail. */
+export function cloud(w: number, h: number, aim: Aim): string {
   const pts = around(w, h, h * 0.42, Math.min(62, h * 0.4), 9);
   let d = "";
-  pts.forEach(({ p }, i) => {
-    const q = pts[(i + 1) % pts.length].p;
+  pts.forEach((p, i) => {
+    const q = pts[(i + 1) % pts.length];
     const len = Math.hypot(q[0] - p[0], q[1] - p[1]);
     if (!i) d = `M${n1(p[0])} ${n1(p[1])}`;
     // Neighboring puffs differ a little, always the same way.
     const r = len * (0.56 + 0.07 * Math.sin(i * 2.4));
     d += `A${n1(r)} ${n1(r)} 0 0 1 ${n1(q[0])} ${n1(q[1])}`;
   });
-  return { d: `${d}Z${curl(h * 0.56, 8, 38)}` };
+  return `${d}Z${tail(h, 8, aim)}`;
 }
-
-/** A blob of jelly that never holds still (`t` in seconds); its tail is pulled out of it. */
-export function jelly(w: number, h: number, t: number): Shape {
-  const ty = h * 0.58;
-  const pts = around(w, h, h * 0.5, 26, 5).map(({ p, n }, i, all): Pt => {
-    const a = (i / all.length) * Math.PI * 2;
-    const wave = 3.4 * Math.sin(a * 3 + t * 1.7) + 2.6 * Math.sin(a * 5 - t * 1.25);
-    const pull = p[0] < w * 0.2 && n[0] < -0.3 ? 40 * Math.exp(-(((p[1] - ty) / 13) ** 2)) : 0;
-    return [p[0] + n[0] * wave - pull, p[1] + n[1] * wave + pull * 0.35];
-  });
-  return { d: smooth(pts) };
-}
-
-/** A felt patch, sewn on. */
-export function felt(w: number, h: number): Shape {
-  const wonky = (inset: number) =>
-    smooth(
-      around(w, h, h * 0.34, 38, inset).map(({ p, n }, i): Pt => {
-        const k = 1.6 * Math.sin(i * 1.9) + 1.2 * Math.sin(i * 0.7);
-        return [p[0] + n[0] * k, p[1] + n[1] * k];
-      }),
-    );
-  return { d: `${wonky(3)}${curl(h * 0.56, 6, 32)}`, inner: wonky(14) };
-}
-
-/** A page from her notebook: ruled, a bit crooked, torn along the bottom. */
-export function note(w: number, h: number): Shape {
-  let d = `M4 9Q3 3 9 3L${n1(w - 12)} 0Q${n1(w - 3)} 0 ${n1(w - 3)} 8L${n1(w)} ${n1(h - 9)}`;
-  const teeth = Math.max(10, Math.round(w / 17));
-  for (let i = 1; i <= teeth; i++) {
-    const x = w - (i / teeth) * w;
-    d += `L${n1(x)} ${n1(h - (i % 2 ? 1 : 8) - 2.5 * Math.sin(i * 1.7))}`;
-  }
-  let inner = "";
-  for (let y = 34; y < h - 12; y += 30) inner += `M16 ${n1(y)}L${n1(w - 16)} ${n1(y - 2)}`;
-  return { d: `${d}Z`, inner };
-}
-
-/** The ways a bubble can look. Each also has its own frame for the portrait (`talk.css`). */
-export const BUBBLES = {
-  cloud: { name: "Cloud", shape: cloud, cutout: true, alive: false },
-  jelly: { name: "Jelly", shape: jelly, cutout: false, alive: true },
-  felt: { name: "Felt", shape: felt, cutout: false, alive: false },
-  note: { name: "Notebook", shape: note, cutout: false, alive: false },
-} satisfies Record<
-  string,
-  {
-    name: string;
-    shape: (w: number, h: number, t: number) => Shape;
-    /** The portrait is cut out like a sticker, instead of sitting in a frame. */
-    cutout: boolean;
-    /** Redraw it every frame. */
-    alive: boolean;
-  }
->;
-export type BubbleId = keyof typeof BUBBLES;
 
 /** One repeat of the pattern printed on a bubble: SVG for a 44 × 44 tile. */
 export const MOTIFS = {

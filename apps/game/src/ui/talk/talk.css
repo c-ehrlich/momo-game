@@ -1,11 +1,11 @@
 /*
- * The talk box (box.ts): a bubble along the bottom and the speaker's portrait beside it. `data-bubble`
- * picks the look (shapes.ts draws the outline), `data-side` where the speaker stands. The right side
+ * The talk box (box.ts): a bubble along the bottom and the speaker's portrait beside it, cut
+ * out like a sticker. shapes.ts draws the outline; `data-side` is where the speaker stands. The right side
  * is the left one mirrored: the shape is flipped, everything readable is not.
  */
 .talk {
   --size: clamp(21px, min(4.2cqh, 4.6cqw), 36px);
-  --face: calc(var(--size) * 6.6);
+  --face: calc(var(--size) * 7.4);
   position: absolute;
   inset: 0;
   z-index: 3;
@@ -40,6 +40,8 @@
 /* --- the bubble --- */
 .talk-bubble {
   position: relative;
+  /* The tail may lap over long hair. */
+  z-index: 3;
   flex: 1;
   min-width: 0;
   min-height: calc(var(--size) * 5.1);
@@ -81,9 +83,6 @@
 }
 .talk-shape pattern {
   fill: var(--print);
-}
-.talk-shape .inner {
-  fill: none;
 }
 .talk-text {
   position: relative;
@@ -221,11 +220,8 @@
   flex: none;
   width: var(--face);
   height: var(--face);
+  margin: 0 calc(var(--size) * 0.15) calc(var(--size) * -0.5);
   z-index: 2;
-}
-.talk-frame {
-  position: absolute;
-  inset: 0;
 }
 .talk-face canvas {
   display: block;
@@ -290,126 +286,6 @@
   }
 }
 
-/* --- cloud: puffy, with the speaker cut out like a sticker --- */
-.talk[data-bubble="cloud"] {
-  --face: calc(var(--size) * 7.4);
-}
-.talk[data-bubble="cloud"] .talk-face {
-  margin: 0 calc(var(--size) * -0.1) calc(var(--size) * -0.5);
-}
-
-/* --- jelly: a wobbling blob, and the speaker in a drop of it --- */
-.talk[data-bubble="jelly"] .talk-frame {
-  overflow: hidden;
-  border: 6px solid #fff;
-  background: radial-gradient(circle at 50% 35%, var(--paper), var(--tag));
-  box-shadow: 0 7px 0 rgba(74, 59, 54, 0.16);
-  animation: talk-drop 7s ease-in-out infinite;
-}
-.talk[data-bubble="jelly"] .talk-face {
-  margin: 0 calc(var(--size) * 0.75);
-}
-@keyframes talk-drop {
-  0%,
-  100% {
-    border-radius: 58% 42% 48% 52% / 50% 55% 45% 50%;
-  }
-  33% {
-    border-radius: 45% 55% 56% 44% / 56% 46% 54% 44%;
-  }
-  66% {
-    border-radius: 52% 48% 42% 58% / 45% 52% 48% 55%;
-  }
-}
-
-/* --- felt: a sewn patch, and the speaker in a flower --- */
-.talk[data-bubble="felt"] .talk-shape .paper {
-  stroke: var(--tag);
-}
-.talk[data-bubble="felt"] .talk-shape .inner {
-  stroke: var(--strong);
-  stroke-width: 3px;
-  stroke-linecap: round;
-  stroke-dasharray: 11 9;
-  opacity: 0.55;
-}
-.talk[data-bubble="felt"] .talk-face {
-  margin: 0 calc(var(--size) * 0.6) 0 0;
-  filter: drop-shadow(0 6px 0 rgba(74, 59, 54, 0.2));
-}
-.talk[data-bubble="felt"][data-side="right"] .talk-face {
-  margin: 0 0 0 calc(var(--size) * 0.6);
-}
-.talk[data-bubble="felt"] .talk-frame {
-  --flower: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='34'/%3E%3Ccircle cx='50' cy='18' r='18'/%3E%3Ccircle cx='72.600' cy='27.400' r='18'/%3E%3Ccircle cx='82' cy='50' r='18'/%3E%3Ccircle cx='72.600' cy='72.600' r='18'/%3E%3Ccircle cx='50' cy='82' r='18'/%3E%3Ccircle cx='27.400' cy='72.600' r='18'/%3E%3Ccircle cx='18' cy='50' r='18'/%3E%3Ccircle cx='27.400' cy='27.400' r='18'/%3E%3C/svg%3E");
-  background: radial-gradient(circle, var(--paper) 58%, var(--tag) 60%);
-  -webkit-mask: var(--flower) center / 100% 100%;
-  mask: var(--flower) center / 100% 100%;
-}
-.talk[data-bubble="felt"] .talk-name {
-  border-radius: 10px;
-}
-
-/* --- note: a page from her notebook, and the speaker on a taped print --- */
-.talk[data-bubble="note"] .talk-shape .paper {
-  fill: #fffdf6;
-  stroke: none;
-}
-.talk[data-bubble="note"] .talk-shape .shade {
-  stroke: none;
-}
-.talk[data-bubble="note"] .talk-shape .print {
-  opacity: 0.22;
-}
-.talk[data-bubble="note"] .talk-shape .inner {
-  stroke: var(--tag);
-  stroke-width: 2px;
-  opacity: 0.5;
-}
-.talk[data-bubble="note"] .talk-bubble {
-  rotate: 0.6deg;
-}
-.talk[data-bubble="note"] .talk-name {
-  border: none;
-  border-radius: 3px;
-  box-shadow: none;
-  opacity: 0.94;
-}
-.talk[data-bubble="note"] .talk-face {
-  margin: 0 calc(var(--size) * -0.35);
-  rotate: -5deg;
-}
-.talk[data-bubble="note"][data-side="right"] .talk-face {
-  rotate: 5deg;
-}
-.talk[data-bubble="note"] .talk-frame {
-  inset: 0 3% 3%;
-  padding: 5% 5% 15%;
-  background: #fff;
-  box-shadow:
-    0 5px 0 rgba(74, 59, 54, 0.14),
-    0 8px 18px rgba(74, 59, 54, 0.22);
-}
-.talk[data-bubble="note"] .talk-frame::before {
-  content: "";
-  position: absolute;
-  inset: 5% 5% 15%;
-  background: var(--print);
-}
-.talk[data-bubble="note"] canvas {
-  position: relative;
-}
-.talk[data-bubble="note"] .talk-frame::after {
-  content: "";
-  position: absolute;
-  top: -5%;
-  left: 32%;
-  width: 36%;
-  height: 11%;
-  background: color-mix(in srgb, var(--tag) 80%, transparent);
-  rotate: -4deg;
-}
-
 /* The rest of the HUD waits while someone talks. */
 #hud.talking > :is(.goals, .pass, .btn, .cam-btn, .toast, .joy-idle),
 #hud.talking .vf-bar,
@@ -422,9 +298,6 @@
 
 @container hud (max-width: 600px) {
   .talk {
-    --face: calc(var(--size) * 5);
-  }
-  .talk[data-bubble="cloud"] {
     --face: calc(var(--size) * 5.6);
   }
   .talk-row {
@@ -438,8 +311,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .talk-letter.strong.on,
-  .talk-sign.in,
-  .talk[data-bubble="jelly"] .talk-frame {
+  .talk-sign.in {
     animation: none;
   }
 }

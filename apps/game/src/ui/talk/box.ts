@@ -9,12 +9,11 @@ import { SPEAKERS, speakerName } from "../../game/talk/speakers";
 import { onTalksChanged } from "../../game/talk";
 import type { Line, Mood, SpeakerId } from "../../game/talk/types";
 import { locale } from "../../i18n";
-import { FACE_OF, type Face, type Faces, type Portraits } from "./portraits";
-import { BUBBLES, MOTIFS, type BubbleId } from "./shapes";
+import { FACE_OF, type Face, type Portrait, type Portraits } from "./portraits";
+import { cloud, MOTIFS, type Aim } from "./shapes";
 
-/** What the dev panel's Talk tab can change: how bubbles look, how people sound, how fast they talk. */
+/** What the dev panel's Talk tab can change: how people sound, how fast they talk. */
 export const TALK = {
-  bubble: "cloud" as BubbleId,
   /** `babble`: the made-up language. `beeps`: one plain note per syllable. */
   voice: "babble" as "babble" | "beeps" | "off",
   speed: 1,
@@ -30,6 +29,9 @@ for (const c of ".!?。！？") PAUSES[c] = 0.26;
 const TAP_GUARD = 0.25;
 /** Point at the bubble when she hasn't tapped for this long. */
 const HINT_AFTER = 4;
+
+/** The tail may lap over long hair, but stays this far from the mouth (in portrait widths), off the face. */
+const CLEAR = 0.26;
 
 const SIGNS: Record<Mood, string> = { calm: "", happy: "♪", wow: "!", love: "♥", ask: "?" };
 
@@ -71,8 +73,7 @@ export class TalkBox {
   private text = el("div", "talk-text", this.bubble);
   private next = el("div", "talk-next", this.bubble);
   private face = el("div", "talk-face", this.row);
-  private frame = el("div", "talk-frame", this.face);
-  private canvas = el("canvas", "", this.frame);
+  private canvas = el("canvas", "", this.face);
   private sign = el("div", "talk-sign", this.face);
 
   private run: Running | null = null;
@@ -82,16 +83,14 @@ export class TalkBox {
   private clock = 0;
   /** When the last letter appeared (null while still talking). */
   private readyAt: number | null = null;
-  private faces: Faces | null = null;
+  private portrait: Portrait | null = null;
   private drawn: HTMLCanvasElement | null = null;
   private vowel: Vowel | null = null;
   private mouthShut = 0;
   private blinkIn = 2;
-  private time = 0;
   /** A little spring: the portrait hops on every syllable. */
   private hop = 0;
   private hopV = 0;
-  private size = [0, 0];
 
   constructor(
     hudRoot: HTMLElement,
@@ -122,7 +121,7 @@ export class TalkBox {
       },
       true,
     );
-    new ResizeObserver(() => this.draw(true)).observe(this.bubble);
+    new ResizeObserver(() => this.draw()).observe(this.bubble);
     onTalksChanged(() => this.refresh());
   }
 
@@ -137,7 +136,7 @@ export class TalkBox {
       const mood = l.mood ?? "calm";
       if (seen.has(`${l.who}/${mood}`)) continue;
       seen.add(`${l.who}/${mood}`);
-      this.portraits.want(l.who, mood, BUBBLES[TALK.bubble].cutout);
+      this.portraits.want(l.who, mood);
     }
   }
 
@@ -213,26 +212,23 @@ export class TalkBox {
     this.shape(null);
     const s = SPEAKERS[line.who];
     const mood = line.mood ?? "calm";
-    const style = BUBBLES[TALK.bubble];
 
     const { root } = this;
-    root.dataset.bubble = TALK.bubble;
     root.dataset.side = line.who === "hero" ? "right" : "left";
     root.dataset.mood = mood;
-    root.classList.toggle("cutout", style.cutout);
     for (const [k, v] of Object.entries(s.colors)) root.style.setProperty(`--${k}`, v);
     root.classList.remove("ready", "hint");
     this.name.textContent = speakerName(line.who);
     this.icon.textContent = line.icon ?? "";
     this.sign.textContent = SIGNS[mood];
 
-    this.faces = this.portraits.get(line.who, mood, style.cutout);
+    this.portrait = this.portraits.get(line.who, mood);
     this.drawFace("rest");
     this.write(line[locale()], line.who, r.params);
     this.clock = 0;
     this.shown = 0;
     this.readyAt = null;
-    this.draw(true);
+    this.draw();
 
     // Someone else speaks up: their portrait comes in from their side. The same one: a nod.
     restart(this.face, line.who === this.who ? "nod" : "enter");
@@ -293,9 +289,7 @@ export class TalkBox {
     this.portraits.update();
     const r = this.run;
     if (!r) return;
-    this.time += dt;
     this.clock += dt;
-    if (BUBBLES[TALK.bubble].alive) this.draw(false);
 
     while (this.readyAt === null && this.shown < this.letters.length) {
       const l = this.letters[this.shown];
@@ -337,7 +331,7 @@ export class TalkBox {
   }
 
   private drawFace(f: Face) {
-    const pic = this.faces?.[f];
+    const pic = this.portrait?.pics[f];
     if (!pic || pic === this.drawn) return;
     this.drawn = pic;
     // Setting the size also clears it.
@@ -346,20 +340,33 @@ export class TalkBox {
     this.canvas.getContext("2d")!.drawImage(pic, 0, 0);
   }
 
-  /** The bubble's outline, fitted to its box. `measure` when the box may have changed. */
-  private draw(measure: boolean) {
+  /** Where the tail points: the portrait's mouth, seen from the bubble (mirrored when it's on the right). */
+  private aimAt(): Aim {
+    const { portrait, bubble, face, canvas } = this;
+    if (!portrait) return { mouth: [0, 0], stop: 0 };
+    // Offsets, not `getBoundingClientRect`: the hops and entrances don't move the tail.
+    const flip = this.root.dataset.side === "right";
+    const left = face.offsetLeft + canvas.offsetLeft - bubble.offsetLeft;
+    const top = face.offsetTop + canvas.offsetTop - bubble.offsetTop;
+    const x = (u: number) => {
+      const at = left + u * canvas.offsetWidth;
+      return flip ? bubble.offsetWidth - at : at;
+    };
+    const mouth = x(portrait.mouth[0]);
+    // It never goes past the edge of the head, except over long hair, up to the cheek.
+    const stop = Math.min(x(portrait.edge), mouth + CLEAR * canvas.offsetWidth);
+    return { mouth: [mouth, top + portrait.mouth[1] * canvas.offsetHeight], stop };
+  }
+
+  /** The bubble's outline, fitted to its box. */
+  private draw() {
     if (!this.run) return;
-    if (measure) this.size = [this.bubble.offsetWidth, this.bubble.offsetHeight];
-    const [w, h] = this.size;
+    const [w, h] = [this.bubble.offsetWidth, this.bubble.offsetHeight];
     if (!w || !h) return;
-    const { d, inner } = BUBBLES[TALK.bubble].shape(w, h, this.time);
-    if (!measure) {
-      for (const p of this.svg.querySelectorAll(".outline")) p.setAttribute("d", d);
-      return;
-    }
+    const d = cloud(w, h, this.aimAt());
     const s = SPEAKERS[this.run.lines()[this.run.index]?.who ?? "hero"];
     this.svg.innerHTML = `<defs><pattern id="talk-print" width="44" height="44" patternUnits="userSpaceOnUse" patternTransform="rotate(-8)">${MOTIFS[s.motif]}</pattern></defs>
-      <path class="outline shade" d="${d}"/><path class="outline paper" d="${d}"/><path class="outline print" d="${d}"/>${inner ? `<path class="inner" d="${inner}"/>` : ""}`;
+      <path class="shade" d="${d}"/><path class="paper" d="${d}"/><path class="print" d="${d}"/>`;
   }
 }
 

@@ -3,21 +3,19 @@ import { SPEAKERS } from "../game/talk/speakers";
 import type { Line, SpeakerId } from "../game/talk/types";
 import { LOCALES, locale, onLocaleChange, setLocale, type Locale } from "../i18n";
 import { TALK } from "../ui/talk/box";
-import { BUBBLES, type BubbleId } from "../ui/talk/shapes";
 import type { DevHost } from "./host";
 import type { Tab } from "./panel";
 import { button, copyText, el, heading, hint, loadUi, row, saveJson } from "./ui";
 
 const UI_KEY = "momo.dev.talk.v1";
 
-/** The dialogue lab: bubble looks, voices, and every line of every conversation in both languages. */
+/** The dialogue lab: voices and every line of every conversation in both languages. */
 export function talkTab(host: DevHost): Tab & { play(id: TalkId, from?: number): void } {
   const root = el("div");
   const saved = loadUi(UI_KEY, {
     ...TALK,
     voices: {} as Partial<Record<SpeakerId, (typeof SPEAKERS)[SpeakerId]["voice"]>>,
   });
-  if (saved.bubble in BUBBLES) TALK.bubble = saved.bubble;
   TALK.voice = saved.voice;
   TALK.speed = saved.speed;
   for (const [id, v] of Object.entries(saved.voices)) if (id in SPEAKERS) SPEAKERS[id as SpeakerId].voice = v;
@@ -64,17 +62,6 @@ export function talkTab(host: DevHost): Tab & { play(id: TalkId, from?: number):
   let voiceOf: SpeakerId = "mama";
   const render = () => {
     root.replaceChildren();
-    root.append(heading("Bubble"));
-    root.append(
-      row(
-        ...(Object.keys(BUBBLES) as BubbleId[]).map((b) =>
-          button(BUBBLES[b].name, b === TALK.bubble, () => {
-            set({ bubble: b });
-            if (!host.talkBox.active) sample(voiceOf);
-          }),
-        ),
-      ),
-    );
     root.append(heading("Language"));
     root.append(
       row(...(Object.keys(LOCALES) as Locale[]).map((l) => button(LOCALES[l], l === locale(), () => setLocale(l)))),

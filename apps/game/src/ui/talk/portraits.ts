@@ -13,7 +13,12 @@ import { sticker } from "../wishPictures";
 
 /** What a portrait's face is doing. */
 export type Face = "rest" | "blink" | "a" | "i" | "o";
-export type Faces = Record<Face, HTMLCanvasElement>;
+export interface Portrait {
+  pics: Record<Face, HTMLCanvasElement>;
+  /** Where the mouth is, and how far the head reaches toward the bubble beside it (0 to 1 across the picture). */
+  mouth: [x: number, y: number];
+  edge: number;
+}
 
 const FACES: Record<Face, Vowel | null> = { rest: null, blink: null, a: "a", i: "i", o: "o" };
 /** Which picture stands for each vowel. */
@@ -37,7 +42,7 @@ const POSES: Record<Mood, { pitch: number; yaw: number; roll: number; eyes: numb
  * pictures at a time, and kept until the level changes.
  */
 export class Portraits {
-  private made = new Map<string, Faces>();
+  private made = new Map<string, Portrait>();
   private queue: (() => void)[] = [];
 
   constructor(
@@ -50,13 +55,13 @@ export class Portraits {
     return who === "hero" ? this.heroOutfit() : personById(who)!.outfits[0];
   }
 
-  private key(who: SpeakerId, mood: Mood, cutout: boolean) {
-    return `${who}/${this.outfit(who).id}/${mood}/${cutout}`;
+  private key(who: SpeakerId, mood: Mood) {
+    return `${who}/${this.outfit(who).id}/${mood}`;
   }
 
   /** Make this one soon (one is made per frame). */
-  want(who: SpeakerId, mood: Mood, cutout: boolean) {
-    this.queue.push(() => this.get(who, mood, cutout));
+  want(who: SpeakerId, mood: Mood) {
+    this.queue.push(() => this.get(who, mood));
   }
 
   update() {
@@ -69,14 +74,14 @@ export class Portraits {
     this.queue = [];
   }
 
-  get(who: SpeakerId, mood: Mood, cutout: boolean): Faces {
-    const key = this.key(who, mood, cutout);
+  get(who: SpeakerId, mood: Mood): Portrait {
+    const key = this.key(who, mood);
     let f = this.made.get(key);
-    if (!f) this.made.set(key, (f = this.take(who, mood, cutout)));
+    if (!f) this.made.set(key, (f = this.take(who, mood)));
     return f;
   }
 
-  private take(who: SpeakerId, mood: Mood, cutout: boolean): Faces {
+  private take(who: SpeakerId, mood: Mood): Portrait {
     const outfit = this.outfit(who);
     const av: Avatar =
       who === "hero" ? buildAvatar(DEFAULT_AVATAR, outfit) : buildPerson(personById(who)!.look, outfit);
@@ -106,15 +111,29 @@ export class Portraits {
     // The eyes that are already happy arcs stay as they are.
     const arcs = who !== "hero" && personById(who)!.look.eyes.style === "smile";
     const open = av.eyes.map((e) => e.scale.y);
-    const faces = {} as Faces;
+    const pics = {} as Portrait["pics"];
     for (const [face, vowel] of Object.entries(FACES) as [Face, Vowel | null][]) {
       setMouth(av, vowel);
       const k = face === "blink" ? 0.1 : arcs ? 1 : p.eyes;
       av.eyes.forEach((e, i) => (e.scale.y = open[i] * k));
       const pic = snapshot(this.renderer, scene, cam, W, H);
-      faces[face] = cutout ? sticker(pic) : pic;
+      pics[face] = sticker(pic);
     }
+    cam.updateMatrixWorld();
+    const m = av.mouth.open.getWorldPosition(new THREE.Vector3()).project(cam);
     disposeTree(av.root);
-    return faces;
+    // The sticker's border makes its picture a little bigger all round.
+    const { width, height } = pics.rest;
+    const mouth: Portrait["mouth"] = [0.5 + (m.x * W) / 2 / width, 0.5 - (m.y * H) / 2 / height];
+    return { pics, mouth, edge: edgeAt(pics.rest, mouth[1], side) };
   }
+}
+
+/** Where the picture ends on its left (-1) or right (1) at height `v`, 0 to 1 across. */
+function edgeAt(pic: HTMLCanvasElement, v: number, side: 1 | -1) {
+  const { width } = pic;
+  const row = pic.getContext("2d")!.getImageData(0, Math.round(v * pic.height), width, 1).data;
+  let x = side > 0 ? width - 1 : 0;
+  while (x > 0 && x < width && row[x * 4 + 3] < 200) x -= side;
+  return x / width;
 }
