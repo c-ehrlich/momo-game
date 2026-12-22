@@ -129,6 +129,14 @@ export const en = {
   "home.luckyCat": "Come here!",
   "dinner.done": "Yummy!",
 
+  // --- What people asked her to do (`game/quests.ts`), and her notebook ---
+  "quest.dinner": "Dinner",
+  "quest.bread": "Bread",
+  "quest.tomato": "Tomato",
+  "quest.photo": "Photo",
+  "note.photos": "Photos",
+  "note.stamp": "Stamp",
+
   // --- Jiji's field ---
   "field.pick": "Pick",
   "field.pull": "Pull!",

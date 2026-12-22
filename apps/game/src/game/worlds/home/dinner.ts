@@ -9,7 +9,7 @@ import { NONE } from "../../items";
 import { photos } from "../../photoStore";
 import type { Player } from "../../player";
 import { subjectOn } from "../../snaps";
-import { CAMERA, DINNER_BREAD, DINNER_PHOTO, DINNER_SEATED, DINNER_TOMATO } from "../../story";
+import { CAMERA, DINNER_ASKED, DINNER_BREAD, DINNER_PHOTO, DINNER_SEATED, DINNER_TOMATO } from "../../story";
 import { PLAIN, later, play, steam } from "./bits";
 import { Flow, Npc } from "./field/flow";
 import type { Jiji } from "./field/jiji";
@@ -22,7 +22,8 @@ const isIndoors = (x: number, z: number) => inRect(HOUSE, x, z) || inRect(ENGAWA
  * Baba's Dinner: a cozy multi-step character mission in Konan's house and yard.
  *
  * 1. Baba is simmering stew at the kitchen stove and needs bread from Konan's bakery (`🥐`) and a
- *    ripe red tomato from Jiji's field (`🍅`).
+ *    ripe red tomato from Jiji's field (`🍅`). Saying hello to her puts it on Momo's list
+ *    (`game/quests.ts`).
  * 2. Once both ingredients are in, Baba asks Momo to bring Jiji in for dinner (`👴🍲`). Walking up
  *    to Jiji shows a `🤝` "Come!" button so he puts down his hoe and follows her into the house.
  * 3. Bringing Jiji into the kitchen serves dinner on the table—Baba & Jiji sit together waving.
@@ -241,6 +242,7 @@ export function dinner(ctx: GameCtx, shell: Shell, jiji: Jiji, flow: Flow, bound
         color: "#ff7aa8",
       });
     } else {
+      void story.add(DINNER_ASKED);
       refreshBubble(true);
     }
   };
@@ -405,7 +407,8 @@ export function dinner(ctx: GameCtx, shell: Shell, jiji: Jiji, flow: Flow, bound
 
   // --- Stage 3: Family Dinner Photo ---
   story.onPhoto(["baba", "jiji"], (shot) => {
-    if (!isSeated()) return;
+    // Only while they're both at the table: a later photo of one of them mustn't replace the keepsake.
+    if (!isSeated() || !jijiAtDinner) return;
     if (!shot.subjects.has("baba") && !shot.subjects.has("jiji")) return;
     const firstTime = !isDone();
     story.setDinnerPhoto(shot.id, shot.canvas);

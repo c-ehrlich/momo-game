@@ -46,7 +46,7 @@ const outBack = (x: number) => 1 + 2.7 * (x - 1) ** 3 + 1.7 * (x - 1) ** 2;
  *    - Put the camera away (`✕`).
  * 4. Mama claps, walks to the bedroom doorway and waves her over to the living room (giving her a
  *    clear target for her very first joystick push, with a gentle idle slide hint if she pauses).
- * 5. Stepping into the living room pops in her top-left notebook and wish strip, right beside the
+ * 5. Stepping into the living room pops in her top-left notebook, right beside the
  *    napping cat on the kotatsu (wish #1 on Konan's list).
  */
 export function intro(ctx: GameCtx): { asleep?: () => void; then: () => void } | undefined {

@@ -1,39 +1,56 @@
 import type { Sfx } from "../engine/audio";
+import { t } from "../i18n";
+import { checkLine, el, picture, type CheckLine } from "./checklist";
 
-/** One photo wish on a page. `fresh` = caught since the notebook last showed it: its はなまる is drawn in. */
-export interface NoteWish {
-  key: string;
-  name: string;
-  icon: string;
-  /** The 3D picture (`wishPictures.ts`); the icon stands in until she has been there. */
-  picture?: string;
-  got: boolean;
-  fresh: boolean;
+/** A quest, on the left page. */
+export interface NoteQuest {
+  id: string;
+  title: string;
+  /** The sticker of who asked. */
+  who: string;
+  /** All done: only its one line (`lines[0]`) is left, at the bottom of the page. */
+  done: boolean;
+  lines: CheckLine[];
 }
 
-/** One world's page. */
+/** One world: its quests on the left page, its photo wishes and stamp on the right. */
 export interface NotePage {
   id: string;
   name: string;
   icon: string;
   color: string;
-  wishes: NoteWish[];
+  quests: NoteQuest[];
+  wishes: CheckLine[];
   /** The city's passport stamp (airports have none). */
-  stamp?: { title: string; got: boolean };
+  stamp?: { got: boolean };
 }
 
+export interface NotebookPhotos {
+  /** A small version of one of her photos. */
+  thumb(id: string): Promise<Blob | undefined>;
+  /** Show one big, on top of the notebook. */
+  view(id: string): void;
+}
+
+/** Between two ticks being drawn in (ms). */
+const TICK_EVERY = 450;
+
 /**
- * Her notebook: a handwritten list for each world she has been to. Photos first (the 3D picture
- * of each wish; caught ones are taped in, crossed out and get a red はなまる), then the passport
- * stamp. Tabs on the side flip to other worlds. Tapping the stamp opens the passport.
+ * Her notebook: two checklists for one world. On the left what people there asked her to do
+ * (`game/quests.ts`), on the right the photos she wants of it and its passport stamp. Tabs on the side
+ * flip both to the other worlds she has been to. What was done since she last looked gets its tick
+ * drawn in. Tapping a line with a photo of hers shows it big; the stamp opens the passport.
  */
 export class Notebook {
   private wrap: HTMLElement | null = null;
   private done: (() => void) | null = null;
+  /** Object URLs of the photos on its pages, by photo (freed when it closes). */
+  private urls = new Map<string, Promise<string | undefined>>();
 
   constructor(
     private root: HTMLElement,
     private sfx: Sfx,
+    private photos: NotebookPhotos,
   ) {}
 
   get active() {
@@ -60,20 +77,25 @@ export class Notebook {
     let at = current;
     const show = (i: number) => {
       at = i;
-      const p = pages[i];
-      book.style.setProperty("--world", p.color);
-      this.fill(left, right, p, () => {
+      book.style.setProperty("--world", pages[i].color);
+      this.fillQuests(left, pages[i].quests);
+      this.fillPhotos(right, pages[i], () => {
         result = "stamp";
         this.close();
       });
-      for (const [k, t] of [...tabs.children].entries()) t.classList.toggle("on", k === i);
+      for (const e of [book, left, right]) e.scrollTop = 0;
+      this.drawTicks(book);
+      // Once is enough, if she flips back to it.
+      for (const l of [...pages[i].quests.flatMap((q) => q.lines), ...pages[i].wishes]) l.fresh = false;
+      for (const [k, tab] of [...tabs.children].entries()) tab.classList.toggle("on", k === i);
     };
     pages.forEach((p, i) => {
-      const t = el("div", "nb-tab", tabs);
-      t.textContent = p.icon;
-      t.style.setProperty("--tab", p.color);
-      t.dataset.world = p.id;
-      t.addEventListener("pointerdown", (e) => {
+      const tab = el("div", "nb-tab", tabs);
+      tab.textContent = p.icon;
+      tab.title = p.name;
+      tab.style.setProperty("--tab", p.color);
+      tab.dataset.world = p.id;
+      tab.addEventListener("pointerdown", (e) => {
         e.preventDefault();
         e.stopPropagation();
         if (i === at) return;
@@ -112,108 +134,82 @@ export class Notebook {
     if (!w) return;
     this.wrap = null;
     w.classList.remove("show");
-    setTimeout(() => w.remove(), 250);
+    const urls = [...this.urls.values()];
+    this.urls.clear();
+    setTimeout(() => {
+      w.remove();
+      for (const u of urls) void u.then((url) => url && URL.revokeObjectURL(url));
+    }, 250);
     const d = this.done;
     this.done = null;
     d?.();
   }
 
-  private fill(left: HTMLElement, right: HTMLElement, p: NotePage, onStamp: () => void) {
-    left.replaceChildren();
-    right.replaceChildren();
-    const title = el("h2", "nb-title", left);
-    title.innerHTML = `<span class="nb-title-icon">${p.icon}</span>${esc(p.name)}`;
-
-    // Photos.
-    const got = p.wishes.filter((w) => w.got).length;
-    heading(left, "📷", `${got} / ${p.wishes.length}`);
-    const grid = el("div", "nb-photos", left);
-    let fresh = 0;
-    p.wishes.forEach((w, i) => {
-      const card = el("div", w.got ? "nb-card got" : "nb-card", grid);
-      card.dataset.wish = w.key;
-      card.style.setProperty("--tilt", `${((i * 37) % 7) - 3}deg`);
-      const pic = el("div", "nb-pic", card);
-      if (w.picture) {
-        const img = el("img", "", pic) as HTMLImageElement;
-        img.src = w.picture;
-        img.draggable = false;
-      } else {
-        el("div", "nb-emoji", pic).textContent = w.icon;
-      }
-      const label = el("div", "nb-label", card);
-      label.textContent = w.name;
-      if (w.got) {
-        el("div", "nb-tape", card);
-        label.insertAdjacentHTML("beforeend", STRIKE);
-        card.insertAdjacentHTML("beforeend", HANAMARU);
-        if (w.fresh) {
-          card.classList.add("fresh");
-          const delay = 350 + fresh * 550;
-          card.style.setProperty("--delay", `${delay}ms`);
-          setTimeout(() => this.wrap && this.sfx.stamp(), delay + 150);
-          fresh++;
-        }
-      }
-    });
-    if (fresh) setTimeout(() => this.wrap && this.sfx.fanfare(), 350 + fresh * 550 + 400);
-
-    // The passport stamp.
-    if (!p.stamp) return;
-    heading(right, "📕", "");
-    const st = el("div", p.stamp.got ? "nb-stamp got" : "nb-stamp", right);
-    const seal = el("div", "nb-seal", st);
-    seal.textContent = p.stamp.got ? p.stamp.title : "?";
-    if (p.stamp.got) {
-      el("div", "nb-stamp-open", st).textContent = "👆";
-      st.addEventListener("pointerdown", (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        this.sfx.pop();
-        onStamp();
-      });
+  private fillQuests(page: HTMLElement, quests: NoteQuest[]) {
+    page.replaceChildren();
+    for (const q of quests) {
+      if (q.done) continue;
+      const box = el("div", "nb-quest", page);
+      box.dataset.quest = q.id;
+      const h = el("h2", "nb-head", box);
+      picture(h, q.who);
+      el("span", "", h).textContent = q.title;
+      for (const l of q.lines) this.line(box, l);
     }
+    const finished = quests.filter((q) => q.done);
+    if (!finished.length) return;
+    const box = el("div", "nb-finished", page);
+    for (const q of finished) for (const l of q.lines) this.line(box, l);
   }
-}
 
-function heading(parent: HTMLElement, icon: string, count: string) {
-  const h = el("h3", "nb-head", parent);
-  h.innerHTML = `<span>${icon}</span><span class="nb-count">${count}</span>`;
-}
-
-/** A red crayon line through the word. */
-const STRIKE = `<svg class="nb-strike" viewBox="0 0 100 12" preserveAspectRatio="none"><path pathLength="1" d="M3 8 C 20 5, 35 9, 52 6 S 82 4, 97 5"/></svg>`;
-
-/** はなまる: the flower circle a Japanese teacher draws on good work. A spiral, ringed with petals. */
-const HANAMARU = (() => {
-  const petals = 9;
-  const R = 14;
-  const P = 21;
-  let d = `M ${20 + R} 20`;
-  for (let i = 0; i < petals; i++) {
-    const a0 = (i / petals) * Math.PI * 2;
-    const a1 = ((i + 1) / petals) * Math.PI * 2;
-    const am = (a0 + a1) / 2;
-    const c = (a: number, r: number) => `${(20 + Math.cos(a) * r).toFixed(1)} ${(20 + Math.sin(a) * r).toFixed(1)}`;
-    d += ` Q ${c(am - 0.25, P)} ${c(am, P - 2)} Q ${c(am + 0.25, P)} ${c(a1, R)}`;
+  private fillPhotos(page: HTMLElement, p: NotePage, onStamp: () => void) {
+    page.replaceChildren();
+    const h = el("h2", "nb-head", page);
+    el("span", "nb-head-icon", h).textContent = "📷";
+    el("span", "", h).textContent = t("note.photos");
+    el("span", "nb-count", h).textContent = `${p.wishes.filter((w) => w.done).length}/${p.wishes.length}`;
+    for (const l of p.wishes) this.line(page, l);
+    if (!p.stamp) return;
+    const box = el("div", "nb-stamp", page);
+    const l = checkLine(box, { key: "stamp", name: t("note.stamp"), icon: "📕", done: p.stamp.got });
+    if (p.stamp.got) this.tappable(l, onStamp);
   }
-  // The spiral in the middle, from the inside out.
-  let s = "M 20 20";
-  for (let k = 1; k <= 26; k++) {
-    const a = k * 0.55;
-    const r = 1 + k * 0.38;
-    s += ` L ${(20 + Math.cos(a) * r).toFixed(1)} ${(20 + Math.sin(a) * r).toFixed(1)}`;
+
+  private line(parent: HTMLElement, l: CheckLine) {
+    const e = checkLine(parent, l);
+    const id = l.photo;
+    if (!id) return;
+    const img = e.querySelector<HTMLImageElement>(".ck-pic img")!;
+    void this.url(id).then((url) => url && (img.src = url));
+    this.tappable(e, () => this.photos.view(id));
   }
-  return `<svg class="nb-hana" viewBox="-4 -4 48 48"><path class="nb-hana-in" pathLength="1" d="${s}"/><path class="nb-hana-out" pathLength="1" d="${d}"/></svg>`;
-})();
 
-function el(tag: string, cls: string, parent: HTMLElement) {
-  const e = document.createElement(tag);
-  if (cls) e.className = cls;
-  parent.append(e);
-  return e;
-}
+  private url(id: string) {
+    let u = this.urls.get(id);
+    if (!u) {
+      u = this.photos.thumb(id).then((b) => b && URL.createObjectURL(b));
+      this.urls.set(id, u);
+    }
+    return u;
+  }
 
-function esc(s: string) {
-  return s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+  /** On release, so a finger that scrolls the page doesn't press anything. */
+  private tappable(e: HTMLElement, cb: () => void) {
+    e.classList.add("tap");
+    e.addEventListener("click", () => {
+      this.sfx.pop();
+      cb();
+    });
+  }
+
+  /** The new ticks, one after another, then a little fanfare. */
+  private drawTicks(page: HTMLElement) {
+    const fresh = page.querySelectorAll<HTMLElement>(".ck.fresh");
+    fresh.forEach((e, i) => {
+      const delay = 350 + i * TICK_EVERY;
+      e.style.setProperty("--delay", `${delay}ms`);
+      setTimeout(() => this.wrap && this.sfx.stamp(), delay + 100);
+    });
+    if (fresh.length) setTimeout(() => this.wrap && this.sfx.fanfare(), 350 + fresh.length * TICK_EVERY + 250);
+  }
 }

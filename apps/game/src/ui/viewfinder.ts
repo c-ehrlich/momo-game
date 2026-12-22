@@ -11,7 +11,7 @@ export interface ViewfinderHandlers {
   shoot(): boolean;
   /** Eye view ⇄ selfie, called halfway through the blink. */
   flip(): void;
-  /** The sticker of a photo wish a saved photo caught (`${world}.${id}`), if that wish still exists. */
+  /** The sticker of a wish (`${world}.${id}`) or quest photo a saved photo caught, if that still exists. */
   sticker(key: string): Sticker | undefined;
   /** Called right after a photo is cropped and added to the roll. */
   captured?(id: string, canvas: HTMLCanvasElement): void;
@@ -26,11 +26,11 @@ export interface Sticker {
 /** A wish a new photo ticks off. */
 export interface Caught extends Sticker {
   id: string;
-  /** `${world}.${id}`, as the save and the photo's record keep it. */
+  /** `${world}.${id}` (or a quest's story beat), as the photo's record keeps it. */
   key: string;
 }
 
-/** One photo wish in the list along the top of the frame (`game/snaps.ts`). */
+/** One photo to take in the list along the top of the frame: a wish (`game/snaps.ts`) or a quest's (`game/quests.ts`). */
 export interface Wish {
   id: string;
   icon: string;
@@ -351,6 +351,38 @@ export class Viewfinder {
     }
   }
 
+  /** Her newest photo that caught `key`. */
+  photoOf(key: string): string | undefined {
+    return this.shots.filter((m) => m.caught.includes(key)).at(-1)?.id;
+  }
+
+  /** Whether a photo is still in the roll (the oldest go when it's full). */
+  has(id: string) {
+    return this.shots.some((m) => m.id === id);
+  }
+
+  /** The small version of a photo. */
+  thumb(id: string) {
+    return this.thumbOf(id);
+  }
+
+  /** Show one photo big, over whatever is open (the notebook does this). */
+  showPhoto(id: string) {
+    const m = this.shots.find((x) => x.id === id);
+    if (!m || this.viewer) return;
+    this.viewer = new PhotoViewer(this.hudRoot, [this.viewable(m)], 0, this.sfx, () => (this.viewer = null));
+  }
+
+  private viewable(m: PhotoMeta): ViewerPhoto {
+    return {
+      w: m.w,
+      h: m.h,
+      taken: m.taken,
+      load: () => this.fullOf(m.id),
+      stickers: m.caught.map((k) => this.on.sticker(k)).filter((s) => s !== undefined),
+    };
+  }
+
   /** Wishes that would be in the picture right now: their chips light up, so she knows to shoot. */
   setInView(ids: ReadonlySet<string>) {
     for (const [id, c] of this.chips) c.classList.toggle("near", ids.has(id) && !c.classList.contains("got"));
@@ -638,13 +670,7 @@ export class Viewfinder {
       },
       { root: a, rootMargin: "400px 0px" },
     );
-    const items: ViewerPhoto[] = list.map((m) => ({
-      w: m.w,
-      h: m.h,
-      taken: m.taken,
-      load: () => this.fullOf(m.id),
-      stickers: m.caught.map((k) => this.on.sticker(k)).filter((s) => s !== undefined),
-    }));
+    const items = list.map((m) => this.viewable(m));
     list.forEach((m, i) => {
       const card = el("div", "vf-album-print", grid);
       const img = el("img", "", card) as HTMLImageElement;
