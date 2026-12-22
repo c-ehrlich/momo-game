@@ -55,6 +55,16 @@ export interface Direction {
   cancel?: () => void;
 }
 
+/**
+ * Where the photo camera looks first from a seat (`Player.sit`). Pitch is up. For a selfie she
+ * turns her back to the view and holds the camera up at the pitch `selfie`, looking down over her.
+ */
+export interface SeatView {
+  yaw: number;
+  pitch: number;
+  selfie: number;
+}
+
 export class Player {
   /** Her model. `wear()` swaps it for one in other clothes. */
   avatar: Avatar;
@@ -99,7 +109,7 @@ export class Player {
   private idleT = 0;
   private mantleCd = 0;
   private kickCd = new Map<number, number>();
-  private seat: { pos: THREE.Vector3; yaw: number; pose: "sit" | "lie" } | null = null;
+  private seat: { pos: THREE.Vector3; yaw: number; pose: "sit" | "lie"; view?: SeatView } | null = null;
   /** 1 while lying down (on a futon), eased. */
   private lieBlend = 0;
   /**
@@ -208,6 +218,12 @@ export class Player {
     return this.seat !== null;
   }
 
+  /** The seat she's on, if it's one she takes photos from without getting up. */
+  get photoSeat(): { yaw: number; view: SeatView } | null {
+    const s = this.seat;
+    return s?.view ? { yaw: s.yaw, view: s.view } : null;
+  }
+
   teleport(x: number, y: number, z: number) {
     const p = { x, y: y + this.centerY, z };
     this.body.setTranslation(p, true);
@@ -257,13 +273,23 @@ export class Player {
   /**
    * Sit on `seat` (where her hips go), facing `yaw`. `lie` lays her on her back with her hips at
    * `seat` and her feet toward `yaw`. Her body stays where it was, so she stands up there again.
+   * With a `view` she stays seated when the photo camera comes up, and it looks that way first.
    */
-  sit(seat: THREE.Vector3, yaw: number, pose: "sit" | "lie" = "sit", quiet = false) {
+  sit(seat: THREE.Vector3, yaw: number, pose: "sit" | "lie" = "sit", quiet = false, view?: SeatView) {
     this.stopRising();
-    this.seat = { pos: seat.clone(), yaw, pose };
+    this.seat = { pos: seat.clone(), yaw, pose, view };
     this.vel.set(0, 0, 0);
     this.yaw = yaw;
     if (!quiet) this.sfx.sit();
+  }
+
+  /** What she sits on moves (a chair scooting back): she goes with it, and turns with it unless something poses her. */
+  moveSeat(seat: THREE.Vector3, yaw: number) {
+    const s = this.seat;
+    if (!s) return;
+    s.pos.copy(seat);
+    s.yaw = yaw;
+    if (!this.pose) this.yaw = yaw;
   }
 
   /** Up at once from where she sits or lies (or from getting out of bed). */

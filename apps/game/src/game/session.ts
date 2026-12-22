@@ -193,7 +193,7 @@ export class WorldSession {
     );
     this.player.yaw = at.yaw + Math.PI;
     ctx.movePlayer = (x, y, z) => this.player.teleport(x, y, z);
-    ctx.sitPlayer = (seat, yaw, pose) => this.player.sit(seat, yaw, pose);
+    ctx.sitPlayer = (seat, yaw, pose, view) => this.player.sit(seat, yaw, pose, false, view);
     ctx.setFeet = (feet) => this.player.setFeet(feet);
     ctx.isSeated = () => this.player.seated;
     ctx.launchPlayer = (o) => this.player.launch(o);

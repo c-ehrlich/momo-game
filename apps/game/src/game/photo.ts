@@ -141,7 +141,9 @@ export class PhotoMode {
   /** Pull the camera out. */
   open(player: Player) {
     if (this.active) return;
-    player.stand();
+    // From most seats she gets up; from one with a view she takes the photo sitting (`Player.sit`).
+    const seat = player.photoSeat;
+    if (!seat) player.stand();
     this.player = player;
     this.view = "eye";
     const a = player.avatar;
@@ -149,8 +151,8 @@ export class PhotoMode {
     a.root.updateWorldMatrix(true, true);
     this.eyeH = a.headCenter.getWorldPosition(tmp).y - a.root.position.y;
     if (!(this.eyeH > 0.3)) this.eyeH = a.height * 0.78;
-    this.yaw = player.yaw;
-    this.pitch = 0.02;
+    this.yaw = seat?.view.yaw ?? player.yaw;
+    this.pitch = seat?.view.pitch ?? 0.02;
     this.guideYaw = null;
     this.guideSelfieYaw = null;
     this.reachSet = false;
@@ -192,17 +194,19 @@ export class PhotoMode {
   flip() {
     if (!this.ready) return;
     const p = this.player!;
+    const seat = p.photoSeat;
     if (this.view === "eye") {
       this.view = "selfie";
-      // The camera turns round in front of her: she now faces where she was looking.
-      this.sYaw = this.yaw;
-      this.sPitch = SELFIE_PITCH;
+      // The camera turns round in front of her: she now faces where she was looking. On a seat with a
+      // view she turns her back to it, so it's behind her in the picture.
+      this.sYaw = seat ? seat.view.yaw + Math.PI : this.yaw;
+      this.sPitch = seat?.view.selfie ?? SELFIE_PITCH;
       p.yaw = this.sYaw + SELFIE_ASIDE;
       this.lensSet = false;
     } else {
       this.view = "eye";
-      this.yaw = this.sYaw;
-      this.pitch = 0.02;
+      this.yaw = seat?.view.yaw ?? this.sYaw;
+      this.pitch = seat?.view.pitch ?? 0.02;
       p.yaw = this.yaw;
     }
     this.cheerT = CHEER;
@@ -298,7 +302,8 @@ export class PhotoMode {
     this.fromPos.copy(cam.position);
     this.fromQ.copy(cam.quaternion);
 
-    const face = tmp.copy(p.visualPos);
+    // Her model, not her body: sitting, she's on the seat and her body waits beside it.
+    const face = tmp.copy(a.root.position);
     face.y += this.eyeH;
     const aim = this.aim;
     if (this.view === "eye") {
@@ -359,13 +364,13 @@ export class PhotoMode {
     const a = p.avatar;
     const arm = smooth(this.b, 0, 0.45);
     const k = this.k;
-    const face = tmp.copy(p.visualPos);
+    const face = tmp.copy(a.root.position);
     face.y += this.eyeH;
     const r = 1 - Math.exp(-14 * this.dt);
 
     if (this.view === "eye") {
-      p.yaw = this.yaw;
-      a.root.rotation.y = this.yaw;
+      p.yaw = this.bodyYaw(p, this.yaw);
+      a.root.rotation.y = p.yaw;
       if (arm <= 0.001) return;
       const fx = Math.sin(this.yaw);
       const fz = Math.cos(this.yaw);
@@ -393,6 +398,7 @@ export class PhotoMode {
     // Selfie: she turns to the camera, which is a little to her right.
     const want = this.sYaw + SELFIE_ASIDE;
     p.yaw += wrap(want - p.yaw) * r;
+    p.yaw = this.bodyYaw(p, p.yaw);
     a.root.rotation.y = p.yaw;
     const cp = Math.cos(this.sPitch);
     const dist = SELFIE_DIST * k ** 0.7 * lerp(0.35, 1, arm);
@@ -429,6 +435,12 @@ export class PhotoMode {
     }
   };
 
+  /** Which way her body faces while she looks along `yaw`: on a seat, she turns back to the front as the camera goes down. */
+  private bodyYaw(p: Player, yaw: number) {
+    const seat = p.photoSeat;
+    return seat && this.want === 0 ? seat.yaw + wrap(yaw - seat.yaw) * ease(this.b) : yaw;
+  }
+
   /**
    * The slope from the middle of the screen to its top edge that gives the picture its lens. Goes by
    * the picture's diagonal, which changes smoothly while the frame turns.
@@ -451,6 +463,7 @@ export class PhotoMode {
   private cleanup() {
     const p = this.player;
     if (p) {
+      p.yaw = p.photoSeat?.yaw ?? p.yaw;
       p.pose = null;
       p.speedScale = this.walk;
       p.hand.root.visible = true;

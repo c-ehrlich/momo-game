@@ -33,12 +33,12 @@ export function build(ctx: GameCtx): BuiltWorld {
   const { sandals } = garden(ctx, rnd);
   const shell = buildShell(ctx);
   genkan(ctx, shell, sandals);
-  kitchen(ctx, shell);
+  const { table } = kitchen(ctx, shell);
   living(ctx, shell);
   bedroom(ctx, shell);
   bath(ctx, shell);
   const { jiji, flow } = field(ctx, homeBounds);
-  dinner(ctx, shell, jiji, flow, homeBounds);
+  dinner(ctx, shell, table, jiji, flow, homeBounds);
   // A new game: Mama comes in with a present once she's up.
   const story = intro(ctx);
   buildClouds(ctx, rnd);

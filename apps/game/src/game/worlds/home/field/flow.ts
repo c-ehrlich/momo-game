@@ -263,6 +263,8 @@ export class Bubble {
     ctx.scene.add(this.sprite);
     this.tick = (dt, t) => {
       this.age += dt;
+      // Not in her photos.
+      this.sprite.visible = !ctx.firstPerson;
       // Pop in with an overshoot, bob, shrink away at the end.
       const k =
         this.age < 0.25 ? overshoot(this.age / 0.25) : this.age > this.life ? 1 - (this.age - this.life) / 0.2 : 1;
