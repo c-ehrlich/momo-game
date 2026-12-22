@@ -134,13 +134,11 @@ export interface LevelDef {
   load: () => Promise<WorldModule>;
 }
 
-/** A world: a city or an airport, with a passport stamp. */
+/** A world: a city or an airport. */
 export interface WorldDef extends LevelDef {
   id: WorldId;
   /** Card color (check-in picker, boarding pass, boards). */
   color: string;
-  /** The passport stamp of this world (`title` and `sub` are message keys). */
-  stamp: { id: string; title: MsgKey; sub: MsgKey };
 }
 
 /**
@@ -150,6 +148,8 @@ export interface WorldDef extends LevelDef {
 export interface CityDef extends WorldDef {
   id: CityId;
   airport: AirportId;
+  /** Its passport stamp, given at its airport's passport control (`title` and `sub` are message keys). */
+  stamp: { id: string; title: MsgKey; sub: MsgKey };
 }
 
 export interface AirportDef extends WorldDef {

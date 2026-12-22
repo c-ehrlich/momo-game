@@ -65,13 +65,30 @@ export interface SaveData {
   played?: number;
 }
 
+/**
+ * Airports used to have stamps of their own. Now each city has one, given when she lands there, so
+ * Bangkok's and Vienna's airport stamps become the city's. Kansai's could be had just by leaving
+ * home, so it doesn't count as Konan's.
+ */
+const OLD_STAMPS: Record<string, string | null> = {
+  "kix-airport": null,
+  "bkk-airport": "bangkok-skytrain",
+  "vie-airport": "vienna-tram",
+};
+
+function readStamps(ids: unknown): string[] {
+  if (!Array.isArray(ids)) return [];
+  const now = ids.map((id) => (id in OLD_STAMPS ? OLD_STAMPS[id] : id)).filter((id) => typeof id === "string");
+  return [...new Set(now)];
+}
+
 function read(s: number): SaveData | null {
   try {
     const raw = localStorage.getItem(saveKey(s));
     if (raw) {
       const d = JSON.parse(raw) as Partial<SaveData>;
       return {
-        stamps: Array.isArray(d.stamps) ? d.stamps : [],
+        stamps: readStamps(d.stamps),
         snaps: Array.isArray(d.snaps) ? d.snaps : [],
         world: typeof d.world === "string" ? d.world : undefined,
         drawing: readDrawingSave(d.drawing),

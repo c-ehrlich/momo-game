@@ -36,12 +36,6 @@ export const ja: Catalog = {
   "stamp.bangkok.sub": "でんしゃ",
   "stamp.vienna.title": "ウィーン",
   "stamp.vienna.sub": "トラム",
-  "stamp.kix.title": "かんさい",
-  "stamp.kix.sub": "くうこう",
-  "stamp.bkk.title": "バンコク",
-  "stamp.bkk.sub": "くうこう",
-  "stamp.vie.title": "ウィーン",
-  "stamp.vie.sub": "くうこう",
 
   "travel.airport": "くうこう",
   "board.timetable": "じこくひょう",

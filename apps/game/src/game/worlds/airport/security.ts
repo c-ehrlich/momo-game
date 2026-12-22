@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { geo, glows, mat, part, group, m4 } from "../../../engine/kit";
 import type { GameCtx, Rect } from "../../context";
 import { shopkeeper } from "../../people";
+import { cityById } from "../index";
 import { heldModel, type CarriedKind, type HeldItem, type ItemKind } from "../../items";
 import type { AirportTheme } from "./themes";
 import { localBox, signPlane } from "./kit";
@@ -272,8 +273,9 @@ export function passportBooth(ctx: GameCtx, th: AirportTheme, x: number, y: numb
 }
 
 /**
- * Passport control: a booth with an officer who automatically stamps her passport as she walks
- * through `zone` (either past security on departures or down the arrivals corridor after landing).
+ * Passport control in the arrivals corridor: when she has flown in, the officer stamps her passport
+ * with the city's stamp as she walks through `zone`. Coming up the escalator from the baggage hall
+ * doesn't count.
  */
 export function passportControl(
   ctx: GameCtx,
@@ -283,11 +285,13 @@ export function passportControl(
   y: number,
 ) {
   const officer = passportBooth(ctx, th, booth.x, y, booth.z, booth.ry);
+  if (!ctx.landed) return;
+  const { id } = cityById(th.city).stamp;
   ctx.updaters.push(() => {
-    if (ctx.progress.hasStamp(th.stamp)) return;
+    if (ctx.progress.hasStamp(id)) return;
     const p = ctx.playerPos;
     if (Math.abs(p.y - y) > 1.2) return;
     if (p.x < zone.x0 || p.x > zone.x1 || p.z < zone.z0 || p.z > zone.z1) return;
-    if (ctx.progress.stamp(th.stamp)) officer.wave();
+    if (ctx.progress.stamp(id)) officer.wave();
   });
 }

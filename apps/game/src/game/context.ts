@@ -71,7 +71,7 @@ export type Rect = { x0: number; z0: number; x1: number; z1: number };
 /** Progress shared by every world: passport stamps. */
 export interface Progress {
   hasStamp(id: string): boolean;
-  /** Stamp her passport with a stamp from the registry (`WorldDef.stamp`). Returns false if she already has it. */
+  /** Stamp her passport with a stamp from the registry (`CityDef.stamp`). Returns false if she already has it. */
   stamp(id: string): boolean;
 }
 
@@ -104,6 +104,8 @@ export interface GameCtx {
   subjects: Subject[];
   /** She came in by train: the city's train (or tram) stands at the stop as if she just got off. */
   arriving: boolean;
+  /** She came in by plane: passport control stamps her passport. */
+  landed: boolean;
   /** Ride a train or a plane to another world (trains, via `Boarding`, and gates call this). */
   travel: (trip: Trip) => void;
   /** Go through a door: to a spot in another level (or in this one). She keeps what she holds. */

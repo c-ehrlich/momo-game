@@ -18,7 +18,8 @@ export interface NotePage {
   icon: string;
   color: string;
   wishes: NoteWish[];
-  stamp: { title: string; got: boolean };
+  /** The city's passport stamp (airports have none). */
+  stamp?: { title: string; got: boolean };
 }
 
 /**
@@ -158,6 +159,7 @@ export class Notebook {
     if (fresh) setTimeout(() => this.wrap && this.sfx.fanfare(), 350 + fresh * 550 + 400);
 
     // The passport stamp.
+    if (!p.stamp) return;
     heading(right, "📕", "");
     const st = el("div", p.stamp.got ? "nb-stamp got" : "nb-stamp", right);
     const seal = el("div", "nb-seal", st);

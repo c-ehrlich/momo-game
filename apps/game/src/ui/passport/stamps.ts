@@ -22,9 +22,6 @@ const ART: Record<string, Art> = {
   "konan-station": { ink: "#2f9558", draw: konan },
   "bangkok-skytrain": { ink: "#e0702a", draw: bangkok },
   "vienna-tram": { ink: "#d43a55", draw: vienna },
-  "kix-airport": { ink: "#2f66cc", draw: kix },
-  "bkk-airport": { ink: "#7a4fb5", draw: kix },
-  "vie-airport": { ink: "#c8102e", draw: kix },
 };
 
 /** The ink color of a stamp. */
@@ -321,70 +318,6 @@ function heart(g: G, x: number, y: number, r: number) {
   g.bezierCurveTo(x - r * 1.6, y - r * 0.2, x - r * 0.7, y - r * 1.4, x, y - r * 0.5);
   g.bezierCurveTo(x + r * 0.7, y - r * 1.4, x + r * 1.6, y - r * 0.2, x, y + r);
   g.fill();
-}
-
-/** An airport (Kansai, Bangkok, Vienna; each in its own ink): a rectangular stamp with a plane taking off. */
-function kix(g: G, d: StampDef) {
-  g.lineWidth = 13;
-  rrect(g, C - 238, C - 184, 476, 368, 44);
-  g.stroke();
-  g.lineWidth = 5;
-  rrect(g, C - 214, C - 160, 428, 320, 28);
-  g.stroke();
-  g.font = `900 60px ${FONT}`;
-  g.textAlign = "center";
-  g.textBaseline = "middle";
-  g.fillText(d.title.toLocaleUpperCase(), C, C - 112, 400);
-  g.font = `900 46px ${FONT}`;
-  g.fillText(d.sub.toLocaleUpperCase(), C, C + 122, 380);
-  for (const x of [C - 170, C + 170]) star(g, x, C - 112, 14);
-  // The plane, seen from above, climbing to the right.
-  g.save();
-  g.translate(C + 22, C + 2);
-  g.rotate(-0.28);
-  g.scale(0.82, 0.82);
-  rrect(g, -110, -16, 230, 32, 16);
-  g.fill();
-  g.beginPath();
-  g.moveTo(108, -16);
-  g.quadraticCurveTo(146, 0, 108, 16);
-  g.fill();
-  const wing = (dir: number) => {
-    g.beginPath();
-    g.moveTo(30, 0);
-    g.lineTo(-24, dir * 92);
-    g.lineTo(-48, dir * 92);
-    g.lineTo(-16, 0);
-    g.fill();
-    g.beginPath();
-    g.moveTo(-82, 0);
-    g.lineTo(-108, dir * 40);
-    g.lineTo(-122, dir * 40);
-    g.lineTo(-108, 0);
-    g.fill();
-  };
-  wing(1);
-  wing(-1);
-  cut(g, () => {
-    for (let i = 0; i < 6; i++) {
-      g.beginPath();
-      g.arc(-70 + i * 26, 0, 5.5, 0, Math.PI * 2);
-      g.fill();
-    }
-  });
-  g.restore();
-  // Speed lines.
-  g.lineWidth = 7;
-  for (const [x, y, l] of [
-    [C - 190, C + 30, 56],
-    [C - 178, C + 62, 40],
-    [C - 196, C + 92, 30],
-  ]) {
-    g.beginPath();
-    g.moveTo(x, y);
-    g.lineTo(x + l, y - l * 0.33);
-    g.stroke();
-  }
 }
 
 /** A plain round stamp for places without their own art yet. */
