@@ -57,6 +57,10 @@ export class Npc {
     target: Player;
     slot: [number, number];
     onStep?: (p: Player) => void;
+    aboard?: (leader: Player, out: THREE.Vector3) => void;
+    /** 0..1: stepping into what carries the leader; where from. */
+    board: number;
+    from: THREE.Vector3;
     stuck: number;
     wasAir: boolean;
     jumpAt: number | null;
@@ -64,6 +68,7 @@ export class Npc {
   } | null = null;
   private tick: (dt: number, t: number) => void;
   private bubble: Bubble | null = null;
+  private at = new THREE.Vector3();
 
   constructor(
     private ctx: GameCtx,
@@ -105,6 +110,23 @@ export class Npc {
   private stepFollow(f: NonNullable<Npc["leader"]>, dt: number, t: number, bounds: (p: THREE.Vector3) => void) {
     const p = this.player;
     const lead = f.target;
+    // The leader is being carried (a lift): get in too, and ride along.
+    if (lead.carried && f.aboard) {
+      if (!p.carried) {
+        f.from.copy(p.pos);
+        // Far off: already inside when the doors close.
+        f.board = f.from.distanceTo(lead.pos) > 4 ? 1 : 0;
+      }
+      f.board = Math.min(1, f.board + dt / 0.7);
+      f.aboard(lead, this.at);
+      const y = this.at.y;
+      this.at.lerpVectors(f.from, this.at, f.board).setY(y);
+      p.ride(this.at);
+      p.update(dt, ZERO, false, false, 0, bounds);
+      p.yaw += wrap(lead.yaw - p.yaw) * (1 - Math.exp(-5 * dt));
+      return;
+    }
+    if (p.carried) p.ride(null);
     const [sx, sz] = f.slot;
     const fx = Math.sin(lead.yaw);
     const fz = Math.cos(lead.yaw);
@@ -115,9 +137,9 @@ export class Npc {
     const d = Math.hypot(dx, dz);
     // Way behind or on another level: hop neatly right behind the leader.
     if (d > 11 || Math.abs(lead.pos.y - p.pos.y) > 3.5) {
-      const bx = lead.pos.x - fx * 1.05;
-      const bz = lead.pos.z - fz * 1.05;
-      p.teleport(bx, this.ctx.physics.groundY(bx, bz, lead.pos.y + 2), bz);
+      // While the leader is in the air there may be nothing behind them: wait for the landing.
+      if (lead.grounded) this.hopBehind(lead);
+      else p.update(dt, ZERO, false, false, 0, bounds);
       f.stuck = 0;
       return;
     }
@@ -127,10 +149,8 @@ export class Npc {
     else f.mv.set(0, 0);
     // Snagged behind a fence post or doorframe: hop behind the leader so she never has to backtrack.
     f.stuck = d > 2.2 && Math.hypot(p.vel.x, p.vel.z) < 0.35 ? f.stuck + dt : 0;
-    if (f.stuck > 1.2) {
-      const bx = lead.pos.x - fx * 1.05;
-      const bz = lead.pos.z - fz * 1.05;
-      p.teleport(bx, this.ctx.physics.groundY(bx, bz, lead.pos.y + 2), bz);
+    if (f.stuck > 1.2 && lead.grounded) {
+      this.hopBehind(lead);
       f.stuck = 0;
       return;
     }
@@ -145,13 +165,39 @@ export class Npc {
     }
   }
 
+  /**
+   * Hop to right behind `lead`. If there's a wall in between, or no floor there at the leader's height
+   * (their back is to a roof's edge), to where they stand: characters don't collide.
+   */
+  hopBehind(lead: Player) {
+    const back = this.at.set(-Math.sin(lead.yaw), 0, -Math.cos(lead.yaw));
+    const chest = lead.pos.clone().setY(lead.pos.y + 0.7);
+    const wall = this.ctx.physics.castStatic(chest, back, 1.3) !== null;
+    const x = lead.pos.x + back.x * 1.05;
+    const z = lead.pos.z + back.z * 1.05;
+    const y = this.ctx.physics.groundY(x, z, lead.pos.y + 1.2);
+    if (wall || Math.abs(y - lead.pos.y) > 1) this.player.teleport(lead.pos.x, lead.pos.y, lead.pos.z);
+    else this.player.teleport(x, y, z);
+  }
+
   get pos() {
     return this.player.pos;
   }
 
-  /** Follow `leader` (or pass `null` to stop following). */
-  followLeader(leader: Player | null, opts: { slot?: [number, number]; onStep?: (p: Player) => void } = {}) {
+  /**
+   * Follow `leader` (or pass `null` to stop following). `aboard` says where to stand (`out`) while
+   * something carries the leader (`Player.ride`, a lift): they get in and ride along.
+   */
+  followLeader(
+    leader: Player | null,
+    opts: {
+      slot?: [number, number];
+      onStep?: (p: Player) => void;
+      aboard?: (leader: Player, out: THREE.Vector3) => void;
+    } = {},
+  ) {
     if (!leader) {
+      if (this.player.carried) this.player.ride(null);
       this.leader = null;
       this.player.speedScale = 1;
       return;
@@ -161,6 +207,9 @@ export class Npc {
       target: leader,
       slot: opts.slot ?? [-0.95, -0.55],
       onStep: opts.onStep,
+      aboard: opts.aboard,
+      board: 0,
+      from: new THREE.Vector3(),
       stuck: 0,
       wasAir: !leader.grounded,
       jumpAt: null,

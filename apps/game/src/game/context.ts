@@ -54,6 +54,8 @@ export interface Interactable {
   icon: string;
   label: string;
   enabled(): boolean;
+  /** Only offered while nothing else is in reach (saying hello to someone who walks along with her). */
+  last?(): boolean;
   /** Pressing the action button with empty hands (and when `onUse` has nothing for what she holds). */
   act(): void;
   /** What it does when she holds an item. Every item kind must be listed (`null` = just `act()`). */

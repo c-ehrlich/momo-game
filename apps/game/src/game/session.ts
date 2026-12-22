@@ -347,15 +347,18 @@ export class WorldSession {
   nearest(): Interactable | null {
     let best: Interactable | null = null;
     let bestD = Infinity;
+    let bestLast = true;
     const p = this.player.pos;
     for (const it of this.ctx.interactables) {
       if (!it.enabled()) continue;
       const q = it.pos();
       if (Math.abs(q.y - p.y) > 1.2) continue;
       const d = Math.hypot(q.x - p.x, q.z - p.z);
-      if (d < it.radius && d < bestD) {
+      const last = it.last?.() ?? false;
+      if (d < it.radius && (last === bestLast ? d < bestD : bestLast)) {
         best = it;
         bestD = d;
+        bestLast = last;
       }
     }
     return best;

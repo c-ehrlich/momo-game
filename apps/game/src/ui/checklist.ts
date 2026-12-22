@@ -11,6 +11,8 @@ export interface CheckLine {
   fresh?: boolean;
   /** Where it goes: a small arrow and this picture at the end of the line. */
   to?: string;
+  /** Its place in a plan she made: a number in the box until it's ticked. */
+  nr?: number;
   /** Her own photo of it (a PhotoStore id): shown instead of the sticker, and a tap makes it big. */
   photo?: string;
 }
@@ -22,7 +24,7 @@ const STRIKE = `<svg class="ck-strike" viewBox="0 0 100 12" preserveAspectRatio=
 export function checkLine(parent: HTMLElement, l: CheckLine): HTMLElement {
   const e = el("div", "ck", parent);
   e.dataset.key = l.key;
-  el("div", "ck-box", e);
+  el("div", "ck-box", e).textContent = l.nr ? `${l.nr}` : "";
   const pic = el("div", "ck-pic", e);
   // Her photo comes from the store a moment later (`Notebook`).
   if (l.photo) pic.classList.add("photo");

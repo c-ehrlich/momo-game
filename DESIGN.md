@@ -5,7 +5,7 @@
 A cozy 3D exploration game for a 7-year-old girl, played mainly on iPad. She plays as herself and travels between islands based on real places from her family's life. There is no way to fail. The light goals are:
 
 - **Passport stamps:** one per city, stamped at passport control when she lands. Konan's is the welcome back from her first flight home.
-- **Helping her family:** people ask her for small things (Baba needs bread and a tomato for dinner). Her notebook has the list, in pictures, a page per place. A quest can end in a photo she keeps.
+- **Helping her family:** people ask her for small things (Baba needs bread and a tomato for dinner). Her notebook has the list, in pictures, a page per place. A quest can end in a photo she keeps. On Papa's day off she is the boss: she picks what they do and in what order, and he follows her.
 - **Photos:** each place has a few things she wants a picture of, on a checklist in her notebook.
 
 The game also works well as a goal-free toy. Most of the "doing stuff" is the world reacting when she touches it: petting cats, scaring pigeons, ringing bells, buying drinks, kicking balls.
