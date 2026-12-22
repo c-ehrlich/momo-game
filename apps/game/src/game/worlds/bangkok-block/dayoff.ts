@@ -538,7 +538,7 @@ export function dayoff(ctx: GameCtx, o: DayoffOpts) {
   const mark = { pos: new THREE.Vector3(), yaw: 0 };
   const lens = new THREE.Vector3();
   const dir = new THREE.Vector3();
-  let side = 1;
+  let side = 0.58;
   let atMark = false;
   /** She's holding the camera out at arm's length (in the eye view it's at her face). */
   const selfieUp = () => {
@@ -563,9 +563,10 @@ export function dayoff(ctx: GameCtx, o: DayoffOpts) {
         dir.set(fz0, 0, -fx0);
         const free = (s: number) =>
           ctx.physics.castStatic(chest.copy(p).setY(p.y + 0.8), dir.clone().multiplyScalar(s), 0.95) === null;
-        side = free(1) || !free(-1) ? 1 : -1;
+        // Closer on that side: the picture reaches less far there.
+        side = free(1) || !free(-1) ? 0.58 : -0.36;
       }
-      mark.pos.set(p.x + fz0 * 0.58 * side - fx0 * 0.5, p.y, p.z - fx0 * 0.58 * side - fz0 * 0.5);
+      mark.pos.set(p.x + fz0 * side - fx0 * 0.5, p.y, p.z - fx0 * side - fz0 * 0.5);
       mark.yaw = Math.atan2(ctx.camPos.x - mark.pos.x, ctx.camPos.z - mark.pos.z);
       lens.copy(ctx.camPos);
       if (!atMark) {
@@ -604,7 +605,7 @@ export function dayoff(ctx: GameCtx, o: DayoffOpts) {
       rig.lookAt.copy(lens);
       rig.set("look", posing);
       rig.set("smile", posing);
-      rig.set("head.rz", rig.get("head.rz") + 0.1 * posing * side);
+      rig.set("head.rz", rig.get("head.rz") + 0.17 * posing * side);
     }
   };
 
