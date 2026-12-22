@@ -1,9 +1,8 @@
 import * as THREE from "three";
 import { geo, mat, part, group } from "../../../engine/kit";
 import type { Feet, GameCtx } from "../../context";
-import { doorway } from "../../doors";
 import { momoOutfit } from "../../outfits";
-import { DOMA_Z, DOOR_X, FLOOR, inRect, type Shell } from "./shell";
+import { DOMA_Z, FLOOR, inRect, type Shell } from "./shell";
 import { packProp, Spring, later, press } from "./bits";
 import { t } from "../../../i18n";
 
@@ -11,17 +10,13 @@ import { t } from "../../../i18n";
 const INDOORS = { x0: -7.05, x1: 7.05, z0: -5.05, z1: 4.62 };
 
 /**
- * The entrance (玄関): the front door out to the street, the stone doma where everyone's shoes
+ * The entrance (玄関): the front door out to the garden (it slides open by itself, see `shell.ts`), the stone doma where everyone's shoes
  * stay, a shoe cabinet with a beckoning cat on it, and umbrellas. When she steps up onto the floor
  * she slips her shoes off (they appear lined up on the doma) and walks around in socks; out in the
  * garden she wears the wooden sandals from the stepping stone (`sandals` = where they wait).
  */
 export function genkan(ctx: GameCtx, shell: Shell, sandals: THREE.Object3D) {
   const s = ctx.scene;
-  // Doors: inside, back out to Konan; outside (from the garden), into the genkan.
-  doorway(ctx, new THREE.Vector3(DOOR_X, 0, 3.2), "japan", "home", { icon: "🚪", label: t("door.out"), radius: 0.6 });
-  doorway(ctx, new THREE.Vector3(DOOR_X, 0, 4.15), "home", "front", { icon: "🏠", label: t("door.home"), radius: 0.8 });
-
   // Shoe cabinet (下駄箱) along the west wall.
   const gx = -6.72;
   const gz = 2.7;

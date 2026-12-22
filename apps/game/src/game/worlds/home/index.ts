@@ -10,7 +10,7 @@ import { kitchen } from "./kitchen";
 import { living, CAT_SPOT } from "./living";
 import { bedroom, BED } from "./bedroom";
 import { bath, TUB } from "./bath";
-import { garden, pondD } from "./garden";
+import { GARDEN, garden, pondD } from "./garden";
 import { field, FIELD } from "./field";
 import { dinner } from "./dinner";
 import { intro } from "./intro";
@@ -71,8 +71,12 @@ export function build(ctx: GameCtx): BuiltWorld {
     spawn: BED.stand,
     spawnYaw: 0,
     wake: { seat: BED.seat, yaw: BED.yaw, ...story },
-    // Just inside the front door, on the doma, facing into the house.
-    entries: { front: { pos: new THREE.Vector3(DOOR_X, 0, 2.45), yaw: 0 } },
+    // `gate`: just inside the garden gate, facing the house, where she comes in from Konan (and
+    // goes back out). `front`: just inside the front door, on the doma, facing into the house.
+    entries: {
+      gate: { pos: new THREE.Vector3(DOOR_X, 0, GARDEN.z1 - 2.2), yaw: 0 },
+      front: { pos: new THREE.Vector3(DOOR_X, 0, 2.45), yaw: 0 },
+    },
     // The house and garden, plus Jiji's field to the west.
     bounds: homeBounds,
     surfaceAt,

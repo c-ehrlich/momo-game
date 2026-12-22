@@ -354,21 +354,27 @@ function shoji(ctx: GameCtx, cut: Cutaway) {
   return { g, ax: x0, az: z, bx: x1, bz: z };
 }
 
-/** The front door: two closed lattice sliding doors with frosted glass, and a step stone inside. */
+/**
+ * The front door: two lattice sliding doors with frosted glass. They glide apart into the wall as
+ * she walks up (from inside or from the garden) and close behind her, with a little rattle, so she
+ * just walks through. Nothing blocks the doorway: she can't reach it without opening the doors.
+ */
 function genkanDoor(ctx: GameCtx, shell: Shell) {
   const g = new THREE.Group();
   g.position.set(DOOR_X, 0, 3.5);
+  g.userData.dynamic = true;
   const wood = mat("#6b4a33", { rough: 0.6 });
   const glass = glows(mat("#e8f0f0", { rough: 0.2, emissive: "#fff6e0", emissiveIntensity: 0.15 }), 1);
+  const leaves: THREE.Group[] = [];
   for (const [i, s] of [-1, 1].entries()) {
-    const x = s * 0.37;
-    const zz = i === 0 ? -0.02 : 0.02;
-    part(g, geo.box(0.72, 2.0, 0.04), wood, x, 1.0, zz, { shadow: false });
-    part(g, geo.box(0.6, 1.5, 0.05), glass, x, 1.15, zz, { shadow: false });
+    const leaf = group(g, s * 0.37, 0, i === 0 ? -0.02 : 0.02);
+    part(leaf, geo.box(0.72, 2.0, 0.04), wood, 0, 1.0, 0, { shadow: false });
+    part(leaf, geo.box(0.6, 1.5, 0.05), glass, 0, 1.15, 0, { shadow: false });
     // The lattice stops just inside the glass, so their edges don't z-fight.
     for (let c = 1; c < 3; c++)
-      part(g, geo.box(0.025, 1.49, 0.06), wood, x - 0.3 + c * 0.2, 1.15, zz, { shadow: false });
-    for (let r = 1; r < 6; r++) part(g, geo.box(0.59, 0.025, 0.06), wood, x, 0.4 + r * 0.25, zz, { shadow: false });
+      part(leaf, geo.box(0.025, 1.49, 0.06), wood, -0.3 + c * 0.2, 1.15, 0, { shadow: false });
+    for (let r = 1; r < 6; r++) part(leaf, geo.box(0.59, 0.025, 0.06), wood, 0, 0.4 + r * 0.25, 0, { shadow: false });
+    leaves.push(leaf);
   }
   // Outside: a lamp over the door.
   part(
@@ -380,7 +386,26 @@ function genkanDoor(ctx: GameCtx, shell: Shell) {
     0.12,
   );
   shell.mount(g);
-  ctx.physics.box(DOOR_X, 1.0, 3.5, 0.75, 1.0, 0.06);
+  // Open while she's within reach of the doorway; each leaf slides most of the way into the wall.
+  const SLIDE = 0.62;
+  const REACH = 1.4;
+  let open = 0;
+  let opening = false;
+  ctx.updaters.push((dt) => {
+    const p = ctx.playerPos;
+    const want = Math.hypot(p.x - DOOR_X, (p.z - 3.5) * 1.2) < REACH;
+    if (want !== opening) {
+      opening = want;
+      // Gara-gara: a wooden rattle along the rail.
+      ctx.sfx.noise(0.3, { vol: 0.05, freq: want ? 700 : 600, q: 1.2, slideTo: want ? 450 : 380 });
+      for (let k = 0; k < 3; k++)
+        ctx.sfx.tone(want ? 210 : 190, 0.03, { vol: 0.02, type: "triangle", delay: k * 0.08 });
+    }
+    open = want ? Math.min(1, open + dt * 3.2) : Math.max(0, open - dt * 2.2);
+    const e = open * open * (3 - 2 * open);
+    leaves[0].position.x = -0.37 - e * SLIDE;
+    leaves[1].position.x = 0.37 + e * SLIDE;
+  });
   // Shoe-removal stone in front of the step.
   part(ctx.scene, geo.rbox(0.9, 0.16, 0.45, 0.05), mat("#9c968c"), -5.1, 0.08, DOMA_Z + 0.42);
 }
