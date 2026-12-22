@@ -18,7 +18,9 @@ export interface Portrait {
   /** The shoulders, without the head. */
   body: HTMLCanvasElement;
   bodyHalo: HTMLCanvasElement;
-  /** The head with every face it makes. They all have the same outline. */
+  /** The whole head, for behind the shoulders: hair down the back, all of the neck. */
+  back: HTMLCanvasElement;
+  /** What's in front of the shoulders, with every face it makes. */
   heads: Record<Face, HTMLCanvasElement>;
   headHalo: HTMLCanvasElement;
   /** Where the head turns. */
@@ -123,14 +125,22 @@ export class Portraits {
     av.head.visible = false;
     const body = shoot();
     av.head.visible = true;
-    // The head alone, but not the hair behind the shoulders: the body is still there, unseen.
+    // The head alone, then without what the shoulders hide: they are still there, unseen.
     const ghost = new THREE.MeshBasicMaterial({ colorWrite: false });
     const hide = (o: THREE.Object3D) => {
       if (o === av.head) return;
-      if ((o as THREE.Mesh).isMesh) (o as THREE.Mesh).material = ghost;
+      if ((o as THREE.Mesh).isMesh) {
+        (o as THREE.Mesh).material = ghost;
+        // First, or the hair is already drawn when it should be hidden.
+        o.renderOrder = -1;
+      }
       o.children.forEach(hide);
     };
     hide(av.root);
+    pose(POSES.rest);
+    ghost.visible = false;
+    const back = shoot();
+    ghost.visible = true;
     const heads = {} as Portrait["heads"];
     for (const [face, x] of Object.entries(POSES) as [Face, Pose][]) {
       if (face === "blink" && !blinks(mood)) heads.blink = heads.rest;
@@ -142,8 +152,8 @@ export class Portraits {
     const [neck, mouth] = [place(av.head), place(av.mouth.open)];
     ghost.dispose();
     disposeTree(av.root);
-    const headHalo = halo(heads.rest);
-    return { body, bodyHalo: halo(body), heads, headHalo, neck, mouth, edge: edgeAt(headHalo, mouth[1], side) };
+    const headHalo = halo(back);
+    return { body, bodyHalo: halo(body), back, heads, headHalo, neck, mouth, edge: edgeAt(headHalo, mouth[1], side) };
   }
 }
 

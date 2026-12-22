@@ -42,10 +42,12 @@ export function snapshot(
     for (let x = 0; x < w; x++) {
       const s = ((h - 1 - y) * w + x) * 4;
       const d = (y * w + x) * 4;
-      img.data[d] = lut[px[s]];
-      img.data[d + 1] = lut[px[s + 1]];
-      img.data[d + 2] = lut[px[s + 2]];
-      img.data[d + 3] = px[s + 3];
+      const a = px[s + 3];
+      if (a === 0) continue;
+      // Half-covered edges come back darkened by their alpha; a canvas wants the full color, or
+      // every cut-out gets a thin dark rim.
+      for (let i = 0; i < 3; i++) img.data[d + i] = lut[Math.min(255, Math.round((px[s + i] * 255) / a))];
+      img.data[d + 3] = a;
     }
   }
   const c = document.createElement("canvas");

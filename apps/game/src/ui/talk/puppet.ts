@@ -118,11 +118,13 @@ export class Puppet {
     const room = new DOMMatrix().translate(ROOM, ROOM);
     const place = (l: DOMMatrix) => g.setTransform(room.multiply(l));
 
-    // Both white borders go under both pictures, so they read as one sticker.
+    // Both white borders go under all the pictures, so they read as one sticker. The shoulders go
+    // between the back of the head and its front.
     place(body);
     g.drawImage(p.bodyHalo, 0, 0);
     place(turn);
     g.drawImage(p.headHalo, 0, 0);
+    g.drawImage(p.back, PAD, PAD);
     place(body);
     g.drawImage(p.body, PAD, PAD);
     place(turn);
