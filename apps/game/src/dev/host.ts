@@ -4,6 +4,7 @@ import type { Input } from "../engine/input";
 import type { FollowCamera } from "../engine/camera";
 import type { Sfx } from "../engine/audio";
 import type { Hud } from "../ui/hud";
+import type { TalkBox } from "../ui/talk/box";
 import type { Fx } from "../game/context";
 import type { WorldSession } from "../game/session";
 import type { LevelDef } from "../game/worlds";
@@ -27,6 +28,8 @@ export interface DevHost {
   cam: FollowCamera;
   input: Input;
   hud: Hud;
+  /** The dialogue box: the Talk tab plays conversations in it. */
+  talkBox: TalkBox;
   sfx: Sfx;
   fx: Fx;
   renderer: THREE.WebGLRenderer;

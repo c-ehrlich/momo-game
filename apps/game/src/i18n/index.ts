@@ -20,7 +20,8 @@ export type Locale = keyof typeof LOCALES;
 export type MsgKey = keyof typeof en;
 export type Catalog = { [K in MsgKey]: string };
 
-type Params<S extends string> = S extends `${string}{${infer P}}${infer Rest}` ? P | Params<Rest> : never;
+/** The names of the `{placeholders}` in a text. */
+export type Params<S extends string> = S extends `${string}{${infer P}}${infer Rest}` ? P | Params<Rest> : never;
 type IsUnion<T, U = T> = T extends unknown ? ([U] extends [T] ? false : true) : never;
 /** A literal key checks its placeholders; a key held as `MsgKey` (data tables) may pass some or none. */
 type Args<K extends MsgKey> =

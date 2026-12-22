@@ -96,7 +96,7 @@ export function wishPicture(
 }
 
 /** A white cut-out edge and a soft shadow around whatever isn't transparent. */
-function sticker(src: HTMLCanvasElement) {
+export function sticker(src: HTMLCanvasElement) {
   const pad = 10;
   const sil = document.createElement("canvas");
   sil.width = src.width;

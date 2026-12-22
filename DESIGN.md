@@ -26,7 +26,7 @@ Islands are cozy miniatures of personal places, not accurate maps. Each island i
 
 ## Story
 
-She types her name at the start (or a grown-up helps). On the first morning she wakes up and Mama comes into her room with a present: her own camera. From then on, each place has a few things she wants a photo of. When she has all of them, something special happens in that place, once (the events are still to be designed). No words: Mama's bubbles are pictures, and the camera flies into its button so she knows where it went.
+She types her name at the start (or a grown-up helps). On the first morning she wakes up and Mama comes into her room with a present: her own camera. From then on, each place has a few things she wants a photo of. When she has all of them, something special happens in that place, once (the events are still to be designed). Mama talks her through it in short lines, each with a picture of what it's about, and the camera flies into its button so she knows where it went.
 
 ## Look and feel
 
@@ -37,7 +37,8 @@ She types her name at the start (or a grown-up helps). On the first morning she 
 
 ## Rules for a 7-year-old
 
-- No reading required. Icons and pictures carry meaning. Short labels only (place names, item names, Thank you! / ありがとう！), in English or in hiragana/katakana. No dialogue.
+- No reading required. Icons and pictures carry meaning. Labels are short (place names, item names, Thank you! / ありがとう！), in English or in hiragana/katakana.
+- People may talk, in the talk box: one or two short sentences at a time, words she knows, a picture on every line that matters, and never a clock on it. Whatever they ask her to do must also be clear without reading (a button that bounces, a pointing finger). Nobody speaks real words out loud; they babble.
 - Big touch targets. Left thumb: floating joystick. Right side: jump button, plus a context action button that appears with an icon when something is usable.
 - No fail states, no timers, nothing scary, autosave.
 

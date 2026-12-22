@@ -294,3 +294,28 @@ body.dev-open .dev-panel {
   height: 3px;
   background: var(--dev-line);
 }
+
+/* --- Talk tab --- */
+.dev-talk {
+  margin-bottom: 10px;
+}
+.dev-talk-line {
+  padding: 5px 8px;
+  border-left: 2px solid var(--dev-line);
+  cursor: pointer;
+}
+.dev-talk-line:hover {
+  background: var(--dev-panel);
+  border-color: var(--dev-accent);
+}
+.dev-talk-line b {
+  color: var(--dev-muted);
+  font-size: 11px;
+}
+.dev-talk-slider {
+  display: grid;
+  grid-template-columns: 48px 1fr 36px;
+  gap: 8px;
+  align-items: center;
+  margin: 4px 0;
+}

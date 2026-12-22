@@ -1,0 +1,317 @@
+/*
+ * The talk box (box.ts): a bubble along the bottom and the speaker's portrait beside it, cut
+ * out like a sticker. shapes.ts draws the outline; `data-side` is where the speaker stands. The right side
+ * is the left one mirrored: the shape is flipped, everything readable is not.
+ */
+.talk {
+  --size: clamp(21px, min(4.2cqh, 4.6cqw), 36px);
+  --face: calc(var(--size) * 7.4);
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.18s;
+  cursor: pointer;
+}
+.talk.show {
+  opacity: 1;
+  pointer-events: auto;
+}
+.talk-row {
+  position: absolute;
+  left: calc(16px + var(--safe-l));
+  right: calc(16px + var(--safe-r));
+  bottom: calc(var(--size) * 0.9 + var(--safe-b));
+  max-width: calc(var(--size) * 29);
+  margin: 0 auto;
+  display: flex;
+  align-items: flex-end;
+  transform: translateY(40px);
+  transition: transform 0.35s cubic-bezier(0.3, 1.5, 0.5, 1);
+}
+.talk.show .talk-row {
+  transform: none;
+}
+.talk[data-side="left"] .talk-row {
+  flex-direction: row-reverse;
+}
+
+/* --- the bubble --- */
+.talk-bubble {
+  position: relative;
+  /* The tail may lap over long hair. */
+  z-index: 3;
+  flex: 1;
+  min-width: 0;
+  min-height: calc(var(--size) * 5.1);
+  padding: calc(var(--size) * 1.3) calc(var(--size) * 1.5) calc(var(--size) * 1.1);
+  display: flex;
+  align-items: center;
+  font-size: var(--size);
+}
+.talk-shape {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+.talk[data-side="right"] .talk-shape {
+  transform: scaleX(-1);
+}
+.talk-shape .paper {
+  fill: var(--paper);
+  stroke: #fff;
+  stroke-width: 12px;
+  stroke-linejoin: round;
+  /* The outline goes under the fill, so the tail and the box read as one shape. */
+  paint-order: stroke;
+}
+.talk-shape .shade {
+  fill: rgba(74, 59, 54, 0.22);
+  stroke: rgba(74, 59, 54, 0.22);
+  stroke-width: 12px;
+  stroke-linejoin: round;
+  transform: translateY(7px);
+  opacity: 0.7;
+}
+.talk-shape .print {
+  fill: url(#talk-print);
+  opacity: 0.55;
+}
+.talk-shape pattern {
+  fill: var(--print);
+}
+.talk-text {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  font-weight: 700;
+  line-height: 1.42;
+  color: var(--ink);
+  text-wrap: pretty;
+}
+.talk-word {
+  display: inline-block;
+  max-width: 100%;
+}
+.talk-letter {
+  display: inline-block;
+  opacity: 0;
+  transform: translateY(0.35em) scale(0.4);
+}
+.talk-letter.on {
+  opacity: 1;
+  transform: none;
+  transition: transform 0.22s cubic-bezier(0.3, 1.9, 0.5, 1);
+}
+.talk-letter.strong {
+  color: var(--strong);
+  font-weight: 900;
+}
+.talk-letter.strong.on {
+  animation: talk-wave 1.5s ease-in-out calc(0.25s + var(--i) * 0.07s) infinite;
+}
+@keyframes talk-wave {
+  0%,
+  45%,
+  100% {
+    translate: 0 0;
+  }
+  20% {
+    translate: 0 -0.16em;
+  }
+}
+
+.talk-name {
+  position: absolute;
+  top: calc(var(--size) * -0.62);
+  left: calc(var(--size) * 1.5);
+  max-width: 70%;
+  padding: 0.12em 0.85em 0.18em;
+  border-radius: 999px;
+  background: var(--tag);
+  color: var(--ink);
+  border: 5px solid #fff;
+  box-shadow: 0 4px 0 rgba(74, 59, 54, 0.16);
+  font-size: 0.78em;
+  font-weight: 900;
+  line-height: 1.3;
+  white-space: nowrap;
+  z-index: 1;
+  rotate: -2.5deg;
+}
+.talk[data-side="right"] .talk-name {
+  left: auto;
+  right: calc(var(--size) * 1.5);
+  rotate: 2.5deg;
+}
+
+/* What it's about, stuck onto the far corner. */
+.talk-icon {
+  position: absolute;
+  top: calc(var(--size) * -0.95);
+  right: calc(var(--size) * 0.9);
+  font-size: 1.75em;
+  line-height: 1;
+  z-index: 1;
+  rotate: 9deg;
+  filter: drop-shadow(0 3px 0 rgba(74, 59, 54, 0.2));
+}
+.talk[data-side="right"] .talk-icon {
+  right: auto;
+  left: calc(var(--size) * 0.9);
+  rotate: -9deg;
+}
+.talk-icon.in {
+  animation: talk-stick 0.45s cubic-bezier(0.3, 1.8, 0.5, 1) 0.2s backwards;
+}
+@keyframes talk-stick {
+  from {
+    scale: 0;
+    rotate: -50deg;
+  }
+}
+
+/* Tap for more. */
+.talk-next {
+  position: absolute;
+  right: calc(var(--size) * 1.1);
+  bottom: calc(var(--size) * 0.5);
+  width: calc(var(--size) * 0.95);
+  opacity: 0;
+  scale: 0;
+  transition:
+    opacity 0.15s,
+    scale 0.25s cubic-bezier(0.3, 1.8, 0.5, 1);
+}
+.talk-next svg {
+  display: block;
+  fill: var(--strong);
+}
+.talk.ready .talk-next {
+  opacity: 1;
+  scale: 1;
+  animation: talk-bob 0.9s ease-in-out infinite;
+}
+@keyframes talk-bob {
+  50% {
+    transform: translateY(6px);
+  }
+}
+.talk-next::after {
+  content: "👆";
+  position: absolute;
+  top: 70%;
+  left: 40%;
+  font-size: 1.25em;
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+.talk.hint .talk-next::after {
+  opacity: 1;
+}
+
+/* --- the portrait --- */
+.talk-face {
+  position: relative;
+  flex: none;
+  width: var(--face);
+  height: var(--face);
+  margin: 0 calc(var(--size) * 0.15) calc(var(--size) * -0.5);
+  z-index: 2;
+}
+.talk-face canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  transform-origin: 50% 100%;
+}
+.talk-sign {
+  position: absolute;
+  top: 2%;
+  right: 0;
+  font-size: calc(var(--size) * 1.7);
+  font-weight: 900;
+  line-height: 1;
+  color: var(--strong);
+  -webkit-text-stroke: 9px #fff;
+  paint-order: stroke fill;
+}
+.talk[data-side="right"] .talk-sign {
+  right: auto;
+  left: 0;
+}
+.talk-sign.in {
+  animation:
+    talk-stick 0.4s cubic-bezier(0.3, 1.8, 0.5, 1) 0.15s backwards,
+    talk-float 1.6s ease-in-out 0.6s infinite;
+}
+@keyframes talk-float {
+  50% {
+    transform: translateY(-7px) rotate(8deg);
+  }
+}
+
+.talk-face.enter {
+  animation: talk-face-in 0.45s cubic-bezier(0.3, 1.5, 0.5, 1);
+}
+@keyframes talk-face-in {
+  from {
+    transform: translateY(45%) scale(0.6);
+    opacity: 0;
+  }
+}
+.talk-bubble.enter {
+  transform-origin: 0% 60%;
+  animation: talk-bubble-in 0.4s cubic-bezier(0.3, 1.5, 0.5, 1);
+}
+.talk[data-side="right"] .talk-bubble.enter {
+  transform-origin: 100% 60%;
+}
+@keyframes talk-bubble-in {
+  from {
+    transform: scale(0.5);
+    opacity: 0;
+  }
+}
+.talk-bubble.nod {
+  animation: talk-nod 0.32s ease-out;
+}
+@keyframes talk-nod {
+  35% {
+    transform: scale(1.015, 0.95);
+  }
+}
+
+/* The rest of the HUD waits while someone talks. */
+#hud.talking > :is(.goals, .pass, .btn, .cam-btn, .toast, .joy-idle),
+#hud.talking .vf-bar,
+#hud.talking .vf-wishes,
+#hud.talking .vf-drag-hint {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s;
+}
+
+@container hud (max-width: 600px) {
+  .talk {
+    --face: calc(var(--size) * 5.6);
+  }
+  .talk-row {
+    left: 8px;
+    right: 8px;
+  }
+  .talk-bubble {
+    padding-inline: calc(var(--size) * 1.1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .talk-letter.strong.on,
+  .talk-sign.in {
+    animation: none;
+  }
+}

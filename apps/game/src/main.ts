@@ -15,6 +15,10 @@ import { DEFAULT_AVATAR } from "./game/avatar";
 import { MOMO_OUTFITS, momoOutfit, outfitName } from "./game/outfits";
 import { outfitCard, snapshot } from "./ui/snapshot";
 import { wishPicture, WishAlbum } from "./ui/wishPictures";
+import { TalkBox } from "./ui/talk/box";
+import { Portraits } from "./ui/talk/portraits";
+import { TALKS, type Talk } from "./game/talk";
+import type { Line } from "./game/talk/types";
 import { Notebook, type NotePage } from "./ui/notebook";
 import { loadSave, writeSave, maybeReset, activeSlot, useSlot, peekSlots, clearSave } from "./game/save";
 import { NAME_MAX, heroName, setHeroName } from "./game/hero";
@@ -375,7 +379,16 @@ async function main() {
   };
   /** Her notebook, open on this world's page. Tapping the stamp in it opens the passport. */
   const openNotebook = async () => {
-    if (!started || busy || notebook.active || photo.active || passport || drawingView.active || !goalsVisible())
+    if (
+      !started ||
+      busy ||
+      talkBox.active ||
+      notebook.active ||
+      photo.active ||
+      passport ||
+      drawingView.active ||
+      !goalsVisible()
+    )
       return;
     const pages = notebookPages();
     const here = Math.max(
@@ -421,8 +434,31 @@ async function main() {
   let cutscene = false;
   /** The controls work once the game has started, and not while something else has them. */
   const controls = () => {
-    input.enabled = started && !busy && (!cutscene || (lesson !== null && photo.active));
+    input.enabled = started && !busy && !talkBox.active && (!cutscene || (lesson !== null && photo.active));
   };
+
+  // --- People talking (`game/talk/`), in a box along the bottom ---
+  const talkBox = new TalkBox(
+    hudRoot,
+    sfx,
+    new Portraits(
+      renderer,
+      () => look,
+      () => session.outfit,
+    ),
+  );
+  talkBox.onActive = (on) => {
+    hudRoot.classList.toggle("talking", on);
+    input.reset();
+    if (on) hud.setAction(null);
+    controls();
+  };
+  const talk: Talk = (id, ...[opts]) =>
+    talkBox.play((): readonly Line[] => TALKS[id], {
+      params: opts && "params" in opts ? opts.params : undefined,
+      cast: { hero: session.momo, ...opts?.cast },
+    });
+
   const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
   let selfieListeners: ((id: string, canvas?: HTMLCanvasElement) => void)[] = [];
   let dinnerPhotoListeners: ((id: string, canvas?: HTMLCanvasElement) => void)[] = [];
@@ -569,7 +605,8 @@ async function main() {
 
   /** Waits until nothing else is going on (travel, the passport, the notebook, the title screen). */
   const whenFree = async () => {
-    while (!started || busy || cutscene || passport || notebook.active || drawingView.active) await wait(150);
+    while (!started || busy || cutscene || talkBox.active || passport || notebook.active || drawingView.active)
+      await wait(150);
   };
 
   /**
@@ -615,6 +652,7 @@ async function main() {
     lastStart = start;
     drawingView.close();
     const mod = await def.load();
+    talkBox.abort();
     endLesson();
     selfieListeners = [];
     dinnerPhotoListeners = [];
@@ -634,6 +672,7 @@ async function main() {
     session?.dispose();
     look?.dispose();
     look = new Look(loadActiveStyle(def.id, def.style));
+    talkBox.clear();
     // A boarding pass is good for one airport visit.
     hud.setPass(null);
     if (hour !== null) look.setHour(hour);
@@ -657,6 +696,7 @@ async function main() {
         stageCamera: (o) => cam.stage(o),
         snapshot: (s, c, w, h) => snapshot(renderer, s, c, w, h),
         story,
+        talk,
       },
       start,
     );
@@ -699,6 +739,7 @@ async function main() {
     cam,
     input,
     hud,
+    talkBox,
     sfx,
     fx,
     renderer,
@@ -718,6 +759,7 @@ async function main() {
       busy = true;
       await enter(def, { arriving: true });
       busy = false;
+      controls();
     },
     resetProgress: async () => {
       save.stamps = [];
@@ -957,6 +999,7 @@ async function main() {
     cam.yaw = camYaw;
     cam.snap(session.player.visualPos);
     busy = false;
+    controls();
   };
   // A new language: rebuild the level around her, so its labels and signs are built in it.
   onLocaleChange(() => void rebuild());
@@ -1130,7 +1173,8 @@ async function main() {
     session.update(dt, t);
 
     photo.update(dt);
-    const free = started && !busy && !cutscene && !frozen && !photo.active && !drawingView.active;
+    talkBox.update(dt);
+    const free = started && !busy && !cutscene && !talkBox.active && !frozen && !photo.active && !drawingView.active;
     const it = free ? session.nearest() : null;
     const action = free ? session.action(it) : null;
     hud.setAction(action);

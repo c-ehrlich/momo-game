@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";
 import { geo, mat, part, group, mergeChildren, seeded } from "../../engine/kit";
 import type { Avatar } from "../avatar";
+import { openMouth } from "../mouth";
 import type { Outfit, PersonLook } from "./types";
 
 /**
@@ -297,11 +298,12 @@ function buildFace(head: THREE.Group, f: HeadFrame, L: PersonLook, hr: number) {
   const mf = f.at(0, mo.y, 0.006 * hr + beardOut);
   const mw = mo.width * hr;
   const lip = mat("#6b3434", { rough: 0.5 });
+  const rest = group(head);
   if (mo.style === "smile")
-    put(head, mf, lip, 0, 0.03 * hr, 0, 0.1 * mw, 0.1 * mw, 0.05 * mw, Math.PI, geo.torus(1, 0.3, Math.PI));
+    put(rest, mf, lip, 0, 0.03 * hr, 0, 0.1 * mw, 0.1 * mw, 0.05 * mw, Math.PI, geo.torus(1, 0.3, Math.PI));
   else if (mo.style === "soft")
     put(
-      head,
+      rest,
       mf,
       lip,
       0,
@@ -314,10 +316,13 @@ function buildFace(head: THREE.Group, f: HeadFrame, L: PersonLook, hr: number) {
       geo.torus(1, 0.24, Math.PI * 0.55),
     );
   else {
-    put(head, mf, mat("#8e3b3e", { rough: 0.5 }), 0, 0.02 * hr, 0, 0.15 * mw, 0.12 * hr, 0.03 * hr, 0, halfDownGeo());
-    put(head, mf, white, 0, -0.005 * hr, 0.018 * hr, 0.12 * mw, 0.032 * hr, 0.02 * hr);
-    put(head, mf, mat("#e98a8f", { rough: 0.6 }), 0, -0.065 * hr, 0.012 * hr, 0.07 * mw, 0.035 * hr, 0.02 * hr);
+    put(rest, mf, mat("#8e3b3e", { rough: 0.5 }), 0, 0.02 * hr, 0, 0.15 * mw, 0.12 * hr, 0.03 * hr, 0, halfDownGeo());
+    put(rest, mf, white, 0, -0.005 * hr, 0.018 * hr, 0.12 * mw, 0.032 * hr, 0.02 * hr);
+    put(rest, mf, mat("#e98a8f", { rough: 0.6 }), 0, -0.065 * hr, 0.012 * hr, 0.07 * mw, 0.035 * hr, 0.02 * hr);
   }
+  const open = openMouth(head, 0.13 * mw);
+  open.position.copy(mf.p).addScaledVector(mf.n, 0.012 * hr);
+  open.quaternion.copy(mf.q);
 
   // Cheeks.
   const h = L.head;
@@ -399,7 +404,7 @@ function buildFace(head: THREE.Group, f: HeadFrame, L: PersonLook, hr: number) {
     );
   }
 
-  return eyes;
+  return { eyes, mouth: { rest, open } };
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1089,7 +1094,7 @@ export function buildPerson(L: PersonLook, o: Outfit): PersonModel {
   });
   const neckTop = hc.y - radii.y * 0.5;
   part(head, geo.capsule(q(nr, 0.002), q(Math.max(0.02, neckTop + 0.02), 0.01)), skin, 0, (neckTop - 0.02) / 2, -0.01);
-  const eyes = buildFace(head, frame, L, hr);
+  const { eyes, mouth } = buildFace(head, frame, L, hr);
   const hatted = o.extras.includes("beanie") || o.extras.includes("sunHat") || o.extras.includes("cap");
   buildHair(head, frame, L, hr, hatted);
   const center = new THREE.Object3D();
@@ -1272,6 +1277,7 @@ export function buildPerson(L: PersonLook, o: Outfit): PersonModel {
     legL: legs[0],
     legR: legs[1],
     eyes,
+    mouth,
     tails: [],
     hipY,
     height: H,

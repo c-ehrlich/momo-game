@@ -15,6 +15,13 @@ export const en = {
   "ui.camera": "Camera!",
   "ui.allPhotos": "All done!",
 
+  // --- Who is talking (what they say is in `game/talk/`) ---
+  "who.mama": "Mama",
+  "who.papa": "Papa",
+  "who.omi": "Omi",
+  "who.jiji": "Jiji",
+  "who.baba": "Baba",
+
   // --- Passport ---
   "flight.yay": "YAY!",
   "flight.look": "LOOK!",
