@@ -14,6 +14,10 @@ import { Boarding } from "../../boarding";
 const DOORS = [4.4, 9.2];
 /** The train's nose stops here, just short of the buffers. */
 const NOSE = STATION.buffer + 0.5;
+/** The first car's middle behind the nose, from one car's middle to the next, and from a car's middle to its bogies. */
+const CAR_Z = 5.9;
+const CAR_GAP = 9.2;
+const BOGIE = 3;
 
 /**
  * The train to the city: a terminus between the check-in hall and the meeting area. One track
@@ -95,35 +99,40 @@ export function station(ctx: GameCtx, th: AirportTheme, top: (x: number, z: numb
   signPlane(ctx, `🚆 ${signText(th, "sign.train")}`, tx, 2.7, ZB + 0.02, 3.0, 0.6, C.signBg, C.signFg);
 
   // The train: two cars with a round nose on the hall's end, in the city's colors.
+  // Each car rides the track on its own bogies, so the train bends where the ramp starts and ends.
   const train = group(ctx.scene, tx, 0, NOSE);
   train.userData.dynamic = true;
+  const cars = [0, 1].map((c) => group(train, 0, 0, CAR_Z + c * CAR_GAP));
+  const front = cars[0];
   const body = mat(th.train.body, { rough: 0.35 });
   const nose = mat(th.train.nose, { rough: 0.35 });
   const stripe = mat(th.train.stripe, { rough: 0.4 });
   const win = glows(mat("#9fd2ee", { rough: 0.2, emissive: "#ffe6a8", emissiveIntensity: 0.05 }), 1.6);
-  for (let c = 0; c < 2; c++) {
-    const cz = 1.4 + 4.5 + c * 9.2;
-    part(train, geo.rbox(2.6, 2.7, 9, 0.5), body, 0, 1.6, cz);
-    part(train, geo.box(2.64, 0.6, 7.8), win, 0, 2.15, cz, { shadow: false });
-    part(train, geo.box(2.64, 0.18, 8.98), stripe, 0, 1.05, cz, { shadow: false });
+  for (const car of cars) {
+    part(car, geo.rbox(2.6, 2.7, 9, 0.5), body, 0, 1.6, 0);
+    part(car, geo.box(2.64, 0.6, 7.8), win, 0, 2.15, 0, { shadow: false });
+    part(car, geo.box(2.64, 0.18, 8.98), stripe, 0, 1.05, 0, { shadow: false });
   }
   // Its doors line up with the platform doors.
   for (const d of DOORS)
     for (const s of [-1, 1])
-      part(train, geo.box(0.05, 2.0, 1.2), mat("#d8dde3"), s * 1.31, 1.35, d - NOSE, { shadow: false });
-  part(train, geo.sphere(1.3, 16, 12), nose, 0, 1.6, 1.4, { sz: 1.1, sy: 1.04 });
-  part(train, geo.box(1.6, 0.5, 0.3), mat("#2b3440", { rough: 0.3 }), 0, 2.2, 0.35, { rx: -0.5, shadow: false });
+      part(front, geo.box(0.05, 2.0, 1.2), mat("#d8dde3"), s * 1.31, 1.35, d - NOSE - CAR_Z, { shadow: false });
+  part(front, geo.sphere(1.3, 16, 12), nose, 0, 1.6, 1.4 - CAR_Z, { sz: 1.1, sy: 1.04 });
+  part(front, geo.box(1.6, 0.5, 0.3), mat("#2b3440", { rough: 0.3 }), 0, 2.2, 0.35 - CAR_Z, {
+    rx: -0.5,
+    shadow: false,
+  });
   for (const s of [-1, 1])
     part(
-      train,
+      front,
       geo.sphere(0.1, 8, 6),
       glows(mat("#fff6d8", { emissive: "#fff2c0", emissiveIntensity: 1 }), 2),
       s * 0.7,
       1.1,
-      0.25,
+      0.25 - CAR_Z,
       { shadow: false },
     );
-  bakeLocal(train);
+  for (const car of cars) bakeLocal(car);
 
   // Parked with doors open most of the time; now and then it leaves and comes back.
   type State = "wait" | "close" | "leave" | "away" | "come" | "open";
@@ -215,10 +224,14 @@ export function station(ctx: GameCtx, th: AirportTheme, top: (x: number, z: numb
         break;
     }
     train.position.z = NOSE + pos;
-    // Outside, the skytrain climbs onto its viaduct: follow the track at the train's middle.
-    const mid = train.position.z + 10;
-    train.position.y = trackY(th, mid);
-    train.rotation.x = -Math.atan((trackY(th, mid + 1) - trackY(th, mid - 1)) / 2);
+    // Outside, the skytrain climbs onto its viaduct: each car's bogies stay on the track.
+    for (const car of cars) {
+      const z = train.position.z + car.position.z;
+      const y0 = trackY(th, z - BOGIE);
+      const y1 = trackY(th, z + BOGIE);
+      car.position.y = (y0 + y1) / 2;
+      car.rotation.x = -Math.atan2(y1 - y0, BOGIE * 2);
+    }
     for (const p of panels) p.mesh.position.z = p.z0 + p.s * open * (doorW / 2 - 0.1);
   });
 }
