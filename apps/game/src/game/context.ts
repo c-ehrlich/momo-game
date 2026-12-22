@@ -8,6 +8,7 @@ import type { DrawingDeskPort } from "./drawing";
 import type { Subject } from "./snaps";
 import type { Story } from "./story";
 import type { Talk } from "./talk";
+import type { Quests } from "./quests";
 import type { HeldItem, Target, UseHandlers } from "./items";
 import type { Direction } from "./player";
 import type { LevelId, WorldId } from "./worlds/types";
@@ -128,6 +129,8 @@ export interface GameCtx {
   story: Story;
   /** Have people talk (`talk/`): plays a conversation in the talk box while her controls wait. */
   talk: Talk;
+  /** Her quests (`quests/`): where she is with each, what she just did, and this level's spots and exits. */
+  quests: Quests;
   /** Where the camera was last frame (for walls that cut away in front of it). */
   camPos: THREE.Vector3;
   /** The photo camera is up (or on its way up or down): roofs that only show in camera mode (`PhotoRoof`). */

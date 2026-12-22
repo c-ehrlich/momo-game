@@ -42,6 +42,10 @@ export class Boarding {
   ) {
     const radius = o.radius ?? 1.4;
     this.rest = ctx.arriving ? 3 : 0;
+    // The way to the level it goes to, for the quest marker: the platform.
+    const r = o.platform;
+    const stop = new THREE.Vector3((r.x0 + r.x1) / 2, r.minY ?? 0, (r.z0 + r.z1) / 2);
+    ctx.quests.exit(o.trip.to, () => (o.open() ? this.nearest() : stop));
     ctx.interactables.push({
       onUse: { bread: null, tomato: null, squirtGun: null, snowball: null },
       pos: () => this.nearest(),

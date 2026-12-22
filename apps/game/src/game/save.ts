@@ -57,10 +57,11 @@ export interface SaveData {
   name?: string;
   /** Story beats that have happened (`story.ts`): "camera" (Mama gave it to her), `finale.<world>`. */
   story: string[];
-  /** PhotoStore id of her intro selfie with Mama (framed on her bedroom wall). */
-  mamaSelfie?: string;
-  /** PhotoStore id of her family dinner photo with Baba & Jiji (framed on the kitchen wall). */
-  dinnerPhoto?: string;
+  /**
+   * Photos the story keeps, by name (`Story.keepsake`): PhotoStore ids. `intro` is her selfie with
+   * Mama, a quest's id the photo it ended in. Saves from before had `mamaSelfie` and `dinnerPhoto`.
+   */
+  keepsakes: Record<string, string>;
   /** When this slot was last saved (ms since epoch). */
   played?: number;
 }
@@ -82,6 +83,16 @@ function readStamps(ids: unknown): string[] {
   return [...new Set(now)];
 }
 
+/** Keepsake photo ids by name, including the two that had fields of their own before. */
+function readKeepsakes(d: Partial<SaveData> & { mamaSelfie?: unknown; dinnerPhoto?: unknown }) {
+  const out: Record<string, string> = {};
+  if (typeof d.mamaSelfie === "string" && d.mamaSelfie) out.intro = d.mamaSelfie;
+  if (typeof d.dinnerPhoto === "string" && d.dinnerPhoto) out.dinner = d.dinnerPhoto;
+  if (d.keepsakes && typeof d.keepsakes === "object")
+    for (const [k, v] of Object.entries(d.keepsakes)) if (typeof v === "string" && v) out[k] = v;
+  return out;
+}
+
 function read(s: number): SaveData | null {
   try {
     const raw = localStorage.getItem(saveKey(s));
@@ -96,8 +107,7 @@ function read(s: number): SaveData | null {
         name: typeof d.name === "string" && d.name ? d.name : undefined,
         // Saves from before the story already had the camera: they skip the intro.
         story: Array.isArray(d.story) ? d.story.filter((b): b is string => typeof b === "string") : ["camera"],
-        mamaSelfie: typeof d.mamaSelfie === "string" && d.mamaSelfie ? d.mamaSelfie : undefined,
-        dinnerPhoto: typeof d.dinnerPhoto === "string" && d.dinnerPhoto ? d.dinnerPhoto : undefined,
+        keepsakes: readKeepsakes(d),
         played: typeof d.played === "number" ? d.played : undefined,
       };
     }
@@ -108,7 +118,7 @@ function read(s: number): SaveData | null {
 }
 
 export function loadSave(s = slot): SaveData {
-  return read(s) ?? { stamps: [], snaps: [], story: [] };
+  return read(s) ?? { stamps: [], snaps: [], story: [], keepsakes: {} };
 }
 
 /** Save to the active slot. */

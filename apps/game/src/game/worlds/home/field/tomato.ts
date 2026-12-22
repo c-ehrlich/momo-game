@@ -30,6 +30,19 @@ export function tomatoes({ ctx, flow, jiji, harvest }: FieldEnv, x: number, zs: 
   const leaf = mat("#5f9e4a", { rough: 0.85 });
   const leaf2 = mat("#4f8c3f", { rough: 0.85 });
   let busy = false;
+  /** Each plant, for the quest marker: where it stands and its tomatoes. */
+  const plants: { at: THREE.Vector3; list: Tomato[] }[] = [];
+  // Quests send her here for a tomato: the nearest plant with a red one on it (`Where` spot "tomatoes").
+  ctx.quests.spot(
+    "tomatoes",
+    () => {
+      const p = ctx.playerPos;
+      const ripe = plants.filter((pl) => pl.list.some((tm) => tm.stage === 3 && !tm.picked && tm.m.visible));
+      const pool = ripe.length ? ripe : plants;
+      return pool.reduce((a, b) => (a.at.distanceToSquared(p) <= b.at.distanceToSquared(p) ? a : b)).at;
+    },
+    1.5,
+  );
 
   zs.forEach((z, pi) => {
     // Stake, stem and leafy clumps (static: baked with the rest).
@@ -87,6 +100,7 @@ export function tomatoes({ ctx, flow, jiji, harvest }: FieldEnv, x: number, zs: 
     });
 
     const at = new THREE.Vector3(x, 0, z);
+    plants.push({ at, list });
     press(
       ctx,
       at,

@@ -17,6 +17,7 @@ import { ITEMS, NONE, type CarriedKind, type HeldItem, type ItemUse, type UseHan
 import { captureStatic, subjectOn, SNAPS } from "./snaps";
 import type { Story } from "./story";
 import type { Talk } from "./talk";
+import type { Quests } from "./quests";
 import { worldOf } from "./worlds";
 
 /** Something the action button can show. */
@@ -50,6 +51,8 @@ export interface SessionDeps {
   /** `GameCtx.story`. */
   story: Story;
   talk: Talk;
+  /** `GameCtx.quests`. */
+  quests: Quests;
 }
 
 /** How she comes into a level: at the spawn, off the city's train (`arriving`), or at a named spot (`entry`: a door, an airport's station or arrival gate). */
@@ -137,6 +140,7 @@ export class WorldSession {
       snapshot: deps.snapshot,
       story: deps.story,
       talk: deps.talk,
+      quests: deps.quests,
       camPos: deps.camera.position.clone(),
       firstPerson: false,
       held: () => this.heldItem,

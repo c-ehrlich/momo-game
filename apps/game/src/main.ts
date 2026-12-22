@@ -22,7 +22,23 @@ import type { Line } from "./game/talk/types";
 import { Notebook, type NotePage, type NoteQuest } from "./ui/notebook";
 import { QuestPictures } from "./ui/questPictures";
 import type { CheckLine } from "./ui/checklist";
-import { QUEST_BEATS, QUESTS, questBeats, questLog, type Quest, type QuestLine } from "./game/quests";
+import {
+  QUEST_BEATS,
+  QUESTS,
+  askedBeat,
+  questBeats,
+  questById,
+  questLog,
+  questState,
+  thingBeat,
+  thingByBeat,
+  type Quest,
+  type QuestLine,
+  type Quests,
+} from "./game/quests";
+import { aim, goals, type Mark } from "./game/quests/route";
+import { INTRO_SELFIE } from "./game/quests/keepsake";
+import { QuestMarker, questMarkerOn, setQuestMarkerOn } from "./ui/questMarker";
 import { loadSave, writeSave, maybeReset, activeSlot, useSlot, peekSlots, clearSave } from "./game/save";
 import { NAME_MAX, heroName, setHeroName } from "./game/hero";
 import { WorldSession, type SessionStart } from "./game/session";
@@ -55,7 +71,7 @@ import { photos } from "./game/photoStore";
 import { SNAPS, snapKey, inPicture, type SnapDef, type Subject } from "./game/snaps";
 import { DrawingPaper, readDrawingSave, type DrawingDeskPort } from "./game/drawing";
 import { DrawingDeskView } from "./ui/drawingDesk";
-import type { AirportId, CityId, WorldId } from "./game/worlds/types";
+import type { AirportId, CityId, LevelId, WorldId } from "./game/worlds/types";
 import {
   CAMERA,
   CAMERA_DRAGGED,
@@ -271,8 +287,8 @@ async function main() {
     },
     sticker: (key) => {
       if (key === LESSON_KEY) return { icon: "👩", picture: album.picture(LESSON_KEY) };
-      const shot = questThing(key);
-      if (shot) return { icon: "📷", picture: questPics.get(shot.to) };
+      const shot = thingByBeat(key);
+      if (shot) return { icon: shot.thing.icon, picture: questPics.get(shot.step.to) };
       const dot = key.indexOf(".");
       const list: readonly SnapDef[] | undefined = SNAPS[key.slice(0, dot) as WorldId];
       const def = list?.find((s) => s.id === key.slice(dot + 1));
@@ -318,23 +334,18 @@ async function main() {
 
   // --- Quests: what people asked her to do (`game/quests.ts`) ---
   const questPics = new QuestPictures(renderer, () => look);
-  const myQuests = () => questLog(save.story, session.held);
-  /** One thing of a quest, by its story beat, and where it goes. */
-  const questThing = (beat: string) => {
-    for (const q of QUESTS)
-      for (const s of q.steps) {
-        const thing = s.things.find((x) => x.beat === beat);
-        if (thing) return { ...thing, to: s.to };
-      }
-    return undefined;
-  };
-  /** Photos her quests are waiting for right now, in this world. */
+  const myQuests = () => questLog(save.story, session.held, QUESTS);
+  /** Photos her quests are waiting for right now, in this world: by beat, with the sticker of who's in them. */
   const questShots = () =>
     myQuests()
       .filter((q) => q.def.world === wishWorld())
-      .flatMap((q) => q.now.filter((l) => l.def.photoOf && !l.done).map((l) => l.def));
+      .flatMap((q) =>
+        q.now
+          .filter((l) => l.def.photoOf && !l.done)
+          .map((l) => ({ beat: l.beat, thing: l.def, to: q.def.steps[q.step].to })),
+      );
   const questLine = (l: QuestLine): CheckLine => ({
-    key: l.def.beat,
+    key: l.beat,
     name: t(l.def.name),
     picture: questPics.get(l.def.pic),
     done: l.done,
@@ -342,9 +353,9 @@ async function main() {
   });
   /** A quest in the notebook. A finished one is a single line, with the photo it ended in. */
   const noteQuest = (q: Quest): NoteQuest => {
-    const { id, title, who, prize, keepsake } = q.def;
+    const { id, title, giver, prize, keepsake } = q.def;
     const last = questBeats(q.def).at(-1)!;
-    const photo = keepsake && save[keepsake];
+    const photo = keepsake ? save.keepsakes[id] : undefined;
     const lines = q.done
       ? [
           {
@@ -359,7 +370,7 @@ async function main() {
     return {
       id,
       title: t(title),
-      who: questPics.get(who),
+      who: questPics.get(giver.pic),
       done: q.done,
       lines: lines.map((l) => ({ ...l, fresh: l.done && !album.seen(l.key) })),
     };
@@ -402,9 +413,9 @@ async function main() {
     });
     const quest = questShots().map((x) => ({
       id: x.beat,
-      icon: "📷",
-      name: t(x.name),
-      picture: questPics.get(questThing(x.beat)!.to),
+      icon: x.thing.icon,
+      name: t(x.thing.name),
+      picture: questPics.get(x.to),
       got: false,
     }));
     if (!lesson) viewfinder.setWishes([...quest, ...list]);
@@ -481,9 +492,9 @@ async function main() {
   const questShotsInView = () => {
     const shots = questShots();
     if (!shots.length) return [];
-    const any = new Set(shots.flatMap((x) => x.photoOf!));
+    const any = new Set(shots.flatMap((x) => x.thing.photoOf!));
     const seen = inPicture(session.ctx.subjects, any, camera, viewfinder.frameRect(canvas), session.physics);
-    return shots.filter((x) => x.photoOf!.some((id) => seen.has(id)));
+    return shots.filter((x) => x.thing.photoOf!.some((id) => seen.has(id)));
   };
   let wishCheckIn = 0;
   /** The notebook stays tucked away during the bedroom intro until she enters the living room. */
@@ -529,14 +540,17 @@ async function main() {
     controls();
   };
   const talk: Talk = (id, ...[opts]) =>
-    talkBox.play((): readonly Line[] => TALKS[id], {
-      params: opts && "params" in opts ? opts.params : undefined,
-      cast: { hero: session.momo, ...opts?.cast },
-    });
+    talkBox.play(
+      (): readonly Line[] => (typeof id === "string" ? [id] : id).flatMap((k): readonly Line[] => TALKS[k]),
+      {
+        params: opts && "params" in opts ? opts.params : undefined,
+        cast: { hero: session.momo, ...opts?.cast },
+      },
+    );
 
   const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
-  let selfieListeners: ((id: string, canvas?: HTMLCanvasElement) => void)[] = [];
-  let dinnerPhotoListeners: ((id: string, canvas?: HTMLCanvasElement) => void)[] = [];
+  /** Frames in this level that show a keepsake, by key (`quests/keepsake.ts`). */
+  let keepsakeListeners = new Map<string, ((id: string, canvas?: HTMLCanvasElement) => void)[]>();
   let photoListeners: { subjects: readonly string[]; cb: (shot: PhotoTaken) => void }[] = [];
   let pendingShotSubjects = new Set<string>();
   let pendingShotView: "eye" | "selfie" = "eye";
@@ -553,18 +567,25 @@ async function main() {
     get name() {
       return heroName();
     },
-    get mamaSelfie() {
-      return save.mamaSelfie;
-    },
-    get dinnerPhoto() {
-      return save.dinnerPhoto;
+    get free() {
+      return (
+        started &&
+        !busy &&
+        !cutscene &&
+        !talkBox.active &&
+        !photo.active &&
+        !notebook.active &&
+        !passport &&
+        !drawingView.active &&
+        !lesson
+      );
     },
     has: (beat) => save.story.includes(beat),
     add: async (beat, at) => {
       if (!save.story.includes(beat)) {
         save.story.push(beat);
         writeSave(save);
-        if (QUEST_BEATS.has(beat)) hud.bumpGoals();
+        if (QUEST_BEATS.has(beat)) questChanged();
       }
       if (beat === CAMERA && at) await flyCameraButton(at);
     },
@@ -646,27 +667,21 @@ async function main() {
         },
       };
     },
-    setMamaSelfie: (id, pic) => {
-      save.mamaSelfie = id;
+    keepsake: (key) => save.keepsakes[key],
+    setKeepsake: (key, id, pic) => {
+      save.keepsakes[key] = id;
       writeSave(save);
-      for (const cb of selfieListeners) cb(id, pic);
+      for (const cb of keepsakeListeners.get(key) ?? []) cb(id, pic);
     },
-    onMamaSelfie: (cb) => {
-      selfieListeners.push(cb);
-      return () => {
-        selfieListeners = selfieListeners.filter((x) => x !== cb);
-      };
+    onKeepsake: (key, cb) => {
+      keepsakeListeners.set(key, [...(keepsakeListeners.get(key) ?? []), cb]);
     },
-    setDinnerPhoto: (id, pic) => {
-      save.dinnerPhoto = id;
-      writeSave(save);
-      for (const cb of dinnerPhotoListeners) cb(id, pic);
-    },
-    onDinnerPhoto: (cb) => {
-      dinnerPhotoListeners.push(cb);
-      return () => {
-        dinnerPhotoListeners = dinnerPhotoListeners.filter((x) => x !== cb);
-      };
+    putCameraAway: async () => {
+      if (!photo.active) return;
+      // Let the print land in the roll first.
+      await wait(1300);
+      photo.close();
+      while (photo.active) await wait(50);
     },
     onPhoto: (subjects, cb) => {
       const entry = { subjects, cb };
@@ -680,6 +695,69 @@ async function main() {
       hud.setGoalsVisible(true, true);
       hud.setGoalsFresh(!save.story.includes(NOTEBOOK_OPENED));
     },
+  };
+
+  // --- Quests (`game/quests/`): progress is story beats; spots, exits and listeners belong to the level ---
+  /** Places in this level quests point to, by name. */
+  const questSpots = new Map<string, Mark>();
+  /** Ways out of this level, for the marker. */
+  let questExits: { to: LevelId; mark: Mark }[] = [];
+  /** Beats of things she's bringing along without holding them (`Quests.bringing`). */
+  const bringing = new Set<string>();
+  let questListeners: (() => void)[] = [];
+  /** A quest got further: the notebook hops, the viewfinder's quest photos update, the level hears it. */
+  const questChanged = () => {
+    hud.bumpGoals();
+    showWishes();
+    for (const f of [...questListeners]) f();
+  };
+  const quests: Quests = {
+    // Nobody asks before she has her notebook (the quests are in it).
+    state: (id) => questState(questById(id)!, save.story, goalsVisible()),
+    ask: (id) => void story.add(askedBeat(questById(id)!)),
+    done: (id, thing) => {
+      const beat = thingBeat(questById(id)!, thing);
+      bringing.delete(beat);
+      if (save.story.includes(beat)) return false;
+      void story.add(beat);
+      return true;
+    },
+    bringing: (id, thing, on) => {
+      const beat = thingBeat(questById(id)!, thing);
+      if (on) bringing.add(beat);
+      else bringing.delete(beat);
+    },
+    spot: (name, pos, lift = 1.6) => void questSpots.set(name, { pos, lift }),
+    exit: (to, pos) => void questExits.push({ to, mark: { pos, lift: 2.4 } }),
+    onChange: (cb) => void questListeners.push(cb),
+  };
+  const marker = new QuestMarker(hudRoot);
+  let markerOn = questMarkerOn();
+  const markerFrom = new THREE.Vector3();
+  /** Where the quest marker goes this frame (null: nowhere, or not now). */
+  const markerTarget = () => {
+    const show =
+      markerOn &&
+      started &&
+      !busy &&
+      !cutscene &&
+      !ride &&
+      !talkBox.active &&
+      !photo.active &&
+      !notebook.active &&
+      !passport &&
+      !drawingView.active &&
+      !lesson &&
+      goalsVisible() &&
+      !(host.dev?.ownsCamera ?? false);
+    if (!show) return null;
+    const level = session.def.id;
+    const offers = QUESTS.map((q) => quests.state(q.id));
+    const list = goals(myQuests(), offers, session.held, bringing, level);
+    const p = session.player.pos;
+    const hit = aim(list, level, p, questSpots, questExits, markerFrom);
+    if (!hit) return null;
+    return { pos: hit.pos, picture: questPics.get(hit.goal.pic), dist: Math.hypot(hit.pos.x - p.x, hit.pos.z - p.z) };
   };
 
   /** Waits until nothing else is going on (travel, the passport, the notebook, the title screen). */
@@ -733,9 +811,12 @@ async function main() {
     const mod = await def.load();
     talkBox.abort();
     endLesson();
-    selfieListeners = [];
-    dinnerPhotoListeners = [];
+    keepsakeListeners = new Map();
     photoListeners = [];
+    questSpots.clear();
+    questExits = [];
+    questListeners = [];
+    bringing.clear();
     input.setMoveHint(false);
     hud.cancelActionPrompt();
     photo.abort();
@@ -776,6 +857,7 @@ async function main() {
         snapshot: (s, c, w, h) => snapshot(renderer, s, c, w, h),
         story,
         talk,
+        quests,
       },
       start,
     );
@@ -796,6 +878,7 @@ async function main() {
     }
     makeWishPictures();
     for (const q of QUESTS) if (q.world === wishWorld()) questPics.prepare(q);
+    marker.hide();
     showWishes();
     hud.setGoalsVisible(goalsVisible(), false);
     hud.setGoalsFresh(goalsVisible() && !save.story.includes(NOTEBOOK_OPENED));
@@ -844,8 +927,7 @@ async function main() {
     resetProgress: async () => {
       save.stamps = [];
       save.snaps = [];
-      save.mamaSelfie = undefined;
-      save.dinnerPhoto = undefined;
+      save.keepsakes = {};
       save.story = save.story.filter((b) => !b.startsWith("finale.") && b !== NOTEBOOK_OPENED && !QUEST_BEATS.has(b));
       await photos.clearSlot(loadedSlot).catch(() => {});
       viewfinder.load(loadedSlot);
@@ -894,7 +976,7 @@ async function main() {
       replayIntro: async () => {
         if (busy) return;
         save.story = save.story.filter((b) => b !== CAMERA && b !== INTRO_LIVING);
-        save.mamaSelfie = undefined;
+        delete save.keepsakes[INTRO_SELFIE];
         writeSave(save);
         busy = true;
         await enter(levelById(DEFAULT_LEVEL)!);
@@ -916,16 +998,40 @@ async function main() {
         writeSave(save);
         void finale();
       },
-      resetDinner: async () => {
-        if (busy) return;
-        const beats = questBeats(QUESTS.find((q) => q.id === "dinner")!);
+    },
+    quests: {
+      list: () =>
+        QUESTS.map((q) => {
+          const st = quests.state(q.id);
+          return {
+            id: q.id,
+            title: t(q.title),
+            icon: q.giver.icon,
+            steps: q.steps.length,
+            step: st.step,
+            asked: st.asked,
+            done: st.done,
+            missing: st.missing.map((x) => x.id),
+          };
+        }),
+      jump: async (id, step) => {
+        const q = questById(id);
+        if (!q) return;
+        const beats = questBeats(q);
         save.story = save.story.filter((b) => !beats.includes(b));
-        save.dinnerPhoto = undefined;
+        if (step >= 0) save.story.push(askedBeat(q));
+        for (const s of q.steps.slice(0, Math.max(0, step))) for (const x of s.things) save.story.push(thingBeat(q, x));
+        if (step < q.steps.length) delete save.keepsakes[q.id];
         writeSave(save);
-        busy = true;
-        await enter(levelById(DEFAULT_LEVEL)!, { entry: "front" });
-        busy = false;
-        controls();
+        await rebuild();
+      },
+      reset: (id) => host.quests.jump(id, -1),
+      get marker() {
+        return markerOn;
+      },
+      set marker(on: boolean) {
+        markerOn = on;
+        setQuestMarkerOn(on);
       },
     },
     dev: null,
@@ -1295,6 +1401,8 @@ async function main() {
       // Under a ride there's nothing to see.
       if (!ride?.covers) styler.render(look, camera, session.player.visualPos);
     }
+    // The quest marker, with the camera that drew the frame.
+    marker.update(markerTarget(), camera, canvas, dt);
     // A photo is copied from the canvas right after the frame is drawn; what's in it is checked
     // with the camera that drew it.
     let caught: Caught[] = [];
@@ -1319,7 +1427,7 @@ async function main() {
         }
         // A quest's photo gets a sticker too; its place ticks it off (`Story.onPhoto`).
         for (const x of questShotsInView())
-          caught.push({ id: x.beat, key: x.beat, icon: "📷", picture: questPics.get(questThing(x.beat)!.to) });
+          caught.push({ id: x.beat, key: x.beat, icon: x.thing.icon, picture: questPics.get(x.to) });
         pendingShotView = photo.view;
         if (photoListeners.length) {
           const watch = new Set<string>();
@@ -1415,6 +1523,13 @@ async function main() {
         story: save.story.slice(),
       }),
       story: () => host.story,
+      /** Her quests: list, jump to a step, reset, and the marker's switch (`host.quests`). */
+      quests: () => host.quests,
+      /** Where the quest marker points now (null: hidden). */
+      marker: () => {
+        const m = markerTarget();
+        return m && { x: m.pos.x, y: m.pos.y, z: m.pos.z, dist: m.dist };
+      },
     };
   }
 }

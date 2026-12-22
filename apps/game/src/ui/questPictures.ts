@@ -76,7 +76,8 @@ export class QuestPictures {
 
   /** Make a quest's pictures now (while a level loads), so the game doesn't stutter when she's asked. */
   prepare(q: QuestDef) {
-    for (const id of [q.who, q.prize, ...q.steps.flatMap((s) => [s.to, ...s.things.map((x) => x.pic)])]) this.get(id);
+    for (const id of [q.giver.pic, q.prize, ...q.steps.flatMap((s) => [s.to, ...s.things.map((x) => x.pic)])])
+      this.get(id);
   }
 
   get(id: QuestPic): string {

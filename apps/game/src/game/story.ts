@@ -26,13 +26,6 @@ export const INTRO_LIVING = "intro.living";
 export const NOTEBOOK_OPENED = "notebook.opened";
 /** She has dragged to aim in eye-view camera mode at least once. */
 export const CAMERA_DRAGGED = "camera.dragged";
-/** Baba's Dinner mission milestones (`worlds/home/dinner.ts`). */
-/** Baba told her what she needs: the quest is on her list from now on (`quests.ts`). */
-export const DINNER_ASKED = "dinner.asked";
-export const DINNER_BREAD = "dinner.bread";
-export const DINNER_TOMATO = "dinner.tomato";
-export const DINNER_SEATED = "dinner.seated";
-export const DINNER_PHOTO = "dinner.photo";
 /** This world's finale has played. */
 export const finaleKey = (world: WorldId) => `finale.${world}`;
 
@@ -92,10 +85,11 @@ export interface CameraLessonHandle {
 export interface Story {
   /** Her name (`heroName()`). */
   readonly name: string;
-  /** Photo id of her intro selfie with Mama (framed on her bedroom wall), if she has taken it. */
-  readonly mamaSelfie: string | undefined;
-  /** Photo id of her family dinner photo (framed on the kitchen wall), if she has taken it. */
-  readonly dinnerPhoto: string | undefined;
+  /**
+   * Nothing else is going on: she's playing (not on the title screen, traveling, in a cutscene, a
+   * conversation, camera mode, the notebook or the passport). A good moment for someone to talk.
+   */
+  readonly free: boolean;
   has(beat: string): boolean;
   /**
    * Something happened (saved at once). "camera" also brings out the 📷 button: a camera flies into
@@ -121,14 +115,20 @@ export interface Story {
   promptAction(icon: string, label: string): Promise<void>;
   /** Start the guided camera lesson (locks movement, reveals viewfinder buttons one step at a time). */
   cameraLesson(opts: CameraLessonOpts): CameraLessonHandle;
-  /** Save her intro selfie with Mama (and notify the bedroom frame if it's mounted). */
-  setMamaSelfie(id: string, canvas?: HTMLCanvasElement): void;
-  /** Subscribe to the bedroom keepsake photo being updated during this session. */
-  onMamaSelfie(cb: (id: string, canvas?: HTMLCanvasElement) => void): () => void;
-  /** Save her family dinner photo (and notify the kitchen wall frame if it's mounted). */
-  setDinnerPhoto(id: string, canvas?: HTMLCanvasElement): void;
-  /** Subscribe to the kitchen dinner photo being updated during this session. */
-  onDinnerPhoto(cb: (id: string, canvas?: HTMLCanvasElement) => void): () => void;
+  /**
+   * A photo the story keeps, by name (`quests/keepsake.ts`): `intro` (her selfie with Mama), or the
+   * id of the quest it ended. The PhotoStore id, if she has taken it.
+   */
+  keepsake(key: string): string | undefined;
+  /** Keep a photo under `key` (replacing the one before). Frames in this level show it at once. */
+  setKeepsake(key: string, id: string, canvas?: HTMLCanvasElement): void;
+  /** Called when keepsake `key` changes while this level is loaded. */
+  onKeepsake(key: string, cb: (id: string, canvas?: HTMLCanvasElement) => void): void;
+  /**
+   * If she's in camera mode, let the last print land and put the camera down; resolves once it's
+   * down (at once if it wasn't up). For someone who reacts to a photo by talking.
+   */
+  putCameraAway(): Promise<void>;
   /** Listen for photos taken during this level, checking visibility for `subjects`. */
   onPhoto(subjects: readonly string[], cb: (shot: PhotoTaken) => void): () => void;
   /** Show or hide the gentle idle joystick-slide hint until she first walks. */

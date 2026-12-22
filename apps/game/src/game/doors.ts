@@ -16,6 +16,8 @@ export function doorway(
   entry: string,
   o: { icon?: string; label?: string; radius?: number } = {},
 ) {
+  // The quest marker points here when what she's after is on the other side.
+  ctx.quests.exit(to, () => at);
   const door: DoorTarget = { to, entry, icon: o.icon ?? "🚪", label: o.label ?? t("door.enter") };
   ctx.interactables.push({
     onUse: { bread: null, tomato: null, squirtGun: null, snowball: null },

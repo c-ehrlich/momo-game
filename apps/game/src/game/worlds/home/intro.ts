@@ -9,6 +9,7 @@ import { personById } from "../../family/specs";
 import { buildCamera } from "../../photo";
 import type { Player } from "../../player";
 import { CAMERA, INTRO_LIVING, type LessonShot } from "../../story";
+import { INTRO_SELFIE } from "../../quests/keepsake";
 import { canvasTexture } from "./bits";
 import { CAT_SPOT } from "./living";
 import { BEDROOM, FLOOR, inRect } from "./shell";
@@ -477,7 +478,7 @@ export function intro(ctx: GameCtx): { asleep?: () => void; then: () => void } |
     mama.player.play(CLIPS.cheer);
     heartsOver(mama.player, 7);
     // Frame their very first selfie on her bedroom wall right away.
-    ctx.story.setMamaSelfie(selfieShot!.id, selfieShot!.canvas);
+    ctx.story.setKeepsake(INTRO_SELFIE, selfieShot!.id, selfieShot!.canvas);
     await flow.sleep(2.6);
     await ctx.talk("home.selfie", { cast });
 

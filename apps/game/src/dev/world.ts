@@ -258,12 +258,6 @@ export function worldTab(host: DevHost): Tab & {
           () => void st.replayIntro().then(render),
           "Take the camera away and start the day at home: she wakes up and Mama brings her the camera",
         ),
-        button(
-          "↺ Dinner",
-          false,
-          () => void st.resetDinner().then(render),
-          "Reset Baba's Dinner mission and go home to playtest it from the start",
-        ),
       ),
     );
     const fin = st.finale;
@@ -288,6 +282,42 @@ export function worldTab(host: DevHost): Tab & {
         fin.exists && button("▶ Finale", false, () => st.replayFinale(), "Play this world's finale again"),
       ),
     );
+
+    root.append(heading("Quests"));
+    const qs = host.quests;
+    root.append(
+      row(
+        button(qs.marker ? "📍 Marker on" : "📍 Marker off", qs.marker, () => {
+          qs.marker = !qs.marker;
+          render();
+        }),
+      ),
+    );
+    root.append(
+      hint("Jump to a step (the steps before it done) or start a quest over. The level is rebuilt around her."),
+    );
+    for (const q of qs.list()) {
+      const where = q.done
+        ? "done"
+        : !q.asked
+          ? "not asked yet"
+          : `step ${q.step + 1}/${q.steps}: ${q.missing.join(", ")}`;
+      root.append(hint(`${q.icon} ${q.title} (${q.id}): ${where}`));
+      root.append(
+        row(
+          ...Array.from({ length: q.steps }, (_, i) =>
+            button(
+              `${i + 1}`,
+              q.asked && !q.done && q.step === i,
+              () => void qs.jump(q.id, i).then(render),
+              `Jump to step ${i + 1}`,
+            ),
+          ),
+          button("✓", q.done, () => void qs.jump(q.id, q.steps).then(render), "All done"),
+          button("↺", false, () => void qs.reset(q.id).then(render), "Forget it: she hasn't been asked yet"),
+        ),
+      );
+    }
 
     root.append(heading("Progress"));
     root.append(

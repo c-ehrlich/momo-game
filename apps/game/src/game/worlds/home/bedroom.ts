@@ -7,7 +7,7 @@ import { hanger, hangingClothes } from "../../clothes";
 import { packProp, Spring, glyphStream, later, play, press } from "./bits";
 import { t } from "../../../i18n";
 import { CRAYONS, PAPER } from "../../drawing";
-import { photos } from "../../photoStore";
+import { INTRO_SELFIE, keepsakePicture } from "../../quests/keepsake";
 
 const FUTON = { x: 5.0, z: -3.2 };
 /**
@@ -55,27 +55,11 @@ export function bedroom(ctx: GameCtx, shell: Shell) {
  * Mama during the intro, and stays on her wall from then on.
  */
 function selfieFrame(ctx: GameCtx, shell: Shell) {
-  const c = document.createElement("canvas");
-  c.width = 320;
-  c.height = 240;
-  const cg = c.getContext("2d")!;
-  cg.fillStyle = "#fffaf0";
-  cg.fillRect(0, 0, c.width, c.height);
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-
   const g = new THREE.Group();
   g.position.set(3.92, FLOOR + 1.4, -4.92);
-  g.userData.dynamic = true;
   // Soft pink frame, white mat, and a little heart charm at the top.
   part(g, geo.box(0.46, 0.36, 0.024), mat("#ff9fb8", { rough: 0.65 }), 0, 0, 0, { shadow: false });
   part(g, geo.box(0.4, 0.3, 0.026), mat("#fffaf0", { rough: 0.9 }), 0, 0, 0.002, { shadow: false });
-  const pic = new THREE.Mesh(
-    new THREE.PlaneGeometry(0.35, 0.262),
-    new THREE.MeshStandardMaterial({ map: tex, roughness: 0.85 }),
-  );
-  pic.position.z = 0.017;
-  g.add(pic);
   // Little pink heart accent sitting on the top edge.
   for (const sx of [-1, 1])
     part(g, geo.sphere(0.02, 8, 6), mat("#ff6b8b"), sx * 0.014, 0.19, 0.008, { sz: 0.5, shadow: false });
@@ -85,60 +69,8 @@ function selfieFrame(ctx: GameCtx, shell: Shell) {
     sz: 0.45,
     shadow: false,
   });
-  g.visible = false;
+  keepsakePicture(ctx, INTRO_SELFIE, g, { w: 0.35, h: 0.262, z: 0.017, sparkle: ["#ff9fb8", "#fff2a0", "#ffffff"] });
   shell.mount(g);
-
-  const paint = (src: CanvasImageSource, sw: number, sh: number, sparkle = false) => {
-    const ar = c.width / c.height;
-    const sar = sw / Math.max(1, sh);
-    let sx = 0;
-    let sy = 0;
-    let rw = sw;
-    let rh = sh;
-    if (sar > ar) {
-      rw = sh * ar;
-      sx = (sw - rw) / 2;
-    } else {
-      rh = sw / ar;
-      sy = (sh - rh) / 2;
-    }
-    cg.drawImage(src, sx, sy, rw, rh, 0, 0, c.width, c.height);
-    tex.needsUpdate = true;
-    g.visible = true;
-    if (sparkle) {
-      const at = g.getWorldPosition(new THREE.Vector3());
-      for (let i = 0; i < 12; i++)
-        ctx.fx.sparkle.spawn(
-          at.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.3, (Math.random() - 0.5) * 0.2, 0.08)),
-          new THREE.Vector3((Math.random() - 0.5) * 0.9, 0.3 + Math.random() * 0.6, 0.3 + Math.random() * 0.4),
-          { life: 0.9, size: 0.035, grav: 1.5, color: ["#ff9fb8", "#fff2a0", "#ffffff"][i % 3] },
-        );
-    }
-  };
-
-  const loadById = (id: string) => {
-    void photos
-      .thumb(id)
-      .then((b) => b ?? photos.full(id))
-      .then((blob) => {
-        if (!blob || !g.parent) return;
-        const url = URL.createObjectURL(blob);
-        const img = new Image();
-        img.onload = () => {
-          URL.revokeObjectURL(url);
-          if (g.parent) paint(img, img.naturalWidth, img.naturalHeight);
-        };
-        img.onerror = () => URL.revokeObjectURL(url);
-        img.src = url;
-      })
-      .catch(() => {});
-  };
-
-  if (ctx.story.mamaSelfie) loadById(ctx.story.mamaSelfie);
-  ctx.story.onMamaSelfie((id, canvas) => {
-    if (canvas) paint(canvas, canvas.width, canvas.height, true);
-    else loadById(id);
-  });
 }
 
 /** Futon on the tatami: mattress, pillow, quilt folded at the foot, and a paper lamp beside it. */
