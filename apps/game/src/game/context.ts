@@ -10,9 +10,8 @@ import type { Story } from "./story";
 import type { Talk } from "./talk";
 import type { Quests } from "./quests";
 import type { HeldItem, Target, UseHandlers } from "./items";
-import type { Direction } from "./player";
+import type { Direction, Player, SeatView } from "./player";
 import type { LevelId, WorldId } from "./worlds/types";
-import type { Player } from "./player";
 import type { CameraStage } from "../engine/camera";
 
 /** A door: the level it leads to and the named spot there (`BuiltWorld.entries`). */
@@ -137,8 +136,11 @@ export interface GameCtx {
   firstPerson: boolean;
   /** Set once the player exists. */
   movePlayer?: (x: number, y: number, z: number) => void;
-  /** Sit her down (`pose: "lie"` lays her on her back, feet toward `yaw`). Any stick push stands her up. */
-  sitPlayer?: (seat: THREE.Vector3, yaw: number, pose?: "sit" | "lie") => void;
+  /**
+   * Sit her down (`pose: "lie"` lays her on her back, feet toward `yaw`). Any stick push stands her
+   * up, and so does the photo camera, unless the seat has a `view` to take photos of.
+   */
+  sitPlayer?: (seat: THREE.Vector3, yaw: number, pose?: "sit" | "lie", view?: SeatView) => void;
   setFeet?: (feet: Feet) => void;
   isSeated?: () => boolean;
   /** Whoever the controls drive now (for interactions that animate her: petting, handing things over). */
