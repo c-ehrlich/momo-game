@@ -150,7 +150,8 @@ export function buildWater(ctx: GameCtx, o: { y?: number; color?: string; foamR?
 
   const foam = new THREE.Mesh(
     new THREE.RingGeometry(foamR, foamR + 0.8, 96),
-    new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0.7 }),
+    // No depth, or the ink outlines would trace its soft edge.
+    new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0.7, depthWrite: false }),
   );
   foam.rotation.x = -Math.PI / 2;
   foam.position.y = -0.3;
