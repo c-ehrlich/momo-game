@@ -1,0 +1,40 @@
+import type { Params } from "../../i18n";
+import type { Player } from "../player";
+import { HOME } from "./home";
+import type { SpeakerId } from "./types";
+
+/**
+ * Everything people say, by conversation. Each place has its own file next to this one, with every
+ * language of a line side by side; add a new file's conversations here (and to `accept` below).
+ */
+export const TALKS = { ...HOME };
+
+export type TalkId = keyof typeof TALKS;
+
+/** Placeholders a conversation needs besides her name. */
+type Needs<K extends TalkId> = Exclude<Params<(typeof TALKS)[K][number]["en"]>, "name">;
+
+export interface TalkCast {
+  /** Who is speaking in the world, so their mouths move and they hop along (the hero always is). */
+  cast?: Partial<Record<SpeakerId, Player>>;
+}
+
+export type TalkArgs<K extends TalkId> = [Needs<K>] extends [never]
+  ? [opts?: TalkCast]
+  : [opts: TalkCast & { params: Record<Needs<K>, string | number> }];
+
+/** Plays a conversation (`ctx.talk`). Resolves when she has tapped through it; never, if the level ends first. */
+export type Talk = <K extends TalkId>(id: K, ...args: TalkArgs<K>) => Promise<void>;
+
+const listeners = new Set<() => void>();
+/** Called when a script was edited while the game runs (dev server only). */
+export function onTalksChanged(f: () => void) {
+  listeners.add(f);
+}
+
+// Saving a script swaps its lines in the running game: no reload, the bubble on screen updates too.
+if (import.meta.hot)
+  import.meta.hot.accept(["./home"], ([home]) => {
+    Object.assign(TALKS, home?.HOME);
+    for (const f of listeners) f();
+  });

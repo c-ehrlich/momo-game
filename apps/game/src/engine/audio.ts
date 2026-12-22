@@ -1,3 +1,5 @@
+import { speak, type Syllable, type Voice } from "./voice";
+
 export type Surface = "grass" | "asphalt" | "stone" | "wood" | "paddy" | "metal" | "tatami";
 
 type ToneOpts = {
@@ -91,6 +93,11 @@ export class Sfx {
     src.connect(f).connect(g).connect(this.master);
     src.start(t, Math.random() * 0.5);
     src.stop(t + dur + 0.05);
+  }
+
+  /** One syllable of the made-up language people talk in (`voice.ts`). */
+  speak(s: Syllable, v: Voice, bend = 0, vol = 1) {
+    if (this.ctx) speak(this.ctx, this.master, this.noiseBuf, this.ctx.currentTime, s, v, bend, vol);
   }
 
   step(alt: boolean, surface: Surface = "grass") {

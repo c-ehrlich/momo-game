@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { geo, mat, part, group, mergeChildren } from "../engine/kit";
+import { openMouth } from "./mouth";
 import type { Outfit } from "./family/types";
 import { DEFAULT_OUTFIT } from "./outfits";
 import { HIP_Y, hats, randoseru, shoe, sleeve, torso, trouserLeg } from "./clothes";
@@ -32,6 +33,8 @@ export interface Avatar {
   legR: THREE.Group;
   /** Blink by scaling these in y (relative to their scale as built). */
   eyes: THREE.Object3D[];
+  /** The mouth at rest, and the open one that takes its place while they talk (`setMouth`). */
+  mouth: { rest: THREE.Object3D; open: THREE.Object3D };
   tails: THREE.Object3D[];
   /** Height of the hip joints (where body and legs pivot) above the feet. */
   hipY: number;
@@ -108,7 +111,12 @@ export function buildAvatar(c: AvatarConfig, o: Outfit = DEFAULT_OUTFIT): Avatar
       ry: side * 0.6,
     });
   }
-  part(head, geo.torus(0.024, 0.008, Math.PI), dark, 0, hc.y - 0.095, 0.236, { rz: Math.PI, shadow: false });
+  const mouth = {
+    rest: part(head, geo.torus(0.024, 0.008, Math.PI), dark, 0, hc.y - 0.095, 0.236, { rz: Math.PI, shadow: false }),
+    open: openMouth(head, 0.034),
+  };
+  mouth.open.position.set(0, hc.y - 0.096, 0.232);
+  mouth.open.rotation.x = 0.35;
 
   // Hair: a tilted cap leaves the face open, plus a soft fringe.
   const cap = new THREE.SphereGeometry(H + 0.02, 28, 18, 0, Math.PI * 2, 0, Math.PI * 0.58);
@@ -153,7 +161,7 @@ export function buildAvatar(c: AvatarConfig, o: Outfit = DEFAULT_OUTFIT): Avatar
 
   // Fewer draw calls: each joint keeps moving, but its parts are merged per material.
   // Her feet stay their own meshes: they change when she takes her shoes off.
-  const keep = new Set<THREE.Object3D>([...eyes, ...feet.map((f) => f.foot)]);
+  const keep = new Set<THREE.Object3D>([...eyes, mouth.rest, ...feet.map((f) => f.foot)]);
   root.traverse((o) => {
     if (o.children.length > 1) mergeChildren(o, keep);
   });
@@ -178,6 +186,7 @@ export function buildAvatar(c: AvatarConfig, o: Outfit = DEFAULT_OUTFIT): Avatar
     legL: legs[0],
     legR: legs[1],
     eyes,
+    mouth,
     tails,
     hipY: HIP_Y,
     height: 1.1,

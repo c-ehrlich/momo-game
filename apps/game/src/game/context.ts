@@ -7,6 +7,7 @@ import type { Hud } from "../ui/hud";
 import type { DrawingDeskPort } from "./drawing";
 import type { Subject } from "./snaps";
 import type { Story } from "./story";
+import type { Talk } from "./talk";
 import type { HeldItem, Target, UseHandlers } from "./items";
 import type { Direction } from "./player";
 import type { LevelId, WorldId } from "./worlds/types";
@@ -125,6 +126,8 @@ export interface GameCtx {
   snapshot: (scene: THREE.Scene, cam: THREE.Camera, w: number, h: number) => HTMLCanvasElement;
   /** Her name and what has happened in the story (`story.ts`); scripted moments start cutscenes here. */
   story: Story;
+  /** Have people talk (`talk/`): plays a conversation in the talk box while her controls wait. */
+  talk: Talk;
   /** Where the camera was last frame (for walls that cut away in front of it). */
   camPos: THREE.Vector3;
   /** The photo camera is up (or on its way up or down): roofs that only show in camera mode (`PhotoRoof`). */

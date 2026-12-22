@@ -12,6 +12,12 @@ export const ja: Catalog = {
   "ui.camera": "カメラ！",
   "ui.allPhotos": "ぜんぶ とれた！",
 
+  "who.mama": "ママ",
+  "who.papa": "パパ",
+  "who.omi": "オミ",
+  "who.jiji": "じいじ",
+  "who.baba": "ばあば",
+
   "flight.yay": "やったー！",
   "flight.look": "みて！",
   "trip.sea": "うみ！",

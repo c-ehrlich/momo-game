@@ -16,6 +16,7 @@ import { t } from "../i18n";
 import { ITEMS, NONE, type CarriedKind, type HeldItem, type ItemUse, type UseHandlers } from "./items";
 import { captureStatic, subjectOn, SNAPS } from "./snaps";
 import type { Story } from "./story";
+import type { Talk } from "./talk";
 import { worldOf } from "./worlds";
 
 /** Something the action button can show. */
@@ -48,6 +49,7 @@ export interface SessionDeps {
   snapshot: GameCtx["snapshot"];
   /** `GameCtx.story`. */
   story: Story;
+  talk: Talk;
 }
 
 /** How she comes into a level: at the spawn, off the city's train (`arriving`), or at a named spot (`entry`: a door, an airport's station or arrival gate). */
@@ -134,6 +136,7 @@ export class WorldSession {
       dressUp: deps.dressUp,
       snapshot: deps.snapshot,
       story: deps.story,
+      talk: deps.talk,
       camPos: deps.camera.position.clone(),
       firstPerson: false,
       held: () => this.heldItem,
