@@ -6,7 +6,6 @@ import type { Layer } from "../engine/anim/animator";
 import { Player } from "../game/player";
 import { buildAvatar, DEFAULT_AVATAR } from "../game/avatar";
 import type { Cat } from "../game/critters";
-import { CAT_MODELS, CAT_MODEL_IDS, catModel, setCatModel, type CatModelId } from "../game/cats";
 import { RIG_TUNING } from "../game/anim/avatarRig";
 import { PET } from "../game/anim/petting";
 import { PET_ORDER, PET_STYLES, petClips, petClipsChanged, type PetStyleId } from "../game/anim/petClips";
@@ -122,28 +121,6 @@ export function animTab(host: DevHost): Tab {
     p.yaw = -Math.PI / 2;
     host.cam.yaw = 0;
     host.cam.snap(p.visualPos);
-  };
-
-  /** Every cat in the world gets this model, and new ones too (kept in this browser). */
-  const useModel = (id: CatModelId) => {
-    setCatModel(id);
-    for (const c of host.session.cats) c.setModel(id);
-    render();
-  };
-  /** One cat of each model in a row in front of her, all in the same coat; `coat` null takes them away. */
-  let row4: Cat[] = [];
-  let rowCoat = -1;
-  const lineUpModels = (coat: number | null) => {
-    const s = host.session;
-    for (const c of row4) if (s.cats.includes(c)) s.removeCat(c);
-    row4 = [];
-    rowCoat = coat ?? -1;
-    if (coat !== null)
-      row4 = CAT_MODEL_IDS.map((id, i) => {
-        const at = ahead(s.player, 1.3, [1.05, 0.5, -0.5, -1.05][i]);
-        return s.addCat({ x: at.x, z: at.z, y: at.y, r: 0, stay: true, yaw: s.player.yaw + Math.PI }, coat, id);
-      });
-    render();
   };
 
   const setCompare = (on: boolean) => {
@@ -337,21 +314,6 @@ export function animTab(host: DevHost): Tab {
   const render = () => {
     const s = host.session;
     controlsEl.replaceChildren(
-      heading("Cat model"),
-      row(
-        ...CAT_MODEL_IDS.map((id) =>
-          button(CAT_MODELS[id].name, catModel() === id, () => useModel(id), CAT_MODELS[id].about),
-        ),
-      ),
-      row(
-        button(
-          rowCoat < 0 ? "Line up all four" : "Next coat",
-          rowCoat >= 0,
-          () => lineUpModels((rowCoat + 1) % 3),
-          "One of each in front of her (two on either side), in the same coat; press again for the next coat",
-        ),
-        rowCoat >= 0 && button("Clear", false, () => lineUpModels(null)),
-      ),
       heading("Cat"),
       row(
         button("Bring a cat", false, () => bringCat(), "A cat that stays put, in front of her"),
@@ -524,8 +486,6 @@ export function animTab(host: DevHost): Tab {
       bringCat,
       goToCat,
       setCompare,
-      setCatModel: useModel,
-      lineUpModels,
       setCloseUp,
       scenes,
       get cat() {
@@ -612,8 +572,6 @@ export function animTab(host: DevHost): Tab {
     entered: () => {
       // The old world took the cats and the copies with it.
       labCat = null;
-      row4 = [];
-      rowCoat = -1;
       for (const p of pairs) p.label.remove();
       pairs = [];
       ui.compare = false;

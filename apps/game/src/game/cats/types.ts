@@ -1,9 +1,6 @@
 import type * as THREE from "three";
 import type { Spot } from "../anim/petClips";
 
-/** The cat models to choose from (a spike: see `index.ts`). `classic` is the game's cat. */
-export type CatModelId = "classic" | "mochi" | "alley" | "fluff";
-
 type V3 = [number, number, number];
 
 /**
@@ -61,17 +58,9 @@ export interface CatParts {
   ears: THREE.Group[];
   eyes: THREE.Group;
   happyEyes: THREE.Group;
-  /** Shut in sleep. Without them, the happy eyes turn upside down. */
-  sleepEyes?: THREE.Group;
+  /** Shut in sleep. */
+  sleepEyes: THREE.Group;
   /** Places a hand can go; each one's +Y points off the fur. */
   spots: Record<Spot, THREE.Object3D>;
   pose: CatPose;
-}
-
-export interface CatModel {
-  id: CatModelId;
-  /** For the dev panel. */
-  name: string;
-  about: string;
-  build(root: THREE.Group, coat: number): CatParts;
 }

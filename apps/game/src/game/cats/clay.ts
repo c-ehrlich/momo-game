@@ -293,45 +293,6 @@ export class Clay {
     return this;
   }
 
-  /** Split every edge in a region in half, so markings thinner than the triangles come out clean. */
-  refine(region: (x: number, y: number, z: number) => boolean) {
-    const { p, n } = this;
-    const at = (i: number) => region(p[i * 3], p[i * 3 + 1], p[i * 3 + 2]);
-    const mids = new Map<string, number>();
-    const q = new THREE.Vector3();
-    const mid = (a: number, b: number) => {
-      if (!at(a) || !at(b)) return -1;
-      const key = a < b ? `${a},${b}` : `${b},${a}`;
-      let m = mids.get(key);
-      if (m === undefined) {
-        const [x, y, z] = [0, 1, 2].map((k) => (p[a * 3 + k] + p[b * 3 + k]) / 2);
-        this.normal(x, y, z, q);
-        const d = this.field(x, y, z);
-        m = p.length / 3;
-        p.push(x - q.x * d, y - q.y * d, z - q.z * d);
-        n.push(q.x, q.y, q.z);
-        mids.set(key, m);
-      }
-      return m;
-    };
-    const out: number[] = [];
-    for (let t = 0; t < this.tris.length; t += 4) {
-      const v = this.tris.slice(t, t + 3);
-      const c = this.tris[t + 3];
-      const m = [mid(v[0], v[1]), mid(v[1], v[2]), mid(v[2], v[0])];
-      const k = m.filter((x) => x >= 0).length;
-      // All three corners are inside or at most one edge is, so there are only these cases.
-      if (k === 3) out.push(v[0], m[0], m[2], c, m[0], v[1], m[1], c, m[2], m[1], v[2], c, m[0], m[1], m[2], c);
-      else if (k === 1) {
-        const e = m.findIndex((x) => x >= 0);
-        const [a, b, o] = [v[e], v[(e + 1) % 3], v[(e + 2) % 3]];
-        out.push(a, m[e], o, c, m[e], b, o, c);
-      } else out.push(...v, c);
-    }
-    this.tris = out;
-    return this;
-  }
-
   /** Add ready-made geometry (ears, a nose, tufts of fur) in one color, stiff on one joint. */
   piece(bone: Bone, g: THREE.BufferGeometry, color: string, m: THREE.Matrix4 = new THREE.Matrix4()) {
     const col = this.color(color);

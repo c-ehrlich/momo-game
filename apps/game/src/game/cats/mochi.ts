@@ -1,8 +1,9 @@
+import type * as THREE from "three";
 import { geo } from "../../engine/kit";
 import { Clay, cachedClay, rigCat, type Joints, type V } from "./clay";
 import { at, earGeo, eyes, mouth, pinned } from "./face";
 import { spots } from "./spots";
-import type { CatModel } from "./types";
+import type { CatParts } from "./types";
 
 const COATS = [
   {
@@ -124,70 +125,69 @@ function dress(k: number) {
 }
 
 /** Rice cake: as chibi as Momo, almost all head. */
-export const mochi: CatModel = {
-  id: "mochi",
-  name: "Mochi",
-  about: "Chibi like Momo: a huge soft head on a bean of a body, stubby legs, fat little tail.",
-  build(root, coat) {
-    const k = coat % COATS.length;
-    const C = COATS[k];
-    const j = rigCat(
-      root,
-      J,
-      cachedClay(`mochi${k}`, () => dress(k)),
-    );
-    const clay = sculpt();
-    return {
-      ...j,
-      ...eyes(clay, j.head, J.head, {
-        x: 0.077,
-        y: 0.172,
-        rx: C.iris ? 0.026 : 0.022,
-        ry: C.iris ? 0.03 : 0.029,
-        iris: C.iris,
-        pupil: [0.62, 0.8],
-        dark: "#33211f",
-        shine: 0.0085,
-        arc: [0.024, 0.0065],
-        lash: k === 1 ? "#ffe9c9" : "#33211f",
-      }),
-      spots: spots(j.body, j.head, {
-        headTop: [0, 0.24, 0.01],
-        face: [0, 0.1, 0.1],
-        chin: [0, 0.0, 0.12, 2.6],
-        neck: [0, 0.11, 0.0],
-        back: [0, 0.095, -0.04],
-        rump: [0, 0.085, -0.11],
-        belly: [0, -0.09, 0.0, Math.PI],
-      }),
-      pose: {
-        y: J.y,
-        head: J.head,
-        swing: 0.62,
-        sit: {
-          drop: 0.018,
-          back: 0,
-          pitch: -0.5,
-          front: 0.46,
-          frontLen: 1.12,
-          hind: -0.75,
-          hindLen: 0.95,
-          splay: 0.28,
-          head: 0.47,
-          headShift: [-0.005, 0.01],
-        },
-        tail: { stand: -0.35, sit: 0.45, bend: 0.22, sitBend: 0.05, wrap: 0.42 },
-        nap: {
-          y: 0.09,
-          scale: [1.1, 0.95, 0.96],
-          front: [-1.08, 0.2, 0.8],
-          hind: [-1.15, -0.15, 0.7],
-          head: [0.012, 0.0, 0.1],
-          headTurn: [-0.04, -0.3, 0.12],
-          tail: { turn: [0.2, 0.3, 0.4, 0.6, 0.6], pitch: [-0.75, 0, 0, 0.7, 0] },
-        },
-        flop: { y: 0.11, leg: 0.5, head: -1.0, headUp: 0.05 },
+/**
+ * The cat: chibi like Momo, a big soft head on a bean of a body, stubby legs and a fat little tail.
+ * One skinned mesh per coat (`clay.ts`), plus its eyes.
+ */
+export function buildCat(root: THREE.Group, coat: number): CatParts {
+  const k = coat % COATS.length;
+  const C = COATS[k];
+  const j = rigCat(
+    root,
+    J,
+    cachedClay(`mochi${k}`, () => dress(k)),
+  );
+  const clay = sculpt();
+  return {
+    ...j,
+    ...eyes(clay, j.head, J.head, {
+      x: 0.077,
+      y: 0.172,
+      rx: C.iris ? 0.026 : 0.022,
+      ry: C.iris ? 0.03 : 0.029,
+      iris: C.iris,
+      pupil: [0.62, 0.8],
+      dark: "#33211f",
+      shine: 0.0085,
+      arc: [0.024, 0.0065],
+      lash: k === 1 ? "#ffe9c9" : "#33211f",
+    }),
+    spots: spots(j.body, j.head, {
+      headTop: [0, 0.24, 0.01],
+      face: [0, 0.1, 0.1],
+      chin: [0, 0.0, 0.12, 2.6],
+      neck: [0, 0.11, 0.0],
+      back: [0, 0.095, -0.04],
+      rump: [0, 0.085, -0.11],
+      belly: [0, -0.09, 0.0, Math.PI],
+    }),
+    pose: {
+      y: J.y,
+      head: J.head,
+      swing: 0.62,
+      sit: {
+        drop: 0.018,
+        back: 0,
+        pitch: -0.5,
+        front: 0.46,
+        frontLen: 1.12,
+        hind: -0.75,
+        hindLen: 0.95,
+        splay: 0.28,
+        head: 0.47,
+        headShift: [-0.005, 0.01],
       },
-    };
-  },
-};
+      tail: { stand: -0.35, sit: 0.45, bend: 0.22, sitBend: 0.05, wrap: 0.42 },
+      nap: {
+        y: 0.09,
+        scale: [1.1, 0.95, 0.96],
+        front: [-1.08, 0.2, 0.8],
+        hind: [-1.15, -0.15, 0.7],
+        head: [0.012, 0.0, 0.1],
+        headTurn: [-0.04, -0.3, 0.12],
+        tail: { turn: [0.2, 0.3, 0.4, 0.6, 0.6], pitch: [-0.75, 0, 0, 0.7, 0] },
+      },
+      flop: { y: 0.11, leg: 0.5, head: -1.0, headUp: 0.05 },
+    },
+  };
+}

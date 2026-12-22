@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { geo, mat, part, group, damp, rand, mergeChildren, disposeTree } from "../engine/kit";
-import { CAT_MODELS, catModel, type CatModelId, type CatParts } from "./cats";
+import { buildCat } from "./cats/mochi";
+import type { CatParts } from "./cats/types";
 import { wrapAngle } from "../engine/camera";
 import { Animator } from "../engine/anim/animator";
 import { Rig } from "../engine/anim/rig";
@@ -79,14 +80,13 @@ export class Cat implements Pettable {
   constructor(
     private ctx: GameCtx,
     private home: CatHome,
-    private coatIdx: number,
-    model: CatModelId = catModel(),
+    coatIdx: number,
   ) {
     if (home.nap) home.perch = true;
     if (home.yaw !== undefined) this.yaw = home.yaw;
     this.pos = new THREE.Vector3(home.x, home.y ?? 0, home.z);
     ctx.scene.add(this.root);
-    this.setModel(model);
+    this.build(coatIdx);
 
     this.item = {
       onUse: { bread: null, squirtGun: null, snowball: null },
@@ -101,12 +101,8 @@ export class Cat implements Pettable {
     ctx.interactables.push(this.item);
   }
 
-  /** Swap the whole model (cats look different, but they all move the same way). */
-  setModel(id: CatModelId) {
-    this.endScene();
-    disposeTree(this.root);
-    this.root.clear();
-    const p = CAT_MODELS[id].build(this.root, this.coatIdx);
+  private build(coat: number) {
+    const p = buildCat(this.root, coat);
     this.parts = p;
     ({
       body: this.body,
@@ -434,14 +430,11 @@ export class Cat implements Pettable {
     const happy = clamp01(r.get("happy"));
     const asleep = napping && happy <= 0.7;
     const sleepEyes = this.parts.sleepEyes;
-    this.happyEyes.visible = happy > 0.7 || (asleep && !sleepEyes);
-    if (sleepEyes) sleepEyes.visible = asleep;
-    else this.happyEyes.scale.y = asleep ? -1 : 1;
+    this.happyEyes.visible = happy > 0.7;
+    sleepEyes.visible = asleep && !this.happyEyes.visible;
     this.eyes.visible = !this.happyEyes.visible && !asleep;
-    if (sleepEyes) {
-      // Her notebook's sticker shows hidden parts too: make these too small to see.
-      for (const g of [this.eyes, this.happyEyes, sleepEyes]) g.scale.x = g.visible ? 1 : 1e-4;
-    }
+    // Her notebook's sticker shows hidden parts too: make these too small to see.
+    for (const g of [this.eyes, this.happyEyes, sleepEyes]) g.scale.x = g.visible ? 1 : 1e-4;
     if (happy > 0 && this.eyes.visible) r.set("eyes.sy", 1 - happy * 1.15);
 
     const ears = THREE.MathUtils.clamp(r.get("earsBack"), -1, 1);

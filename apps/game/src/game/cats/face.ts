@@ -150,17 +150,3 @@ export function mouth(c: Clay, y: number, r: number, tube: number, color: string
   const g = new THREE.TorusGeometry(r, tube, 5, 8, Math.PI);
   for (const s of [1, -1]) c.piece("head", g, color, pinned(c, s * r * 0.96, y, [1, 1, 1], Math.PI, 0, 0.5));
 }
-
-/** Whiskers: `n` thin hairs a side, fanning out from (x, y). */
-export function whiskers(c: Clay, x: number, y: number, len: number, r: number, color: string, n = 2, spread = 0.22) {
-  const g = geo.cone(r, 1, 4);
-  for (const s of [1, -1])
-    for (let i = 0; i < n; i++) {
-      const f = onFace(c, s * x, y - (i - (n - 1) / 2) * 0.011);
-      const up = -(i - (n - 1) / 2) * spread;
-      const d = new THREE.Vector3(s, up, -0.12).normalize();
-      const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d);
-      f.p.addScaledVector(d, len / 2 - 0.004);
-      c.piece("head", g, color, new THREE.Matrix4().compose(f.p, q, new THREE.Vector3(1, len, 1)));
-    }
-}
