@@ -55,6 +55,42 @@ const PAPA_LOOK: PersonLook = {
   body: { shoulders: 0.235, hips: 0.165, waist: 0.95, legs: 0.6, build: 1.1 },
 };
 
+/**
+ * Tobi, Papa's younger brother in Vienna: the same brown, messy hair, sleepy eyes and long nose, but
+ * a little shorter and rounder, without glasses, and with a short beard, rosy cheeks and a grin.
+ */
+const TOBI_LOOK: PersonLook = {
+  height: 1.79,
+  skin: "#f7d2bb",
+  head: { size: 1, width: 1.01, length: 1.03, jaw: 0.6, ears: true, blush: 0.95, blushColor: "#f39c92" },
+  eyes: {
+    style: "sleepy",
+    size: 0.95,
+    spacing: 0.34,
+    y: -0.06,
+    tilt: 0.02,
+    color: "#5f86a8",
+    lashes: false,
+    shine: true,
+  },
+  brows: { thick: 1.3, y: 0.23, tilt: -0.12, arch: 0.4, length: 1.05, color: "#5d3d26" },
+  nose: { style: "long", size: 0.8, y: -0.2 },
+  mouth: { style: "grin", width: 1.15, y: -0.43 },
+  hair: {
+    style: "messy",
+    color: "#7a4e30",
+    volume: 1.2,
+    length: 0,
+    fringe: 0.6,
+    part: -0.5,
+    mess: 1,
+    hairline: 0.4,
+  },
+  glasses: { style: "none", color: "#2b2b30", size: 1, thick: 1 },
+  beard: { style: "short", color: "#80502f", amount: 0.8 },
+  body: { shoulders: 0.235, hips: 0.175, waist: 1, legs: 0.6, build: 1.15 },
+};
+
 const MAMA_LOOK: PersonLook = {
   height: 1.7,
   skin: "#f5d6bd",
@@ -325,6 +361,27 @@ export const FAMILY: Person[] = [
         top: { kind: "sweater", color: "#232326", sleeves: "long" },
         bottom: { kind: "trousers", color: "#2a2a2e", length: 1 },
         shoes: { kind: "loafers", color: "#2e2622", sole: "#1f1a17" },
+      }),
+    ],
+  },
+  {
+    id: "tobi",
+    name: "トビ",
+    icon: "🧣",
+    look: TOBI_LOOK,
+    outfits: [
+      outfit("winter", "ふゆ", {
+        top: { kind: "sweater", color: "#e8dcc4", sleeves: "long", collar: "turtle" },
+        layer: { kind: "coat", color: "#4d7a5c", inner: "#e8dcc4", length: 0.4 },
+        bottom: { kind: "jeans", color: DENIM_DARK, length: 1 },
+        shoes: { kind: "boots", color: "#8a5a34", sole: "#3a2a1e" },
+        extras: ["scarf"],
+        accent: "#e9a83a",
+      }),
+      outfit("everyday", "いつも", {
+        top: { kind: "sweater", color: "#d98a3d", sleeves: "long" },
+        bottom: { kind: "jeans", color: DENIM, length: 1 },
+        shoes: { kind: "sneakers", color: "#f2f0ec", sole: "#ffffff" },
       }),
     ],
   },

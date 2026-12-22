@@ -11,7 +11,7 @@ export type CityId = "japan" | "bangkok" | "vienna";
 export type AirportId = "kix" | "bkk" | "vie";
 export type WorldId = CityId | AirportId;
 /** Places inside a world (houses, shops), entered through a door rather than the travel picker. */
-export type PlaceId = "home";
+export type PlaceId = "home" | "omi";
 /** Dev-only levels: kit sheets that lay out a world's art kit for review. Not in the travel picker or the save. */
 export type KitId = "kit-bangkok" | "kit-vienna";
 /** Anything she can be in: a world (island), a place or a kit sheet. Each is its own scene, loaded on entry. */

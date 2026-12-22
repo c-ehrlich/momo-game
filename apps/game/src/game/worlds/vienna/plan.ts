@@ -232,6 +232,10 @@ export const ARCH = { x0: 25, x1: 28, z0: 23, z1: 28 };
 export const COURT = { x0: 20, x1: 36, z0: 28, z1: 35 };
 /** The gateway (Durchhaus) from the courtyard back out to the tram street. */
 export const GATE = { x0: 22, x1: 25, z0: 35, z1: 40 };
+/** Omi's green door (`quests/door.ts`): its portal stands out from the courtyard's south wall, facing the arch. */
+export const OMI_DOOR = { x: 27.8, z: COURT.z1 };
+/** The pile the snowball game's snow comes from (`quests/snow.ts`). */
+export const SNOW_PILE = { x: 30.6, z: 29 };
 /** The one gap in the roofs: a one-floor wing on the courtyard's east side, with a gate through it. */
 export const GAP = { x0: 36, x1: 40, z0: 28, z1: 35, h: 3.2 };
 export const COURT_GATE = { z0: 30, z1: 33 };
@@ -530,9 +534,10 @@ box(CORNER.x0, GAP.x0, GATE.z0, CORNER.z0, CURB, 15, "building");
 prop("timberDoor", (GATE.x0 + GATE.x1) / 2, GATE.z1 - 0.3);
 // A tree, two benches and some old snow in the quiet courtyard.
 prop("tree", 21.7, 29.8);
-prop("bench", 27.3, 34.4, { ry: Math.PI });
+prop("bench", 31.4, 34.4, { ry: Math.PI });
 prop("bench", 33.6, 33.8, { ry: -Math.PI / 2 });
 prop("snow", 34.6, 29.4, { s: 1.3 });
+prop("snow", SNOW_PILE.x, SNOW_PILE.z, { s: 1.4 });
 prop("snow", 20.9, 33.9, { s: 1 });
 
 // --- Tram stop: shelter, sign pole, the enamel street sign on the corner ---

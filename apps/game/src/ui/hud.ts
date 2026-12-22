@@ -22,7 +22,8 @@ export class Hud {
   private passEl: HTMLElement;
 
   constructor(
-    private root: HTMLElement,
+    /** Quests put their own cards over the game here (`ui/cards/`). */
+    readonly root: HTMLElement,
     input: Input,
     private sfx: Sfx,
   ) {

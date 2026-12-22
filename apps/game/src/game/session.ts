@@ -13,7 +13,7 @@ import { Scent } from "./scent";
 import type { Outfit } from "./family/types";
 import type { BuiltWorld, LevelDef, Spot, WorldModule } from "./worlds/types";
 import { t } from "../i18n";
-import { ITEMS, NONE, type CarriedKind, type HeldItem, type ItemUse, type UseHandlers } from "./items";
+import { aimed, ITEMS, NONE, type CarriedKind, type HeldItem, type ItemUse, type UseHandlers } from "./items";
 import { captureStatic, subjectOn, SNAPS } from "./snaps";
 import type { Story } from "./story";
 import type { Talk } from "./talk";
@@ -349,8 +349,9 @@ export class WorldSession {
     let bestD = Infinity;
     let bestLast = true;
     const p = this.player.pos;
+    const throwing = this.throwing();
     for (const it of this.ctx.interactables) {
-      if (!it.enabled()) continue;
+      if (!it.enabled() || (throwing && !it.onUse.snowball)) continue;
       const q = it.pos();
       if (Math.abs(q.y - p.y) > 1.2) continue;
       const d = Math.hypot(q.x - p.x, q.z - p.z);
@@ -362,6 +363,14 @@ export class WorldSession {
       }
     }
     return best;
+  }
+
+  /** A snowball in her hand and someone to throw it at in front of her: a cat at her feet can wait. */
+  private throwing() {
+    if (this.heldItem.kind !== "snowball") return false;
+    const yaw = this.player.yaw;
+    const facing = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw));
+    return aimed({ ctx: this.ctx, hand: this.player.pos, facing }) !== null;
   }
 
   dispose() {

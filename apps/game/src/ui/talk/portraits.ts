@@ -60,17 +60,18 @@ export class Portraits {
     private heroOutfit: () => Outfit,
   ) {}
 
-  private outfit(who: SpeakerId) {
-    return who === "hero" ? this.heroOutfit() : personById(who)!.outfits[0];
+  /** `worn`: what they have on in the world (their usual outfit when they're not there). */
+  private outfit(who: SpeakerId, worn?: Outfit) {
+    return who === "hero" ? this.heroOutfit() : (worn ?? personById(who)!.outfits[0]);
   }
 
-  private key(who: SpeakerId, mood: Mood) {
-    return `${who}/${this.outfit(who).id}/${mood}`;
+  private key(who: SpeakerId, mood: Mood, worn?: Outfit) {
+    return `${who}/${this.outfit(who, worn).id}/${mood}`;
   }
 
   /** Make this one soon (one is made per frame). */
-  want(who: SpeakerId, mood: Mood) {
-    this.queue.push(() => this.get(who, mood));
+  want(who: SpeakerId, mood: Mood, worn?: Outfit) {
+    this.queue.push(() => this.get(who, mood, worn));
   }
 
   update() {
@@ -83,15 +84,15 @@ export class Portraits {
     this.queue = [];
   }
 
-  get(who: SpeakerId, mood: Mood): Portrait {
-    const key = this.key(who, mood);
+  get(who: SpeakerId, mood: Mood, worn?: Outfit): Portrait {
+    const key = this.key(who, mood, worn);
     let f = this.made.get(key);
-    if (!f) this.made.set(key, (f = this.take(who, mood)));
+    if (!f) this.made.set(key, (f = this.take(who, mood, worn)));
     return f;
   }
 
-  private take(who: SpeakerId, mood: Mood): Portrait {
-    const outfit = this.outfit(who);
+  private take(who: SpeakerId, mood: Mood, worn?: Outfit): Portrait {
+    const outfit = this.outfit(who, worn);
     const av: Avatar =
       who === "hero" ? buildAvatar(DEFAULT_AVATAR, outfit) : buildPerson(personById(who)!.look, outfit);
     // She stands on the right and looks left; everyone else the other way round.

@@ -7,6 +7,15 @@ import { ITEMS } from "../game/items";
 import { buildCamera } from "../game/photo";
 import { mangoRice, planCards } from "../game/quests/props";
 import type { QuestDef, QuestPic } from "../game/quests";
+import {
+  archModel,
+  cake,
+  euroCoin,
+  fountainModel,
+  lionDoor,
+  melange,
+  serviceTray,
+} from "../game/worlds/vienna/quests/models";
 import type { Look } from "../style/look";
 import { wishPicture } from "./wishPictures";
 
@@ -15,6 +24,14 @@ function head(id: string) {
   const d = personById(id)!;
   const g = new THREE.Group();
   g.add(buildPerson(d.look, d.outfits[0]).head);
+  return g;
+}
+
+/** Tipped toward the camera. */
+function tipped(m: THREE.Object3D, rx = 0.6) {
+  const g = new THREE.Group();
+  m.rotation.x = rx;
+  g.add(m);
   return g;
 }
 
@@ -143,6 +160,25 @@ const MODELS: Record<QuestPic, () => THREE.Object3D> = {
     g.add(m);
     return g;
   },
+  // --- Vienna (`game/worlds/vienna/quests/models.ts`) ---
+  tobi: () => head("tobi"),
+  omi: () => head("omi"),
+  papaTobi: () => pair(head("papa"), head("tobi")),
+  fountain: fountainModel,
+  arch: archModel,
+  door: () => lionDoor().root,
+  // Seen a little from above, or a plate is only a line.
+  cup: () => tipped(melange()),
+  cake: () => tipped(cake("sacher")),
+  tray: () => tipped(serviceTray("sacher").root),
+  snowball: ITEMS.snowball.model,
+  coins: () => {
+    const g = new THREE.Group();
+    const one = euroCoin(false);
+    one.position.set(0.045, 0.012, 0.03);
+    g.add(euroCoin(true), one);
+    return tipped(g, 1.1);
+  },
   skytrain,
   rooftop,
 };
@@ -166,7 +202,7 @@ export class QuestPictures {
     let url = this.made.get(id);
     if (!url) {
       const m = MODELS[id]();
-      const from = new THREE.Vector3(id === "babaJiji" || id === "papaMomo" || id === "plan" ? 0 : 0.3, 0, 1);
+      const from = new THREE.Vector3(["babaJiji", "papaMomo", "papaTobi", "plan"].includes(id) ? 0 : 0.3, 0, 1);
       url = wishPicture(this.renderer, this.look(), m, from).toDataURL("image/png");
       disposeTree(m);
       this.made.set(id, url);

@@ -21,6 +21,7 @@ export const en = {
   "who.omi": "Omi",
   "who.jiji": "Jiji",
   "who.baba": "Baba",
+  "who.tobi": "Tobi",
 
   // --- Passport ---
   "flight.yay": "YAY!",
@@ -39,6 +40,7 @@ export const en = {
   "level.bkk": "Bangkok Airport",
   "level.vie": "Vienna Airport",
   "level.home": "Home",
+  "level.omi": "Omi’s home",
   "level.kitBangkok": "Bangkok kit",
   "level.kitVienna": "Vienna kit",
 
@@ -73,6 +75,10 @@ export const en = {
   "act.give": "Give!",
   "act.come": "Come!",
   "act.bye": "Bye-bye",
+  "act.order": "Order",
+  "act.carry": "Carry",
+  "act.putDown": "Put down",
+  "omi.warm": "Warm!",
   "act.hello": "Hello!",
   "act.please": "Please!",
   "act.drink": "Drink",
@@ -145,6 +151,16 @@ export const en = {
   "quest.skytrain": "Train",
   "quest.rooftop": "Roof",
   "quest.selfie": "Selfie",
+  "quest.postcard": "Omi’s postcard",
+  "quest.fountain": "Fountain",
+  "quest.arch": "Arch",
+  "quest.door": "Omi’s door",
+  "quest.cake": "Cake with Omi",
+  "quest.cafe": "Café",
+  "quest.order": "Order",
+  "quest.tray": "Tray",
+  "quest.snow": "Let’s get Papa!",
+  "quest.snowball": "Snowball",
   "note.photos": "Photos",
   "note.stamp": "Stamp",
 
@@ -171,6 +187,13 @@ export const en = {
   "sign.cake": "Cakes",
   "sign.cafe": "Café",
   "sign.bakery": "Bakery",
+
+  // --- The Kaffeehaus's picture menu ---
+  "cafe.melange": "Melange",
+  "cafe.sacher": "Sachertorte",
+  "cafe.strudel": "Strudel",
+  "cafe.gugelhupf": "Gugelhupf",
+  "cafe.krapfen": "Krapfen",
 
   // --- Airport signs (Kansai's stay Japanese; Bangkok's and Vienna's follow the setting) ---
   "sign.checkIn": "Check-in",

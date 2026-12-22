@@ -2,6 +2,8 @@ import "./talk.css";
 import type { Sfx } from "../../engine/audio";
 import { syllables, type Syllable, type Vowel } from "../../engine/voice";
 import { CLIPS } from "../../game/anim/clips";
+import type { PersonModel } from "../../game/family/person";
+import type { Outfit } from "../../game/family/types";
 import { heroName } from "../../game/hero";
 import { setMouth } from "../../game/mouth";
 import type { Player } from "../../game/player";
@@ -124,6 +126,11 @@ export class TalkBox {
     return this.run !== null;
   }
 
+  /** What a speaker has on in the world, so their portrait wears it too. */
+  private worn(who: SpeakerId): Outfit | undefined {
+    return (this.run?.cast[who]?.avatar as Partial<PersonModel> | undefined)?.outfit;
+  }
+
   /** Get the portraits of a conversation ready while nothing much is going on. */
   prepare(lines: readonly Line[]) {
     const seen = new Set<string>();
@@ -131,7 +138,7 @@ export class TalkBox {
       const mood = l.mood ?? "calm";
       if (seen.has(`${l.who}/${mood}`)) continue;
       seen.add(`${l.who}/${mood}`);
-      this.portraits.want(l.who, mood);
+      this.portraits.want(l.who, mood, this.worn(l.who));
     }
   }
 
@@ -214,7 +221,7 @@ export class TalkBox {
     root.classList.remove("ready", "hint");
     this.name.textContent = speakerName(line.who);
 
-    this.portrait = this.portraits.get(line.who, mood);
+    this.portrait = this.portraits.get(line.who, mood, this.worn(line.who));
     this.puppet.show(this.portrait, mood, line.who === "hero" ? -1 : 1, line.who === this.who);
     this.write(line[locale()], line.who, r.params);
     this.icon.textContent = line.icon ?? "";

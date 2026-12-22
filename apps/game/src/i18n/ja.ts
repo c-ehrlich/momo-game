@@ -17,6 +17,7 @@ export const ja: Catalog = {
   "who.omi": "オミ",
   "who.jiji": "じいじ",
   "who.baba": "ばあば",
+  "who.tobi": "トビ",
 
   "flight.yay": "やったー！",
   "flight.look": "みて！",
@@ -33,6 +34,7 @@ export const ja: Catalog = {
   "level.bkk": "バンコク くうこう",
   "level.vie": "ウィーン くうこう",
   "level.home": "おうち",
+  "level.omi": "オミの うち",
   "level.kitBangkok": "バンコク キット",
   "level.kitVienna": "ウィーン キット",
 
@@ -63,6 +65,10 @@ export const ja: Catalog = {
   "act.give": "どうぞ！",
   "act.come": "いっしょに！",
   "act.bye": "ばいばい",
+  "act.order": "ちゅうもん",
+  "act.carry": "はこぶ",
+  "act.putDown": "おく",
+  "omi.warm": "ぽかぽか",
   "act.hello": "こんにちは",
   "act.please": "ください",
   "act.drink": "のむ",
@@ -134,6 +140,16 @@ export const ja: Catalog = {
   "quest.skytrain": "でんしゃ",
   "quest.rooftop": "やねの うえ",
   "quest.selfie": "じどり",
+  "quest.postcard": "オミの えはがき",
+  "quest.fountain": "みずのみば",
+  "quest.arch": "アーチ",
+  "quest.door": "オミの ドア",
+  "quest.cake": "オミと ケーキ",
+  "quest.cafe": "カフェ",
+  "quest.order": "ちゅうもん",
+  "quest.tray": "おぼん",
+  "quest.snow": "パパを ねらえ！",
+  "quest.snowball": "ゆきだま",
   "note.photos": "しゃしん",
   "note.stamp": "スタンプ",
 
@@ -158,6 +174,13 @@ export const ja: Catalog = {
   "sign.cake": "ケーキ",
   "sign.cafe": "カフェ",
   "sign.bakery": "パン",
+
+  // --- The Kaffeehaus's picture menu ---
+  "cafe.melange": "メランジェ",
+  "cafe.sacher": "ザッハトルテ",
+  "cafe.strudel": "シュトルーデル",
+  "cafe.gugelhupf": "クグロフ",
+  "cafe.krapfen": "クラプフェン",
 
   "sign.checkIn": "チェックイン",
   "sign.gates": "ゲート",

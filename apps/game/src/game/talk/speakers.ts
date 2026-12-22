@@ -42,6 +42,11 @@ export const SPEAKERS: Record<SpeakerId, Speaker> = {
     motif: "flowers",
     voice: { pitch: 214, tract: 0.97, lilt: 2.5 },
   },
+  tobi: {
+    colors: { paper: "#e4f8f4", print: "#c2ece3", tag: "#86d6c6", strong: "#0f7a68" },
+    motif: "stars",
+    voice: { pitch: 146, tract: 0.92, lilt: 4 },
+  },
 };
 
 export function speakerName(id: SpeakerId) {

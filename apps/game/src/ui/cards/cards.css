@@ -1,0 +1,404 @@
+/*
+ * Cards she holds or picks from in a quest (postcard.ts, cafe.ts): full-screen layers over the game
+ * while a scripted moment has the controls. Sizes follow the HUD's own container.
+ */
+.card-layer {
+  --u: min(1cqw, 1.45cqh);
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: auto;
+  touch-action: none;
+  background: rgba(54, 40, 46, 0.32);
+  opacity: 0;
+  transition: opacity 0.25s;
+}
+.card-layer.show {
+  opacity: 1;
+}
+.card-layer img {
+  display: block;
+  pointer-events: none;
+}
+@container hud (orientation: portrait) {
+  .card-layer {
+    --u: min(1.42cqw, 1cqh);
+  }
+}
+
+/* --- Omi's postcard --- */
+.postcard {
+  width: calc(var(--u) * 66);
+  padding: calc(var(--u) * 1.3);
+  border-radius: calc(var(--u) * 1.4);
+  background: repeating-linear-gradient(
+    -45deg,
+    #d9594f 0 calc(var(--u) * 2.2),
+    #fffaf0 calc(var(--u) * 2.2) calc(var(--u) * 4.4),
+    #4f7dae calc(var(--u) * 4.4) calc(var(--u) * 6.6),
+    #fffaf0 calc(var(--u) * 6.6) calc(var(--u) * 8.8)
+  );
+  box-shadow: 0 calc(var(--u) * 1) calc(var(--u) * 3) rgba(40, 28, 40, 0.35);
+  transform: translateY(60cqh) rotate(9deg);
+  transition: transform 0.45s cubic-bezier(0.3, 1.35, 0.5, 1);
+}
+.card-layer.show .postcard {
+  transform: rotate(-2deg);
+}
+.postcard-paper {
+  position: relative;
+  padding: calc(var(--u) * 2.2) calc(var(--u) * 2.4) calc(var(--u) * 3);
+  border-radius: calc(var(--u) * 0.8);
+  background: #fff8e8;
+}
+.postcard-from {
+  font-family: "Klee One", var(--ui-font);
+  font-size: calc(var(--u) * 4.4);
+  line-height: 1.3;
+  color: #7147bd;
+  transform: rotate(-2deg);
+}
+.postcard-stamp {
+  position: absolute;
+  top: calc(var(--u) * 1.6);
+  right: calc(var(--u) * 2.2);
+  width: calc(var(--u) * 6.4);
+  height: calc(var(--u) * 7.4);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: calc(var(--u) * 4.4);
+  background: #ffd9d0;
+  outline: calc(var(--u) * 0.5) dotted #fff8e8;
+  outline-offset: calc(var(--u) * -0.25);
+  transform: rotate(4deg);
+}
+.postcard-trail {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: calc(var(--u) * 2.4);
+}
+.postcard-path {
+  position: absolute;
+  inset: -4% 0;
+  width: 100%;
+  height: 108%;
+  overflow: visible;
+}
+.postcard-path path {
+  fill: none;
+  stroke: #e08a4a;
+  stroke-width: 5;
+  stroke-linecap: round;
+  stroke-dasharray: 0.1 11;
+  vector-effect: non-scaling-stroke;
+}
+.postcard-photo {
+  position: relative;
+  width: 30.5%;
+  padding: calc(var(--u) * 0.8) calc(var(--u) * 0.8) calc(var(--u) * 1.8);
+  background: #fff;
+  border-radius: calc(var(--u) * 0.5);
+  box-shadow: 0 calc(var(--u) * 0.4) calc(var(--u) * 1) rgba(74, 59, 54, 0.3);
+  rotate: -4deg;
+}
+.postcard-photo:nth-of-type(2) {
+  rotate: 3deg;
+  translate: 0 calc(var(--u) * 1);
+}
+.postcard-photo:nth-of-type(3) {
+  rotate: -2deg;
+}
+.postcard-photo img {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: calc(var(--u) * 0.2);
+}
+.postcard-photo.next {
+  outline: calc(var(--u) * 0.7) solid #ffc93c;
+  animation: card-wiggle 1.3s ease-in-out infinite;
+}
+.postcard-tick {
+  position: absolute;
+  right: calc(var(--u) * -1);
+  bottom: calc(var(--u) * -0.8);
+  width: calc(var(--u) * 6.4);
+  height: calc(var(--u) * 6.4);
+  padding: calc(var(--u) * 1.4);
+  box-sizing: border-box;
+  border-radius: 50%;
+  background: #6cc56f;
+}
+.postcard-tick svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.postcard-tick path {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+}
+.postcard-photo.fresh .postcard-tick {
+  animation: card-pop 0.4s 0.4s cubic-bezier(0.3, 1.8, 0.5, 1) both;
+}
+.postcard-photo.fresh .postcard-tick path {
+  animation: card-draw 0.35s 0.6s ease-out both;
+}
+@keyframes card-wiggle {
+  0%,
+  100% {
+    transform: scale(1.02) rotate(-1.5deg);
+  }
+  50% {
+    transform: scale(1.09) rotate(1.5deg);
+  }
+}
+@keyframes card-pop {
+  from {
+    transform: scale(0);
+  }
+}
+@keyframes card-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+
+/* --- the Kaffeehaus's picture menu --- */
+.menu-card,
+.coin-card {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--u) * 1.6);
+  padding: calc(var(--u) * 2);
+  border-radius: calc(var(--u) * 3);
+  background: #6b2430;
+  box-shadow: 0 calc(var(--u) * 0.9) 0 rgba(60, 20, 28, 0.55);
+  transform: translateY(50cqh);
+  transition: transform 0.4s cubic-bezier(0.3, 1.3, 0.5, 1);
+}
+.card-layer.show .menu-card,
+.card-layer.show .coin-card {
+  transform: none;
+}
+.menu-items {
+  display: grid;
+  grid-template-columns: repeat(5, calc(var(--u) * 14.6));
+  gap: calc(var(--u) * 1.1);
+}
+@container hud (orientation: portrait) {
+  .menu-items {
+    grid-template-columns: repeat(4, calc(var(--u) * 14.6));
+  }
+  .menu-item.drink {
+    grid-column: 1 / -1;
+  }
+}
+.menu-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: calc(var(--u) * 0.6);
+  border: calc(var(--u) * 0.6) solid transparent;
+  border-radius: calc(var(--u) * 2.2);
+  background: #fff8e8;
+  transition: transform 0.15s cubic-bezier(0.3, 1.8, 0.5, 1);
+}
+.menu-item.drink {
+  background: #eee2ff;
+}
+.menu-item img {
+  width: calc(var(--u) * 11.6);
+  aspect-ratio: 1;
+}
+.menu-item.on {
+  border-color: #ffc93c;
+  transform: translateY(calc(var(--u) * -0.6)) scale(1.04);
+}
+.need-drink .menu-item.drink,
+.menu-layer:not(.need-drink).need-cake .menu-item.cake {
+  animation: card-wiggle 1.5s ease-in-out infinite;
+}
+.menu-item.cake:nth-child(odd) {
+  animation-delay: -0.75s;
+}
+.menu-name {
+  font-weight: 900;
+  font-size: calc(var(--u) * 1.95);
+  line-height: 1.25;
+  white-space: nowrap;
+}
+.menu-order {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: calc(var(--u) * 2.4);
+}
+.menu-slot {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--u) * 0.8);
+  padding: calc(var(--u) * 0.6) calc(var(--u) * 1.4);
+  border-radius: calc(var(--u) * 6);
+  background: rgba(255, 248, 232, 0.94);
+}
+.menu-face,
+.menu-dish {
+  width: calc(var(--u) * 9);
+  height: calc(var(--u) * 9);
+}
+.menu-dish {
+  border-radius: 50%;
+  outline: calc(var(--u) * 0.35) dashed #c9a58a;
+  outline-offset: calc(var(--u) * -0.35);
+}
+.menu-dish img {
+  width: 100%;
+  height: 100%;
+  animation: card-pop 0.35s cubic-bezier(0.3, 1.8, 0.5, 1);
+}
+.menu-dish:not(:empty) {
+  outline-color: transparent;
+}
+.menu-ok {
+  width: calc(var(--u) * 10);
+  font-size: calc(var(--u) * 6);
+}
+.menu-ok.off {
+  opacity: 0.35;
+  filter: grayscale(1);
+}
+.menu-ok:not(.off, .down) {
+  animation: card-wiggle 1.1s ease-in-out infinite;
+}
+
+/* --- paying with euro coins --- */
+.coin-card {
+  width: calc(var(--u) * 62);
+  box-sizing: border-box;
+  background: #fff8e8;
+  box-shadow: 0 calc(var(--u) * 0.9) 0 rgba(74, 59, 54, 0.3);
+}
+.coin-bill {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--u) * 1.6);
+}
+.coin-what {
+  display: flex;
+}
+.coin-what img {
+  width: calc(var(--u) * 7.5);
+}
+.coin-price {
+  font-weight: 900;
+  font-size: calc(var(--u) * 6);
+  line-height: 1;
+  white-space: nowrap;
+}
+.coin-dots {
+  display: flex;
+  flex: 1;
+  justify-content: flex-end;
+  gap: calc(var(--u) * 0.7);
+}
+.coin-dot {
+  width: calc(var(--u) * 3.3);
+  aspect-ratio: 1;
+  box-sizing: border-box;
+  border: calc(var(--u) * 0.4) dashed #c9a58a;
+  border-radius: 50%;
+}
+.coin-dot.on {
+  border: calc(var(--u) * 0.4) solid #b98a20;
+  background: #ffc93c;
+  animation: card-pop 0.3s cubic-bezier(0.3, 1.8, 0.5, 1);
+}
+.coin-plate {
+  position: relative;
+  align-self: center;
+  width: calc(var(--u) * 34);
+  height: calc(var(--u) * 13);
+  border-radius: 50%;
+  background: radial-gradient(closest-side, #eef1f3 66%, #c9ced3 70% 92%, #aeb5bb);
+}
+.coin {
+  width: calc(var(--u) * 9.4);
+  aspect-ratio: 1;
+  filter: drop-shadow(0 calc(var(--u) * 0.4) 0 rgba(74, 59, 54, 0.3));
+}
+.coin-2 {
+  width: calc(var(--u) * 11);
+}
+.coin svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.coin-plate .coin {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: calc(var(--u) * 7);
+  margin: calc(var(--u) * -3.5);
+  transform: translate(calc(var(--x) * 2.4), var(--y)) rotate(var(--r));
+}
+.coin-plate .coin.in {
+  animation: coin-in 0.32s cubic-bezier(0.3, 0.7, 0.4, 1);
+}
+.coin-plate .coin.back {
+  animation: coin-back 0.9s 0.1s ease-in both;
+}
+@keyframes coin-in {
+  from {
+    transform: translate(0, calc(var(--u) * 20)) scale(1.5) rotate(160deg);
+  }
+}
+@keyframes coin-back {
+  0% {
+    transform: scale(0);
+  }
+  35%,
+  50% {
+    transform: scale(1.4);
+  }
+  100% {
+    transform: translate(0, calc(var(--u) * 22)) scale(1.1);
+    opacity: 0;
+  }
+}
+.coin-purse {
+  display: flex;
+  align-items: center;
+  justify-content: space-evenly;
+  gap: calc(var(--u) * 0.4);
+  padding: calc(var(--u) * 1.4) calc(var(--u) * 1);
+  border-radius: calc(var(--u) * 2.6);
+  background: #ffb3c4;
+  box-shadow: inset 0 calc(var(--u) * 0.6) 0 rgba(160, 60, 90, 0.25);
+}
+.coin-purse .coin {
+  flex: 0 1 auto;
+  min-width: 0;
+  transition:
+    transform 0.12s,
+    opacity 0.12s;
+}
+.coin-purse .coin.gone {
+  opacity: 0;
+  transform: scale(0.4);
+}
+.coin-card.paid .coin-price {
+  color: #3f9a4c;
+}
