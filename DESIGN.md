@@ -4,7 +4,7 @@
 
 A cozy 3D exploration game for a 7-year-old girl, played mainly on iPad. She plays as herself and travels between islands based on real places from her family's life. There is no way to fail. The light goals are:
 
-- **Passport stamps:** every airport and station stamps her passport.
+- **Passport stamps:** one per city, stamped at passport control when she lands. Konan's is the welcome back from her first flight home.
 - **Omiyage:** she finds souvenirs on each island and brings them home to じいじ and ばあば (her grandparents in Konan, Shiga). Each gift stays on their shelf for good.
 
 The game also works well as a goal-free toy. Most of the "doing stuff" is the world reacting when she touches it: petting cats, scaring pigeons, ringing bells, buying drinks, kicking balls.
@@ -47,7 +47,7 @@ The repo is private. If a public web build is ever shared, leave her real house 
 
 ## Current state
 
-The prototype is a rural Shiga-style neighborhood for tuning the feel (generic, not her real street): a narrow lane lined with concrete block walls, old tiled-roof houses with pruned pines, utility poles and gutters, a wider road crossing it, rice paddies behind the houses with egrets and scarecrows, mountains on the horizon, and a little railway with a level crossing, a two-car train and a station with a stamp. There is also a shop with a climbable roof, a park with a hill, a shrine, cats, pigeons, butterflies, balls, benches to sit on and vending machines. 6 omiyage boxes. Progress is saved in the browser.
+The prototype is a rural Shiga-style neighborhood for tuning the feel (generic, not her real street): a narrow lane lined with concrete block walls, old tiled-roof houses with pruned pines, utility poles and gutters, a wider road crossing it, rice paddies behind the houses with egrets and scarecrows, mountains on the horizon, and a little railway with a level crossing, a two-car train and a station. There is also a shop with a climbable roof, a park with a hill, a shrine, cats, pigeons, butterflies, balls, benches to sit on and vending machines. 6 omiyage boxes. Progress is saved in the browser.
 
 ## Next steps (rough order)
 

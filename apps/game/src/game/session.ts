@@ -53,6 +53,8 @@ export interface SessionDeps {
 /** How she comes into a level: at the spawn, off the city's train (`arriving`), or at a named spot (`entry`: a door, an airport's station or arrival gate). */
 export interface SessionStart {
   arriving?: boolean;
+  /** Off a plane, at an airport's arrival gate. */
+  landed?: boolean;
   entry?: string;
   /** Right here (the level is rebuilt around her, e.g. after a language change). Wins over the others. */
   at?: Spot;
@@ -125,6 +127,7 @@ export class WorldSession {
       playerVel: new THREE.Vector3(),
       progress,
       arriving: !!start.arriving,
+      landed: !!start.landed,
       travel: deps.travel,
       goTo: deps.goTo,
       outfit: () => this.outfit.id,

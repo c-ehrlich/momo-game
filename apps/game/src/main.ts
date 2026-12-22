@@ -21,12 +21,12 @@ import { NAME_MAX, heroName, setHeroName } from "./game/hero";
 import { WorldSession, type SessionStart } from "./game/session";
 import type { Direction } from "./game/player";
 import {
+  CITIES,
   WORLDS,
   LEVELS,
   levelById,
   worldById,
   worldOf,
-  isCity,
   isKit,
   isAirport,
   airportById,
@@ -126,7 +126,7 @@ async function main() {
     save.drawing = drawing;
     writeSave(save);
   });
-  const stampTotal = WORLDS.length;
+  const stampTotal = CITIES.length;
   const progress = {
     hasStamp: (id: string) => save.stamps.includes(id),
     stamp: (id: string) => {
@@ -146,7 +146,7 @@ async function main() {
   const showPassport = async (ids: string[], newIndex: number | null) => {
     if (passport) return;
     const stamps = ids.map((id): StampDef => {
-      const s = WORLDS.find((w) => w.stamp.id === id)?.stamp;
+      const s = CITIES.find((c) => c.stamp.id === id)?.stamp;
       return s ? { id, title: t(s.title), sub: t(s.sub) } : { id, title: id, sub: "" };
     });
     const wasBusy = busy;
@@ -174,7 +174,7 @@ async function main() {
   };
   /** Dev: play the passport with the next stamp she doesn't have (or her last one again), without saving it. */
   const previewPassport = () => {
-    const next = WORLDS.find((w) => !save.stamps.includes(w.stamp.id));
+    const next = CITIES.find((c) => !save.stamps.includes(c.stamp.id));
     const ids = next ? [...save.stamps, next.stamp.id] : save.stamps.slice();
     if (ids.length === 0) return;
     void showPassport(ids, ids.length - 1);
@@ -349,7 +349,11 @@ async function main() {
   /** A page for every world she has been to (and the one she's in). */
   const notebookPages = (): NotePage[] => {
     const here = wishWorld();
-    return WORLDS.filter((w) => w.id === here || album.visited(w.id) || save.stamps.includes(w.stamp.id)).map((w) => ({
+    const stampOf = (id: WorldId) => {
+      const s = CITIES.find((c) => c.id === id)?.stamp;
+      return s && { title: t(s.title), got: save.stamps.includes(s.id) };
+    };
+    return WORLDS.filter((w) => w.id === here || album.visited(w.id) || stampOf(w.id)?.got).map((w) => ({
       id: w.id,
       name: t(w.name),
       icon: w.icon,
@@ -366,7 +370,7 @@ async function main() {
           fresh: got && !album.seen(key),
         };
       }),
-      stamp: { title: t(w.stamp.title), got: save.stamps.includes(w.stamp.id) },
+      stamp: stampOf(w.id),
     }));
   };
   /** Her notebook, open on this world's page. Tapping the stamp in it opens the passport. */
@@ -605,11 +609,6 @@ async function main() {
 
   /** How the current level was entered (the title screen rebuilds it the same way for a new language). */
   let lastStart: SessionStart = {};
-  /**
-   * Pending automatic city stamp on arrival: waits until she has had a moment in the city (a few
-   * steps or a couple of seconds) so the passport never stacks straight onto a train cutscene.
-   */
-  let pendingStamp: { id: string; origin: THREE.Vector3; elapsed: number } | null = null;
 
   /** Build a level, put her in it and point the camera. Disposes the previous level first. */
   const enter = async (def: LevelDef, start: SessionStart = {}) => {
@@ -680,10 +679,6 @@ async function main() {
     showWishes();
     hud.setGoalsVisible(goalsVisible(), false);
     hud.setGoalsFresh(goalsVisible() && save.snaps.length > 0 && !save.story.includes(NOTEBOOK_OPENED));
-    pendingStamp =
-      isCity(def.id) && !save.stamps.includes(cityById(def.id).stamp.id)
-        ? { id: cityById(def.id).stamp.id, origin: session.player.pos.clone(), elapsed: 0 }
-        : null;
     host.dev?.entered();
     void finale();
   };
@@ -890,7 +885,9 @@ async function main() {
     drawingView.close();
     const from = worldOf(session.def);
     const start: SessionStart = isAirport(def.id)
-      ? { entry: trip.by === "plane" ? "gate" : "station" }
+      ? trip.by === "plane"
+        ? { entry: "gate", landed: true }
+        : { entry: "station" }
       : { arriving: true };
     const toAirport = isAirport(def.id);
     const defId = def.id;
@@ -950,7 +947,11 @@ async function main() {
       // Behind the title screen: the same level the same way (still asleep at home), same camera turn.
       await enter(session.def, lastStart);
     } else {
-      await enter(session.def, { at: { pos: p.pos.clone(), yaw: camYaw }, held: session.held });
+      await enter(session.def, {
+        at: { pos: p.pos.clone(), yaw: camYaw },
+        held: session.held,
+        landed: session.ctx.landed,
+      });
       session.player.yaw = yaw;
     }
     cam.yaw = camYaw;
@@ -1130,15 +1131,6 @@ async function main() {
 
     photo.update(dt);
     const free = started && !busy && !cutscene && !frozen && !photo.active && !drawingView.active;
-    if (free && pendingStamp && !passport && !notebook.active) {
-      pendingStamp.elapsed += dt;
-      const moved = Math.hypot(player.pos.x - pendingStamp.origin.x, player.pos.z - pendingStamp.origin.z);
-      if ((moved >= 1.5 && pendingStamp.elapsed >= 0.4) || pendingStamp.elapsed >= 2.2) {
-        const id = pendingStamp.id;
-        pendingStamp = null;
-        progress.stamp(id);
-      }
-    }
     const it = free ? session.nearest() : null;
     const action = free ? session.action(it) : null;
     hud.setAction(action);

@@ -42,12 +42,6 @@ export const en = {
   "stamp.bangkok.sub": "Skytrain",
   "stamp.vienna.title": "Vienna",
   "stamp.vienna.sub": "Tram",
-  "stamp.kix.title": "Kansai",
-  "stamp.kix.sub": "Airport",
-  "stamp.bkk.title": "Bangkok",
-  "stamp.bkk.sub": "Airport",
-  "stamp.vie.title": "Vienna",
-  "stamp.vie.sub": "Airport",
 
   // --- Travel and doors ---
   "travel.airport": "Airport",

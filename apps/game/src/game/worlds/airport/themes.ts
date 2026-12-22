@@ -25,8 +25,6 @@ export interface Stall {
 export interface AirportTheme {
   id: AirportThemeId;
   city: CityId;
-  /** Passport stamp, from the registry. */
-  stamp: string;
   /** Signs that physically stand in Japan stay Japanese; elsewhere they follow the setting (null). */
   signs: Locale | null;
   roof: "wing" | "truss" | "box";
@@ -61,7 +59,6 @@ export const THEMES: Record<AirportThemeId, AirportTheme> = {
   kix: {
     id: "kix",
     city: "japan",
-    stamp: "kix-airport",
     signs: "ja",
     roof: "wing",
     outside: "sea",
@@ -101,7 +98,6 @@ export const THEMES: Record<AirportThemeId, AirportTheme> = {
   bkk: {
     id: "bkk",
     city: "bangkok",
-    stamp: "bkk-airport",
     signs: null,
     roof: "truss",
     outside: "tropical",
@@ -151,7 +147,6 @@ export const THEMES: Record<AirportThemeId, AirportTheme> = {
   vie: {
     id: "vie",
     city: "vienna",
-    stamp: "vie-airport",
     signs: null,
     roof: "box",
     outside: "fields",

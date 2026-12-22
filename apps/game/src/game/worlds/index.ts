@@ -83,7 +83,6 @@ export const AIRPORTS: AirportDef[] = [
     color: "#8fd0ff",
     style: "kix",
     city: "japan",
-    stamp: { id: "kix-airport", title: "stamp.kix.title", sub: "stamp.kix.sub" },
     load: airport("kix"),
   },
   {
@@ -93,7 +92,6 @@ export const AIRPORTS: AirportDef[] = [
     color: "#f2c45a",
     style: "airport-bkk",
     city: "bangkok",
-    stamp: { id: "bkk-airport", title: "stamp.bkk.title", sub: "stamp.bkk.sub" },
     load: airport("bkk"),
   },
   {
@@ -103,12 +101,11 @@ export const AIRPORTS: AirportDef[] = [
     color: "#ff8f8f",
     style: "airport-vie",
     city: "vienna",
-    stamp: { id: "vie-airport", title: "stamp.vie.title", sub: "stamp.vie.sub" },
     load: airport("vie"),
   },
 ];
 
-/** Every world (each has a passport stamp): cities, then airports. */
+/** Every world: cities (each has a passport stamp), then airports. */
 export const WORLDS: WorldDef[] = [...CITIES, ...AIRPORTS];
 
 /** Places inside worlds, entered through doors (`doors.ts`). Not in the check-in picker; no stamps. */
@@ -170,10 +167,6 @@ export function cityById(id: CityId): CityDef {
 
 export function airportById(id: AirportId): AirportDef {
   return AIRPORTS.find((a) => a.id === id)!;
-}
-
-export function isCity(id: string): id is CityId {
-  return CITIES.some((c) => c.id === id);
 }
 
 export function isAirport(id: string): id is AirportId {

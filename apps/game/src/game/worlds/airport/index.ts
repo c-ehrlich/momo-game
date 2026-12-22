@@ -46,7 +46,7 @@ import {
   type Belt,
   type Escalator,
 } from "./movers";
-import { bagTunnel, passportControl, xrayArch } from "./security";
+import { bagTunnel, passportBooth, passportControl, xrayArch } from "./security";
 import { cafe, centerpiece, foodStall, greeters, plants, playPlane, seats, souvenirShop, toyStand } from "./shops";
 import { hangingSign, signPlane, signText, slidingDoor } from "./kit";
 import { apron } from "./planes";
@@ -57,7 +57,7 @@ import { outside } from "./outside";
  * `layout.ts`). She arrives by train at the station in the middle of the ground floor, checks in
  * (picks a city and gets a boarding pass), rides the escalator up, goes through security and
  * walks (or zooms along the moving walkways) past food stalls and a souvenir shop to the gate that
- * shows her city. Landing here, she comes in at the arrivals gate, gets her stamp at passport
+ * shows her city. Landing here, she comes in at the arrivals gate, gets the city's stamp at passport
  * control, rides down to the baggage carousel and out through the welcome doors to the station.
  */
 export function build(ctx: GameCtx, themeId: AirportThemeId): BuiltWorld {
@@ -94,10 +94,10 @@ export function build(ctx: GameCtx, themeId: AirportThemeId): BuiltWorld {
   walkways(ctx, belts);
   carousel(ctx, th);
 
-  // Security on the way out, passport control on the way in (both auto-stamp as she walks past).
+  // Security on the way out, passport control on the way in. Only landing gets a stamp.
   xrayArch(ctx, SEC_X, F2, ARCH_Z, Math.PI / 2);
   bagTunnel(ctx, th, SEC_X, F2, -10);
-  passportControl(ctx, th, { x: -2.2, z: -11.2, ry: 0 }, { x0: -5.0, x1: 0.5, z0: -13.5, z1: -2.2 }, F2);
+  passportBooth(ctx, th, -2.2, F2, -11.2, 0);
   passportControl(ctx, th, { x: 30.6, z: -8, ry: -Math.PI / 2 }, { x0: 24.0, x1: 31.8, z0: -9.5, z1: -4.5 }, F2);
 
   // Upstairs: the café and the play plane before security; food, shops and seats after it.
