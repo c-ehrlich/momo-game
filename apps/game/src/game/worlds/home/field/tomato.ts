@@ -20,6 +20,60 @@ interface Tomato {
 
 const RIPEN = () => 14 + Math.random() * 16;
 
+/** One draw per visible color, plus one for the green caps shared across the row. */
+function instanceRow(ctx: FieldEnv["ctx"], row: Tomato[], model: THREE.Object3D) {
+  const [body, cap] = model.children as THREE.Mesh[];
+  // Keep the float32 instance translations small, especially for close-up outlines.
+  const center = new THREE.Box3().setFromPoints(row.map(({ m }) => m.position)).getCenter(new THREE.Vector3());
+  const batch = (part: THREE.Mesh, stage?: number) => {
+    const material = stage === undefined ? part.material : TOMATO_STAGES[stage];
+    const mesh = new THREE.InstancedMesh(part.geometry, material, row.length);
+    mesh.position.copy(center);
+    mesh.userData.dynamic = true;
+    mesh.castShadow = part.castShadow;
+    mesh.receiveShadow = part.receiveShadow;
+    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    mesh.count = 0;
+    ctx.scene.add(mesh);
+
+    // Three tests the frustum before uploading instances. Keep the original per-part
+    // test, even when only one end of the row is in view. Neither part casts shadows.
+    part.updateMatrix();
+    const local = new THREE.Matrix4();
+    mesh.intersectsFrustum = (frustum) => {
+      mesh.count = 0;
+      for (const tm of row) {
+        if (!tm.m.visible || (stage !== undefined && tm.stage !== stage)) continue;
+        local.multiplyMatrices(tm.m.matrix, part.matrix);
+        part.matrixWorld.multiplyMatrices(ctx.scene.matrixWorld, local);
+        if (!part.intersectsFrustum(frustum)) continue;
+        local.elements[12] -= center.x;
+        local.elements[13] -= center.y;
+        local.elements[14] -= center.z;
+        mesh.setMatrixAt(mesh.count++, local);
+      }
+      if (!mesh.count) return false;
+      mesh.instanceMatrix.needsUpdate = true;
+      mesh.computeBoundingSphere();
+      return true;
+    };
+    return mesh;
+  };
+  const batches = [...TOMATO_STAGES.map((_, stage) => batch(body, stage)), batch(cap)];
+
+  // Use the individual meshes for eye and selfie photos. Projecting an instance's
+  // rounded matrix can move the ink along the fruit's edge in close-ups.
+  ctx.updaters.push(() => {
+    const instanced = !ctx.firstPerson;
+    if (batches[0].visible === instanced) return;
+    for (const mesh of batches) mesh.visible = instanced;
+    for (const { m } of row) {
+      if (ctx.firstPerson) ctx.scene.add(m);
+      else m.removeFromParent();
+    }
+  });
+}
+
 /**
  * Red, not green: tomato plants on stakes along a row. Picking a red one throws it in the crate; a
  * green one won't come off, and Jiji shakes his head (not yet!). Green ones turn yellow, orange and
@@ -29,6 +83,8 @@ export function tomatoes({ ctx, flow, jiji, harvest }: FieldEnv, x: number, zs: 
   const stake = mat("#c9a978", { rough: 0.8 });
   const leaf = mat("#5f9e4a", { rough: 0.85 });
   const leaf2 = mat("#4f8c3f", { rough: 0.85 });
+  const model = tomato();
+  const row: Tomato[] = [];
   let busy = false;
   /** Each plant, for the quest marker: where it stands and its tomatoes. */
   const plants: { at: THREE.Vector3; list: Tomato[] }[] = [];
@@ -64,12 +120,13 @@ export function tomatoes({ ctx, flow, jiji, harvest }: FieldEnv, x: number, zs: 
       const a = i * 1.7 + pi * 0.9;
       const ripe = (pi + i) % 3 === 0 || (pi * 7 + i * 3) % 5 === 0;
       const stage = ripe ? 3 : (pi + i * 2) % 3;
-      const m = tomato(stage);
+      const m = model.clone();
+      (m.children[0] as THREE.Mesh).material = TOMATO_STAGES[stage];
       m.position.set(x + Math.cos(a) * 0.2, 0.42 + i * 0.16, z + Math.sin(a) * 0.2);
-      m.userData.dynamic = true;
-      ctx.scene.add(m);
+      m.updateMatrix();
       list.push({ m, stage, next: RIPEN(), picked: false, wobble: 0, wobbleV: 0 });
     }
+    row.push(...list);
 
     const setStage = (tm: Tomato, s: number) => {
       tm.stage = s;
@@ -96,6 +153,7 @@ export function tomatoes({ ctx, flow, jiji, harvest }: FieldEnv, x: number, zs: 
         tm.wobbleV += (-tm.wobble * 200 - tm.wobbleV * 8) * dt;
         tm.wobble += tm.wobbleV * dt;
         tm.m.rotation.z = tm.wobble + Math.sin(time * 1.3 + tm.m.position.y * 5) * 0.03;
+        if (!ctx.firstPerson) tm.m.updateMatrix();
       }
     });
 
@@ -119,7 +177,7 @@ export function tomatoes({ ctx, flow, jiji, harvest }: FieldEnv, x: number, zs: 
         if (!pick) return;
         busy = true;
         const ripe = pick.stage === 3;
-        const target = pick.m.getWorldPosition(new THREE.Vector3());
+        const target = ctx.scene.localToWorld(pick.m.position.clone());
         const spot = reachSpot(player.pos, target, 0.42);
         const hold = new Hold(player, spot.pos, spot.yaw);
         void (async () => {
@@ -172,4 +230,5 @@ export function tomatoes({ ctx, flow, jiji, harvest }: FieldEnv, x: number, zs: 
       { radius: 0.75, enabled: () => !busy, onUse: PLAIN },
     );
   });
+  instanceRow(ctx, row, model);
 }
