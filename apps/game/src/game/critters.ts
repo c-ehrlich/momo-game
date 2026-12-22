@@ -31,6 +31,9 @@ export type CatHome = {
   stay?: boolean;
 };
 
+/** Meters from the camera where a cat switches to its coarse skin. */
+const FAR = 8;
+
 const clamp01 = (v: number) => THREE.MathUtils.clamp(v, 0, 1);
 const mix = THREE.MathUtils.lerp;
 
@@ -99,6 +102,14 @@ export class Cat implements Pettable {
       act: () => this.pet(),
     };
     ctx.interactables.push(this.item);
+  }
+
+  /** Coarse skin past `FAR` m from the camera; a little give either way so it doesn't flicker. */
+  private near = true;
+  private lod() {
+    const d = this.pos.distanceTo(this.ctx.camPos);
+    const near = d < (this.near ? FAR + 0.5 : FAR - 0.5);
+    if (near !== this.near) this.parts.detail((this.near = near));
   }
 
   private build(coat: number) {
@@ -217,6 +228,7 @@ export class Cat implements Pettable {
 
   update(dt: number, t: number) {
     this.rig.restore();
+    this.lod();
     const player = this.ctx.playerPos;
     const toPlayer = Math.hypot(player.x - this.pos.x, player.z - this.pos.z);
     this.timer -= dt;

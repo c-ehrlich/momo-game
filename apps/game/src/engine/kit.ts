@@ -123,6 +123,12 @@ type Batch = {
  */
 export const SHADOW_ONLY = 1;
 
+/**
+ * Cheaper stand-in geometry → the full one. Something that swaps in a coarse build when it's far away
+ * registers it here, so close-ups of it (wish pictures) can put the full one back.
+ */
+export const fullDetail = new WeakMap<THREE.BufferGeometry, THREE.BufferGeometry>();
+
 /** Collects many copies of the same mesh and turns each kind into one InstancedMesh (one draw call). */
 export class Instancer {
   private batches = new Map<string, Batch>();

@@ -63,4 +63,6 @@ export interface CatParts {
   /** Places a hand can go; each one's +Y points off the fur. */
   spots: Record<Spot, THREE.Object3D>;
   pose: CatPose;
+  /** Full build close up, coarse far away (its shadow is always coarse). */
+  detail(near: boolean): void;
 }
