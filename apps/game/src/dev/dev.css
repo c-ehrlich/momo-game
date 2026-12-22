@@ -319,3 +319,66 @@ body.dev-open .dev-panel {
   align-items: center;
   margin: 4px 0;
 }
+
+/* The dialogue studio, over the game (the talk box still shows on top of it). */
+.dev-studio {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  overflow: auto;
+  padding: 8px 10px 14px;
+  background: rgba(36, 34, 42, 0.94);
+  color: var(--dev-text);
+  font:
+    12px/1.4 system-ui,
+    -apple-system,
+    sans-serif;
+  pointer-events: auto;
+  touch-action: pan-y;
+}
+.dev-studio-bar {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 6px;
+}
+.dev-studio-bar span {
+  flex: 1;
+  color: var(--dev-muted);
+}
+.dev-studio-bar button {
+  padding: 4px 10px;
+  border: 1px solid var(--dev-line);
+  border-radius: 6px;
+  background: var(--dev-panel);
+  color: var(--dev-text);
+  font: inherit;
+  cursor: pointer;
+}
+.dev-studio-bar button.on {
+  border-color: var(--dev-accent);
+  color: var(--dev-accent);
+}
+.dev-studio-grid {
+  display: grid;
+  grid-template-columns: 40px repeat(var(--cols), minmax(72px, 1fr));
+  gap: 6px;
+  /* As big as fits with every mood on the screen. */
+  max-width: calc((100cqh - 90px) / 5 * 6 / 0.98 + 40px);
+  margin: 0 auto;
+  align-items: center;
+  text-align: center;
+}
+.dev-studio-cell {
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: 14px;
+  background: var(--paper);
+  cursor: pointer;
+}
+.dev-studio-face {
+  position: relative;
+  width: 82%;
+  height: 82%;
+  margin: 18% auto 0;
+}

@@ -5,40 +5,49 @@ import type { Vowel } from "../../engine/voice";
 import { buildPerson } from "../../game/family/person";
 import { personById } from "../../game/family/specs";
 import type { Outfit } from "../../game/family/types";
-import { setMouth } from "../../game/mouth";
 import type { Mood, SpeakerId } from "../../game/talk/types";
 import type { Look } from "../../style/look";
 import { snapshot } from "../snapshot";
-import { sticker } from "../wishPictures";
+import { HALO, halo } from "../wishPictures";
+import { blinks, express, type Pose } from "./expressions";
 
-/** What a portrait's face is doing. */
-export type Face = "rest" | "blink" | "a" | "i" | "o";
+/** What a portrait's face is doing. `shut`: between two syllables. `rest`: done talking. */
+export type Face = "rest" | "shut" | "blink" | "a" | "i" | "o";
+/** Cut-outs, and the white sticker borders that go under them. Places are in pixels of a box `BOX` wide and high: a picture with its border (`PAD` bigger all round). */
 export interface Portrait {
-  pics: Record<Face, HTMLCanvasElement>;
-  /** Where the mouth is, and how far the head reaches toward the bubble beside it (0 to 1 across the picture). */
+  /** The shoulders, without the head. */
+  body: HTMLCanvasElement;
+  bodyHalo: HTMLCanvasElement;
+  /** The whole head, for behind the shoulders: hair down the back, all of the neck. */
+  back: HTMLCanvasElement;
+  /** What's in front of the shoulders, with every face it makes. */
+  heads: Record<Face, HTMLCanvasElement>;
+  headHalo: HTMLCanvasElement;
+  /** Where the head turns. */
+  neck: [x: number, y: number];
   mouth: [x: number, y: number];
+  /** How far the head reaches toward the bubble, at the height of the mouth. */
   edge: number;
 }
 
-const FACES: Record<Face, Vowel | null> = { rest: null, blink: null, a: "a", i: "i", o: "o" };
-/** Which picture stands for each vowel. */
-export const FACE_OF: Record<Vowel, Face> = { a: "a", e: "i", i: "i", o: "o", u: "o", n: "rest" };
-
-const W = 340;
-const H = 340;
-
-/** How each mood holds the head (turned toward the bubble by `yaw`), and how wide the eyes are. */
-const POSES: Record<Mood, { pitch: number; yaw: number; roll: number; eyes: number }> = {
-  calm: { pitch: 0.03, yaw: 0.26, roll: 0, eyes: 1 },
-  happy: { pitch: -0.05, yaw: 0.22, roll: 0.09, eyes: 1 },
-  wow: { pitch: -0.13, yaw: 0.16, roll: -0.03, eyes: 1.2 },
-  love: { pitch: 0.05, yaw: 0.2, roll: 0.16, eyes: 0.3 },
-  ask: { pitch: 0.0, yaw: 0.28, roll: -0.16, eyes: 1.05 },
+const POSES: Record<Face, Pose> = {
+  rest: { mouth: "rest", blink: false },
+  shut: { mouth: null, blink: false },
+  blink: { mouth: "rest", blink: true },
+  a: { mouth: "a", blink: false },
+  i: { mouth: "i", blink: false },
+  o: { mouth: "o", blink: false },
 };
+/** Which picture stands for each vowel. */
+export const FACE_OF: Record<Vowel, Face> = { a: "a", e: "i", i: "i", o: "o", u: "o", n: "shut" };
+
+const SIZE = 340;
+export const PAD = HALO;
+export const BOX = SIZE + PAD * 2;
 
 /**
  * The speakers' portraits: head and shoulders of the real models, in the world's look, one picture
- * per mouth shape so they can talk without drawing 3D every frame. Made ahead with `want`, a few
+ * per mouth shape so they can talk without drawing 3D every frame (`Puppet` moves them). Made ahead with `want`, a few
  * pictures at a time, and kept until the level changes.
  */
 export class Portraits {
@@ -85,11 +94,9 @@ export class Portraits {
     const outfit = this.outfit(who);
     const av: Avatar =
       who === "hero" ? buildAvatar(DEFAULT_AVATAR, outfit) : buildPerson(personById(who)!.look, outfit);
-    const p = POSES[mood];
     // She stands on the right and looks left; everyone else the other way round.
     const side = who === "hero" ? -1 : 1;
-    av.head.rotation.set(p.pitch, p.yaw * side * 0.6, p.roll * side);
-    av.root.rotation.y = p.yaw * side * 0.6;
+    const pose = express(av, mood, side, who === "hero" ? "dot" : personById(who)!.look.eyes.style);
 
     const scene = new THREE.Scene();
     scene.add(av.root);
@@ -103,37 +110,58 @@ export class Portraits {
     const c = av.headCenter.getWorldPosition(new THREE.Vector3());
     sun.position.copy(c).add(new THREE.Vector3(0.5 * side, 1, 1.6));
     sun.target.position.copy(c);
-    const cam = new THREE.PerspectiveCamera(22, W / H, 0.1, 10);
+    const cam = new THREE.PerspectiveCamera(22, 1, 0.1, 10);
     // Low enough to see the shoulders under the chin.
     cam.position.set(c.x, c.y - 0.02, c.z + 2.25);
     cam.lookAt(c.x, c.y - 0.075, c.z);
 
-    // The eyes that are already happy arcs stay as they are.
-    const arcs = who !== "hero" && personById(who)!.look.eyes.style === "smile";
-    const open = av.eyes.map((e) => e.scale.y);
-    const pics = {} as Portrait["pics"];
-    for (const [face, vowel] of Object.entries(FACES) as [Face, Vowel | null][]) {
-      setMouth(av, vowel);
-      const k = face === "blink" ? 0.1 : arcs ? 1 : p.eyes;
-      av.eyes.forEach((e, i) => (e.scale.y = open[i] * k));
-      const pic = snapshot(this.renderer, scene, cam, W, H);
-      pics[face] = sticker(pic);
-    }
     cam.updateMatrixWorld();
-    const m = av.mouth.open.getWorldPosition(new THREE.Vector3()).project(cam);
+    const place = (o: THREE.Object3D): [number, number] => {
+      const v = o.getWorldPosition(new THREE.Vector3()).project(cam);
+      return [PAD + (0.5 + v.x / 2) * SIZE, PAD + (0.5 - v.y / 2) * SIZE];
+    };
+
+    const shoot = () => snapshot(this.renderer, scene, cam, SIZE, SIZE);
+    av.head.visible = false;
+    const body = shoot();
+    av.head.visible = true;
+    // The head alone, then without what the shoulders hide: they are still there, unseen.
+    const ghost = new THREE.MeshBasicMaterial({ colorWrite: false });
+    const hide = (o: THREE.Object3D) => {
+      if (o === av.head) return;
+      if ((o as THREE.Mesh).isMesh) {
+        (o as THREE.Mesh).material = ghost;
+        // First, or the hair is already drawn when it should be hidden.
+        o.renderOrder = -1;
+      }
+      o.children.forEach(hide);
+    };
+    hide(av.root);
+    pose(POSES.rest);
+    ghost.visible = false;
+    const back = shoot();
+    ghost.visible = true;
+    const heads = {} as Portrait["heads"];
+    for (const [face, x] of Object.entries(POSES) as [Face, Pose][]) {
+      if (face === "blink" && !blinks(mood)) heads.blink = heads.rest;
+      else {
+        pose(x);
+        heads[face] = shoot();
+      }
+    }
+    const [neck, mouth] = [place(av.head), place(av.mouth.open)];
+    ghost.dispose();
     disposeTree(av.root);
-    // The sticker's border makes its picture a little bigger all round.
-    const { width, height } = pics.rest;
-    const mouth: Portrait["mouth"] = [0.5 + (m.x * W) / 2 / width, 0.5 - (m.y * H) / 2 / height];
-    return { pics, mouth, edge: edgeAt(pics.rest, mouth[1], side) };
+    const headHalo = halo(back);
+    return { body, bodyHalo: halo(body), back, heads, headHalo, neck, mouth, edge: edgeAt(headHalo, mouth[1], side) };
   }
 }
 
-/** Where the picture ends on its left (-1) or right (1) at height `v`, 0 to 1 across. */
-function edgeAt(pic: HTMLCanvasElement, v: number, side: 1 | -1) {
+/** Where the picture ends on its left (-1) or right (1) at height `y`. */
+function edgeAt(pic: HTMLCanvasElement, y: number, side: 1 | -1) {
   const { width } = pic;
-  const row = pic.getContext("2d")!.getImageData(0, Math.round(v * pic.height), width, 1).data;
+  const row = pic.getContext("2d")!.getImageData(0, Math.round(y), width, 1).data;
   let x = side > 0 ? width - 1 : 0;
   while (x > 0 && x < width && row[x * 4 + 3] < 200) x -= side;
-  return x / width;
+  return x;
 }

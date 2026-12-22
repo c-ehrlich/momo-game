@@ -4,8 +4,9 @@ import type { Person } from "../family/types";
 /** Who can talk: Momo (`hero`, shown under the name the player gave her) and her family. */
 export type SpeakerId = "hero" | Person["id"];
 
-/** How they look while they say it: the portrait's pose, and the little sign popping up beside it. */
-export type Mood = "calm" | "happy" | "wow" | "love" | "ask";
+/** How they feel while they say it: the portrait's face and how it moves (`ui/talk/expressions.ts`). Most lines are `calm`. */
+export const MOODS = ["calm", "happy", "wow", "love", "ask"] as const;
+export type Mood = (typeof MOODS)[number];
 
 /**
  * One bubble of text, in every language. `{name}` is her name; other `{placeholders}` are passed to
@@ -16,9 +17,8 @@ export interface Line {
   who: SpeakerId;
   en: string;
   ja: string;
+  /** Only for the moments that matter: leave it out and they are calm. The same one twice in a row just goes on. */
   mood?: Mood;
-  /** A picture of what it's about, so she can follow without reading. */
-  icon?: string;
   /** A clip the speaker plays in the world as the line starts. */
   act?: "wave" | "cheer";
 }

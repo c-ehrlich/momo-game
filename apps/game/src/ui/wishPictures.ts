@@ -97,7 +97,16 @@ export function wishPicture(
 
 /** A white cut-out edge and a soft shadow around whatever isn't transparent. */
 export function sticker(src: HTMLCanvasElement) {
-  const pad = 10;
+  const out = halo(src);
+  out.getContext("2d")!.drawImage(src, HALO, HALO);
+  return out;
+}
+
+/** Room `halo` adds on each side. */
+export const HALO = 10;
+
+/** Just a sticker's white border and its shadow: the picture's shape grown a little, on a canvas `HALO` bigger all round. */
+export function halo(src: HTMLCanvasElement) {
   const sil = document.createElement("canvas");
   sil.width = src.width;
   sil.height = src.height;
@@ -108,18 +117,17 @@ export function sticker(src: HTMLCanvasElement) {
   s.fillRect(0, 0, sil.width, sil.height);
 
   const out = document.createElement("canvas");
-  out.width = src.width + pad * 2;
-  out.height = src.height + pad * 2;
+  out.width = src.width + HALO * 2;
+  out.height = src.height + HALO * 2;
   const o = out.getContext("2d")!;
   o.shadowColor = "rgba(74, 59, 54, 0.35)";
   o.shadowBlur = 6;
   o.shadowOffsetY = 3;
   for (let i = 0; i < 16; i++) {
     const a = (i / 16) * Math.PI * 2;
-    o.drawImage(sil, pad + Math.cos(a) * 5, pad + Math.sin(a) * 5);
+    o.drawImage(sil, HALO + Math.cos(a) * 5, HALO + Math.sin(a) * 5);
     if (i === 0) o.shadowColor = "transparent";
   }
-  o.drawImage(src, pad, pad);
   return out;
 }
 
