@@ -85,7 +85,7 @@ export class Cutaway {
       w.show = want ? Math.min(1, w.show + dt / FADE_IN) : Math.max(0, w.show - dt / FADE_OUT);
       // Smoothstep, so it eases at both ends.
       const o = w.show * w.show * (3 - 2 * w.show);
-      for (const m of w.mats.values()) m.opacity = o;
+      for (const [base, m] of w.mats) m.opacity = base.opacity * o;
       w.obj.visible = w.show > 0;
     }
   }
@@ -104,9 +104,9 @@ export class Cutaway {
       if (!m) {
         m = cur.clone();
         // Always in the transparent pass (the look copies this flag only once), but still writing
-        // depth, so a wall that is there looks and outlines like any other.
+        // depth like its base does, so a wall that is there looks and outlines like any other, and
+        // glass hung in it stays clear.
         m.transparent = true;
-        m.depthWrite = true;
         w.mats.set(cur, m);
         own.add(m);
       }

@@ -304,6 +304,8 @@ export class Look {
         : base.emissiveIntensity;
     if (base.userData.cloud) m.color.copy(base.color).multiplyScalar(0.35 + 0.65 * this.current.sky.cloudLight);
     m.opacity = base.opacity;
+    // Things that fade stop writing depth, so their ink outlines go too.
+    m.depthWrite = base.depthWrite;
     m.visible = base.visible;
     if (m.isMeshStandardMaterial)
       m.roughness = THREE.MathUtils.clamp(base.roughness * this.current.shading.roughness, 0.05, 1);

@@ -437,8 +437,11 @@ function train(ctx: GameCtx, airport: AirportId, label?: THREE.Sprite) {
   // between the camera and her: it turns see-through instead of filling the screen.
   // Transparent from the start: style variants copy opacity every frame, but `transparent` only
   // when they're made.
-  const m = (group.children[0] as THREE.Mesh).material as THREE.MeshStandardMaterial;
+  // Its own copy: the cars and the boat share this color, and they shouldn't fade with it.
+  const shared = (group.children[0] as THREE.Mesh).material as THREE.MeshStandardMaterial;
+  const m = shared.clone();
   m.transparent = true;
+  for (const o of group.children) if (o instanceof THREE.Mesh) o.material = m;
   let opacity = 1;
   // The schedule's clock: 0–7 coming in, 7–11 standing at the platform, 11–18 leaving east, 20–33 a
   // westbound train passing.
@@ -478,6 +481,8 @@ function train(ctx: GameCtx, airport: AirportId, label?: THREE.Sprite) {
     const blocks = p.y > DECK_Y && p.z < PLATFORM.z1 + 0.5 && ctx.camPos.z > PLATFORM.z1;
     opacity = damp(opacity, blocks ? 0.22 : 1, 8, dt);
     m.opacity = opacity;
+    // While it's see-through, the outlines are hers, not the train's.
+    m.depthWrite = opacity > 0.95;
   });
 }
 
