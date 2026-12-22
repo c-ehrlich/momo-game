@@ -10,7 +10,7 @@ import type { WorldId } from "./worlds/types";
  *    to unwrap it, then Mama stays in the room for a quick two-shot camera lesson: a photo of Mama
  *    and a selfie together (framed on her bedroom wall).
  * 2. Mama walks to the living room and waves her over (teaching movement); stepping out of the
- *    bedroom reveals her notebook and Konan's photo wishes (`snaps.ts`), right beside the napping cat.
+ *    bedroom reveals her notebook with Konan's photo wishes (`snaps.ts`), right beside the napping cat.
  * 3. When she has all of a world's wishes, the notebook celebrates, and the world's finale plays
  *    (`BuiltWorld.finale`): a special event in that world, once. Finales are still to be written;
  *    a world without one only gets the celebration.
@@ -27,6 +27,8 @@ export const NOTEBOOK_OPENED = "notebook.opened";
 /** She has dragged to aim in eye-view camera mode at least once. */
 export const CAMERA_DRAGGED = "camera.dragged";
 /** Baba's Dinner mission milestones (`worlds/home/dinner.ts`). */
+/** Baba told her what she needs: the quest is on her list from now on (`quests.ts`). */
+export const DINNER_ASKED = "dinner.asked";
 export const DINNER_BREAD = "dinner.bread";
 export const DINNER_TOMATO = "dinner.tomato";
 export const DINNER_SEATED = "dinner.seated";
@@ -131,7 +133,7 @@ export interface Story {
   onPhoto(subjects: readonly string[], cb: (shot: PhotoTaken) => void): () => void;
   /** Show or hide the gentle idle joystick-slide hint until she first walks. */
   setMoveHint(on: boolean): void;
-  /** Pop in the top-left notebook and wish strip (after she steps out of the bedroom). */
+  /** Pop in the top-left notebook (after she steps out of the bedroom). */
   revealNotebook(): void;
 }
 

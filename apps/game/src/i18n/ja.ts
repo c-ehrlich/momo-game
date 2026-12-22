@@ -118,6 +118,14 @@ export const ja: Catalog = {
   "home.luckyCat": "おいで",
   "dinner.done": "おいしいね！",
 
+  // --- What people asked her to do (`game/quests.ts`), and her notebook ---
+  "quest.dinner": "ばんごはん",
+  "quest.bread": "パン",
+  "quest.tomato": "トマト",
+  "quest.photo": "しゃしん",
+  "note.photos": "しゃしん",
+  "note.stamp": "スタンプ",
+
   // --- Jiji's field ---
   "field.pick": "とる",
   "field.pull": "ひっぱる",

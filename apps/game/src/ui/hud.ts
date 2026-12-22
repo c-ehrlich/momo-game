@@ -4,21 +4,11 @@ import { t } from "../i18n";
 import { TitleScreen, type TitleOpts } from "./title";
 import type { BoardingPass } from "../game/context";
 
-/** One photo wish in the strip next to the notebook. */
-export interface GoalChip {
-  id: string;
-  icon: string;
-  picture?: string;
-  got: boolean;
-}
-
-/** DOM overlay: the notebook and wish strip, buttons, toasts, the travel picker and the start screen. */
+/** DOM overlay: the notebook, buttons, toasts, the travel picker and the start screen. */
 export class Hud {
   private goals: HTMLElement;
   private cover: HTMLElement;
   private coverIcon: HTMLElement;
-  private strip: HTMLElement;
-  private chips = new Map<string, HTMLElement>();
   private toastEl: HTMLElement;
   private toastTimer = 0;
   private actionBtn: HTMLElement;
@@ -36,13 +26,12 @@ export class Hud {
     input: Input,
     private sfx: Sfx,
   ) {
-    // Top left: her notebook (tap it for the lists), and this world's photo wishes beside it.
+    // Top left: her notebook (tap it for the lists).
     this.goals = el("div", "goals");
     this.cover = el("div", "goals-cover");
     this.coverIcon = el("div", "goals-cover-icon");
     this.cover.append(this.coverIcon, el("div", "goals-ribbon"), el("div", "goals-dot"));
-    this.strip = el("div", "goals-strip");
-    this.goals.append(this.cover, this.strip);
+    this.goals.append(this.cover);
 
     this.toastEl = el("div", "toast");
 
@@ -69,36 +58,13 @@ export class Hud {
     }
   }
 
-  /** This world on the notebook's cover, and its wishes in the strip (in color once she has the photo). */
-  setGoals(icon: string, color: string, wishes: readonly GoalChip[]) {
+  /** This world on the notebook's cover. */
+  setGoals(icon: string, color: string) {
     this.coverIcon.textContent = icon;
     this.cover.style.setProperty("--cover", color);
-    this.strip.replaceChildren();
-    this.chips.clear();
-    for (const w of wishes) {
-      const c = el("div", w.got ? "goals-chip got" : "goals-chip");
-      c.dataset.wish = w.id;
-      if (w.picture) {
-        const img = document.createElement("img");
-        img.src = w.picture;
-        img.draggable = false;
-        c.append(img);
-      } else c.textContent = w.icon;
-      this.strip.append(c);
-      this.chips.set(w.id, c);
-    }
-    this.strip.style.display = wishes.length ? "" : "none";
   }
 
-  /** A wish came true: its chip gets its color (the pop plays when the strip is back in view). */
-  wishGot(id: string) {
-    const c = this.chips.get(id);
-    if (!c) return;
-    c.classList.add("got");
-    restart(c, "tick");
-  }
-
-  /** Something new for the notebook (a photo, a gift, a stamp): the cover hops and gets its red dot. */
+  /** Something new for the notebook (a photo, a quest, a stamp): the cover hops and gets its red dot. */
   bumpGoals(newInside = true) {
     restart(this.cover, "bump");
     if (newInside) this.cover.classList.add("new");
@@ -109,7 +75,7 @@ export class Hud {
     this.cover.classList.remove("new", "fresh");
   }
 
-  /** Hide the top-left notebook and wish strip during the bedroom intro, then pop them in. */
+  /** Hide the top-left notebook during the bedroom intro, then pop it in. */
   setGoalsVisible(on: boolean, animate = false) {
     const wasHidden = this.goals.classList.contains("hidden");
     this.goals.classList.toggle("hidden", !on);
@@ -120,7 +86,7 @@ export class Hud {
     }
   }
 
-  /** One-time 👆 pointer on the notebook cover after her very first wish so she discovers it. */
+  /** One-time 👆 pointer on the notebook cover until she has opened it: her quests and wishes are only in there. */
   setGoalsFresh(on: boolean) {
     this.cover.classList.toggle("fresh", on);
   }
@@ -220,7 +186,7 @@ export class Hud {
   /** The notebook's cover (the passport flies into it after a new stamp). */
   stampTarget = () => this.cover;
 
-  /** Tapping the notebook or the strip. */
+  /** Tapping the notebook. */
   onGoalsTap(cb: () => void) {
     this.goals.addEventListener("pointerdown", (e) => {
       e.preventDefault();

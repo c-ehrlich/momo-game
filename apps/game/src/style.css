@@ -52,14 +52,12 @@ body {
   container: hud / size;
 }
 
-/* --- her notebook and this world's photo wishes (top left) --- */
+/* --- her notebook (top left) --- */
 .goals {
   position: absolute;
   top: calc(12px + var(--safe-t));
   left: calc(14px + var(--safe-l));
   display: flex;
-  align-items: center;
-  gap: 10px;
   pointer-events: auto;
   cursor: pointer;
   transition:
@@ -152,63 +150,130 @@ body {
     transform: rotate(5deg);
   }
 }
-.goals-strip {
-  display: flex;
-  gap: 4px;
-  padding: 5px 8px;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--paper) 88%, transparent);
-  box-shadow: 0 3px 0 rgba(74, 59, 54, 0.15);
-}
-.goals-chip {
+
+/* --- a line on the notebook's lists (src/ui/checklist.ts) --- */
+.ck {
+  --ck-box: 28px;
+  --ck-pic: 50px;
   position: relative;
-  width: 40px;
-  height: 38px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.ck-box {
+  position: relative;
+  flex: none;
+  width: var(--ck-box);
+  height: var(--ck-box);
+  border: 3px solid #6d5a52;
+  border-radius: 6px 8px 5px 7px;
+  background: #fff;
+}
+.ck-tick {
+  position: absolute;
+  left: -8%;
+  bottom: 0;
+  width: 125%;
+  height: 125%;
+  overflow: visible;
+}
+.ck-tick path,
+.ck-strike path {
+  fill: none;
+  stroke: #e8513f;
+  stroke-width: 5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.ck-strike path {
+  stroke-width: 3.5;
+  vector-effect: non-scaling-stroke;
+}
+.ck-pic {
+  flex: none;
+  width: var(--ck-pic);
+  height: calc(var(--ck-pic) * 0.84);
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 24px;
-  filter: grayscale(1) brightness(1.08);
-  opacity: 0.5;
+  font-size: calc(var(--ck-pic) * 0.56);
 }
-.goals-chip img {
+.ck-pic img {
   max-width: 100%;
   max-height: 100%;
   object-fit: contain;
   pointer-events: none;
 }
-.goals-chip.got {
-  filter: none;
-  opacity: 1;
+/* Her own photo: a small print. */
+.ck-pic.photo img {
+  width: 100%;
+  height: 86%;
+  object-fit: cover;
+  border: 3px solid #fff;
+  background: #e6ddd2;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+  rotate: -3deg;
 }
-.goals-chip.got::after {
-  content: "✓";
+.ck-name {
+  position: relative;
+  white-space: nowrap;
+}
+.ck.done .ck-name {
+  color: #a1938b;
+}
+.ck-strike {
   position: absolute;
-  right: -3px;
-  bottom: -3px;
-  width: 17px;
-  height: 17px;
-  border-radius: 50%;
-  background: #4cbf6a;
-  color: #fff;
-  font-size: 11px;
-  font-weight: 900;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  left: -4%;
+  top: 25%;
+  width: 108%;
+  height: 50%;
+  overflow: visible;
 }
-.goals-chip.tick {
-  animation: goals-tick 0.7s cubic-bezier(0.3, 1.8, 0.5, 1) 0.2s;
+.ck-arrow {
+  font-size: 20px;
+  color: #f08a3c;
+  animation: ck-nudge 0.9s ease-in-out infinite;
 }
-@keyframes goals-tick {
-  0% {
-    transform: scale(0.6);
+.ck-to {
+  width: calc(var(--ck-pic) * 0.84);
+  height: calc(var(--ck-pic) * 0.84);
+  object-fit: contain;
+  pointer-events: none;
+}
+@keyframes ck-nudge {
+  50% {
+    translate: 5px 0;
   }
-  45% {
-    transform: scale(1.45) rotate(-8deg);
+}
+.ck.fresh .ck-name {
+  animation: ck-fade 0.2s ease-out calc(var(--delay, 0s) + 0.25s) backwards;
+}
+@keyframes ck-fade {
+  from {
+    color: var(--ink);
   }
-  100% {
-    transform: scale(1);
+}
+.ck.fresh .ck-tick path,
+.ck.fresh .ck-strike path {
+  /* A bit longer than the line, so its round end doesn't peek out before it's drawn. */
+  stroke-dasharray: 1.1;
+  stroke-dashoffset: 1.1;
+  animation: ck-draw 0.3s ease-out var(--delay, 0s) forwards;
+}
+.ck.fresh .ck-strike path {
+  stroke-dasharray: none;
+  stroke-dashoffset: 0;
+  opacity: 0;
+  animation: ck-show 0.15s ease-out calc(var(--delay, 0s) + 0.25s) forwards;
+}
+@keyframes ck-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes ck-show {
+  to {
+    opacity: 1;
   }
 }
 
@@ -433,15 +498,6 @@ body {
   }
   .goals-cover-icon {
     font-size: 22px;
-  }
-  .goals-strip {
-    gap: 1px;
-    padding: 3px 6px;
-  }
-  .goals-chip {
-    width: 30px;
-    height: 28px;
-    font-size: 18px;
   }
   .pass {
     top: calc(66px + var(--safe-t));
@@ -2421,7 +2477,6 @@ body {
 /* --- her notebook (src/ui/notebook.ts) --- */
 .nb {
   --nb-ink: #4a3b36;
-  --nb-red: #e8513f;
   --nb-line: #cfe2f0;
   --nb-paper: #fffaf0;
   position: absolute;
@@ -2443,9 +2498,10 @@ body {
 .nb-book {
   position: relative;
   display: grid;
-  grid-template-columns: 1.25fr 1fr;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: minmax(0, 1fr);
   width: min(100%, 980px);
-  max-height: 100%;
+  height: min(100%, 640px);
   filter: drop-shadow(0 12px 22px rgba(0, 0, 0, 0.28));
   transform: translateY(16px) scale(0.94);
   transition: transform 0.35s cubic-bezier(0.3, 1.5, 0.5, 1);
@@ -2457,7 +2513,8 @@ body {
   position: relative;
   min-height: 0;
   overflow-y: auto;
-  padding: 18px 22px 18px 34px;
+  padding: 14px 24px 18px 36px;
+  touch-action: pan-y;
   background-color: var(--nb-paper);
   background-image: repeating-linear-gradient(transparent 0 31px, var(--nb-line) 31px 32px);
   background-position: 0 14px;
@@ -2482,7 +2539,7 @@ body {
 .nb-rings {
   position: absolute;
   z-index: 2;
-  left: calc(1.25 / 2.25 * 100%);
+  left: 50%;
   top: 14px;
   bottom: 14px;
   width: 26px;
@@ -2491,195 +2548,44 @@ body {
     26px 28px repeat-y;
   pointer-events: none;
 }
-.nb-title {
-  margin: 0 0 6px;
-  font-size: 30px;
-  font-weight: 600;
+.nb-head {
+  margin: 0;
+  height: 54px;
   display: flex;
   align-items: center;
   gap: 10px;
-  line-height: 1.2;
-}
-.nb-title-icon {
-  font-size: 30px;
-}
-.nb-head {
-  margin: 10px 0 8px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 22px;
+  font-size: 27px;
   font-weight: 600;
+}
+.nb-head img {
+  width: 52px;
+  height: 52px;
+  object-fit: contain;
 }
 .nb-count {
-  margin-left: auto;
-  font-size: 20px;
+  font-size: 21px;
   color: #8a7f78;
 }
-.nb-photos {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 16px 14px;
-}
-.nb-card {
-  position: relative;
-  padding: 6px 6px 0;
-  border: 2px dashed #c4b8ae;
-  border-radius: 4px;
-}
-.nb-card.got {
-  border: none;
-  padding: 8px 8px 0;
-  background: #fff;
-  box-shadow: 0 3px 6px rgba(0, 0, 0, 0.16);
-  transform: rotate(var(--tilt, 0deg));
-}
-.nb-pic {
-  position: relative;
-  aspect-ratio: 5 / 4;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-.nb-card.got .nb-pic {
-  background: linear-gradient(#e6f3fb, #fdf4e4);
-}
-.nb-pic img {
-  position: absolute;
-  left: 6%;
-  top: 6%;
-  width: 88%;
-  height: 88%;
-  object-fit: contain;
-  pointer-events: none;
-}
-.nb-card:not(.got) .nb-pic img {
-  opacity: 0.8;
-  filter: saturate(0.6);
-}
-.nb-emoji {
-  font-size: 44px;
-  opacity: 0.45;
-  filter: grayscale(1);
-}
-.nb-label {
-  position: relative;
-  text-align: center;
-  font-size: 18px;
+.nb .ck {
+  --ck-box: 32px;
+  --ck-pic: 66px;
+  height: 62px;
+  font-size: 26px;
   font-weight: 600;
-  padding: 2px 0 5px;
-  white-space: nowrap;
 }
-.nb-strike {
-  position: absolute;
-  left: 4%;
-  top: 30%;
-  width: 92%;
-  height: 40%;
-  overflow: visible;
-}
-.nb-strike path {
-  fill: none;
-  stroke: var(--nb-red);
-  stroke-width: 3.5;
-  stroke-linecap: round;
-  vector-effect: non-scaling-stroke;
-}
-.nb-tape {
-  position: absolute;
-  top: -9px;
-  left: 50%;
-  width: 46px;
-  height: 16px;
-  transform: translateX(-50%) rotate(-4deg);
-  background: rgba(255, 222, 130, 0.82);
-}
-.nb-hana {
-  position: absolute;
-  right: -16px;
-  top: -16px;
-  width: 50px;
-  height: 50px;
-  overflow: visible;
-}
-.nb-hana path {
-  fill: none;
-  stroke: var(--nb-red);
-  stroke-width: 2.2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-/* Caught since she last looked: tape, line and はなまる go on one after another. */
-.nb-card.fresh {
-  animation: nb-tape-on 0.4s cubic-bezier(0.3, 1.6, 0.5, 1) var(--delay) both;
-}
-@keyframes nb-tape-on {
-  from {
-    transform: scale(1.25) rotate(calc(var(--tilt) + 8deg));
-    opacity: 0;
-  }
-}
-.nb-card.fresh .nb-strike path,
-.nb-card.fresh .nb-hana path {
-  stroke-dasharray: 1;
-  stroke-dashoffset: 1;
-  animation: nb-draw 0.35s ease-out forwards;
-}
-.nb-card.fresh .nb-strike path {
-  animation-delay: calc(var(--delay) + 0.25s);
-}
-.nb-card.fresh .nb-hana-out {
-  animation-delay: calc(var(--delay) + 0.45s) !important;
-  animation-duration: 0.45s !important;
-}
-.nb-card.fresh .nb-hana-in {
-  animation-delay: calc(var(--delay) + 0.85s) !important;
-}
-@keyframes nb-draw {
-  to {
-    stroke-dashoffset: 0;
-  }
-}
-.nb-stamp {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 4px 0 8px;
-}
-.nb-stamp.got {
+.nb .ck.tap {
   cursor: pointer;
 }
-.nb-seal {
-  width: 104px;
-  height: 104px;
-  border-radius: 50%;
-  border: 2.5px dashed #c4b8ae;
-  color: #c4b8ae;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  text-align: center;
-  font-family: var(--ui-font);
-  font-weight: 900;
-  font-size: 30px;
+.nb .ck.tap:active {
+  scale: 0.97;
 }
-.nb-stamp.got .nb-seal {
-  border: 4px double #d9534f;
-  color: #d9534f;
-  background: rgba(217, 83, 79, 0.06);
-  transform: rotate(-12deg);
-  font-size: 17px;
-  padding: 8px;
-  line-height: 1.15;
+.nb-quest + .nb-finished {
+  margin-top: 6px;
 }
-.nb-stamp-open {
-  font-size: 28px;
-  animation: nb-poke 1.2s ease-in-out infinite;
-}
-@keyframes nb-poke {
-  50% {
-    transform: translateX(-6px);
-  }
+.nb-stamp {
+  margin-top: 8px;
+  padding-top: 6px;
+  border-top: 2.5px dotted #d8c9bd;
 }
 .nb-tabs {
   position: absolute;
@@ -2733,8 +2639,15 @@ body {
   }
   .nb-book {
     grid-template-columns: 1fr;
+    grid-template-rows: none;
+    height: auto;
+    max-height: 100%;
     overflow-y: auto;
+    touch-action: pan-y;
     border-radius: 14px;
+    /* A filter would hold the tabs (`position: fixed`) inside the book. */
+    filter: none;
+    box-shadow: 0 12px 22px rgba(0, 0, 0, 0.28);
   }
   .nb-page {
     overflow: visible;
@@ -2750,31 +2663,16 @@ body {
   .nb-rings {
     display: none;
   }
-  .nb-photos {
-    gap: 12px 10px;
-  }
   .nb-tabs {
     position: fixed;
     left: auto;
     right: calc(var(--safe-r));
     top: calc(80px + var(--safe-t));
   }
-  .nb-title {
-    font-size: 24px;
-  }
-  .nb-label {
-    font-size: 15px;
-  }
 }
 @media (max-height: 500px) and (min-width: 701px) {
   .nb {
     padding-left: calc(74px + var(--safe-l));
-  }
-  .nb-photos {
-    gap: 10px 10px;
-  }
-  .nb-title {
-    font-size: 24px;
   }
 }
 

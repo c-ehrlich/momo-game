@@ -5,7 +5,8 @@
 A cozy 3D exploration game for a 7-year-old girl, played mainly on iPad. She plays as herself and travels between islands based on real places from her family's life. There is no way to fail. The light goals are:
 
 - **Passport stamps:** one per city, stamped at passport control when she lands. Konan's is the welcome back from her first flight home.
-- **Omiyage:** she finds souvenirs on each island and brings them home to じいじ and ばあば (her grandparents in Konan, Shiga). Each gift stays on their shelf for good.
+- **Helping her family:** people ask her for small things (Baba needs bread and a tomato for dinner). Her notebook has the list, in pictures, a page per place. A quest can end in a photo she keeps.
+- **Photos:** each place has a few things she wants a picture of, on a checklist in her notebook.
 
 The game also works well as a goal-free toy. Most of the "doing stuff" is the world reacting when she touches it: petting cats, scaring pigeons, ringing bells, buying drinks, kicking balls.
 
@@ -13,7 +14,7 @@ The game also works well as a goal-free toy. Most of the "doing stuff" is the wo
 
 | Island          | Notes                                                                                                                             |
 | --------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| Konan, Shiga    | Home base. Grandparents' house with the omiyage shelf, her house, her street.                                                     |
+| Konan, Shiga    | Home base. Her grandparents' house, her house, her street.                                                                        |
 | Kansai Airport  | An airport on an actual island, the train from Konan. Ramen, takoyaki, a model plane over check-in.                               |
 | Bangkok         | Where Papa lives. Tuk-tuks, street food, Skytrain, soi cats, Papa's apartment. A "Papa" NPC lives here (later: real multiplayer). |
 | Bangkok Airport | Big roof on trusses, a golden serpent, pad thai and coconut ice, a skytrain to the city.                                          |
@@ -48,13 +49,13 @@ The repo is private. If a public web build is ever shared, leave her real house 
 
 ## Current state
 
-The prototype is a rural Shiga-style neighborhood for tuning the feel (generic, not her real street): a narrow lane lined with concrete block walls, old tiled-roof houses with pruned pines, utility poles and gutters, a wider road crossing it, rice paddies behind the houses with egrets and scarecrows, mountains on the horizon, and a little railway with a level crossing, a two-car train and a station. There is also a shop with a climbable roof, a park with a hill, a shrine, cats, pigeons, butterflies, balls, benches to sit on and vending machines. 6 omiyage boxes. Progress is saved in the browser.
+The prototype is a rural Shiga-style neighborhood for tuning the feel (generic, not her real street): a narrow lane lined with concrete block walls, old tiled-roof houses with pruned pines, utility poles and gutters, a wider road crossing it, rice paddies behind the houses with egrets and scarecrows, mountains on the horizon, and a little railway with a level crossing, a two-car train and a station. There is also a shop with a climbable roof, a park with a hill, a shrine, cats, pigeons, butterflies, balls, benches to sit on and vending machines. Progress is saved in the browser.
 
 ## Next steps (rough order)
 
 1. Tune the feel on a real iPad.
 2. The avatar maker.
-3. Konan island with the grandparents' house and omiyage delivery.
+3. Konan island with the grandparents' house.
 4. Kansai Airport and flying between islands.
 5. Bangkok.
 6. Install as an app (Capacitor) if the home-screen web app isn't enough.
