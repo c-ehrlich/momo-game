@@ -387,6 +387,11 @@ export class Viewfinder {
     };
   }
 
+  /** Point at the 🤳 button (someone asked for a picture with her in it). */
+  hintFlip(on: boolean) {
+    this.flipBtn.classList.toggle("hint", on);
+  }
+
   /** Wishes that would be in the picture right now: their chips light up, so she knows to shoot. */
   setInView(ids: ReadonlySet<string>) {
     for (const [id, c] of this.chips) c.classList.toggle("near", ids.has(id) && !c.classList.contains("got"));

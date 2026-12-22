@@ -167,7 +167,7 @@ export function packing(ctx: GameCtx, shell: Shell, bounds: (p: THREE.Vector3) =
   const syncCase = () => {
     const s = state();
     for (const k of ["toothbrush", "clothes", "passport"] as const) inside[k].visible = s.has(k);
-    const fun = quests.choice("packing", "fun") as Fun | undefined;
+    const fun = quests.remembered("packing", "fun") as Fun | undefined;
     for (const k of Object.keys(funModels) as Fun[]) funModels[k].visible = s.has("fun") && k === fun;
     box.visible = s.step === 0;
   };
@@ -240,7 +240,7 @@ export function packing(ctx: GameCtx, shell: Shell, bounds: (p: THREE.Vector3) =
       void (async () => {
         giver.busy = true;
         const fun = await quests.pickPicture((Object.keys(FUN) as Fun[]).map((k) => ({ id: k, pic: k })));
-        quests.choose("packing", "fun", fun);
+        quests.remember("packing", "fun", fun);
         giver.busy = false;
         await giver.complete("fun");
       })(),

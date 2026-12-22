@@ -36,13 +36,13 @@ export function build(ctx: GameCtx): BuiltWorld {
   const { sandals } = garden(ctx, rnd);
   const shell = buildShell(ctx);
   genkan(ctx, shell, sandals);
-  kitchen(ctx, shell);
+  const { table } = kitchen(ctx, shell);
   living(ctx, shell);
   bedroom(ctx, shell);
   bath(ctx, shell);
   const env = field(ctx, homeBounds);
   const { jiji, flow } = env;
-  const { baba } = dinner(ctx, shell, jiji, flow, homeBounds);
+  const { baba } = dinner(ctx, shell, table, jiji, flow, homeBounds);
   scarecrowQuest(ctx, env, baba);
   travelWall(ctx, env);
   packing(ctx, shell, homeBounds);

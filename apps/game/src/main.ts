@@ -21,11 +21,13 @@ import { TALKS, type Talk } from "./game/talk";
 import type { Line } from "./game/talk/types";
 import { Notebook, type NotePage, type NoteQuest } from "./ui/notebook";
 import { QuestPictures } from "./ui/questPictures";
+import { pickPlan } from "./ui/planPicker";
 import type { CheckLine } from "./ui/checklist";
 import {
   QUEST_BEATS,
   QUESTS,
   askedBeat,
+  pickBeat,
   questBeats,
   questById,
   questLog,
@@ -394,6 +396,7 @@ async function main() {
     done: l.done,
     to: l.to && questPics.get(l.to),
     photo: l.done && l.def.photoIn ? handedPhoto(l.beat) : undefined,
+    nr: l.nr,
   });
   /** A quest in the notebook. A finished one is a single line, with the photo it ended in. */
   const noteQuest = (q: Quest): NoteQuest => {
@@ -538,13 +541,15 @@ async function main() {
   /** What the camera sees right now (the frame as the photo would keep it). */
   const wishesInView = () =>
     inPicture(session.ctx.subjects, wanted(), camera, viewfinder.frameRect(canvas), session.physics);
-  /** Quest photos the camera would take right now, by beat: any one of their subjects will do. */
+  /** Quest photos the camera would take right now, by beat: any one of their subjects will do, a selfie needs them all. */
   const questShotsInView = () => {
-    const shots = questShots();
+    const shots = questShots().filter((x) => !x.thing.selfie || photo.view === "selfie");
     if (!shots.length) return [];
     const any = new Set(shots.flatMap((x) => x.thing.photoOf!));
     const seen = inPicture(session.ctx.subjects, any, camera, viewfinder.frameRect(canvas), session.physics);
-    return shots.filter((x) => x.thing.photoOf!.some((id) => seen.has(id)));
+    return shots.filter(({ thing }) =>
+      thing.selfie ? thing.photoOf!.every((id) => seen.has(id)) : thing.photoOf!.some((id) => seen.has(id)),
+    );
   };
   let wishCheckIn = 0;
   /** The notebook stays tucked away during the bedroom intro until she enters the living room. */
@@ -772,6 +777,25 @@ async function main() {
       void story.add(beat);
       return true;
     },
+    choose: async (id) => {
+      const q = questById(id)!;
+      const step = q.steps[quests.state(id).step];
+      if (busy || !step?.choose) return false;
+      busy = true;
+      input.enabled = false;
+      input.reset();
+      hud.setAction(null);
+      const cards = step.things.map((x) => ({ id: x.id, name: t(x.name), picture: questPics.get(x.pic) }));
+      const picks = await pickPlan(hudRoot, sfx, cards, step.choose.count);
+      busy = false;
+      controls();
+      if (!picks) return false;
+      const options = new Set(step.things.map((x) => pickBeat(q, x)));
+      save.story = [...save.story.filter((b) => !options.has(b)), ...picks.map((x) => pickBeat(q, x))];
+      writeSave(save);
+      questChanged();
+      return true;
+    },
     bringing: (id, thing, on) => {
       const beat = thingBeat(questById(id)!, thing);
       if (on) bringing.add(beat);
@@ -791,8 +815,8 @@ async function main() {
       controls();
       return id;
     },
-    choice: (id, key) => save.picks?.[`${id}.${key}`],
-    choose: (id, key, value) => {
+    remembered: (id, key) => save.picks?.[`${id}.${key}`],
+    remember: (id, key, value) => {
       save.picks = { ...save.picks, [`${id}.${key}`]: value };
       writeSave(save);
     },
@@ -1085,7 +1109,7 @@ async function main() {
             step: st.step,
             asked: st.asked,
             done: st.done,
-            missing: st.missing.map((x) => x.id),
+            missing: st.choosing ? [`picks ${st.choosing.count}`] : st.missing.map((x) => x.id),
           };
         }),
       jump: async (id, step) => {
@@ -1094,7 +1118,12 @@ async function main() {
         const beats = questBeats(q);
         save.story = save.story.filter((b) => !beats.includes(b));
         if (step >= 0) save.story.push(askedBeat(q));
-        for (const s of q.steps.slice(0, Math.max(0, step))) for (const x of s.things) save.story.push(thingBeat(q, x));
+        for (const s of q.steps.slice(0, Math.max(0, step))) {
+          // A step she plans herself: as if she had picked the first few.
+          const things = s.choose ? s.things.slice(0, s.choose.count) : s.things;
+          if (s.choose) save.story.push(...things.map((x) => pickBeat(q, x)));
+          save.story.push(...things.map((x) => thingBeat(q, x)));
+        }
         if (step < q.steps.length) delete save.keepsakes[q.id];
         // Photos it was handed (`photoIn`) and what she chose, beyond the step she's on.
         q.steps.forEach((s, i) => {
@@ -1467,6 +1496,8 @@ async function main() {
         ]);
         viewfinder.setInView(ids);
         viewfinder.setFocusLocked(ids.size > 0);
+        // A picture she's meant to be in: the selfie button says so.
+        viewfinder.hintFlip(photo.view === "eye" && questShots().some((x) => x.thing.selfie));
       }
     }
     input.endFrame();

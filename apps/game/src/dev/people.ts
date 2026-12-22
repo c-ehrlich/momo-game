@@ -24,9 +24,10 @@ const NAMES: Record<Who, string> = {
   omi: "オミ",
   jiji: "じいじ",
   baba: "ばあば",
+  tobi: "トビ",
   momo: "もも",
 };
-const ORDER: Who[] = ["papa", "mama", "omi", "jiji", "baba", "momo"];
+const ORDER: Who[] = ["papa", "mama", "omi", "jiji", "baba", "tobi", "momo"];
 const EXTRAS: Extra[] = ["pearls", "goldChain", "scarf", "sunHat", "beanie", "cap", "tote"];
 // The family workshop's keys, so its edits carry over.
 const LOOKS_KEY = "momo.family.looks.v1";
@@ -71,9 +72,15 @@ export function peopleTab(host: DevHost): Tab {
     playAs: "momo" as Who,
     edit: "papa" as Id,
     family: "off" as FamilyMode,
-    outfit: { papa: "everyday", mama: "knit", omi: "navy", jiji: "field", baba: "burgundy" } as Record<Id, string>,
+    outfit: { papa: "everyday", mama: "knit", omi: "navy", jiji: "field", baba: "burgundy", tobi: "winter" } as Record<
+      Id,
+      string
+    >,
   });
-  ui.outfit = { ...{ papa: "everyday", mama: "knit", omi: "navy", jiji: "field", baba: "burgundy" }, ...ui.outfit };
+  ui.outfit = {
+    ...{ papa: "everyday", mama: "knit", omi: "navy", jiji: "field", baba: "burgundy", tobi: "winter" },
+    ...ui.outfit,
+  };
   const saveUi = () => saveJson(UI_KEY, ui);
 
   // --- Data: looks and outfits from code, with this browser's edits on top ---
@@ -90,7 +97,7 @@ export function peopleTab(host: DevHost): Tab {
       ),
     );
   }
-  const history: Record<Id, PersonLook[]> = { papa: [], mama: [], omi: [], jiji: [], baba: [] };
+  const history: Record<Id, PersonLook[]> = { papa: [], mama: [], omi: [], jiji: [], baba: [], tobi: [] };
   let saveTimer = 0;
   const persist = () => {
     clearTimeout(saveTimer);
@@ -283,7 +290,7 @@ export function peopleTab(host: DevHost): Tab {
     controls.replaceChildren(
       heading("Play as"),
       row(
-        ...(["momo", "papa", "mama", "omi", "jiji", "baba"] as Who[]).map((w) =>
+        ...(["momo", "papa", "mama", "omi", "jiji", "baba", "tobi"] as Who[]).map((w) =>
           button(NAMES[w], ui.playAs === w, () => setPlayAs(w)),
         ),
       ),

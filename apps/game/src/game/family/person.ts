@@ -808,6 +808,42 @@ function onSurface(p: Profile, depth: number, a: number, y: number, out: number)
   return { p: pos, q: new THREE.Quaternion().setFromUnitVectors(Z, n), n } as Frame;
 }
 
+/**
+ * A string lying on a torso, as a closed loop of points held `out` off the cloth: round the neck at
+ * radius `R` behind, and in front a U that hangs from the sides of the neck down to height `yLow`.
+ */
+function drape(p: Profile, depth: number, R: number, yLow: number, out: number) {
+  const top = p[p.length - 2].y;
+  // The profile only narrows from the shoulders up, so a radius there has one height.
+  const yAt = (r: number) => {
+    let y = top;
+    while (y > yLow && radiusAt(p, y) < r) y -= 0.001;
+    return y;
+  };
+  const lift = (x: number, y: number, z: number) => {
+    const slope = (radiusAt(p, Math.min(top, y + 0.008)) - radiusAt(p, y - 0.008)) / 0.016;
+    const r = Math.hypot(x, z / depth);
+    const n = new THREE.Vector3(x / r, -slope, z / (depth * depth * r)).normalize();
+    return new THREE.Vector3(x, y, z).addScaledVector(n, out);
+  };
+  const ySide = yAt(R);
+  const pts: THREE.Vector3[] = [];
+  const N = 24;
+  for (let i = 0; i < N; i++) {
+    const a = (i / N) * Math.PI;
+    const x = R * Math.cos(a);
+    const y = ySide - (ySide - yLow) * Math.sin(a);
+    pts.push(lift(x, y, depth * Math.sqrt(Math.max(0, radiusAt(p, y) ** 2 - x * x))));
+  }
+  for (let i = 0; i < N; i++) {
+    const a = (i / N) * Math.PI;
+    const x = -R * Math.cos(a);
+    const z = -R * Math.sin(a);
+    pts.push(lift(x, yAt(Math.hypot(x, z / depth)), z));
+  }
+  return pts;
+}
+
 /** A limb's radius at y (0 at the joint, negative going down), from [y, r] keys listed top to bottom. */
 function limbRadius(keys: number[][]) {
   return (y: number) => {
@@ -964,6 +1000,7 @@ export function buildPerson(L: PersonLook, o: Outfit): PersonModel {
   }
 
   // Jackets, coats and cardigans go over the top, open at the front so what's underneath shows.
+  let opening: (y: number) => number = () => Math.PI * 2;
   if (layered) {
     const kind = o.layer.kind;
     const coat = kind === "coat";
@@ -980,6 +1017,7 @@ export function buildPerson(L: PersonLook, o: Outfit): PersonModel {
         : kind === "cardigan"
           ? (y: number) => 0.15 + 0.7 * smooth(T * 0.3, T, y)
           : (y: number) => 0.85 * smooth(T * 0.45, T, y);
+    opening = gap;
     lathe(body, lp, layerM, depth, 32, gap);
     const trim = mat(shade(o.layer.color, 0.84), { rough: 0.85 });
     // Collar standing up behind the neck.
@@ -1213,17 +1251,25 @@ export function buildPerson(L: PersonLook, o: Outfit): PersonModel {
 
   // --- Extras ---
   const acc = mat(o.accent, { rough: 0.85 });
-  const necklace = (dip: number, yTop: number, n: number, bead: number, m: THREE.Material) => {
+  /** Beads on a string round the neck: snug at the back and sides, hanging `dip` down the chest in a U. */
+  const necklace = (dip: number, slack: number, spacing: number, bead: number, m: THREE.Material) => {
+    const R = nr + slack + bead;
+    const path = new THREE.CatmullRomCurve3(
+      drape(topProfile, depth, R, T * 1.03 - dip, bead * 0.9),
+      true,
+      "centripetal",
+    );
+    path.arcLengthDivisions = 400;
+    const n = Math.round(path.getLength() / (bead * 2 * spacing));
     for (let i = 0; i < n; i++) {
-      const a = (i / n) * Math.PI * 2;
-      // Under a jacket only the front shows.
-      if (layered && Math.cos(a) < 0.35) continue;
-      const y = yTop - dip * Math.max(0, Math.cos(a)) ** 1.4;
-      put(body, onSurface(topProfile, depth, a, y, bead * 0.9), m, 0, 0, 0, bead, bead, bead, 0, pebble());
+      const at = path.getPointAt(i / n);
+      // Under a jacket only what's in its opening shows.
+      if (Math.abs(Math.atan2(at.x, at.z / depth)) > opening(at.y) / 2) continue;
+      part(body, pebble(), m, at.x, at.y, at.z, { sx: bead, sy: bead, sz: bead });
     }
   };
-  if (o.extras.includes("pearls")) necklace(0.11 * k, T * 0.995, 30, 0.0135 * k, mat("#f5f0e6", { rough: 0.25 }));
-  if (o.extras.includes("goldChain")) necklace(0.06 * k, T * 1.0, 52, 0.0055 * k, mat("#d9b45a", { rough: 0.3 }));
+  if (o.extras.includes("pearls")) necklace(0.12 * k, 0.016 * k, 1.08, 0.0125 * k, mat("#f5f0e6", { rough: 0.25 }));
+  if (o.extras.includes("goldChain")) necklace(0.07 * k, 0.004 * k, 1.1, 0.0055 * k, mat("#d9b45a", { rough: 0.3 }));
   if (o.extras.includes("scarf")) {
     part(body, geo.torus(1, 0.32), acc, 0, T * 1.0, 0, { rx: Math.PI / 2, sx: nr * 2.1, sy: nr * 1.9, sz: nr * 1.7 });
     const outer = layered ? torsoProfile(sw, wa, hw, nr, T, 0.016, -0.04) : topProfile;

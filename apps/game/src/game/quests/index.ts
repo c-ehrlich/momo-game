@@ -1,27 +1,32 @@
 import type * as THREE from "three";
 import type { HeldItem } from "../items";
 import type { CityId, LevelId } from "../worlds/types";
+import { CAKE } from "./cake";
+import { DAYOFF } from "./dayoff";
 import { DINNER } from "./dinner";
+import { pickBeat } from "./log";
 import { PACKING } from "./packing";
+import { POSTCARD } from "./postcard";
 import { SCARECROW } from "./scarecrow";
+import { SNOW } from "./snow";
 import { TRAVEL_WALL } from "./travelWall";
 import type { QuestDef, QuestPic, QuestState, ThingDef } from "./types";
 
 /**
  * Quests: what people ask her to do (see "Quests" in CLAUDE.md). Each one is a definition (data,
  * one file per quest next to this one) plus the level code that runs it on top of `QuestGiver`
- * (`giver.ts`). Progress is story beats, `<quest>.asked` and `<quest>.<thing>`, in the order they
- * happened.
+ * (`giver.ts`). Progress is story beats, `<quest>.asked`, `<quest>.<thing>` and what she picked
+ * (`<quest>.pick.<thing>`), in the order they happened.
  */
-export const QUESTS = [DINNER, SCARECROW, PACKING, TRAVEL_WALL] as const;
+export const QUESTS = [DINNER, SCARECROW, PACKING, TRAVEL_WALL, DAYOFF, POSTCARD, CAKE, SNOW] as const;
 
 export type QuestId = (typeof QUESTS)[number]["id"];
 type DefOf<K extends QuestId> = Extract<(typeof QUESTS)[number], { id: K }>;
 /** The ids of a quest's things. */
 export type ThingOf<K extends QuestId> = DefOf<K>["steps"][number]["things"][number]["id"];
 
-export type { QuestDef, QuestPic, QuestState, QuestTalk, StepDef, ThingDef, Where } from "./types";
-export { questLog, questState, type Quest, type QuestLine } from "./log";
+export type { ChooseDef, QuestDef, QuestPic, QuestState, QuestTalk, StepDef, ThingDef, Where } from "./types";
+export { pickBeat, questLog, questState, stepThings, type Quest, type QuestLine } from "./log";
 
 export function questById(id: string): QuestDef | undefined {
   return QUESTS.find((q) => q.id === id);
@@ -35,7 +40,10 @@ export const thingBeat = (q: QuestDef, thing: ThingDef | string) =>
 /** Every beat of a quest, being asked first. */
 export const questBeats = (q: QuestDef) => [
   askedBeat(q),
-  ...q.steps.flatMap((s) => s.things.map((x) => thingBeat(q, x))),
+  ...q.steps.flatMap((s) => [
+    ...(s.choose ? s.things.map((x) => pickBeat(q, x)) : []),
+    ...s.things.map((x) => thingBeat(q, x)),
+  ]),
 ];
 /** Every beat of every quest (starting over forgets them). */
 export const QUEST_BEATS: ReadonlySet<string> = new Set(QUESTS.flatMap(questBeats));
@@ -84,6 +92,11 @@ export interface Quests {
   /** She did a thing. Saved at once, and the notebook hops. False if it was done already. */
   done<K extends QuestId>(id: K, thing: ThingOf<K>): boolean;
   /**
+   * The step she's on lets her choose (`StepDef.choose`): bring up the cards. Resolves once she has
+   * picked (saved at once: true) or closed them (false). `QuestGiver` does this after asking.
+   */
+  choose(id: QuestId): Promise<boolean>;
+  /**
    * She's taking a thing to where it goes without it being in her hand (Jiji following her): the
    * marker leads to the step's `at` instead of the thing's.
    */
@@ -105,8 +118,8 @@ export interface Quests {
    */
   pickPhoto(city: CityId): Promise<string | null>;
   /** What she chose for a quest (a face, what goes in the suitcase), saved with her progress. */
-  choice(id: QuestId, key: string): string | undefined;
-  choose(id: QuestId, key: string, value: string): void;
+  remembered(id: QuestId, key: string): string | undefined;
+  remember(id: QuestId, key: string, value: string): void;
   /**
    * A row of pictures to choose from (the scarecrow's faces), pictures only: resolves with the id
    * she tapped.

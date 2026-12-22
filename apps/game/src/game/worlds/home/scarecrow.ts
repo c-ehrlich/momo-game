@@ -98,7 +98,7 @@ export function scarecrowQuest(ctx: GameCtx, env: FieldEnv, baba: Npc) {
     for (const k of ["hat", "shirt", "straw", "bucket"] as const) laid[k].visible = has(k) && !up && !raising;
     lying.visible = !up && !raising;
   };
-  const savedFace = () => (quests.choice("scarecrow", "face") ?? "smile") as ScarecrowFace;
+  const savedFace = () => (quests.remembered("scarecrow", "face") ?? "smile") as ScarecrowFace;
   if (has("face")) build(savedFace());
   sync();
 
@@ -162,7 +162,7 @@ export function scarecrowQuest(ctx: GameCtx, env: FieldEnv, baba: Npc) {
     if (raising || state().step !== 1) return;
     raising = true;
     const face = (await quests.pickPicture(SCARECROW_FACES.map((f) => ({ id: f, pic: FACES[f] })))) as ScarecrowFace;
-    quests.choose("scarecrow", "face", face);
+    quests.remember("scarecrow", "face", face);
     await raise(face);
     await giver.complete("face");
     raising = false;

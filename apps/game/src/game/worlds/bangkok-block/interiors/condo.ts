@@ -13,6 +13,7 @@ import { t, type MsgKey } from "../../../../i18n";
 import { Walls, type WallLook } from "./walls";
 import { sideboard } from "./shelf";
 import { PhotoRoof } from "../../../photoRoof";
+import { keepsakePicture } from "../../../quests/keepsake";
 
 /**
  * Inside Papa's condo, in the same world as the street: the lobby on the ground floor, the glass
@@ -1173,6 +1174,11 @@ function buildFlat(
     ry: Math.PI / 2,
     shadow: false,
   });
+  // Beside the TV, once Papa's day off is over: her selfie with him (the quest's keepsake).
+  const selfie = group(g, r.x0 + 0.03, F + 1.72, tvz - 1.55, Math.PI / 2);
+  part(selfie, geo.box(0.98, 0.7, 0.03), M.teakLight(), 0, 0, 0, { shadow: false });
+  part(selfie, geo.box(0.9, 0.62, 0.032), white(), 0, 0, 0.002, { shadow: false });
+  keepsakePicture(ctx, "dayoff", selfie, { w: 0.81, h: 0.54, z: 0.021 });
 
   // --- Bedroom: Papa's bed, a small bed for Momo, nightstands with lamps, a wardrobe ---
   const headZ = r.z0;

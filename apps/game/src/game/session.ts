@@ -13,7 +13,7 @@ import { Scent } from "./scent";
 import type { Outfit } from "./family/types";
 import type { BuiltWorld, LevelDef, Spot, WorldModule } from "./worlds/types";
 import { t } from "../i18n";
-import { ITEMS, NONE, type CarriedKind, type HeldItem, type ItemUse, type UseHandlers } from "./items";
+import { aimed, ITEMS, NONE, type CarriedKind, type HeldItem, type ItemUse, type UseHandlers } from "./items";
 import { captureStatic, subjectOn, SNAPS } from "./snaps";
 import type { Story } from "./story";
 import type { Talk } from "./talk";
@@ -193,7 +193,7 @@ export class WorldSession {
     );
     this.player.yaw = at.yaw + Math.PI;
     ctx.movePlayer = (x, y, z) => this.player.teleport(x, y, z);
-    ctx.sitPlayer = (seat, yaw, pose) => this.player.sit(seat, yaw, pose);
+    ctx.sitPlayer = (seat, yaw, pose, view) => this.player.sit(seat, yaw, pose, false, view);
     ctx.setFeet = (feet) => this.player.setFeet(feet);
     ctx.isSeated = () => this.player.seated;
     ctx.launchPlayer = (o) => this.player.launch(o);
@@ -347,21 +347,35 @@ export class WorldSession {
   nearest(): Interactable | null {
     let best: Interactable | null = null;
     let bestD = Infinity;
+    let bestLast = true;
     let bestP = -Infinity;
     const p = this.player.pos;
+    const throwing = this.throwing();
     for (const it of this.ctx.interactables) {
-      if (!it.enabled()) continue;
+      if (!it.enabled() || (throwing && !it.onUse.snowball)) continue;
       const q = it.pos();
       if (Math.abs(q.y - p.y) > 1.2) continue;
       const d = Math.hypot(q.x - p.x, q.z - p.z);
+      const last = it.last?.() ?? false;
       const pr = it.priority ?? 0;
-      if (d < it.radius && (pr > bestP || (pr === bestP && d < bestD))) {
+      // Not the last resort first, then the higher priority, then the nearer.
+      const better = last !== bestLast ? bestLast : pr !== bestP ? pr > bestP : d < bestD;
+      if (d < it.radius && better) {
         best = it;
         bestD = d;
+        bestLast = last;
         bestP = pr;
       }
     }
     return best;
+  }
+
+  /** A snowball in her hand and someone to throw it at in front of her: a cat at her feet can wait. */
+  private throwing() {
+    if (this.heldItem.kind !== "snowball") return false;
+    const yaw = this.player.yaw;
+    const facing = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw));
+    return aimed({ ctx: this.ctx, hand: this.player.pos, facing }) !== null;
   }
 
   dispose() {

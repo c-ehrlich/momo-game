@@ -13,7 +13,7 @@ import { CAMERA } from "../../story";
 import { PLAIN, play, steam } from "./bits";
 import { Npc, type Flow } from "./field/flow";
 import type { Jiji } from "./field/jiji";
-import { KITCHEN_SPOTS } from "./kitchen";
+import { KITCHEN_SPOTS, type KitchenTable } from "./kitchen";
 import { ENGAWA, FLOOR, HOUSE, KITCHEN, inRect, type Shell } from "./shell";
 
 const isIndoors = (x: number, z: number) => inRect(HOUSE, x, z) || inRect(ENGAWA, x, z);
@@ -26,12 +26,21 @@ const isIndoors = (x: number, z: number) => inRect(HOUSE, x, z) || inRect(ENGAWA
  *    Jiji's field. The basket on the table fills and the stew turns red as they come in.
  * 2. Then she wants Jiji: walking up to him shows `🤝` ("Come!"), he puts down his hoe and follows
  *    her into the kitchen.
- * 3. Dinner is served: Baba and Jiji sit at the table.
- * 4. A photo of them there (eye view or selfie) is the keepsake on the kitchen wall.
+ * 3. Dinner is served: Baba, Jiji and she sit at the table. When she takes out her camera her chair
+ *    scoots back, so the two of them and the food fit in one picture, and in again afterwards.
+ * 4. A photo of them there (from her chair or anywhere else, eye view or selfie) is the keepsake on
+ *    the kitchen wall. They look into the camera while it's up.
  *
  * Outside the dinner call, Jiji can still be invited with `🤝` as a walking companion.
  */
-export function dinner(ctx: GameCtx, shell: Shell, jiji: Jiji, flow: Flow, bounds: (p: THREE.Vector3) => void) {
+export function dinner(
+  ctx: GameCtx,
+  shell: Shell,
+  table: KitchenTable,
+  jiji: Jiji,
+  flow: Flow,
+  bounds: (p: THREE.Vector3) => void,
+) {
   const { fx, sfx, story, quests } = ctx;
   const state = () => quests.state("dinner");
   const has = (thing: "bread" | "tomato" | "seated" | "photo") => state().has(thing);
@@ -72,8 +81,21 @@ export function dinner(ctx: GameCtx, shell: Shell, jiji: Jiji, flow: Flow, bound
       jijiAtDinner = true;
       jiji.borrow();
       seat(jiji, KITCHEN_SPOTS.jijiSeat);
+      table.serve();
     }
   }
+
+  // At the table they turn to her camera while it's up.
+  let facing = 0;
+  ctx.updaters.push((dt) => {
+    facing += ((jijiAtDinner && has("seated") && ctx.firstPerson ? 1 : 0) - facing) * (1 - Math.exp(-6 * dt));
+  });
+  for (const who of [baba, jiji])
+    who.player.pose = (rig) => {
+      if (facing < 0.01) return;
+      rig.lookAt.copy(ctx.camPos);
+      rig.set("look", facing);
+    };
 
   let busy = false;
   const burst = (at: THREE.Vector3, colors: string[], n = 14) => {
@@ -244,24 +266,31 @@ export function dinner(ctx: GameCtx, shell: Shell, jiji: Jiji, flow: Flow, bound
     jiji.followLeader(null);
     story.cutscene(true);
 
-    // Across the kitchen table toward Baba and Jiji.
-    ctx.stageCamera?.({ yaw: 0.18, pitch: 0.52, zoom: 0.72 });
+    // Over her shoulder, across the table toward Baba and Jiji.
+    const mine = KITCHEN_SPOTS.momoSeat;
+    ctx.stageCamera?.({ yaw: -0.5, pitch: 0.52, zoom: 0.72 });
     baba.player.play(CLIPS.cheer, { loops: 1 });
     jiji.player.play(CLIPS.wave, { loops: 1 });
 
     // Close to their seats first (a short timeout, so a chair never blocks them).
     const walkJiji = jiji.walkTo(new THREE.Vector3(-3.3, FLOOR, -2.25), -Math.PI / 2);
     const walkBaba = baba.walkTo(new THREE.Vector3(-4.5, FLOOR, -3.25), 0);
+    const me = ctx.player?.();
+    me?.direct({ pos: mine.stand, yaw: mine.yaw });
     await Promise.race([Promise.all([walkJiji, walkBaba]), flow.sleep(1.8)]);
     jiji.free();
     baba.free();
+    me?.direct(null);
+    me?.teleport(mine.stand.x, mine.stand.y, mine.stand.z);
+    table.serve();
+    table.sit();
     seat(jiji, KITCHEN_SPOTS.jijiSeat);
     seat(baba, KITCHEN_SPOTS.babaSeat);
 
     sfx.fanfare();
-    const table = KITCHEN_SPOTS.tableTop.clone().add(new THREE.Vector3(0, 0.25, 0));
-    burst(table, ["#ffd166", "#ff9fb8", "#8fd3a0", "#ffffff"], 22);
-    steam(ctx, table, 12, 0.22);
+    const food = KITCHEN_SPOTS.tableTop.clone().add(new THREE.Vector3(0, 0.25, 0));
+    burst(food, ["#ffd166", "#ff9fb8", "#8fd3a0", "#ffffff"], 22);
+    steam(ctx, food, 12, 0.22);
     jiji.player.play(CLIPS.cheer, { loops: 1 });
     // Saved, the table is set, and they say so (then Baba asks for a photo).
     await giver.complete("seated");
@@ -377,7 +406,8 @@ function buildStewPot(ctx: GameCtx) {
       const rate = onTable ? 5 : rich ? 7 : 3.5;
       if (Math.random() < dt * rate) {
         steamPos.copy(g.position).add(new THREE.Vector3(0, 0.18, 0));
-        steam(ctx, steamPos, 1, 0.12);
+        // On the table only little wisps, so their faces stay clear in the photo.
+        steam(ctx, steamPos, 1, 0.12, onTable ? 0.4 : 1);
       }
     },
   };

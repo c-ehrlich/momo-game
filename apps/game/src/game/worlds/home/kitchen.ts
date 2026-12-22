@@ -24,6 +24,23 @@ export const KITCHEN_SPOTS = {
   babaSeat: { pos: new THREE.Vector3(-4.5, FLOOR + 0.45, -2.87), yaw: 0 },
   /** East chair (Jiji's seat at dinner, facing west). */
   jijiSeat: { pos: new THREE.Vector3(-3.71, FLOOR + 0.45, -2.25), yaw: -Math.PI / 2 },
+  /**
+   * Her place at dinner, on the south chair. `stand` is where her body waits behind it. From here
+   * Jiji is right beside her, so when she takes out her camera the chair scoots back to `photo`, off
+   * the corner of the table: from there Baba, Jiji and the food fit in one picture, `view` being
+   * where the camera looks first. It's far enough from the wall behind her that the camera isn't in
+   * it when she holds it out for a selfie.
+   */
+  momoSeat: {
+    yaw: Math.PI,
+    stand: new THREE.Vector3(-4.5, FLOOR, -1.1),
+    photo: {
+      chair: new THREE.Vector3(-5.55, FLOOR, -1.25),
+      yaw: 2.32,
+      stand: new THREE.Vector3(-6.1, FLOOR, -1.55),
+      view: { yaw: 2.32, pitch: -0.06, selfie: 0.5 },
+    },
+  },
   /** Wall spot on the east kitchen wall for the framed family dinner photo. */
   photoFrame: { pos: new THREE.Vector3(-2.07, FLOOR + 1.4, -2.25), yaw: -Math.PI / 2 },
 };
@@ -76,7 +93,7 @@ export function kitchen(ctx: GameCtx, shell: Shell) {
   riceCooker(ctx, -4.35);
   kettle(ctx, shell, -3.4);
   toaster(ctx, -2.55);
-  table(ctx, -4.5, -2.25);
+  return { table: table(ctx, -4.5, -2.25) };
 }
 
 function kitchenWindow(shell: Shell, x: number, z: number) {
@@ -430,7 +447,11 @@ function toaster(ctx: GameCtx, x: number) {
   });
 }
 
-/** Kitchen table with two chairs. Sit down; with bread in hand, she sits and eats it all up. */
+/**
+ * Kitchen table with three chairs. Sit down; with bread in hand, she sits and eats it all up.
+ * Once dinner is served (`serve`), she stays seated for photos and her chair scoots back for them
+ * (`KITCHEN_SPOTS.momoSeat`). `sit` sits her on it.
+ */
 function table(ctx: GameCtx, x: number, z: number) {
   const s = ctx.scene;
   const wood = mat("#c98a55");
@@ -458,8 +479,10 @@ function table(ctx: GameCtx, x: number, z: number) {
     [x, z - 0.68, 0],
     [x + 0.85, z, -Math.PI / 2],
   ];
-  for (const [cx, cz, yaw] of chairs) {
+  const [hers, herBody] = chairs.map(([cx, cz, yaw], i) => {
     const c = group(s, cx, FLOOR, cz, yaw);
+    // Hers scoots back for photos.
+    if (i === 0) c.userData.dynamic = true;
     part(c, geo.rbox(0.4, 0.05, 0.4, 0.02), wood, 0, 0.4, 0);
     for (const [dx, dz] of [
       [-0.17, -0.17],
@@ -469,10 +492,57 @@ function table(ctx: GameCtx, x: number, z: number) {
     ])
       part(c, geo.box(0.04, 0.4, 0.04), wood, dx, 0.2, dz);
     part(c, geo.rbox(0.4, 0.35, 0.04, 0.02), wood, 0, 0.62, -0.18);
-    ctx.physics.box(cx, FLOOR + 0.2, cz, 0.2, 0.2, 0.2);
-  }
+    return [c, ctx.physics.box(cx, FLOOR + 0.2, cz, 0.2, 0.2, 0.2).parent()!] as const;
+  })[0];
   const seat = new THREE.Vector3(x, FLOOR + 0.45, z + 0.62);
-  const sit = () => ctx.sitPlayer?.(seat, Math.PI);
+  /** Where she presses to sit: just behind the chair. */
+  const at = new THREE.Vector3(x, FLOOR, z + 0.95);
+  const place = KITCHEN_SPOTS.momoSeat;
+  const home = hers.position.clone();
+  let served = false;
+  /** She's on this chair (at dinner). */
+  let on = false;
+  /** How far the chair is scooted back for a photo (0..1). It only moves with her on it. */
+  let back = 0;
+  const stand = new THREE.Vector3();
+  /** Put the chair, her seat and the spot she stands up on where `back` says. */
+  const scoot = () => {
+    const { photo } = place;
+    const k = THREE.MathUtils.smoothstep(back, 0, 1);
+    const yaw = THREE.MathUtils.lerp(place.yaw, photo.yaw, k);
+    const p = hers.position.lerpVectors(home, photo.chair, k);
+    hers.rotation.y = yaw;
+    herBody.setTranslation({ x: p.x, y: FLOOR + 0.2, z: p.z }, true);
+    herBody.setRotation({ x: 0, y: Math.sin(yaw / 2), z: 0, w: Math.cos(yaw / 2) }, true);
+    seat.set(p.x + Math.sin(yaw) * 0.06, FLOOR + 0.45, p.z + Math.cos(yaw) * 0.06);
+    // Behind the chair.
+    at.set(p.x - Math.sin(yaw) * 0.27, FLOOR, p.z - Math.cos(yaw) * 0.27);
+    stand.lerpVectors(place.stand, photo.stand, k);
+    ctx.movePlayer?.(stand.x, stand.y, stand.z);
+    ctx.player?.().moveSeat(seat, yaw);
+  };
+  const sit = () => {
+    if (!served) return ctx.sitPlayer?.(seat, place.yaw);
+    on = true;
+    ctx.sitPlayer?.(seat, hers.rotation.y, "sit", place.photo.view);
+    scoot();
+  };
+  ctx.updaters.push((dt) => {
+    on &&= !!ctx.isSeated?.();
+    const want = ctx.firstPerson ? 1 : 0;
+    if (!on || back === want) return;
+    if (back === 0 || back === 1) {
+      // Chair legs over the floorboards.
+      ctx.sfx.noise(0.42, { vol: 0.07, freq: 420, q: 1.4, attack: 0.06 });
+    }
+    // As long as the camera takes to come up.
+    back = THREE.MathUtils.clamp(back + (want ? dt : -dt) / 0.6, 0, 1);
+    scoot();
+  });
+  /** Dinner is on the table: from now on she takes photos from her chair, scooting back for them. */
+  const serve = () => {
+    served = true;
+  };
   let eating = 0;
   ctx.updaters.push((dt) => {
     if (eating <= 0) return;
@@ -498,7 +568,7 @@ function table(ctx: GameCtx, x: number, z: number) {
       });
     }
   });
-  press(ctx, new THREE.Vector3(x, FLOOR, z + 0.95), "🪑", t("act.sit"), sit, {
+  press(ctx, at, "🪑", t("act.sit"), sit, {
     radius: 0.75,
     enabled: () => !ctx.isSeated?.(),
     onUse: {
@@ -506,6 +576,7 @@ function table(ctx: GameCtx, x: number, z: number) {
       bread: () => {
         // Bread from the bakery goes on her plate, and she eats it at the table.
         sit();
+        if (served) return; // The stew is in the way.
         ctx.hold(NONE);
         bun.visible = true;
         eating = 2.4;
@@ -513,7 +584,11 @@ function table(ctx: GameCtx, x: number, z: number) {
       },
     },
   });
+  return { sit, serve };
 }
+
+/** The kitchen table, for dinner. */
+export type KitchenTable = ReturnType<typeof table>;
 
 /** A child's drawing of a cat, stuck on the fridge. */
 function fridgeDrawing() {

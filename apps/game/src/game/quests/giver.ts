@@ -26,6 +26,11 @@ export interface GiverOpts<K extends QuestId> {
   near?: () => boolean;
   /** The level is in the middle of something with them: no talking, no taking. */
   busy?: () => boolean;
+  /**
+   * They're walking along with her: always within reach, so their hello button gives way to any
+   * other one, and to what she holds.
+   */
+  along?: () => boolean;
   /** A thing was just done: stage it in the world (the tomato goes in the pot). Before the giver reacts. */
   onDone?: (thing: ThingOf<K>) => void;
   /**
@@ -35,6 +40,8 @@ export interface GiverOpts<K extends QuestId> {
   drops?: readonly { spot: string; pos: () => THREE.Vector3; lift?: number; radius?: number }[];
   /** Their buttons win over others in reach (`Interactable.priority`): Jiji's over his 🤝. */
   priority?: number;
+  /** She's picking from the cards (true), or has finished (false): hold them out, move the camera. */
+  onChoosing?: (on: boolean) => void;
 }
 
 const PLAIN: UseHandlers = { bread: null, tomato: null, squirtGun: null, snowball: null, thing: null };
@@ -53,6 +60,9 @@ const UP = new THREE.Vector3(0, 0.7, 0);
  *   take things (the suitcase).
  * - While she has a photo of a city they want one of (`photoIn`), a button opens her album on that
  *   city's photos, and the one she picks is theirs (kept as keepsake `<quest>.<thing>`).
+ * - A step where she chooses (`StepDef.choose`): after its `start` the cards come up, and they say
+ *   `picked` to her plan. Closing the cards is fine: their button asks again. Then `remind` of each
+ *   thing is said when its turn comes.
  * - `complete(thing)` does the same for things the level sees happen (Jiji sat down, a photo).
  *
  * It also registers the giver's spot (`QuestDef.giver.at.spot`) for the quest marker.
@@ -65,6 +75,8 @@ export class QuestGiver<K extends QuestId> {
   busy = false;
   private met = false;
   private bubbleKey = "";
+  /** Still talking about the thing they just did: the bubble doesn't show the next one yet. */
+  private savoring = false;
 
   constructor(
     private ctx: GameCtx,
@@ -84,7 +96,13 @@ export class QuestGiver<K extends QuestId> {
       radius: reach - 0.1,
       icon: this.def.giver.icon,
       label: t("act.hello"),
-      enabled: () => this.state.open && !this.blocked() && !this.wantsHeld() && !this.wantsPhoto(),
+      enabled: () =>
+        this.state.open &&
+        !this.blocked() &&
+        !this.wantsHeld() &&
+        !this.wantsPhoto() &&
+        !(o.along?.() && ctx.held().kind !== "none"),
+      last: () => !!o.along?.(),
       act: () => void this.hello(),
       onUse: PLAIN,
       priority: o.priority,
@@ -153,18 +171,18 @@ export class QuestGiver<K extends QuestId> {
 
   /** It wants this thing now (it's in the step she's on and not done yet). */
   wants(thing: ThingDef) {
-    return this.state.missing.includes(thing);
+    return this.state.now.includes(thing);
   }
 
-  /** She holds something it wants. */
+  /** She holds something it wants now. */
   private wantsHeld() {
     const held = this.ctx.held();
-    return this.state.missing.some((x) => holds(held, this.def, x));
+    return this.state.now.some((x) => holds(held, this.def, x));
   }
 
   /** It wants a photo she has. */
   private wantsPhoto() {
-    return this.state.missing.some((x) => x.photoIn && this.ctx.quests.hasPhotoIn(x.photoIn));
+    return this.state.now.some((x) => x.photoIn && this.ctx.quests.hasPhotoIn(x.photoIn));
   }
 
   private talk(...ids: (QuestTalk | undefined)[]) {
@@ -179,7 +197,10 @@ export class QuestGiver<K extends QuestId> {
   refresh(force = false) {
     const st = this.state;
     const step = this.def.steps[st.step];
-    const icons = !st.open || st.done || !step ? [] : [...(step.bubble ?? st.missing.map((x) => x.icon))];
+    const icons =
+      !st.open || st.done || !step || this.savoring
+        ? []
+        : [...(st.choosing?.bubble ?? step.bubble ?? st.now.map((x) => x.icon))];
     const key = icons.join(",");
     // Someone else's short bubble went: put this one back.
     const lost = !!key && this.body.saying === null;
@@ -199,15 +220,31 @@ export class QuestGiver<K extends QuestId> {
     if (!st.asked) {
       await this.talk(this.def.steps[0].start);
       this.ctx.quests.ask(this.id);
+      await this.choose();
     } else if (st.done) {
       await this.talk(this.def.thanks);
+    } else if (st.choosing) {
+      await this.talk(this.def.steps[st.step].start);
+      await this.choose();
     } else {
       const step = this.def.steps[st.step];
-      const things = st.missing.map((x) => x.remind).filter((x) => x !== undefined);
+      const things = st.now.map((x) => x.remind).filter((x) => x !== undefined);
       if (step.remind || things.length) await this.talk(step.remind, ...things);
       else await this.talk(step.start);
     }
     this.busy = false;
+  }
+
+  /** If this step is hers to plan: the cards, then what they say to her plan and where to go first. */
+  private async choose() {
+    const c = this.state.choosing;
+    if (!c) return;
+    this.o.onChoosing?.(true);
+    const picked = await this.ctx.quests.choose(this.id);
+    this.o.onChoosing?.(false);
+    if (!picked) return;
+    this.cheer();
+    await this.talk(c.picked, this.state.now[0]?.remind);
   }
 
   /** She hands over what's in her hand. */
@@ -235,6 +272,9 @@ export class QuestGiver<K extends QuestId> {
   async complete(thing: ThingOf<K>) {
     const before = this.state;
     if (before.has(thing)) return;
+    // An option she didn't pick, or one whose turn hasn't come: nice, but not the plan.
+    const planned = this.def.steps.some((s) => s.choose && s.things.some((x) => x.id === thing));
+    if (planned && !before.now.some((x) => x.id === thing)) return;
     const wasBusy = this.busy;
     this.busy = true;
     // Being given something before she was asked: they still say what it's for first.
@@ -242,6 +282,7 @@ export class QuestGiver<K extends QuestId> {
       await this.talk(this.def.steps[0].start);
       this.ctx.quests.ask(this.id);
     }
+    this.savoring = planned;
     this.ctx.quests.done(this.id, thing);
     this.o.onDone?.(thing);
     this.cheer();
@@ -249,9 +290,14 @@ export class QuestGiver<K extends QuestId> {
     // A photo: the talk waits until the camera is down.
     await this.ctx.story.putCameraAway();
     await this.talk(def.got);
+    this.savoring = false;
+    this.refresh(true);
     const after = this.state;
     if (after.done) await this.talk(this.def.done);
-    else if (after.step > before.step) await this.talk(this.def.steps[after.step].start);
+    else if (after.step > before.step) {
+      await this.talk(this.def.steps[after.step].start);
+      await this.choose();
+    } else if (planned) await this.talk(after.now[0]?.remind);
     if (!wasBusy) this.busy = false;
     this.refresh(true);
   }

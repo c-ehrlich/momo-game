@@ -118,6 +118,14 @@ export const PLACES: PlaceDef[] = [
     world: "japan",
     load: () => import("./home"),
   },
+  {
+    id: "omi",
+    name: "level.omi",
+    icon: "🦁",
+    style: "home",
+    world: "vienna",
+    load: () => import("./omi"),
+  },
 ];
 
 /**

@@ -43,6 +43,8 @@ export interface Target {
   pos(): THREE.Vector3;
   radius: number;
   onHit: HitHandlers;
+  /** Snowballs thrown roughly this way fly right at it (someone she's meant to hit). */
+  aim?: () => boolean;
 }
 
 export const NONE: HeldItem = { kind: "none" };
@@ -225,6 +227,27 @@ function hitInCone(u: ItemUse, range: number, kind: Projectile) {
   }
 }
 
+/** How far a helped throw reaches, and how far off her aim may be (cosine: about 55° either way). */
+const AIM_RANGE = 9;
+const AIM_COS = 0.57;
+
+/** The throw that lands on the nearest `aim` target in front of her, if there is one. */
+export function aimed(u: Pick<ItemUse, "ctx" | "hand" | "facing">): THREE.Vector3 | null {
+  let best: THREE.Vector3 | null = null;
+  let dist = AIM_RANGE;
+  for (const t of u.ctx.targets) {
+    if (!t.onHit.snowball || !t.aim?.()) continue;
+    const to = t.pos().clone().sub(u.hand);
+    const d = Math.hypot(to.x, to.z);
+    if (d > dist || (d > 0.8 && (to.x * u.facing.x + to.z * u.facing.z) / d < AIM_COS)) continue;
+    dist = d;
+    best = to;
+  }
+  if (!best) return null;
+  const time = Math.max(0.25, dist / 8);
+  return new THREE.Vector3(best.x / time, best.y / time + 7 * time, best.z / time);
+}
+
 /** A snowball flies in an arc and bursts on the first target or the ground. */
 function throwSnowball(u: ItemUse) {
   const { ctx } = u;
@@ -232,7 +255,7 @@ function throwSnowball(u: ItemUse) {
   ball.userData.dynamic = true;
   ball.position.copy(u.hand);
   ctx.scene.add(ball);
-  const vel = new THREE.Vector3(u.facing.x * 8, 4.2, u.facing.z * 8);
+  const vel = aimed(u) ?? new THREE.Vector3(u.facing.x * 8, 4.2, u.facing.z * 8);
   let life = 2.5;
   const step = (dt: number) => {
     if (life <= 0) return;

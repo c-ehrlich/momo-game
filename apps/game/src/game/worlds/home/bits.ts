@@ -63,13 +63,18 @@ export class Spring {
   }
 }
 
-/** A puff of steam rising from `at`. */
-export function steam(ctx: GameCtx, at: THREE.Vector3, n = 1, spread = 0.06) {
+/** A puff of steam rising from `at`. `size` below 1: smaller puffs that don't rise as far. */
+export function steam(ctx: GameCtx, at: THREE.Vector3, n = 1, spread = 0.06, size = 1) {
   for (let i = 0; i < n; i++) {
     ctx.fx.dust.spawn(
       new THREE.Vector3(at.x + (Math.random() - 0.5) * spread, at.y, at.z + (Math.random() - 0.5) * spread),
       new THREE.Vector3((Math.random() - 0.5) * 0.12, 0.35 + Math.random() * 0.25, (Math.random() - 0.5) * 0.12),
-      { life: 1.2 + Math.random() * 0.6, size: 0.05 + Math.random() * 0.05, drag: 0.8, color: "#ffffff" },
+      {
+        life: (1.2 + Math.random() * 0.6) * Math.sqrt(size),
+        size: (0.05 + Math.random() * 0.05) * size,
+        drag: 0.8,
+        color: "#ffffff",
+      },
     );
   }
 }
