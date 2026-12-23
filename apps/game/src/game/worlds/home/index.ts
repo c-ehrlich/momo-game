@@ -15,6 +15,7 @@ import { field, FIELD } from "./field";
 import { dinner } from "./dinner";
 import { intro } from "./intro";
 import { scarecrowQuest } from "./scarecrow";
+import { festivalAtHome } from "./festival";
 import { travelWall } from "./travelWall";
 import { packing } from "./packing";
 import { welcomeHome } from "./welcome";
@@ -48,6 +49,7 @@ export function build(ctx: GameCtx): BuiltWorld {
   travelWall(ctx, env);
   const mama = packing(ctx, shell, homeBounds);
   const welcome = welcomeHome(ctx, { mama, baba, jiji });
+  festivalAtHome(ctx, shell, baba, env.jiji);
   // A new game: Mama comes in with a present once she's up.
   const story = intro(ctx);
   buildClouds(ctx, rnd);

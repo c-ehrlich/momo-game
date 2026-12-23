@@ -305,7 +305,8 @@ export class FollowCamera {
     this.focus.y += (at.y + this.height - this.focus.y) * ky;
 
     this.lean(dt, at, ray);
-    this.avoid(dt, see);
+    // Staged moments are framed by hand: only walls may change them.
+    this.avoid(dt, st ? ray : see);
     this.apply();
   }
 

@@ -4,6 +4,7 @@ import { CAKE } from "./cake";
 import { DAYOFF } from "./dayoff";
 import { DINNER } from "./dinner";
 import { ESCORT } from "./escort";
+import { FESTIVAL } from "./festival";
 import { HOME } from "./home";
 import { PACKING } from "./packing";
 import { POSTCARD } from "./postcard";
@@ -27,6 +28,7 @@ export const TALKS = {
   ...PACKING,
   ...TRAVEL_WALL,
   ...ESCORT,
+  ...FESTIVAL,
 };
 
 export type TalkId = keyof typeof TALKS;
@@ -69,8 +71,9 @@ if (import.meta.hot)
       "./packing",
       "./travelWall",
       "./escort",
+      "./festival",
     ],
-    ([home, dinner, dayoff, postcard, cake, snow, scarecrow, packing, travelWall, escort]) => {
+    ([home, dinner, dayoff, postcard, cake, snow, scarecrow, packing, travelWall, escort, festival]) => {
       Object.assign(
         TALKS,
         home?.HOME,
@@ -83,6 +86,7 @@ if (import.meta.hot)
         packing?.PACKING,
         travelWall?.TRAVEL_WALL,
         escort?.ESCORT,
+        festival?.FESTIVAL,
       );
       for (const f of listeners) f();
     },

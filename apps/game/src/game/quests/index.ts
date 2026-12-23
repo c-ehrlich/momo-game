@@ -4,6 +4,7 @@ import type { CityId, LevelId } from "../worlds/types";
 import { CAKE } from "./cake";
 import { DAYOFF } from "./dayoff";
 import { DINNER } from "./dinner";
+import { FESTIVAL } from "./festival";
 import { pickBeat } from "./log";
 import { PACKING } from "./packing";
 import { POSTCARD } from "./postcard";
@@ -18,7 +19,7 @@ import type { QuestDef, QuestPic, QuestState, ThingDef } from "./types";
  * (`giver.ts`). Progress is story beats, `<quest>.asked`, `<quest>.<thing>` and what she picked
  * (`<quest>.pick.<thing>`), in the order they happened.
  */
-export const QUESTS = [DINNER, SCARECROW, PACKING, TRAVEL_WALL, DAYOFF, POSTCARD, CAKE, SNOW] as const;
+export const QUESTS = [DINNER, SCARECROW, PACKING, TRAVEL_WALL, FESTIVAL, DAYOFF, POSTCARD, CAKE, SNOW] as const;
 
 export type QuestId = (typeof QUESTS)[number]["id"];
 type DefOf<K extends QuestId> = Extract<(typeof QUESTS)[number], { id: K }>;

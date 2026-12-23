@@ -29,6 +29,7 @@ import {
 } from "../../scenery";
 import { t } from "../../../i18n";
 import { subject } from "../../snaps";
+import { FESTIVAL_GROUND, festival } from "./festival";
 import { trip } from "./trip";
 
 // Layout (meters). +x = east, −z = north.
@@ -53,7 +54,7 @@ export function build(ctx: GameCtx): BuiltWorld {
 
   buildGround(ctx);
   buildWater(ctx);
-  buildClouds(ctx, rnd);
+  const clouds = buildClouds(ctx, rnd);
   buildMountains(ctx, rnd);
   startSway(ctx);
 
@@ -244,19 +245,21 @@ export function build(ctx: GameCtx): BuiltWorld {
 
   // --- Railway with a level crossing and a small station ---
   // The trip with Mama (and the straw for Jiji's scarecrow); the train waits for it.
-  const { locked, onLocked } = trip(ctx, circleBounds(BOUNDS_R));
+  const away = trip(ctx, circleBounds(BOUNDS_R));
   // Back from her first flight, Mama walks her home from the station.
   mamaWalksHome(ctx, frontDoor, circleBounds(BOUNDS_R));
   const fromTrip = walkingHome(ctx);
-  railway(ctx, {
+  const train = railway(ctx, {
     z: RAIL_Z,
     crossX: CROSS_X,
     landHalf: Math.sqrt(ISLAND_R * ISLAND_R - RAIL_Z * RAIL_Z) - 0.5,
     platform: { x0: 10.5, x1: 22.5 },
     airport: "kix",
-    locked: () => locked() || walkingHome(ctx),
-    onLocked: (door) => locked() && onLocked(door),
+    locked: () => away.locked() || walkingHome(ctx) || fair.locked(),
+    onLocked: (door) => (away.locked() ? away.onLocked(door) : fair.locked() && fair.onLocked(door)),
   });
+  // The Summer Festival at the shrine, and the lantern that brings it back.
+  const fair = festival(ctx, { bounds: circleBounds(BOUNDS_R), train, clouds });
   // Timetable on the platform: the train to Kansai Airport.
   const PLATFORM_Z = RAIL_Z + 2.65;
   travelBoard(ctx, 14.7, 0.9, PLATFORM_Z + 0.95, Math.PI, "kix", { locale: "ja" });
@@ -296,6 +299,7 @@ export function build(ctx: GameCtx): BuiltWorld {
   }
 
   inst.flush(scene);
+  ctx.blocked.push(...FESTIVAL_GROUND);
   plantRice(ctx, [...north.rice, ...northE.rice, ...south.rice], rnd);
   plantGrass(ctx, rnd, flowers, 1100);
 
@@ -319,7 +323,11 @@ export function build(ctx: GameCtx): BuiltWorld {
     // Out of her front door, a couple of steps into the front garden (out of the door's reach),
     // with the camera on the street side looking back at her and the house (angled past the
     // utility pole right across the lane).
-    entries: { home: { pos: new THREE.Vector3(homeDoor.x, 0, homeDoor.z + 2.0), yaw: 0.6 } },
+    entries: {
+      home: { pos: new THREE.Vector3(homeDoor.x, 0, homeDoor.z + 2.0), yaw: 0.6 },
+      // On the lane below the shrine, looking up its steps (within Konan only: festival nights).
+      festival: { pos: new THREE.Vector3(28.6, 0, 0.6), yaw: Math.PI },
+    },
     bounds: circleBounds(BOUNDS_R),
     surfaceAt,
     cats: [
