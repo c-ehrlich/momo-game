@@ -120,6 +120,7 @@ export class WorldSession {
       hasStamp: (id) => deps.progress.hasStamp(id),
       stamp: (id) => deps.progress.stamp(id),
     };
+    const playerPos = new THREE.Vector3();
     const ctx: GameCtx = {
       scene: this.root,
       physics: this.physics,
@@ -132,8 +133,9 @@ export class WorldSession {
       updaters: [],
       dynamics: [],
       blocked: [],
-      playerPos: new THREE.Vector3(),
+      playerPos,
       playerVel: new THREE.Vector3(),
+      company: [playerPos],
       progress,
       arriving: !!start.arriving,
       landed: !!start.landed,

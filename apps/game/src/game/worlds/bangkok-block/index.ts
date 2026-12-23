@@ -20,6 +20,8 @@ import { timberHouse } from "./interiors/house";
 import { ROOF_CATS, ROOF_SPOTS, rooftops } from "./rooftops";
 import { station } from "./station";
 import { streetViews } from "./views";
+import { papaWelcomes } from "./welcome";
+import { escortStage } from "../../escort";
 import {
   BOAT_LANE,
   BOUNDS,
@@ -154,7 +156,7 @@ export function build(ctx: GameCtx): BuiltWorld {
     new URLSearchParams(location.search).get("labels") === "1" ? labels(ctx) : new Map<number, THREE.Sprite>();
   hazeCards(ctx);
   // Everyone the traffic stops for: her, and Papa when he walks along.
-  const walkers = [ctx.playerPos];
+  const walkers = ctx.company;
   vehicles(ctx, moverLabels, walkers);
   const skytrain = train(ctx, city.airport, moverLabels.get(1));
   const canalBoat = boat(ctx, walkers, moverLabels.get(21));
@@ -164,8 +166,13 @@ export function build(ctx: GameCtx): BuiltWorld {
   const bounds = (p: THREE.Vector3) =>
     void (p.z < BOUNDS.z0 && p.x > CONDO_X.x0 && p.x < CONDO_X.x1 ? (p.z = Math.max(p.z, -9.5)) : street(p));
   // Papa's Day Off: Papa outside his building, and what they do together.
-  const day = dayoff(ctx, { bounds, walkers, train: skytrain, boat: canalBoat, onDeck: pool.onDeck });
+  const first = escortStage(ctx.story, "bangkok") === "city" && !ctx.quests.state("dayoff").asked;
+  const day = dayoff(ctx, { bounds, walkers, train: skytrain, boat: canalBoat, onDeck: pool.onDeck, away: first });
+  // Her first time here: he brought her from the airport, and takes her up to his flat first.
+  if (first) papaWelcomes(ctx, { papa: day.papa, lift: papa.lift, floor: papa.floor, arrived: day.home });
   streetActivities(ctx, { mangoBusy: day.mango });
+  // Off the Skytrain, on the platform between two doors, facing the stairs up to the skywalk.
+  const arrival = { pos: new THREE.Vector3(20, STATION_Y, 7.6), yaw: Math.PI / 2 };
   const surfaceAt = (x: number, z: number, y: number): Surface => {
     if (house.inside(x, z) && y > 0) return "wood";
     const deck = pool.surfaceAt(x, z, y);
@@ -179,11 +186,11 @@ export function build(ctx: GameCtx): BuiltWorld {
   };
 
   return {
-    spawn: new THREE.Vector3(SPAWN.x, SPAWN.y, SPAWN.z),
+    // On her way with Papa she goes on from the platform, where he's waiting.
+    spawn: first ? arrival.pos.clone() : new THREE.Vector3(SPAWN.x, SPAWN.y, SPAWN.z),
     // Facing east, over the rail: the zebra crossing, the soi mouth and the road under the viaduct.
-    spawnYaw: -Math.PI / 2,
-    // Off the Skytrain, on the platform between two doors, facing the stairs up to the skywalk.
-    arrival: { pos: new THREE.Vector3(20, STATION_Y, 7.6), yaw: Math.PI / 2 },
+    spawnYaw: first ? arrival.yaw : -Math.PI / 2,
+    arrival,
     // Outside Papa's lobby door.
     entries: { papa: { pos: new THREE.Vector3(CONDO.x + CONDO.lobbyX, CURB, CONDO.z + 1.3), yaw: 0 } },
     bounds,
@@ -471,6 +478,8 @@ function train(ctx: GameCtx, airport: AirportId, label?: THREE.Sprite): Skytrain
     platform: { ...PLATFORM, minY: STATION_Y - 0.5 },
     onBoard: () => (t = Math.max(t, 10)),
     icon: "🚝",
+    // Not back to the airport while Papa takes her home.
+    locked: () => escortStage(ctx.story, "bangkok") === "city" && !ctx.quests.state("dayoff").asked,
   });
   let called = false;
   ctx.updaters.push((dt) => {

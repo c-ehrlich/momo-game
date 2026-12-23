@@ -12,7 +12,7 @@ import { AvatarRig } from "./anim/avatarRig";
 import { GET_UP } from "./anim/getUp";
 
 // Movement tuning. These numbers are most of the "feel".
-const RUN_SPEED = 4.3;
+export const RUN_SPEED = 4.3;
 const ACCEL = 26;
 const DECEL = 20;
 const AIR_ACCEL = 9;
@@ -80,6 +80,11 @@ export class Player {
   surface: Surface = "grass";
   /** Top speed multiplier (followers catch up with it). */
   speedScale = 1;
+  /**
+   * Walls don't stop them, only the ground carries them: someone who walks a way that was laid out
+   * for them (`escort.ts`), so they never get stuck on a post.
+   */
+  ghost = false;
   /**
    * Game code that poses her every frame (the camera mode holds the camera up): runs after clips,
    * before the rig solves, so it can set rig channels (`reachR`, `look`, `smile`…) like a clip does.
@@ -604,9 +609,12 @@ export class Player {
     const want = Math.hypot(desired.x, desired.z);
     desired.x += cx;
     desired.z += cz;
-    this.kcc.computeColliderMovement(this.collider, desired, undefined, CHARACTER_GROUPS);
-    const mv = this.kcc.computedMovement();
-    this.kickThings();
+    let mv: { x: number; y: number; z: number } = desired;
+    if (!this.ghost) {
+      this.kcc.computeColliderMovement(this.collider, desired, undefined, CHARACTER_GROUPS);
+      mv = this.kcc.computedMovement();
+      this.kickThings();
+    }
     const feet0 = t.y - this.centerY;
     let feet = feet0 + mv.y;
     let nx = t.x + mv.x;

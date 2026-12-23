@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { geo, mat, part } from "../../../engine/kit";
 import type { GameCtx } from "../../context";
+import { escortStage } from "../../escort";
 import { QuestGiver } from "../../quests/giver";
 import { keepsakePicture } from "../../quests/keepsake";
 import { SHED_BOARD, type FieldEnv } from "./field";
@@ -18,6 +19,8 @@ export function travelWall(ctx: GameCtx, env: FieldEnv) {
     priority: 1,
     // A game has him, or he's off with her; once it's done he's her walking buddy again (`🤝`).
     busy: () => jiji.busy || jiji.following || state().done,
+    // Her first flight home: he's in the kitchen to welcome her (`welcome.ts`).
+    away: () => escortStage(ctx.story, "japan") === "city",
     near: () => Math.hypot(ctx.playerPos.x - jiji.pos.x, ctx.playerPos.z - jiji.pos.z) < 3 && ctx.playerPos.x < -7.6,
   });
   // Pinned on his corkboard, a little crooked, each with a red pin.

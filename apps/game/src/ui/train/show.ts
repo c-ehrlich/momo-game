@@ -1,6 +1,10 @@
 import * as THREE from "three";
 import { disposeTree, geo, part, group, mat } from "../../engine/kit";
 import type { Sfx } from "../../engine/audio";
+import { ESCORTS, type EscortId } from "../../game/escort";
+import type { Avatar } from "../../game/avatar";
+import { buildPerson } from "../../game/family/person";
+import { personById } from "../../game/family/specs";
 import type { Outfit } from "../../game/family/types";
 import type { CityId } from "../../game/worlds/types";
 import { t as tr } from "../../i18n";
@@ -17,6 +21,8 @@ export interface TrainShowOpts {
   /** The HUD root: the overlay (text, taps) goes here. */
   hudRoot: HTMLElement;
   outfit?: Outfit;
+  /** Someone rides along (`game/escort.ts`): they sit on the bench next to her. */
+  along?: EscortId;
   /** The city whose airport line she rides, and which way. */
   city: CityId;
   toAirport: boolean;
@@ -69,6 +75,8 @@ export class TrainShow {
   private train: THREE.Group;
   private line: Line;
   private momo: Momo;
+  private mate: Avatar | null = null;
+  private mateEyes: number[] = [];
   private route: Route;
   private overlay: HTMLCanvasElement;
   private g: CanvasRenderingContext2D;
@@ -83,6 +91,7 @@ export class TrainShow {
     this.momo = momo(s, o.outfit, this.toon);
     this.momo.root.position.set(-0.5, 0.2, 0.6);
     this.momo.root.rotation.y = Math.PI;
+    if (o.along) this.mate = this.seat(o.along);
     if (route.shoesOff) {
       // Her shoes wait on the floor, like you do on a Japanese train bench.
       const shoes = group(s, -0.5, 0.04, 1.0);
@@ -105,6 +114,33 @@ export class TrainShow {
       if (!this.running) return;
       this.time = this.time < HURRY - 0.1 ? HURRY : Math.max(this.time, END - FADE);
     });
+  }
+
+  /** Whoever rides along, sitting beside her with their back to the window. */
+  private seat(id: EscortId) {
+    const def = personById(id)!;
+    const wear = ESCORTS[this.o.city].outfit;
+    const a = buildPerson(def.look, def.outfits.find((x) => x.id === wear) ?? def.outfits[0]);
+    this.toon.apply(a.root);
+    a.root.position.set(-1.16, 0.56 - a.hipY, 0.62);
+    a.body.position.y = a.hipY;
+    for (const leg of [a.legL, a.legR]) leg.rotation.x = -1.4;
+    this.mateEyes = a.eyes.map((e) => e.scale.y);
+    this.scene.add(a.root);
+    return a;
+  }
+
+  /** They look round at her and out of the window, and wave along with her. */
+  private poseMate(t: number) {
+    const a = this.mate;
+    if (!a) return;
+    const wave = seg(t, 2.7, 2.9) * (1 - seg(t, 4.0, 4.2));
+    const point = seg(t, 6.6, 6.9);
+    a.eyes.forEach((e, i) => (e.scale.y = this.mateEyes[i] * (1 - 0.7 * Math.max(wave, point))));
+    a.body.rotation.y = 0.35 + 0.15 * point;
+    a.head.rotation.set(0.12, 0.75 + Math.sin(t * 1.1) * 0.12, 0.05);
+    a.armL.rotation.set(lerp(-0.6, 0, wave), 0, lerp(0.12, 2.5 + Math.sin(t * 18) * 0.3, wave));
+    a.armR.rotation.set(-0.6, 0, -0.12);
   }
 
   /** Inside the carriage: the wall with a wide window, the long bench, straps, two little ads. */
@@ -244,6 +280,9 @@ export class TrainShow {
     // Kneeling: shins back along the bench.
     m.legL.rotation.x = 1.45;
     m.legR.rotation.x = 1.45;
+    this.poseMate(t);
+    // With someone beside her, the camera stands further back so they're both in the picture.
+    const wide = this.mate ? 1 : 0;
 
     const cam = this.camera;
     const shake = Math.sin(t * 40) * 0.004;
@@ -251,12 +290,22 @@ export class TrainShow {
     let fov = 46;
     if (t < 2.6) {
       const k = seg(t, 0, 2.6);
-      aim(cam, V(lerp(0.75, 0.6, k), 1.25 + shake, lerp(1.65, 1.5, k)), V(-0.05, 1.1, -0.6), 0.03);
+      aim(
+        cam,
+        V(lerp(0.75, 0.6, k) + 0.1 * wide, 1.25 + shake, lerp(1.65, 1.5, k) + 0.8 * wide),
+        V(-0.05 - 0.4 * wide, 1.1, -0.6),
+        0.03,
+      );
     } else if (t < 4.2) {
       aim(cam, V(0.12, 1.02 + shake, 0.24), face, 0.06);
     } else if (t < 6.6) {
       const k = seg(t, 4.2, 6.6);
-      aim(cam, V(lerp(0.8, 0.6, k), 1.22 + shake, lerp(1.7, 1.5, k)), V(-0.05, 1.08, -0.6), -0.03);
+      aim(
+        cam,
+        V(lerp(0.8, 0.6, k) + 0.1 * wide, 1.22 + shake, lerp(1.7, 1.5, k) + 0.8 * wide),
+        V(-0.05 - 0.4 * wide, 1.08, -0.6),
+        -0.03,
+      );
       fov = 48;
     } else if (t < 7.6) {
       aim(cam, V(0.15, 1.02, 0.26), face, -0.08);

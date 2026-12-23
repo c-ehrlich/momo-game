@@ -3,6 +3,7 @@ import type { Player } from "../player";
 import { CAKE } from "./cake";
 import { DAYOFF } from "./dayoff";
 import { DINNER } from "./dinner";
+import { ESCORT } from "./escort";
 import { HOME } from "./home";
 import { PACKING } from "./packing";
 import { POSTCARD } from "./postcard";
@@ -25,6 +26,7 @@ export const TALKS = {
   ...SCARECROW,
   ...PACKING,
   ...TRAVEL_WALL,
+  ...ESCORT,
 };
 
 export type TalkId = keyof typeof TALKS;
@@ -56,8 +58,19 @@ export function onTalksChanged(f: () => void) {
 // Saving a script swaps its lines in the running game: no reload, the bubble on screen updates too.
 if (import.meta.hot)
   import.meta.hot.accept(
-    ["./home", "./dinner", "./dayoff", "./postcard", "./cake", "./snow", "./scarecrow", "./packing", "./travelWall"],
-    ([home, dinner, dayoff, postcard, cake, snow, scarecrow, packing, travelWall]) => {
+    [
+      "./home",
+      "./dinner",
+      "./dayoff",
+      "./postcard",
+      "./cake",
+      "./snow",
+      "./scarecrow",
+      "./packing",
+      "./travelWall",
+      "./escort",
+    ],
+    ([home, dinner, dayoff, postcard, cake, snow, scarecrow, packing, travelWall, escort]) => {
       Object.assign(
         TALKS,
         home?.HOME,
@@ -69,6 +82,7 @@ if (import.meta.hot)
         scarecrow?.SCARECROW,
         packing?.PACKING,
         travelWall?.TRAVEL_WALL,
+        escort?.ESCORT,
       );
       for (const f of listeners) f();
     },

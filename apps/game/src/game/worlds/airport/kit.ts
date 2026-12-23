@@ -272,8 +272,7 @@ export function slidingDoor(
   });
   let open = 0;
   ctx.updaters.push((dt) => {
-    const pp = ctx.playerPos;
-    const near = Math.hypot(pp.x - x, pp.z - z) < 3.2 && Math.abs(pp.y - y) < 2;
+    const near = ctx.company.some((p) => Math.hypot(p.x - x, p.z - z) < 3.2 && Math.abs(p.y - y) < 2);
     open += ((near ? 1 : 0) - open) * (1 - Math.exp(-dt * 7));
     for (const { p, s } of panels) {
       const d = s * (w / 4 + open * (w / 2 - 0.1));

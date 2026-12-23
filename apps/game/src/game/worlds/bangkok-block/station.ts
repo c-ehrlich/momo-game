@@ -63,9 +63,10 @@ export function station(ctx: GameCtx) {
     return { flaps, z: (l.z0 + l.z1) / 2, open: 0, was: false };
   });
   ctx.updaters.push((dt) => {
-    const p = ctx.playerPos;
     for (const l of lanes) {
-      const near = Math.abs(p.x - x) < 1.3 && Math.abs(p.z - l.z) < 0.45 && Math.abs(p.y - LAND_Y) < 1;
+      const near = ctx.company.some(
+        (p) => Math.abs(p.x - x) < 1.3 && Math.abs(p.z - l.z) < 0.45 && Math.abs(p.y - LAND_Y) < 1,
+      );
       if (near && !l.was) {
         ctx.sfx.tone(1320, 0.09, { vol: 0.08, type: "square" });
         ctx.sfx.tone(1760, 0.12, { vol: 0.06, type: "square", delay: 0.1 });

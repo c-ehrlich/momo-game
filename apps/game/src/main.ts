@@ -45,6 +45,7 @@ import {
   type Quests,
 } from "./game/quests";
 import { aim, goals, type Mark } from "./game/quests/route";
+import { isEscortBeat, type EscortId } from "./game/escort";
 import { INTRO_SELFIE } from "./game/quests/keepsake";
 import { QuestMarker, questMarkerOn, setQuestMarkerOn } from "./ui/questMarker";
 import { loadSave, writeSave, maybeReset, activeSlot, useSlot, peekSlots, clearSave, clearField } from "./game/save";
@@ -772,6 +773,8 @@ async function main() {
   /** Beats of things she's bringing along without holding them (`Quests.bringing`). */
   const bringing = new Set<string>();
   let questListeners: (() => void)[] = [];
+  /** Someone is taking her somewhere (`Quests.guide`): that's all the marker shows. */
+  let guide: Parameters<Quests["guide"]>[0] = null;
   /** A quest got further: the notebook hops, the viewfinder's quest photos update, the level hears it. */
   const questChanged = () => {
     hud.bumpGoals();
@@ -815,6 +818,11 @@ async function main() {
     },
     spot: (name, pos, lift = 1.6) => void questSpots.set(name, { pos, lift }),
     exit: (to, pos) => void questExits.push({ to, mark: { pos, lift: 2.4 } }),
+    guide: (to) => {
+      guide = to;
+      // Its sticker is made now, not in the middle of the walk.
+      if (to) questPics.get(to.pic);
+    },
     onChange: (cb) => void questListeners.push(cb),
     hasPhotoIn: (city) => photoCities().has(city),
     pickPhoto: async (city) => {
@@ -860,6 +868,16 @@ async function main() {
       goalsVisible() &&
       !(host.dev?.ownsCamera ?? false);
     if (!show) return null;
+    if (guide) {
+      const to = guide.pos();
+      if (!to) return null;
+      const me = session.player.pos;
+      return {
+        pos: markerFrom.copy(to).setY(to.y + (guide.lift ?? 2.4)),
+        picture: questPics.get(guide.pic),
+        dist: Math.hypot(to.x - me.x, to.z - me.z),
+      };
+    }
     const level = session.def.id;
     const offers = QUESTS.map((q) => quests.state(q.id));
     const list = goals(myQuests(), offers, carrying(), bringing, level);
@@ -928,6 +946,7 @@ async function main() {
     questSpots.clear();
     questExits = [];
     questListeners = [];
+    guide = null;
     bringing.clear();
     input.setMoveHint(false);
     hud.cancelActionPrompt();
@@ -1081,7 +1100,9 @@ async function main() {
     resetProgress: async () => {
       await startOver(
         [],
-        save.story.filter((b) => !b.startsWith("finale.") && b !== NOTEBOOK_OPENED && !QUEST_BEATS.has(b)),
+        save.story.filter(
+          (b) => !b.startsWith("finale.") && b !== NOTEBOOK_OPENED && !QUEST_BEATS.has(b) && !isEscortBeat(b),
+        ),
       );
       await enter(session.def);
     },
@@ -1215,7 +1236,7 @@ async function main() {
     });
   };
   /** The train between a city and its own airport, either way. */
-  const makeTrain = async (city: CityId, toAirport: boolean): Promise<Ride> => {
+  const makeTrain = async (city: CityId, toAirport: boolean, along?: EscortId): Promise<Ride> => {
     const c = cityById(city);
     const code = `✈ ${c.airport.toUpperCase()}`;
     const home = `${c.icon} ${t(c.name)}`;
@@ -1225,6 +1246,7 @@ async function main() {
       sfx,
       hudRoot,
       outfit: session.outfit,
+      along,
       city,
       toAirport,
       from: toAirport ? home : code,
@@ -1264,7 +1286,9 @@ async function main() {
     const city = isAirport(defId) ? airportById(defId).city : (defId as CityId);
     const fromId = from.id;
     const show =
-      trip.by === "plane" && isAirport(fromId) ? await makeFlight(fromId, city) : await makeTrain(city, toAirport);
+      trip.by === "plane" && isAirport(fromId)
+        ? await makeFlight(fromId, city)
+        : await makeTrain(city, toAirport, trip.with);
     await playRide(show, () => enter(def, arrivalStart(def.id, how)));
     sfx.chime();
     hud.toast(def.icon, t(def.name));

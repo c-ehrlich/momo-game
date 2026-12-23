@@ -32,7 +32,8 @@ import {
   ZB,
 } from "./layout";
 import { roof, shell } from "./shell";
-import { station, STATION_SPOT } from "./station";
+import { meeting } from "./meet";
+import { EAST_DOOR, station, STATION_SPOT } from "./station";
 import { checkIn, departureBoard, gates, type Booking } from "./checkin";
 import {
   BELT_SPEED,
@@ -70,7 +71,9 @@ export function build(ctx: GameCtx, themeId: AirportThemeId): BuiltWorld {
 
   const top = roof(ctx, th);
   shell(ctx, th, top);
-  station(ctx, th, top);
+  const bounds = rectBounds(X0 + 0.4, X1 - 0.4, Z0 + 0.4, Z1 - 0.4);
+  const meet = meeting(ctx, th, EAST_DOOR, bounds);
+  station(ctx, th, top, meet);
 
   // Ground floor: check-in, the centerpiece, the board.
   const booking: Booking = { city: null, changed: [] };
@@ -139,9 +142,10 @@ export function build(ctx: GameCtx, themeId: AirportThemeId): BuiltWorld {
     -Math.PI / 2,
   );
   greeters(ctx, th, [
-    { x: 11.4, z: -0.9, ry: Math.PI / 2, pic: "💐" },
+    // Someone here for her stands in front: a bit out of their way, and nobody by the camera.
+    { x: meet ? 9.9 : 11.4, z: -0.9, ry: Math.PI / 2, pic: "💐" },
     { x: 10.8, z: 1.5, ry: Math.PI / 2 + 0.3, pic: "🎈" },
-    { x: 12.0, z: 3.4, ry: Math.PI / 2 + 0.5, pic: "👋" },
+    ...(meet ? [] : [{ x: 12.0, z: 3.4, ry: Math.PI / 2 + 0.5, pic: "👋" }]),
   ]);
   hangingSign(
     ctx,
@@ -222,15 +226,15 @@ export function build(ctx: GameCtx, themeId: AirportThemeId): BuiltWorld {
   };
 
   return {
-    spawn: STATION_SPOT.pos.clone(),
-    spawnYaw: STATION_SPOT.yaw,
+    spawn: (meet?.spawn ?? STATION_SPOT).pos.clone(),
+    spawnYaw: (meet?.spawn ?? STATION_SPOT).yaw,
     arrival: STATION_SPOT,
     entries: {
       station: STATION_SPOT,
       // Off the plane, just inside the arrivals gate, facing the corridor.
       gate: { pos: new THREE.Vector3(ARR_GATE, F2 + 0.06, Z0 + 3.2), yaw: Math.PI },
     },
-    bounds: rectBounds(X0 + 0.4, X1 - 0.4, Z0 + 0.4, Z1 - 0.4),
+    bounds,
     surfaceAt,
     conveyor,
     camera: { distance: 6, pitch: 0.38 },

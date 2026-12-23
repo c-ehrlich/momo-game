@@ -1,11 +1,12 @@
 import { lines } from "./types";
 
 /**
- * Omi's Postcard (`game/quests/postcard.ts`): Papa and Tobi meet her at the tram stop. On the way it's
- * she who says what she found and what's next, so finding the way is hers.
+ * Omi's Postcard (`game/quests/postcard.ts`): Papa and Tobi meet her at the tram stop and walk along
+ * behind her. On the way it's she who says what she found and what's next, so finding the way is hers.
  */
 export const POSTCARD = {
-  "postcard.ask": lines(
+  /** Off the tram, to both of them. */
+  "postcard.hello": lines(
     {
       who: "papa",
       mood: "love",
@@ -20,6 +21,32 @@ export const POSTCARD = {
       en: "Hi, {name}! Welcome to *Vienna*!",
       ja: "やあ、 {name}！ *ウィーン*へ ようこそ！",
     },
+  ),
+  /** Off the tram with Tobi, who picked her up at the airport (`game/escort.ts`): only Papa is new. */
+  "postcard.brought": lines(
+    {
+      who: "tobi",
+      mood: "happy",
+      act: "wave",
+      en: "Look who I found!",
+      ja: "ほら、 だれが きたかな？",
+    },
+    {
+      who: "papa",
+      mood: "love",
+      act: "cheer",
+      en: "{name}! You're here!",
+      ja: "{name}！ よく きたね！",
+    },
+    {
+      who: "hero",
+      mood: "happy",
+      act: "wave",
+      en: "Papa!",
+      ja: "パパ！",
+    },
+  ),
+  "postcard.ask": lines(
     {
       who: "papa",
       icon: "💌",
@@ -43,8 +70,8 @@ export const POSTCARD = {
       who: "hero",
       mood: "happy",
       act: "cheer",
-      en: "I can do it!",
-      ja: "まかせて！",
+      en: "I can do it! Follow me!",
+      ja: "まかせて！ ついて きて！",
     },
   ),
 

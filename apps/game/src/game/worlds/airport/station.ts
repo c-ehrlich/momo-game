@@ -3,6 +3,7 @@ import { geo, glows, mat, part, group, m4 } from "../../../engine/kit";
 import type { GameCtx } from "../../context";
 import { cityById } from "../index";
 import { t, translate } from "../../../i18n";
+import type { Meeting } from "./meet";
 import type { AirportTheme } from "./themes";
 import { bakeLocal } from "./planes";
 import { frosted, hangingSign, signPlane, signText, wallCollider } from "./kit";
@@ -26,7 +27,13 @@ const BOGIE = 3;
  * action button: she gets on, the doors close and the train takes her back to the city. Now and
  * then it leaves and comes back (sooner while she waits on the platform).
  */
-export function station(ctx: GameCtx, th: AirportTheme, top: (x: number, z: number) => number) {
+export function station(
+  ctx: GameCtx,
+  th: AirportTheme,
+  top: (x: number, z: number) => number,
+  /** Someone picks her up and rides along (`meet.ts`): she gets on with them, at the platform they take her to. */
+  meet: Meeting | null,
+) {
   const C = th.colors;
   const { track: tx, edge, buffer } = STATION;
   const city = cityById(th.city);
@@ -149,7 +156,9 @@ export function station(ctx: GameCtx, th: AirportTheme, top: (x: number, z: numb
   const rides = [-1, 1].map((side) => {
     const spots = DOORS.map((d) => new THREE.Vector3(tx + side * (edge + 0.55), 0.06, d));
     return new Boarding(ctx, {
-      trip: { to: city.id, by: "train" },
+      trip: { to: city.id, by: "train", with: meet?.who },
+      locked: () => !!meet && !(side > 0 && meet.ready()),
+      mate: () => meet?.npc ?? null,
       doors: () => spots,
       inward: (-side * Math.PI) / 2,
       open: () => state === "wait" || state === "open",
@@ -161,6 +170,7 @@ export function station(ctx: GameCtx, th: AirportTheme, top: (x: number, z: numb
       },
       // She's in: close up and go now (the doors chime as she steps in).
       onBoard: () => {
+        meet?.boarded();
         state = "close";
         timer = 1.2;
       },
@@ -172,7 +182,8 @@ export function station(ctx: GameCtx, th: AirportTheme, top: (x: number, z: numb
     timer -= dt;
     switch (state) {
       case "wait":
-        if (rides.some((r) => r.holding())) timer = Math.max(timer, 2);
+        // Someone's bringing her to it: it waits for them.
+        if (meet || rides.some((r) => r.holding())) timer = Math.max(timer, 2);
         if (timer <= 0) {
           state = "close";
           timer = 1.2;
@@ -235,6 +246,9 @@ export function station(ctx: GameCtx, th: AirportTheme, top: (x: number, z: numb
     for (const p of panels) p.mesh.position.z = p.z0 + p.s * open * (doorW / 2 - 0.1);
   });
 }
+
+/** Where she stands at the first door of the east platform. */
+export const EAST_DOOR = new THREE.Vector3(STATION.track + STATION.edge + 0.55, 0.06, DOORS[0]);
 
 /** Where she gets off the train: at the buffer end of the platform, facing check-in (the camera looks over the buffers, not through the train). */
 export const STATION_SPOT = { pos: new THREE.Vector3(STATION.track - STATION.edge - 1.8, 0.06, 0.4), yaw: Math.PI / 2 };
