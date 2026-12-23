@@ -44,6 +44,8 @@ export interface DevHost {
   holdHour(hour: number | null): void;
   /** The style this world would use now (URL, dev choice, world default). */
   activeStyle(): Style;
+  /** Build the current level again around her (same spot, same held item). */
+  rebuild(): Promise<void>;
   /** Go to a world right away (no picker). */
   travel(id: string): Promise<void>;
   /**

@@ -32,6 +32,7 @@ import {
   updaterOf,
 } from "../../kits/vienna";
 import { frontProfile, lowCyl } from "../../kits/vienna/shapes";
+import { THEME } from "../../kits/vienna/theme";
 import { zigzagMat } from "../../kits/vienna/textures";
 import { snowfall } from "./snow";
 import { facades } from "./facades";
@@ -343,7 +344,7 @@ function kaffeehaus(ctx: GameCtx) {
   const w = x1 - x0 - S;
   place(
     ctx,
-    gruenderzeit({ floors: 4, wall: C.cream, ground: "windows", edgeR: true, roof: "copper" }),
+    gruenderzeit({ floors: 4, wall: C.cream, look: THEME?.corner, ground: "windows", edgeR: true, roof: "copper" }),
     x0 + S + w / 2,
     CURB,
     z0 - 0.03,

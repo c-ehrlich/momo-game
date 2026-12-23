@@ -18,6 +18,8 @@ import {
   withRepeats,
 } from "./shapes";
 import { settsGround, signMat } from "./textures";
+import { ornateGround, ornateUpper, ornateWindow, penAt, roofMat } from "./ornate";
+import { BAROQUE_ACCENT, THEME, lookFor, type HouseLook } from "./theme";
 
 /**
  * Buildings of the Vienna kit. Each faces +z with its front on z = 0 and its origin at the bottom
@@ -75,6 +77,11 @@ export interface GzOpts {
   /** For `ground: "arch"`: build the courtyard seen through the passage. */
   courtyard?: boolean;
   seed?: number;
+  /** For `THEME`s: how the house is painted and dressed (default: by its `wall` color). */
+  look?: HouseLook;
+  /** For ornate `THEME`s: an oriel on this bay; balusters and urns on the roof's edge. */
+  oriel?: boolean;
+  crown?: boolean;
 }
 
 const pedTri = () =>
@@ -281,9 +288,10 @@ export function gruenderzeit(o: GzOpts = {}, rep?: Repeats) {
   const g = new THREE.Group();
   const floors = o.floors ?? 4;
   const H = facadeHeight(floors);
-  const wallC = o.wall ?? C.cream;
+  const look = THEME ? (o.look ?? lookFor(o.wall ?? C.cream)) : null;
+  const wallC = look?.wall ?? o.wall ?? C.cream;
   const wall = M.wall(wallC);
-  const base = M.wall(shade(wallC, -0.06, -0.05));
+  const base = M.wall(look?.base ?? shade(wallC, -0.06, -0.05));
   const trim = M.trim();
   const ground = o.ground ?? "shop";
   const rnd = seeded(o.seed ?? 3);
@@ -321,6 +329,10 @@ export function gruenderzeit(o: GzOpts = {}, rep?: Repeats) {
     part(g, frontProfile(ringPts, 0.12), trim, 0, SPRING, 0.1);
     part(g, geo.box(0.4, 0.62, 0.2), trim, 0, ARCH_TOP + 0.12, 0.12);
     carriagePassage(g, o.courtyard ?? true, wallC);
+  } else if (THEME?.ornate && look) {
+    part(g, geo.box(BAY, H, DEPTH), wall, 0, H / 2, -DEPTH / 2);
+    collide(g, boxC(-BAY / 2, 0, -DEPTH, BAY / 2, H, 0.2));
+    ornateGround(g, rep, look, ground, { lit: rnd() < 0.6, awning: rnd() < 0.45, door: timberDoor });
   } else {
     part(g, geo.box(BAY, H, DEPTH), wall, 0, H / 2, -DEPTH / 2);
     part(g, geo.box(BAY, GROUND, 0.06), base, 0, GROUND / 2, 0.03);
@@ -350,6 +362,34 @@ export function gruenderzeit(o: GzOpts = {}, rep?: Repeats) {
         part(g, geo.box(0.28, 0.4, 0.14), trim, s * AXIS, 3.88, 0.12);
       }
     }
+  }
+
+  if (THEME?.ornate && look) {
+    const upper = {
+      floors,
+      H,
+      edgeL: o.edgeL ?? true,
+      edgeR: o.edgeR ?? true,
+      balcony: o.balcony ?? false,
+      oriel: o.oriel ?? false,
+      flowers: o.flowers ?? [],
+      crown: o.crown ?? false,
+      alt: o.head === "segment",
+      roof: o.roof !== null,
+      chimney: o.chimney ?? true,
+      rnd,
+    };
+    ornateUpper(g, rep, look, upper);
+    if (ground === "arch") {
+      // Both ends of a passage face open ground: dress the back like the front.
+      const back = new THREE.Group();
+      back.position.z = -DEPTH;
+      back.rotation.y = Math.PI;
+      g.add(back);
+      ornateUpper(back, undefined, look, { ...upper, roof: false, balcony: false });
+    }
+    g.userData.height = H;
+    return g;
   }
 
   // String course over the ground floor, and a band under the second floor.
@@ -394,7 +434,7 @@ export function gruenderzeit(o: GzOpts = {}, rep?: Repeats) {
 
   const roof = o.roof === undefined ? "slate" : o.roof;
   if (roof) {
-    const rm = roof === "copper" ? M.copper() : roof === "tile" ? M.roofTile() : M.slate();
+    const rm = look ? roofMat(look) : roof === "copper" ? M.copper() : roof === "tile" ? M.roofTile() : M.slate();
     part(
       g,
       sideProfile(
@@ -430,7 +470,7 @@ export function gruenderzeit(o: GzOpts = {}, rep?: Repeats) {
             false,
           );
           r.add(
-            `dormerCap${roof}`,
+            `dormerCap${look?.roof ?? roof}`,
             () =>
               frontProfile(
                 [
@@ -465,7 +505,7 @@ function shopfront(g: THREE.Group, color: string) {
   paint.userData.grime = 0.8;
   for (const s of [-1, 1]) part(g, geo.box(0.34, 3.9, 0.2), paint, s * (BAY / 2 - 0.32), 1.95, 0.1);
   part(g, geo.box(BAY - 0.3, 0.7, 0.22), paint, 0, 3.75, 0.11);
-  part(g, geo.box(BAY - 1.2, 0.09, 0.03), M.gold(), 0, 3.75, 0.235, { shadow: false });
+  if (!THEME) part(g, geo.box(BAY - 1.2, 0.09, 0.03), M.gold(), 0, 3.75, 0.235, { shadow: false });
   part(g, geo.box(2.6, 0.62, 0.16), paint, -0.5, 0.31, 0.08);
   part(g, geo.box(2.5, 2.35, 0.05), M.litGlass(), -0.5, 1.82, 0.08, { shadow: false });
   part(g, geo.box(0.08, 2.35, 0.06), paint, -0.5, 1.82, 0.12, { shadow: false });
@@ -556,6 +596,11 @@ function carriagePassage(g: THREE.Group, courtyard: boolean, wallC: string) {
   collide(g, { kind: "cyl", x: -2.4, y: 1.3, z: zb + 2.6, hh: 1.3, r: 0.2 });
 }
 
+const pickShop = (t: number) => {
+  const shops = THEME?.shops ?? SHOPFRONTS;
+  return shops[Math.floor(t * shops.length)];
+};
+
 /**
  * A row of `n` Gründerzeit bays along x, centered on x = 0, fronts on z = 0. Bays are grouped into
  * houses of one to three bays; each house has its own color, floor count, roof and window heads,
@@ -574,13 +619,23 @@ export function gruenderzeitRow(n: number, seed = 1, pick?: (i: number) => GzOpt
   let i = 0;
   let house = 0;
   while (i < n) {
-    const len = Math.min(n - i, 1 + Math.floor(rnd() * 3));
+    // Themed houses are broad, like Vienna's: three or four bays (two where a row leaves no more).
+    const rest = n - i;
+    const broad = rest <= 4 ? rest : rest === 5 ? 3 : 3 + Math.floor(rnd() * 2);
+    const len = THEME ? broad : Math.min(rest, 1 + Math.floor(rnd() * 3));
+    const themed = THEME && {
+      look: THEME.houses[(seed + house) % THEME.houses.length],
+      crown: rnd() < 0.55,
+    };
+    // An oriel over the middle bay of some houses, a balcony on the others.
+    const oriel = THEME?.ornate === true && len >= 3 && rnd() < 0.45;
     const h = {
+      ...themed,
       wall: FACADES[(seed + house * 3 + Math.floor(rnd() * 2)) % FACADES.length],
       floors: rnd() < 0.3 ? 3 : 4,
       roof: roofs[(house + seed) % roofs.length],
       head: heads[Math.floor(rnd() * heads.length)],
-      shop: SHOPFRONTS[Math.floor(rnd() * SHOPFRONTS.length)],
+      shop: pickShop(rnd()),
       balcony: len > 1 && rnd() < 0.5,
     };
     for (let k = 0; k < len; k++, i++) {
@@ -589,6 +644,7 @@ export function gruenderzeitRow(n: number, seed = 1, pick?: (i: number) => GzOpt
       const o: GzOpts = {
         ...h,
         balcony: h.balcony && k === Math.floor(len / 2),
+        oriel: oriel && k === Math.floor(len / 2),
         ground: grounds[(b + i) % grounds.length],
         edgeL: k === 0,
         edgeR: k === len - 1,
@@ -655,10 +711,12 @@ export function cornerBuilding(o: CornerOpts = {}) {
   const H = facadeHeight(floors);
   const S = cornerSize(wings);
   const R = CORNER_R;
-  const wallC = o.wall ?? C.cream;
+  const look = THEME?.corner ?? null;
+  const ornate = THEME?.ornate ?? false;
+  const wallC = look?.wall ?? o.wall ?? C.cream;
   const wall = M.wall(wallC);
-  const base = M.wall(shade(wallC, -0.06, -0.05));
-  const trim = M.trim();
+  const base = M.wall(look?.base ?? shade(wallC, -0.06, -0.05));
+  const trim = ornate && look ? M.wall(look.trim) : M.trim();
   const rep = new Repeats();
   const rnd = seeded(17);
   const arc = (a: number, r = R) => onArc(-R, -R, r, a);
@@ -708,6 +766,14 @@ export function cornerBuilding(o: CornerOpts = {}) {
     axes.forEach((ax, i) => {
       const middle = i === axes.length - 2;
       const bal = f === 1 && middle;
+      if (ornate && look) {
+        const rank = f === floors - 1 ? "attic" : f === 0 ? "first" : f === 1 ? "second" : "third";
+        ornateWindow(penAt(rep, look, ax.x, ax.z, ax.ry), 0, GROUND + f * FLOOR, rank, {
+          lit: rnd() < 0.65,
+          alt: middle,
+        });
+        return;
+      }
       const y0 = GROUND + f * FLOOR + (bal ? 0.32 : 0.85);
       const h = bal ? 2.75 : f === 0 ? 2.4 : 2.25;
       const head: Head = f === 0 ? "triangle" : f === floors - 1 ? "none" : "flat";
@@ -720,6 +786,22 @@ export function cornerBuilding(o: CornerOpts = {}) {
         lit: rnd() < 0.65,
       });
     });
+  }
+
+  if (ornate && look) {
+    // Balusters and urns round the roof's edge, small brackets under the cornice.
+    const run = cornerFront(S, -0.45, 6);
+    for (let i = 0; i < run.length - 1; i++) {
+      const [ax, az] = run[i];
+      const [bx, bz] = run[i + 1];
+      const len = Math.hypot(bx - ax, bz - az);
+      const ry = Math.atan2(-(bz - az), bx - ax);
+      const pen = penAt(rep, look, (ax + bx) / 2, (az + bz) / 2, ry);
+      pen.balusters(0, H + 0.15, len, 0.9, 0, 0.34);
+      for (let k = 0; k < Math.round(len / 0.34); k++)
+        pen.box(-len / 2 + 0.17 + k * 0.34, H - 0.24, 0.17, 0.15, 0.4, -0.4);
+      if (i > 0) penAt(rep, look, ax, az, ry).box(0, H + 0.68, 0.4, 1.06, 0.4, -0.2);
+    }
   }
 
   // Middle axis of the curve: a balcony on the second floor carried by two caryatids.
@@ -922,7 +1004,7 @@ export function baroqueHouse(o: { wall?: string; floors?: number } = {}) {
   const wallC = o.wall ?? "#f1e6cf";
   const wall = M.wall(wallC);
   const trim = M.trim();
-  const accent = M.wall(C.ochre);
+  const accent = M.wall(THEME ? BAROQUE_ACCENT : C.ochre);
   part(g, geo.box(W, H, DEPTH), wall, 0, H / 2, -DEPTH / 2);
   part(g, geo.box(W, 0.5, 0.12), M.stone(), 0, 0.25, 0.06);
   collide(g, boxC(-W / 2, 0, -DEPTH, W / 2, H, 0.25));
