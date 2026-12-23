@@ -50,7 +50,11 @@ body.dev-open .dev-panel {
 }
 .dev-tabs {
   display: flex;
+  flex-wrap: wrap;
   gap: 4px;
+}
+.dev-panel .dev-tabs button {
+  padding: 4px 6px;
 }
 .dev-stats {
   display: block;
@@ -317,12 +321,25 @@ body.dev-open .dev-panel {
   color: var(--dev-muted);
   font-size: 11px;
 }
-.dev-talk-slider {
+.dev-slider {
   display: grid;
   grid-template-columns: 48px 1fr 36px;
   gap: 8px;
   align-items: center;
   margin: 4px 0;
+}
+
+/* --- Sound tab: a button per bar of the track that's playing --- */
+.dev-bars {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 3px;
+  margin: 5px 0;
+}
+.dev-bars button {
+  padding: 2px 0;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
 }
 
 /* The dialogue studio, over the game (the talk box still shows on top of it). */

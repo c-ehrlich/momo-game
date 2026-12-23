@@ -40,6 +40,8 @@ export interface DevHost {
   dynres: DynamicResolution;
   /** Swap the current world's look for one with this style. */
   setStyle(style: Style): void;
+  /** Hold the clock at this hour, or (null) let the level have it back. */
+  holdHour(hour: number | null): void;
   /** The style this world would use now (URL, dev choice, world default). */
   activeStyle(): Style;
   /** Go to a world right away (no picker). */
@@ -84,8 +86,12 @@ export interface DevHost {
       /** Things of the step she's on still to do. */
       missing: string[];
     }[];
-    /** Start a quest over at `step` (everything before it done; `steps`: all done; -1: never asked). */
-    jump(id: string, step: number): Promise<void>;
+    /**
+     * Start a quest over at `step` (everything before it done; `steps`: all done; -1: never asked).
+     * With a `place` she's put there, and the quests before this one are done even at -1, so she's
+     * asked next.
+     */
+    jump(id: string, step: number, place?: DevPlace): Promise<void>;
     /** Forget a quest (and its keepsake). */
     reset(id: string): Promise<void>;
     /** The quest marker is on (saved in this browser). */
@@ -93,6 +99,15 @@ export interface DevHost {
   };
   /** The game calls these every frame while the dev panel is loaded. */
   dev: DevHooks | null;
+}
+
+/** Somewhere in a level, looking along `yaw`. Without `y`: on the ground there. */
+export interface DevPlace {
+  level: ArrivalLevel;
+  x: number;
+  y?: number;
+  z: number;
+  yaw: number;
 }
 
 export type TripPreview =

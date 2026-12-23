@@ -181,8 +181,7 @@ export class Fireworks {
     const c = this.color.set("#ffdf9a");
     for (let i = 0; i < 14; i++)
       this.spark(from, at.x - from.x, at.y - from.y, 0, c, 1.3 * (1 - i / 15), RISE, 0.75 - i * 0.03, 2, i * 0.028);
-    const v = this.vol(at);
-    this.ctx.sfx.tone(420, RISE, { vol: 0.018 * v, slideTo: 1250, attack: 0.25 });
+    this.ctx.sfx.rocket(this.vol(at), RISE);
     return new Promise<void>((done) =>
       this.later(RISE, () => {
         this.burst(kind, o);
@@ -192,15 +191,7 @@ export class Fireworks {
   }
 
   private boom(at: THREE.Vector3, size: number, crackle: boolean) {
-    const { sfx } = this.ctx;
-    const v = this.vol(at) * Math.min(1.3, 0.7 + size * 0.3);
-    // Soft and round: a big drum far away, never a bang.
-    sfx.noise(0.7, { vol: 0.17 * v, freq: 190, slideTo: 70, filter: "lowpass", attack: 0.012 });
-    sfx.tone(92, 0.5, { vol: 0.16 * v, slideTo: 42, attack: 0.01 });
-    sfx.noise(0.5, { vol: 0.02 * v, freq: 2600, slideTo: 1200, q: 0.5, delay: 0.1, attack: 0.05 });
-    if (!crackle) return;
-    for (let i = 0; i < 16; i++)
-      sfx.noise(0.025, { vol: 0.028 * v * Math.random(), freq: 3800, q: 3, delay: 0.5 + Math.random() * 0.9 });
+    this.ctx.sfx.firework(this.vol(at) * Math.min(1.3, 0.7 + size * 0.3), crackle);
   }
 
   private burst(kind: FireworkKind, o: Launch) {

@@ -1,4 +1,5 @@
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { DEV_EVENTS, startScene } from "./events";
 import type { DevHost } from "./host";
 import type { ArrivalLevel } from "../game/arrivals";
 import { DEV_ARRIVALS } from "./arrivals";
@@ -149,6 +150,20 @@ export function worldTab(host: DevHost): Tab & {
         ),
       );
     }
+
+    root.append(heading("Events"));
+    root.append(
+      hint("Start a big moment of the story from any scene. Her save goes along: the quests before it are done."),
+    );
+    for (const ev of DEV_EVENTS)
+      root.append(
+        row(
+          el("span", "dev-where", `${ev.icon} ${ev.name}`),
+          ...ev.scenes.map((s) =>
+            button(s.name, false, () => void startScene(host, ev.quest, s).then(render), s.about),
+          ),
+        ),
+      );
 
     root.append(heading("Spots"));
     const mine = (saved[here] ??= []);

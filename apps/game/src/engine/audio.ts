@@ -2,7 +2,15 @@ import { speak, type Syllable, type Voice } from "./voice";
 
 export type Surface = "grass" | "asphalt" | "stone" | "wood" | "paddy" | "metal" | "tatami";
 
+/** What a sound is for, each with its own volume. */
+export type Bus = "music" | "effects" | "voices";
+
+/** The mix: how loud everything is, and each kind of sound within it. The dev panel's Sound tab changes it. */
+export const MIX: Record<Bus | "master", number> = { master: 0.7, music: 1, effects: 1, voices: 1 };
+const BUSES = ["music", "effects", "voices"] as const;
+
 type ToneOpts = {
+  bus?: Bus;
   type?: OscillatorType;
   vol?: number;
   slideTo?: number;
@@ -11,6 +19,7 @@ type ToneOpts = {
 };
 
 type NoiseOpts = {
+  bus?: Bus;
   vol?: number;
   freq?: number;
   q?: number;
@@ -29,6 +38,7 @@ type NoiseOpts = {
 export class Sfx {
   private ctx: AudioContext | null = null;
   private master!: GainNode;
+  private buses!: Record<Bus, GainNode>;
   private noiseBuf!: AudioBuffer;
 
   unlock() {
@@ -38,13 +48,28 @@ export class Sfx {
       const ctx = new AC();
       this.ctx = ctx;
       this.master = ctx.createGain();
-      this.master.gain.value = 0.7;
       this.master.connect(ctx.destination);
+      const bus = () => {
+        const g = ctx.createGain();
+        g.connect(this.master);
+        return g;
+      };
+      this.buses = { music: bus(), effects: bus(), voices: bus() };
+      this.master.gain.value = MIX.master;
+      for (const b of BUSES) this.buses[b].gain.value = MIX[b];
       this.noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
       const d = this.noiseBuf.getChannelData(0);
       for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     }
     if (this.ctx.state === "suspended") void this.ctx.resume();
+  }
+
+  /** `MIX` changed: use it. */
+  mix() {
+    const ctx = this.ctx;
+    if (!ctx) return;
+    this.master.gain.setTargetAtTime(MIX.master, ctx.currentTime, 0.015);
+    for (const b of BUSES) this.buses[b].gain.setTargetAtTime(MIX[b], ctx.currentTime, 0.015);
   }
 
   /** Seconds on the audio clock (0 before the first tap). */
@@ -63,10 +88,11 @@ export class Sfx {
     osc.frequency.setValueAtTime(freq, t);
     if (o.slideTo) osc.frequency.exponentialRampToValueAtTime(o.slideTo, t + dur);
     const v = o.vol ?? 0.2;
+    if (v <= 0) return;
     g.gain.setValueAtTime(0.0001, t);
     g.gain.exponentialRampToValueAtTime(v, t + (o.attack ?? 0.005));
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    osc.connect(g).connect(this.master);
+    osc.connect(g).connect(this.buses[o.bus ?? "effects"]);
     osc.start(t);
     osc.stop(t + dur + 0.05);
   }
@@ -90,14 +116,17 @@ export class Sfx {
     } else g.gain.setValueAtTime(o.vol ?? 0.2, t);
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     src.loop = o.loop ?? false;
-    src.connect(f).connect(g).connect(this.master);
+    src
+      .connect(f)
+      .connect(g)
+      .connect(this.buses[o.bus ?? "effects"]);
     src.start(t, Math.random() * 0.5);
     src.stop(t + dur + 0.05);
   }
 
   /** One syllable of the made-up language people talk in (`voice.ts`). */
   speak(s: Syllable, v: Voice, bend = 0, vol = 1) {
-    if (this.ctx) speak(this.ctx, this.master, this.noiseBuf, this.ctx.currentTime, s, v, bend, vol);
+    if (this.ctx) speak(this.ctx, this.buses.voices, this.noiseBuf, this.ctx.currentTime, s, v, bend, vol);
   }
 
   step(alt: boolean, surface: Surface = "grass") {
@@ -336,6 +365,30 @@ export class Sfx {
     [660, 880, 990].forEach((f, i) =>
       this.tone(f, 0.12, { type: "triangle", vol: 0.08, delay: i * 0.09, slideTo: f * 1.2 }),
     );
+  }
+
+  // --- The festival ---
+
+  /** The big drum: `don` a full hit, `ko` a light one, `ka` on its wooden rim. */
+  taiko(hit: "don" | "ko" | "ka", vol = 1, bus: Bus = "effects") {
+    if (vol <= 0) return;
+    if (hit === "ka") return this.noise(0.035, { vol: 0.055 * vol, freq: 1900, q: 4, bus });
+    if (hit === "ko") return this.tone(120, 0.2, { vol: 0.075 * vol, slideTo: 72, attack: 0.004, bus });
+    this.tone(105, 0.34, { vol: 0.16 * vol, slideTo: 58, attack: 0.004, bus });
+    this.noise(0.07, { vol: 0.05 * vol, freq: 420, filter: "lowpass", bus });
+  }
+  /** A firework going up, `dur` seconds long. */
+  rocket(vol = 1, dur = 1.35) {
+    this.tone(420, dur, { vol: 0.018 * vol, slideTo: 1250, attack: 0.25 });
+  }
+  /** A firework bursting far away: soft and round like a big drum, never a bang. `crackle`: gold rain after it. */
+  firework(vol = 1, crackle = false) {
+    this.noise(0.7, { vol: 0.17 * vol, freq: 190, slideTo: 70, filter: "lowpass", attack: 0.012 });
+    this.tone(92, 0.5, { vol: 0.16 * vol, slideTo: 42, attack: 0.01 });
+    this.noise(0.5, { vol: 0.02 * vol, freq: 2600, slideTo: 1200, q: 0.5, delay: 0.1, attack: 0.05 });
+    if (!crackle) return;
+    for (let i = 0; i < 16; i++)
+      this.noise(0.025, { vol: 0.028 * vol * Math.random(), freq: 3800, q: 3, delay: 0.5 + Math.random() * 0.9 });
   }
 
   // --- The camera (photo mode) ---

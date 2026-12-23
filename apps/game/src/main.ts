@@ -130,6 +130,10 @@ async function main() {
   // ?hour=19.5 shows every world's style at that time of day.
   const hourParam = params.get("hour");
   const hour = hourParam !== null && Number.isFinite(Number(hourParam)) ? Number(hourParam) : null;
+  /** The hour someone holds the clock at (`?hour=`, the dev panel), or null: then it's the level's. */
+  let heldHour = hour;
+  /** What the level set with `ctx.clock` (null: as its style was authored). */
+  let levelHour: number | null = null;
 
   const fx = {
     dust: new Particles(
@@ -972,7 +976,8 @@ async function main() {
     talkBox.clear();
     // A boarding pass is good for one airport visit.
     hud.setPass(null);
-    if (hour !== null) look.setHour(hour);
+    levelHour = null;
+    look.setHour(heldHour);
     session = new WorldSession(
       def,
       mod,
@@ -991,8 +996,10 @@ async function main() {
           get hour() {
             return look.hour ?? look.style.cycle.hour;
           },
-          // `?hour=` holds the clock.
-          set: (h) => void (hour === null && look.setHour(h)),
+          set: (h) => {
+            levelHour = h;
+            look.setHour(heldHour ?? h);
+          },
         },
         progress,
         travel: openTravel,
@@ -1079,6 +1086,10 @@ async function main() {
       look.dispose();
       look = new Look(style);
       look.setHour(h);
+    },
+    holdHour: (h) => {
+      heldHour = h;
+      look.setHour(h ?? levelHour);
     },
     activeStyle: () => loadActiveStyle(session.def.id, session.def.style),
     travel: async (id: string) => {
@@ -1181,16 +1192,14 @@ async function main() {
             missing: st.choosing ? [`picks ${st.choosing.count}`] : st.missing.map((x) => x.id),
           };
         }),
-      jump: async (id, step) => {
+      jump: async (id, step, place) => {
         const q = questById(id);
         if (!q) return;
         const beats = questBeats(q);
         save.story = save.story.filter((b) => !beats.includes(b));
-        if (step >= 0) {
-          // Nobody asks before the quests it waits for are done.
-          save.story = [...new Set([...save.story, ...questsBefore(q)])];
-          save.story.push(askedBeat(q));
-        }
+        // Nobody asks before the quests it waits for are done.
+        if (step >= 0 || place) save.story = [...new Set([...save.story, ...questsBefore(q)])];
+        if (step >= 0) save.story.push(askedBeat(q));
         for (const s of q.steps.slice(0, Math.max(0, step))) {
           // A step she plans herself: as if she had picked the first few.
           const things = s.choose ? s.things.slice(0, s.choose.count) : s.things;
@@ -1205,7 +1214,21 @@ async function main() {
         if (step <= 0 && save.picks)
           for (const k of Object.keys(save.picks)) if (k.startsWith(`${q.id}.`)) delete save.picks[k];
         writeSave(save);
-        await rebuild();
+        if (!place) return rebuild();
+        while (busy) await wait(100);
+        busy = true;
+        const pos = new THREE.Vector3(place.x, place.y ?? 0, place.z);
+        const yaw = place.yaw + Math.PI;
+        await enter(levelById(place.level)!, { at: { pos, yaw } });
+        if (place.y === undefined) {
+          pos.y = session.physics.groundY(pos.x, pos.z);
+          session.player.teleport(pos.x, pos.y, pos.z);
+        }
+        session.player.yaw = place.yaw;
+        cam.yaw = yaw;
+        cam.snap(session.player.visualPos);
+        busy = false;
+        controls();
       },
       reset: (id) => host.quests.jump(id, -1),
       get marker() {

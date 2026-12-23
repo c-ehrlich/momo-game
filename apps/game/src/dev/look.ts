@@ -265,7 +265,7 @@ export function lookTab(host: DevHost): Tab {
       const rect = { x: (i % cols) * w, y: Math.floor(i / cols) * h, w, h };
       rects.push(rect);
       const look = i === 0 ? gameLook : lookFor(ui.views[i - 1] ?? CLASSIC.id);
-      if (i > 0) look.setHour(ui.hour);
+      if (i > 0) look.setHour(host.look.hour);
       styler.render(look, camera, session.player.visualPos, rect, i);
     }
     const key = `${ui.compare}|${ui.views.join()}|${cw}x${ch}|${gameLook.style.id}|${gameLook.style.name}`;
@@ -321,7 +321,7 @@ export function lookTab(host: DevHost): Tab {
           showClock();
         }
       }
-      host.look.setHour(ui.hour);
+      host.holdHour(ui.hour);
     },
     render: (look) => {
       if (ui.compare <= 1) {

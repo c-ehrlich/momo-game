@@ -7,6 +7,7 @@ import { buildPerson } from "../../../family/person";
 import { personById } from "../../../family/specs";
 import type { Person } from "../../../family/types";
 import { PLAIN_USE } from "../../../items";
+import { Music } from "../../../music";
 import type { Player } from "../../../player";
 import { FESTIVAL_CREW } from "../../../quests/festival";
 import { QuestGiver, type GiverBody } from "../../../quests/giver";
@@ -18,7 +19,6 @@ import { doorBubble } from "../trip";
 import { Fireworks, KINDS, type FireworkKind } from "./fireworks";
 import { games, type Stall } from "./games";
 import { BEACON, DRUM, FRONT, NEAR, STALLS, beacon, buildGrounds, type Grounds } from "./grounds";
-import { festivalMusic } from "./music";
 
 export { FESTIVAL_GROUND } from "./grounds";
 
@@ -213,21 +213,22 @@ export function festival(
       rig.set("armL.rx", -1.75 + arms[1] * 0.85);
       rig.set("smile", 1);
     };
-    festivalMusic(
-      ctx,
-      () => {
-        if (!on) return 0;
-        const d = Math.hypot(ctx.playerPos.x - DRUM.x, ctx.playerPos.z - DRUM.z);
-        const near = THREE.MathUtils.clamp(1.1 - d / 34, 0.08, 1);
-        return near * (watching ? 0.2 : story.free ? 0.75 : 0.42) * (state().step === 1 ? 0.45 : 1);
-      },
-      (big) => {
+    // It's softer farther from the drum, and steps back while people talk.
+    const loudness = () => {
+      if (!on) return 0;
+      const d = Math.hypot(ctx.playerPos.x - DRUM.x, ctx.playerPos.z - DRUM.z);
+      const near = THREE.MathUtils.clamp(1.1 - d / 34, 0.08, 1);
+      return near * (watching ? 0.2 : story.free ? 0.75 : 0.42) * (state().step === 1 ? 0.45 : 1);
+    };
+    const music = new Music(sfx, "festival", {
+      onBeat: (beat) => {
         side = 1 - side;
         arms[side] = 1;
-        if (big) arms[1 - side] = 1;
+        if (beat === "big") arms[1 - side] = 1;
         if (drumming()) grounds.thump();
       },
-    );
+    });
+    ctx.updaters.push((dt) => music.update(dt, loudness()));
 
     // --- The photo ---
     const photoTime = () => state().step === 4;
@@ -424,8 +425,7 @@ export function festival(
       enabled: () => on && !busy,
       act: () => {
         grounds.thump();
-        sfx.tone(110, 0.5, { vol: 0.24, slideTo: 52, attack: 0.004 });
-        sfx.noise(0.1, { vol: 0.09, freq: 480, filter: "lowpass" });
+        sfx.taiko("don", 1.5);
         ctx.player?.().bounce(2.5);
         sparkles(ctx, drumAt.clone().add(v3(0.5, 1, 0)), ["#ffd166", "#ff8a5c", "#ffffff"], 8, 0.9);
       },
