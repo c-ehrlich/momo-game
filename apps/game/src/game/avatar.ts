@@ -3,7 +3,8 @@ import { geo, mat, part, group, mergeChildren } from "../engine/kit";
 import { openMouth } from "./mouth";
 import type { Outfit } from "./family/types";
 import { DEFAULT_OUTFIT } from "./outfits";
-import { HIP_Y, hats, randoseru, shoe, sleeve, torso, trouserLeg } from "./clothes";
+import { HIP_Y, LEG_R, LEG_X, hats, randoseru, shoe, skirtFit, sleeve, torso, trouserLeg } from "./clothes";
+import { Skirt } from "./skirt";
 
 export type HairStyle = "pigtails" | "bob" | "ponytail";
 
@@ -41,6 +42,8 @@ export interface Avatar {
    */
   face: { eyeR: number; brows: THREE.Object3D[]; cheeks: THREE.Object3D[]; cheekR: number };
   tails: THREE.Object3D[];
+  /** Lays a dress or coat over the legs when they come up to sit. None if nothing hangs past the hips. */
+  skirt?: Skirt;
   /** Height of the hip joints (where body and legs pivot) above the feet. */
   hipY: number;
   /** Top of the head above the feet. The player's capsule and the camera scale with it. */
@@ -69,9 +72,9 @@ export function buildAvatar(c: AvatarConfig, o: Outfit = DEFAULT_OUTFIT): Avatar
 
   // Legs pivot at the hips. Bare, or in tights.
   const legSkin = o.legs ? mat(o.legs, { rough: 0.8 }) : skin;
-  const feet = [0.075, -0.075].map((x) => {
+  const feet = [LEG_X, -LEG_X].map((x) => {
     const leg = group(squash, x, HIP_Y, 0);
-    part(leg, geo.capsule(0.052, 0.16), legSkin, 0, -0.14, 0);
+    part(leg, geo.capsule(LEG_R, 0.16), legSkin, 0, -0.14, 0);
     trouserLeg(leg, o);
     return { leg, ...shoe(leg, o, legSkin) };
   });
@@ -180,6 +183,7 @@ export function buildAvatar(c: AvatarConfig, o: Outfit = DEFAULT_OUTFIT): Avatar
     return g;
   });
 
+  const fit = skirtFit(o);
   const shoes = {
     meshes: feet.map((f) => f.foot),
     mat: feet[0].mat,
@@ -199,6 +203,7 @@ export function buildAvatar(c: AvatarConfig, o: Outfit = DEFAULT_OUTFIT): Avatar
     mouth,
     face: { eyeR: 0.036, brows: [], cheeks, cheekR: 0.04 },
     tails,
+    skirt: fit && new Skirt(body, legs[0], legs[1], fit),
     hipY: HIP_Y,
     height: 1.1,
     handY: -0.24,

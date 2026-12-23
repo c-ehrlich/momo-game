@@ -125,6 +125,7 @@ export class TrainShow {
     a.root.position.set(-1.16, 0.56 - a.hipY, 0.62);
     a.body.position.y = a.hipY;
     for (const leg of [a.legL, a.legR]) leg.rotation.x = -1.4;
+    a.skirt?.update();
     this.mateEyes = a.eyes.map((e) => e.scale.y);
     this.scene.add(a.root);
     return a;

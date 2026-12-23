@@ -97,7 +97,7 @@ export class AvatarRig extends Rig {
     return arm.localToWorld(out.set(0, -this.arm, 0));
   }
 
-  /** Turn the clip's high-level channels into joints. Call after the animator. */
+  /** Turn the clip's high-level channels into joints, and lay her skirt over her legs. Call after the animator. */
   solve() {
     const a = this.avatar;
     const T = RIG_TUNING;
@@ -179,6 +179,7 @@ export class AvatarRig extends Rig {
 
     const smile = clamp(this.get("smile"), 0, 1);
     if (smile > 0.001) a.eyes.forEach((_, i) => this.set(`eye${i}.sy`, this.get(`eye${i}.sy`) * (1 - 0.72 * smile)));
+    a.skirt?.update();
   }
 }
 
