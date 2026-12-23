@@ -108,6 +108,11 @@ export interface Quests {
   spot(name: string, pos: () => THREE.Vector3 | null, lift?: number): void;
   /** A way out of this level to another one (doors and trains register theirs). */
   exit(to: LevelId, pos: () => THREE.Vector3): void;
+  /**
+   * Someone is taking her somewhere (`escort.ts`): the marker shows only where to go for that
+   * (`pos` null: nowhere right now), whatever quests she's on. `null` ends it.
+   */
+  guide(to: { pic: QuestPic; pos: () => THREE.Vector3 | null; lift?: number } | null): void;
   /** Called whenever any quest gets further, while this level is loaded. */
   onChange(cb: () => void): void;
   /** She has a photo she took in `city` (or a place in it). */

@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import type { GameCtx } from "../../../context";
 import type { Sfx } from "../../../../engine/audio";
-import { Player, type Direction } from "../../../player";
+import { Player, RUN_SPEED, type Direction } from "../../../player";
 import type { Avatar } from "../../../avatar";
 import { canvasTexture } from "../bits";
 import { drawBubble } from "../../../people";
@@ -43,6 +43,8 @@ export class Flow {
 /** Footsteps and sighs of characters the script moves would just be noise. */
 export const SILENT = new Proxy({}, { get: () => () => {} }) as unknown as Sfx;
 const ZERO = new THREE.Vector2();
+/** How fast to walk right now (x and z, m/s), or null to stand. */
+export type Steering = (dt: number) => THREE.Vector3 | null;
 
 /**
  * Someone the field's scripts move around: a `Player` with nobody on the controls. `walkTo` sends
@@ -66,6 +68,9 @@ export class Npc {
     jumpAt: number | null;
     mv: THREE.Vector2;
   } | null = null;
+  /** Walks them by the frame (`steer`). */
+  private steering: Steering | null = null;
+  private mv = new THREE.Vector2();
   private tick: (dt: number, t: number) => void;
   private bubble: Bubble | null = null;
   /** The bubble over their head now: its icons, joined by commas (null: none). */
@@ -89,6 +94,12 @@ export class Npc {
       if (f) {
         this.stepFollow(f, dt, t, bounds);
         f.onStep?.(p);
+      } else if (this.steering) {
+        const v = this.steering(dt);
+        // The stick goes up to 1 and is camera-relative; this camera looks along -z.
+        p.speedScale = v ? Math.max(1, Math.hypot(v.x, v.z) / RUN_SPEED) : 1;
+        const top = RUN_SPEED * p.speedScale;
+        p.update(dt, v ? this.mv.set(v.x / top, -v.z / top) : ZERO, false, false, 0, bounds);
       } else {
         p.speedScale = 1;
         p.update(dt, ZERO, false, false, 0, bounds);
@@ -223,9 +234,19 @@ export class Npc {
     return this.leader !== null;
   }
 
+  /**
+   * Hand their feet to `f`, which says how fast to go (m/s, along x and z) every frame, or null to
+   * stand. Any other order takes over from it; `null` lets go.
+   */
+  steer(f: Steering | null) {
+    if (f) this.free();
+    this.steering = f;
+  }
+
   /** Walk to `pos` and turn to `yaw`. Resolves on arrival (a later order replaces this one, which then never resolves). */
   walkTo(pos: THREE.Vector3, yaw: number) {
     this.leader = null;
+    this.steering = null;
     this.dir = { pos: pos.clone(), yaw };
     this.player.direct(this.dir);
     return new Promise<void>((done) => (this.arrive = done));
@@ -234,6 +255,7 @@ export class Npc {
   /** Turn on the spot to `yaw`. */
   face(yaw: number) {
     this.leader = null;
+    this.steering = null;
     this.dir = { yaw };
     this.player.direct(this.dir);
     return new Promise<void>((done) => (this.arrive = done));
@@ -247,6 +269,7 @@ export class Npc {
   /** Stop directing: they stand where they are. */
   free() {
     this.leader = null;
+    this.steering = null;
     this.dir = null;
     this.arrive = null;
     this.player.direct(null);

@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import type { GameCtx, Rect, Trip } from "./context";
 import { t } from "../i18n";
+import type { Npc } from "./worlds/home/field/flow";
 
 /**
  * Getting on a train (or tram) that stands at a stop: while its doors are open, the action button
@@ -15,6 +16,8 @@ import { t } from "../i18n";
 export class Boarding {
   aboard = false;
   private walking = false;
+  /** Who gets on with her, until they're in. */
+  private mate: Npc | null = null;
   private age = 0;
   /** Seconds before she can get back on, when she just got off this train. */
   private rest: number;
@@ -44,6 +47,8 @@ export class Boarding {
        */
       locked?: () => boolean;
       onLocked?: (door: THREE.Vector3) => void;
+      /** Someone gets on with her (`escort.ts`, `Trip.with`): they step in first, then she does. */
+      mate?: () => Npc | null;
     },
   ) {
     const radius = o.radius ?? 1.4;
@@ -106,6 +111,30 @@ export class Boarding {
     this.age = 0;
     this.target.copy(this.spot);
     player.direct({ pos: this.target, yaw: this.o.inward });
+    const mate = (this.mate = this.o.mate?.() ?? null);
+    if (mate) {
+      mate.quiet();
+      mate.player.ghost = true;
+      const way = new THREE.Vector3(Math.sin(this.o.inward), 0, Math.cos(this.o.inward));
+      void mate
+        .walkTo(this.spot, this.o.inward)
+        .then(() => mate.walkTo(way.multiplyScalar(0.9).add(this.spot), this.o.inward));
+    }
+  }
+
+  /** Whoever gets on with her is in (and out of sight), or takes too long about it. */
+  private mateIn() {
+    const m = this.mate;
+    if (!m) return true;
+    const dx = m.pos.x - this.spot.x;
+    const dz = m.pos.z - this.spot.z;
+    const deep = dx * Math.sin(this.o.inward) + dz * Math.cos(this.o.inward);
+    if (deep < 0.6 && this.age < 5) return false;
+    m.player.avatar.root.visible = false;
+    this.mate = null;
+    // Her own time to step in starts now.
+    this.age = 0;
+    return true;
   }
 
   private lockedT = 0;
@@ -124,6 +153,7 @@ export class Boarding {
     this.age += dt;
     const p = this.ctx.playerPos;
     if (this.walking) {
+      if (!this.mateIn()) return;
       const there = Math.hypot(p.x - this.target.x, p.z - this.target.z) < 0.15;
       if (this.target.equals(this.spot) && (there || this.age > 2.5)) {
         // At the door: step in.

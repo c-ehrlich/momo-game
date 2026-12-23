@@ -21,7 +21,7 @@ The game also works well as a goal-free toy. Most of the "doing stuff" is the wo
 | Vienna          | Where the family lived. Tiled cathedral roof, Riesenrad, red-white trams, Würstelstand.                                           |
 | Vienna Airport  | Box roof, a little Riesenrad, Würstel and wafers, fields and wind turbines, the train to the city.                                |
 
-Every trip goes through airports: the train from a city to its airport, check in for one of the other cities (a boarding pass), security, the gate with that city on it, a flight, then passport control, the baggage carousel and the train into the new city. The three airports share one floor plan and differ in theme, food and the view outside.
+Every trip goes through airports: the train from a city to its airport, check in for one of the other cities (a boarding pass), security, the gate with that city on it, a flight, then passport control, the baggage carousel and the train into the new city. The three airports share one floor plan and differ in theme, food and the view outside. She never arrives alone the first time: someone she loves waits at the welcome doors, walks a few steps ahead of her to the train, rides along and brings her somewhere warm (Papa to his flat, Tobi to Papa and the postcard, Mama home to Baba and Jiji). She steers; they wait for her.
 
 Islands are cozy miniatures of personal places, not accurate maps. Each island is its own scene, loaded when she lands, to keep iPad memory in check.
 
