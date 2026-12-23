@@ -6,9 +6,9 @@
 
 let current = "";
 
-/** Her name, or a star while no slot with a name is loaded (the dev panel can skip the title screen). */
+/** Her name, or "Momo" while no slot with a name is loaded (the dev panel can skip the title screen). */
 export function heroName() {
-  return current || "⭐";
+  return current || "Momo";
 }
 
 export function setHeroName(name: string) {
