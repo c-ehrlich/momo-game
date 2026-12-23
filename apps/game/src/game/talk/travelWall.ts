@@ -88,6 +88,13 @@ export const TRAVEL_WALL = {
       en: "Yay!",
       ja: "やったー！",
     },
+    {
+      who: "jiji",
+      mood: "happy",
+      icon: "🏮👵",
+      en: "And tonight is the *festival*! Go see Baba!",
+      ja: "こんやは *おまつり*だ！ ばあばの ところへ いってごらん！",
+    },
   ),
 
   "travelWall.thanks": lines({

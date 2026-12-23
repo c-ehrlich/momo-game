@@ -986,6 +986,14 @@ async function main() {
         avatar: DEFAULT_AVATAR,
         outfit: momoOutfit(save.outfit),
         dressUp,
+        wear: (id) => wear(id),
+        clock: {
+          get hour() {
+            return look.hour ?? look.style.cycle.hour;
+          },
+          // `?hour=` holds the clock.
+          set: (h) => void (hour === null && look.setHour(h)),
+        },
         progress,
         travel: openTravel,
         goTo,
@@ -1312,6 +1320,7 @@ async function main() {
     const held = session.held;
     if (def.id === session.def.id) {
       await hud.curtain(true, door.icon, "");
+      door.during?.();
       const spot = session.startSpot({ entry: door.entry });
       session.player.teleport(spot.pos.x, spot.pos.y, spot.pos.z);
       session.player.yaw = spot.yaw + Math.PI;

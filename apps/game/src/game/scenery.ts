@@ -165,7 +165,8 @@ export function buildWater(ctx: GameCtx, o: { y?: number; color?: string; foamR?
   return water;
 }
 
-export function buildClouds(ctx: GameCtx, rnd: () => number) {
+/** Drifting clouds. Returns them, for a level that wants a clear sky for a while. */
+export function buildClouds(ctx: GameCtx, rnd: () => number): THREE.Mesh[] {
   const m = new THREE.MeshStandardMaterial({
     color: "#ffffff",
     roughness: 1,
@@ -200,6 +201,7 @@ export function buildClouds(ctx: GameCtx, rnd: () => number) {
       if (c.position.x > 300) c.position.x = -300;
     }
   });
+  return clouds;
 }
 
 /**

@@ -997,6 +997,38 @@ export function buildPerson(L: PersonLook, o: Outfit): PersonModel {
       [0, hem + 0.01],
     ]).reverse();
     lathe(body, pts, topM, o.layer.kind === "coat" ? 0.6 : 0.74);
+    if (o.top.kind === "yukata") {
+      // The sash round the waist, its knot at the back, and the wrapped collar's V.
+      const sash = mat(o.accent, { rough: 0.8 });
+      const r = Math.max(wa, radiusAt(topProfile, T * 0.44)) + 0.016;
+      lathe(
+        body,
+        v2([
+          [r, T * 0.14],
+          [r + 0.004, T * 0.16],
+          [r + 0.004, T * 0.42],
+          [r, T * 0.44],
+        ]),
+        sash,
+        0.8,
+      );
+      part(body, geo.rbox(0.2, 0.14, 0.07, 0.03), sash, 0, T * 0.32, -r * 0.8 - 0.02, { shadow: false });
+      const trim = mat("#fff6ea", { rough: 0.85 });
+      for (const side of [1, -1])
+        put(
+          body,
+          onSurface(topProfile, depth, side * 0.24, T * 0.78, 0.005),
+          trim,
+          0,
+          0,
+          0,
+          0.022 * k,
+          T * 0.42,
+          0.008,
+          -side * 0.36,
+          box(),
+        );
+    }
   }
 
   // Jackets, coats and cardigans go over the top, open at the front so what's underneath shows.
@@ -1127,6 +1159,8 @@ export function buildPerson(L: PersonLook, o: Outfit): PersonModel {
       );
     else if (sleeves === "short")
       lathe(arm, limbProfile(armR, 0.01, -A * 0.3, { open: true, flare: 0.012 }), sleeveM, 1, 14);
+    // A yukata's sleeves hang down in a wide flap.
+    if (o.top.kind === "yukata") part(arm, geo.rbox(0.075, 0.22, 0.17, 0.03), topM, side * 0.008, -A * 0.62, -0.035);
     ell(arm, skin, 0, -W - 0.038 * k, 0.004, 0.04 * k, 0.055 * k, 0.033 * k);
     return arm;
   });

@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { geo, group, mat, part } from "../../engine/kit";
+import { geo, glows, group, mat, part } from "../../engine/kit";
 import { questById } from ".";
 
 /**
@@ -332,6 +332,135 @@ export function travelBoard() {
 }
 
 /** Models by `QuestPic` that aren't people (`ui/questPictures.ts` adds those). */
+/** A goldfish: a round body, a fan of a tail and two dots for eyes. Swims toward +z, 12 cm long. */
+export function goldfish(color = "#ff6a3d", belly = "#ffd9b0") {
+  const g = new THREE.Group();
+  const m = mat(color, { rough: 0.45 });
+  part(g, geo.sphere(0.035, 12, 8), m, 0, 0, 0.01, { sx: 0.75, sz: 1.35, shadow: false });
+  part(g, geo.sphere(0.026, 10, 6), mat(belly, { rough: 0.5 }), 0, -0.012, 0.018, { sx: 0.7, sz: 1.2, shadow: false });
+  const tail = group(g, 0, 0, -0.035);
+  tail.name = "tail";
+  for (const s of [-1, 1])
+    part(tail, geo.sphere(0.022, 8, 6), m, s * 0.01, 0.008, -0.022, { sx: 0.35, sz: 1.3, ry: s * 0.4, shadow: false });
+  part(g, geo.sphere(0.016, 8, 6), m, 0, 0.032, -0.002, { sx: 0.25, sz: 1.2, shadow: false });
+  for (const s of [-1, 1]) part(g, geo.sphere(0.007, 6, 4), mat("#2b1d1b"), s * 0.022, 0.008, 0.038, { shadow: false });
+  return g;
+}
+
+/** Goldfish going home: two of them in a bag of water, on a red string. */
+export function goldfishBag() {
+  const g = new THREE.Group();
+  const water = new THREE.MeshStandardMaterial({
+    color: "#bfe9f5",
+    transparent: true,
+    opacity: 0.42,
+    roughness: 0.15,
+    depthWrite: false,
+  });
+  part(g, geo.sphere(0.1, 16, 12), water, 0, -0.18, 0.05, { sy: 1.1, shadow: false });
+  part(g, geo.cone(0.05, 0.08, 10), mat("#e6f6fb", { rough: 0.3 }), 0, -0.05, 0.05, { shadow: false });
+  part(g, geo.cyl(0.004, 0.004, 0.12, 5), mat("#e0465c"), 0, -0.01, 0.05, { shadow: false });
+  part(g, geo.torus(0.022, 0.006), mat("#e0465c"), 0, -0.07, 0.05, { rx: Math.PI / 2, shadow: false });
+  for (const [x, y, z, r, c] of [
+    [-0.025, -0.15, 0.06, 1.2, "#ff6a3d"],
+    [0.03, -0.21, 0.05, -1.4, "#ffffff"],
+  ] as const) {
+    const f = goldfish(c, c === "#ffffff" ? "#ff8a5c" : undefined);
+    f.position.set(x, y, z);
+    f.rotation.y = r;
+    f.scale.setScalar(0.95);
+    g.add(f);
+  }
+  return g;
+}
+
+/** A white fox mask with red marks (the big prize at the rings). */
+export function foxMask() {
+  const g = new THREE.Group();
+  const white = mat("#fffaf0", { rough: 0.55 });
+  const red = mat("#e0465c", { rough: 0.6 });
+  const ink = mat("#2b1d1b", { rough: 0.6 });
+  const f = group(g, 0, 0.06, 0.06);
+  part(f, geo.sphere(0.1, 18, 12), white, 0, 0, 0, { sy: 0.95, sz: 0.55, shadow: false });
+  part(f, geo.sphere(0.045, 12, 8), white, 0, -0.035, 0.05, { sy: 0.7, sz: 1.1, shadow: false });
+  part(f, geo.sphere(0.012, 8, 6), ink, 0, -0.022, 0.098, { shadow: false });
+  for (const s of [-1, 1]) {
+    part(f, geo.cone(0.038, 0.09, 8), white, s * 0.062, 0.105, 0, { rz: -s * 0.25, sz: 0.5, shadow: false });
+    part(f, geo.cone(0.022, 0.06, 8), red, s * 0.062, 0.102, 0.014, { rz: -s * 0.25, sz: 0.5, shadow: false });
+    // Closed, smiling eyes with a red flick.
+    part(f, geo.torus(0.02, 0.005, Math.PI), ink, s * 0.042, 0.012, 0.052, { ry: s * 0.4, shadow: false });
+    part(f, geo.sphere(0.012, 8, 6), red, s * 0.074, 0.03, 0.036, { sx: 1.3, sy: 0.5, rz: s * 0.6, shadow: false });
+    for (const k of [0, 1])
+      part(f, geo.box(0.032, 0.005, 0.004), red, s * 0.066, -0.028 - k * 0.018, 0.047 - k * 0.004, {
+        ry: s * 0.7,
+        rz: s * (0.15 + k * 0.2),
+        shadow: false,
+      });
+  }
+  part(f, geo.sphere(0.013, 8, 6), red, 0, 0.055, 0.05, { sy: 1.5, sz: 0.5, shadow: false });
+  return g;
+}
+
+export type Candy = "candyApple" | "candyBerry" | "candyMikan";
+export const CANDIES: readonly Candy[] = ["candyApple", "candyBerry", "candyMikan"];
+
+/** Fruit in shiny candy, on a stick. */
+export function candy(kind: Candy) {
+  const g = new THREE.Group();
+  part(g, geo.cyl(0.007, 0.007, 0.2, 6), mat("#e8cfa0", { rough: 0.8 }), 0, 0.03, 0.04, { shadow: false });
+  const shine = mat("#ffffff", { rough: 0.2, emissive: "#ffffff", emissiveIntensity: 0.25 });
+  const y = 0.17;
+  if (kind === "candyApple") {
+    part(g, geo.sphere(0.065, 16, 12), mat("#d9202e", { rough: 0.12 }), 0, y, 0.04, { sy: 0.92, shadow: false });
+    part(g, geo.cyl(0.04, 0.03, 0.02, 12), mat("#a81522", { rough: 0.15 }), 0, y - 0.055, 0.04, { shadow: false });
+    part(g, geo.sphere(0.013, 8, 6), shine, -0.026, y + 0.026, 0.09, { shadow: false });
+  } else if (kind === "candyBerry") {
+    for (const [i, s] of [1, 0.88, 0.74].entries()) {
+      const by = y - 0.045 + i * 0.066;
+      part(g, geo.sphere(0.036, 12, 10), mat("#f0344c", { rough: 0.15 }), 0, by, 0.04, { sx: s, sz: s, shadow: false });
+      part(g, geo.sphere(0.008, 6, 4), shine, -0.014 * s, by + 0.013, 0.04 + 0.031 * s, { shadow: false });
+    }
+  } else {
+    part(g, geo.sphere(0.06, 16, 12), mat("#ff9a2e", { rough: 0.15 }), 0, y, 0.04, { sy: 0.85, shadow: false });
+    part(g, geo.sphere(0.018, 8, 6), mat("#4f9a58", { rough: 0.6 }), 0, y + 0.052, 0.04, { sy: 0.4, shadow: false });
+    part(g, geo.sphere(0.012, 8, 6), shine, -0.024, y + 0.02, 0.085, { shadow: false });
+  }
+  return g;
+}
+
+/** A paper lantern (chouchin), lit: red with black rims, `h` tall. Origin in its middle. */
+export function paperLantern(h = 0.5, color = "#ff5a45") {
+  const g = new THREE.Group();
+  const paper = glows(mat(color, { rough: 0.8, emissive: color, emissiveIntensity: 0.35 }), 1.6);
+  const rim = mat("#2b2226", { rough: 0.6 });
+  part(g, geo.sphere(0.5, 18, 12), paper, 0, 0, 0, { sx: h * 0.8, sy: h, sz: h * 0.8, shadow: false });
+  for (const s of [-1, 1])
+    part(g, geo.cyl(0.19, 0.19, 0.1, 14), rim, 0, s * h * 0.47, 0, { sx: h, sy: h, sz: h, shadow: false });
+  return g;
+}
+
+/** A firework, for the sticker: petals of light round a bright middle. */
+export function firework() {
+  const g = new THREE.Group();
+  const cols = ["#ff5f7e", "#ffd34d", "#5fc8ff"];
+  part(g, geo.sphere(0.05, 10, 8), mat("#fff6d0", { emissive: "#ffe9a0", emissiveIntensity: 0.5 }), 0, 0, 0);
+  for (let ring = 0; ring < 3; ring++)
+    for (let i = 0; i < 12; i++) {
+      const a = ((i + ring * 0.5) / 12) * Math.PI * 2;
+      const r = 0.16 + ring * 0.13;
+      part(
+        g,
+        geo.capsule(0.018, 0.06, 4, 8),
+        mat(cols[ring], { emissive: cols[ring], emissiveIntensity: 0.35 }),
+        Math.cos(a) * r,
+        Math.sin(a) * r,
+        0,
+        { rz: a - Math.PI / 2 },
+      );
+    }
+  return g;
+}
+
 export const THING_MODELS = {
   strawHat,
   shirt: oldShirt,
@@ -355,13 +484,23 @@ export const THING_MODELS = {
   vienna: riesenrad,
   bangkok: tukTuk,
   travelWall: travelBoard,
+  lantern: () => paperLantern(),
+  goldfish: goldfishBag,
+  foxMask,
+  candyApple: () => candy("candyApple"),
+  candyBerry: () => candy("candyBerry"),
+  candyMikan: () => candy("candyMikan"),
+  firework,
 } as const;
 
-/** What she holds while she carries a quest's thing (`ThingDef.carry`). */
+/**
+ * What she holds while she carries a quest's thing (`ThingDef.carry`). A `thing` that isn't in the
+ * quest is a model by name (which candy she picked).
+ */
 export function thingModel(quest: string, thing: string): THREE.Object3D {
   const pic = questById(quest)
     ?.steps.flatMap((s) => s.things)
     .find((x) => x.id === thing)?.pic;
-  const make = pic && (THING_MODELS as Record<string, () => THREE.Object3D>)[pic];
+  const make = (THING_MODELS as Record<string, () => THREE.Object3D>)[pic ?? thing];
   return make ? make() : new THREE.Group();
 }

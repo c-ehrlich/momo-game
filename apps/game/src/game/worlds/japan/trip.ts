@@ -57,16 +57,8 @@ export function trip(ctx: GameCtx, bounds: (p: THREE.Vector3) => void) {
   quests.spot("platform", () => WAITING.jiji.pos, 2.2);
 
   const locked = () => !state().done;
-  let lockBubble: Bubble | null = null;
-  const onLocked = (door: THREE.Vector3) => {
-    lockBubble?.dispose();
-    lockBubble = new Bubble(ctx, ["🧳", "👩"]);
-    lockBubble.life = 2.6;
-    lockBubble.follow(door, 1.9);
-    lockBubble.onGone = () => (lockBubble = null);
-    sfx.tone(220, 0.14, { type: "triangle", vol: 0.05 });
-    sfx.tone(196, 0.2, { type: "triangle", vol: 0.05, delay: 0.14 });
-  };
+  const show = doorBubble(ctx);
+  const onLocked = (door: THREE.Vector3) => show(["🧳", "👩"], door);
 
   const st = state();
   // On the trip: Mama came along, Baba and Jiji are on the platform.
@@ -180,6 +172,20 @@ export function trip(ctx: GameCtx, bounds: (p: THREE.Vector3) => void) {
   const w = window as unknown as { __trip?: Record<string, unknown> };
   w.__trip = { mama, baba, jiji, giver, follow: (p: Player) => mama.followLeader(p) };
   return { locked, onLocked };
+}
+
+/** Pictures at the train's door, for why it doesn't take her now. */
+export function doorBubble(ctx: GameCtx) {
+  let bubble: Bubble | null = null;
+  return (icons: string[], door: THREE.Vector3) => {
+    bubble?.dispose();
+    bubble = new Bubble(ctx, icons);
+    bubble.life = 2.6;
+    bubble.follow(door, 1.9);
+    bubble.onGone = () => (bubble = null);
+    ctx.sfx.tone(220, 0.14, { type: "triangle", vol: 0.05 });
+    ctx.sfx.tone(196, 0.2, { type: "triangle", vol: 0.05, delay: 0.14 });
+  };
 }
 
 /** Bundles of rice straw stacked into a little hut, the way they dry by the paddies. */

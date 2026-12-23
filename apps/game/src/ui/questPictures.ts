@@ -1,6 +1,8 @@
 import * as THREE from "three";
 import { disposeTree, geo, group, mat, part } from "../engine/kit";
 import { DEFAULT_AVATAR, buildAvatar } from "../game/avatar";
+import { hanger, hangingClothes } from "../game/clothes";
+import { momoOutfit } from "../game/outfits";
 import { buildPerson } from "../game/family/person";
 import { personById } from "../game/family/specs";
 import { ITEMS } from "../game/items";
@@ -208,6 +210,21 @@ const MODELS: Record<QuestPic, () => THREE.Object3D> = {
   },
   skytrain,
   rooftop,
+  // Her yukata on its hanger, as in her closet.
+  yukata: () => {
+    const g = new THREE.Group();
+    hanger(g);
+    const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 });
+    g.add(hangingClothes(momoOutfit("yukata"), m));
+    return g;
+  },
+  everyone: () => {
+    const g = new THREE.Group();
+    const back = heads(["papa", "omi", "tobi"]);
+    back.position.set(0, 0.34, -0.2);
+    g.add(back, heads(["jiji", "mama", "baba"]));
+    return g;
+  },
 };
 
 /** Seen straight from the front (groups and the things that only read face on). */
@@ -220,6 +237,10 @@ const FRONT: ReadonlySet<QuestPic> = new Set<QuestPic>([
   "jijiScarecrow",
   "travelWall",
   "vienna",
+  "everyone",
+  "foxMask",
+  "firework",
+  "yukata",
 ]);
 
 /** Stickers of what's on her quest lists (`game/quests.ts`), made like the wish pictures. Each is made once per visit. */

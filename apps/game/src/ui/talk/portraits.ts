@@ -87,7 +87,7 @@ export class Portraits {
   get(who: SpeakerId, mood: Mood, worn?: Outfit): Portrait {
     const key = this.key(who, mood, worn);
     let f = this.made.get(key);
-    if (!f) this.made.set(key, (f = this.take(who, mood, worn)));
+    if (!f) this.made.set(key, (f = this.look().asAuthored(() => this.take(who, mood, worn))));
     return f;
   }
 

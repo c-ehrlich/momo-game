@@ -332,6 +332,7 @@ export class Hud {
     const wrap = el("div", "closet pick");
     const tray = el("div", "closet-tray");
     const cards = el("div", "closet-cards");
+    cards.style.setProperty("--n", String(Math.min(4, items.length)));
     tray.append(cards);
     wrap.append(tray);
     this.root.append(wrap);

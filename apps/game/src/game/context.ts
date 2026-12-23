@@ -22,6 +22,8 @@ export interface DoorTarget {
   /** Shown on the loading curtain and as a toast when she comes out the other side. */
   icon: string;
   label: string;
+  /** Within one level only: runs while the curtain is down, to change the scene (day to festival night). */
+  during?: () => void;
 }
 
 /**
@@ -131,6 +133,13 @@ export interface GameCtx {
    * closes it.
    */
   dressUp: (mark?: Direction) => Promise<void>;
+  /** Momo changes into one of `MOMO_OUTFITS` right where she stands (saved, like the closet does). */
+  wear: (id: string) => void;
+  /**
+   * The time of day in this level. `set(h)` shows it at another hour (0..24), `null` as its style
+   * has it. Forgotten when the level is left; `?hour=` in the URL wins.
+   */
+  clock: { readonly hour: number; set: (hour: number | null) => void };
   /**
    * Render `scene` into a canvas with the game's renderer (transparent background): pictures that
    * hang in a world, made from the characters themselves (Papa's photo of him and Momo).

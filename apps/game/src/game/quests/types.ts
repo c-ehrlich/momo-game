@@ -37,6 +37,8 @@ export type QuestPic =
   | "squirt"
   | "skytrain"
   | "rooftop"
+  | "yukata"
+  | "everyone"
   | ViennaPic;
 type ViennaPic =
   | "tobi"
