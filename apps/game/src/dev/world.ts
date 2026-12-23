@@ -1,5 +1,7 @@
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import type { DevHost } from "./host";
+import type { ArrivalLevel } from "../game/arrivals";
+import { DEV_ARRIVALS } from "./arrivals";
 import { AIRPORTS, CITIES } from "../game/worlds";
 import type { DevSpot } from "../game/worlds";
 import { clearSave } from "../game/save";
@@ -111,6 +113,42 @@ export function worldTab(host: DevHost): Tab & {
         ),
       ),
     );
+
+    root.append(heading("Arrive"));
+    root.append(
+      hint(
+        "Land the way the game does, and see what plays. 1st: start this save over as if she got there for the first time.",
+      ),
+    );
+    for (const [level, ways] of Object.entries(DEV_ARRIVALS)) {
+      const id = level as ArrivalLevel;
+      const def = worlds.find((x) => x.id === id)!;
+      root.append(
+        row(
+          el("span", "dev-where", `${def.icon} ${t(def.name)}`),
+          ...Object.entries(ways).map(([how, a]) => {
+            const chip = el("span", "dev-chip");
+            const first = button(
+              "1st",
+              false,
+              () => {
+                if (
+                  confirm(`Start this save over at "${t(def.name)}: ${a.name}"? Its progress and photos are replaced.`)
+                )
+                  void host.arrive(id, how, a.first).then(render);
+              },
+              "Her first time here: what the story needs is done, nothing after it",
+            );
+            first.className = "x";
+            chip.append(
+              button(a.name, false, () => void host.arrive(id, how).then(render), "With her progress as it is"),
+              first,
+            );
+            return chip;
+          }),
+        ),
+      );
+    }
 
     root.append(heading("Spots"));
     const mine = (saved[here] ??= []);

@@ -109,6 +109,11 @@ body.dev-open .dev-panel {
 .dev-chip {
   display: inline-flex;
 }
+.dev-where {
+  flex: 0 0 100%;
+  color: var(--dev-muted);
+  font-size: 11px;
+}
 .dev-chip button:first-child {
   border-radius: 6px 0 0 6px;
 }

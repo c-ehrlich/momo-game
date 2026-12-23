@@ -149,6 +149,15 @@ export function peekSlots(): (SaveData | null)[] {
   return Array.from({ length: SLOTS }, (_, i) => read(i));
 }
 
+/** Forget what grows in Jiji's field in a slot (the next time it's built, it starts fresh). */
+export function clearField(s = slot) {
+  try {
+    localStorage.removeItem(fieldKey(s));
+  } catch {
+    // Ignore.
+  }
+}
+
 /**
  * Forget a slot's progress (the active one by default): stamps, her name and story, her outfit,
  * where she was, what grows in the field and her photos. Resolves once the photos are gone too
@@ -157,10 +166,10 @@ export function peekSlots(): (SaveData | null)[] {
 export function clearSave(s = slot): Promise<void> {
   try {
     localStorage.removeItem(saveKey(s));
-    localStorage.removeItem(fieldKey(s));
   } catch {
     // Ignore.
   }
+  clearField(s);
   return photos.clearSlot(s).catch(() => {});
 }
 
