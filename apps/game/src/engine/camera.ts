@@ -10,8 +10,16 @@ const CLIMB_PITCH = 1.25;
 const TILT_STEP = 0.11;
 /** Half the width of the view line for `soft` walls: thinner things than this don't count. */
 const THICK = 0.3;
-/** Pixels of drag that count as one flick. */
-const FLICK = 45;
+/** Something thin this close to the lens (meters), and this far to its side, is in the way after all. */
+const LENS_NEAR = 1.4;
+const LENS_SIDE = 0.17;
+/** `street`: how far it looks along the street, and how far off her direction a street may run (radians). */
+const STREET = 14;
+const STREET_OFF = 0.96;
+/** `lean`: at most this share of the way from the middle of the picture to its edge. */
+const LEAN_MAX = 0.5;
+/** `aside`: the same for how far she may be off the middle while she walks across the view. */
+const ASIDE_MAX = 0.62;
 /** `keepHeading`: thumb wobble that is ignored, and how far it may roll away before "right" is the screen's right again. */
 const WOBBLE = 0.14;
 const ROLL_AWAY = 0.9;
@@ -66,10 +74,7 @@ export class FollowCamera {
   private offT = 0;
   /** Which way round it goes when she walks straight at the camera (0: not decided). */
   private side = 0;
-  /** `steps`, `still` and flicks: the direction it is panning to. */
-  private goal: number | null = null;
-  private flickX = 0;
-  /** `scout`: the direction it likes best, and when it looks again. */
+  /** `scout` and `street`: the direction it likes best, and when it looks again. */
   private scoutYaw: number | null = null;
   private scoutIn = 0;
   /** Looking ahead of her, and the extra tilt to look over something. */
@@ -77,17 +82,24 @@ export class FollowCamera {
   private climb = 0;
   private climbGoal = 0;
   private climbIn = 0;
+  /** `lean`: how far it has slid to its right, and where to. */
+  private slid = 0;
+  private slideGoal = 0;
+  /** `fit`: the share of the distance the place has room for, eased, and when it measures again. */
+  private roomy = 1;
+  private roomyGoal = 1;
+  private roomyIn = 0;
   /** Pitch added by the slope of the ground she's on. */
   private slope = 0;
   /** `behind`: how long she walked, how long she has stood since, and where behind her was. */
   private walkT = 0;
   private restT = 0;
   private back = 0;
-  private lastAt: THREE.Vector3 | null = null;
   /** What "up" on the stick means (`stickYaw`), and the stick's angle it was last checked at. */
   private stick = { yaw: 0, held: false, ref: 0, away: 0 };
   private o = new THREE.Vector3();
   private d = new THREE.Vector3();
+  private slideDir = new THREE.Vector3();
 
   constructor(readonly cam: THREE.PerspectiveCamera) {}
 
@@ -105,7 +117,8 @@ export class FollowCamera {
     this.st = { ...s };
     this.still();
     this.lead.set(0, 0, 0);
-    this.climbGoal = 0;
+    this.climbGoal = this.slideGoal = 0;
+    this.roomyGoal = 1;
     this.pitchGoal = this.restPitch();
     this.setSubject(this.subject * 1.1);
   }
@@ -117,16 +130,17 @@ export class FollowCamera {
 
   /** Forget any turn in progress. */
   private still() {
-    this.turnV = this.offT = this.side = this.flickX = this.walkT = this.restT = 0;
-    this.goal = this.scoutYaw = null;
-    this.lastAt = null;
+    this.turnV = this.offT = this.side = this.walkT = this.restT = 0;
+    this.scoutYaw = null;
     this.stick.held = false;
   }
 
   snap(target: THREE.Vector3) {
     this.still();
     this.lead.set(0, 0, 0);
-    this.climb = this.climbGoal = this.slope = 0;
+    this.climb = this.climbGoal = this.slope = this.slid = this.slideGoal = 0;
+    this.roomy = this.roomyGoal = 1;
+    this.roomyIn = 0;
     this.height = this.want.height;
     this.distance = this.curDist = this.want.distance;
     this.focus.copy(target).y += this.height;
@@ -268,15 +282,14 @@ export class FollowCamera {
     ray: RayFn,
     see: RayFn = ray,
   ) {
-    if (this.st.flick) this.flick(look, now);
-    else if (look.x !== 0 || look.y !== 0) {
+    if (look.x !== 0 || look.y !== 0) {
       // Dragging lets go of a look hint where it is, so the view doesn't jump.
       if (this.lookW > 0) this.pitch = this.lookPitch();
       this.lookW = 0;
       this.yaw -= look.x * LOOK_SPEED;
       this.stick.yaw -= look.x * LOOK_SPEED;
       this.turnV = this.offT = this.walkT = 0;
-      this.goal = this.scoutYaw = null;
+      this.scoutYaw = null;
       this.pitch = THREE.MathUtils.clamp(this.pitch + look.y * PITCH_SPEED, this.minPitch, MAX_PITCH);
       this.lastManual = now;
       this.pitchHome = null;
@@ -314,7 +327,7 @@ export class FollowCamera {
     }
     if (this.st.settle && !st && speed > 0.6 && now - this.lastManual > this.st.hold && this.pitchGoal === null)
       this.pitch += (this.restPitch() - this.pitch) * (1 - Math.exp(-dt * 1.5));
-    if (this.st.turn !== "swing") this.turn(dt, now, target, vel, see);
+    if (this.st.turn !== "swing") this.turn(dt, now, target, vel, ray, see);
     else if (!st && speed > 0.6 && now - this.lastManual > this.st.hold) {
       const desired = Math.atan2(-vel.x, -vel.z);
       const diff = wrapAngle(desired - this.yaw);
@@ -334,16 +347,17 @@ export class FollowCamera {
     const lz = 1 + ((this.look?.zoom ?? 1) - 1) * lw;
     this.height += (this.want.height * (st?.height ?? 1) * lh - this.height) * ks;
     const tall = 1 + this.st.tall * THREE.MathUtils.clamp((1 - this.cam.aspect) * 2, 0, 1);
-    this.distance += (this.want.distance * (st?.zoom ?? 1) * lz * tall - this.distance) * ks;
+    if (this.st.fit > 0 || this.roomy < 1) this.fit(dt, vel, see);
+    this.distance += (this.want.distance * (st?.zoom ?? 1) * lz * tall * this.roomy - this.distance) * ks;
     this.focus.y += (at.y + this.height - this.focus.y) * ky;
 
     this.lean(dt, at, ray);
     if (this.st.walls !== "pull") {
-      this.avoid(dt, see);
+      this.avoid(dt, vel, see);
       this.apply();
       return;
     }
-    this.climb = 0;
+    this.climb = this.slid = 0;
     this.offsetDir(this.dir);
     const hit = this.collide ? ray(this.focus, this.dir, this.distance) : null;
     const want = hit === null ? this.distance : Math.max(1.0, hit - 0.3);
@@ -352,50 +366,20 @@ export class FollowCamera {
     this.apply();
   }
 
-  /** A drag as a flick: every `FLICK` pixels sideways pan one step round. Up and down does nothing. */
-  private flick(look: THREE.Vector2, now: number) {
-    if (look.x === 0) {
-      this.flickX *= 0.9;
-      return;
-    }
-    this.flickX += look.x;
-    if (Math.abs(this.flickX) < FLICK) return;
-    const dir = -Math.sign(this.flickX);
-    this.flickX = 0;
-    if (this.lookW > 0) this.pitch = this.lookPitch();
-    this.lookW = 0;
-    this.lastManual = now;
-    this.pitchHome = null;
-    const step = this.st.step * RAD;
-    this.goal = Math.round(((this.goal ?? this.yaw) + dir * step) / step) * step;
-  }
-
   /** Turn the view by itself, the style's way. */
-  private turn(dt: number, now: number, target: THREE.Vector3, vel: THREE.Vector3, ray: RayFn) {
+  private turn(dt: number, now: number, target: THREE.Vector3, vel: THREE.Vector3, ray: RayFn, see: RayFn) {
     const s = this.st;
     const speed = Math.hypot(vel.x, vel.z);
-    const last = this.lastAt;
-    this.lastAt = (last ?? new THREE.Vector3()).copy(target);
     if (this.staged) {
       this.turnV = 0;
-      this.goal = null;
-      return;
-    }
-    // A pan (a flick, or a step she caused) always finishes.
-    if (this.goal !== null) {
-      this.swingTo(dt, this.goal);
-      if (Math.abs(wrapAngle(this.goal - this.yaw)) < 0.004 && Math.abs(this.turnV) < 0.02) {
-        this.goal = null;
-        this.turnV = 0;
-      }
       return;
     }
     const free = now - this.lastManual > s.hold && !(s.stillIndoors && !this.collide);
-    if (s.turn === "behind") {
-      this.follow(dt, free, speed, vel, ray);
+    if (s.turn !== "scout") {
+      this.follow(dt, free, speed, vel, ray, see);
       return;
     }
-    if (!free || speed < 0.6 || s.turn === "still") {
+    if (!free || speed < 0.6) {
       this.offT = 0;
       this.side = 0;
       this.scoutYaw = null;
@@ -403,41 +387,11 @@ export class FollowCamera {
       return;
     }
     const behind = Math.atan2(-vel.x, -vel.z);
-
-    if (s.turn === "rope") {
-      // The camera stays put and only its rope pulls it: she walks, the direction to it changes.
-      if (last) {
-        const reach = this.distance * Math.cos(this.pitch);
-        const k = s.speed / 100;
-        const x = Math.sin(this.yaw) * reach - (target.x - last.x) * k;
-        const z = Math.cos(this.yaw) * reach - (target.z - last.z) * k;
-        // Not across her when she was moved far in one frame.
-        if (Math.hypot(target.x - last.x, target.z - last.z) < 1) this.yaw = Math.atan2(x, z);
-      }
-      return;
+    if ((this.scoutIn -= dt) <= 0 || this.scoutYaw === null) {
+      this.scoutIn = 0.2;
+      this.scoutYaw = this.scout(target, vel, behind, see);
     }
-
-    if (s.turn === "steps") {
-      const step = s.step * RAD;
-      // A little past halfway to the next direction, so walking right between two doesn't flip.
-      const off = Math.abs(wrapAngle(behind - this.yaw)) > step * 0.6;
-      this.offT = off ? this.offT + dt : 0;
-      if (this.offT > s.wait) {
-        this.offT = 0;
-        this.goal = Math.round(behind / step) * step;
-      }
-      this.coast(dt);
-      return;
-    }
-
-    let to = behind;
-    if (s.turn === "scout") {
-      if ((this.scoutIn -= dt) <= 0 || this.scoutYaw === null) {
-        this.scoutIn = 0.2;
-        this.scoutYaw = this.scout(target, vel, behind, ray);
-      }
-      to = this.scoutYaw;
-    }
+    const to = this.scoutYaw;
     const off = Math.abs(wrapAngle(to - this.yaw));
     this.offT = off > s.slack * RAD ? this.offT + dt : 0;
     // Pushed in by a wall (she turned a corner): behind her is free, so go there at once.
@@ -447,18 +401,19 @@ export class FollowCamera {
       this.coast(dt);
       return;
     }
-    this.swingTo(dt, to, ray, squeezed ? 1.6 : 1);
+    this.swingTo(dt, to, see, squeezed ? 1.6 : 1);
   }
 
   /**
-   * `behind`. The stick always means what the screen shows, so while she walks the view may only turn
+   * `behind` and `street`. The stick always means what the screen shows, so while she walks the view may only turn
    * gently: whatever it turns, she turns too. Walking across the view gets less of it, and walking
    * toward the camera none. When she stops there's no stick to confuse, and it swings behind her.
    */
-  private follow(dt: number, free: boolean, speed: number, vel: THREE.Vector3, ray: RayFn) {
+  private follow(dt: number, free: boolean, speed: number, vel: THREE.Vector3, ray: RayFn, see: RayFn) {
     const s = this.st;
     if (!free) {
       this.walkT = 0;
+      this.scoutYaw = null;
       this.coast(dt);
       return;
     }
@@ -467,16 +422,18 @@ export class FollowCamera {
       const off = Math.abs(wrapAngle(this.back - this.yaw));
       // Only after a real walk: a nudge to turn her around shouldn't spin the view.
       if (this.walkT > 0.8 && this.restT > 0.2 && s.catchUp > 0 && off > 0.02)
-        this.swingTo(dt, this.back, ray, 1, s.catchUp);
+        this.swingTo(dt, this.back, see, 1, s.catchUp);
       else this.coast(dt);
       return;
     }
     if (this.restT > 0) this.walkT = this.restT = this.side = 0;
     this.walkT += dt;
-    this.back = Math.atan2(-vel.x, -vel.z);
+    const behind = Math.atan2(-vel.x, -vel.z);
+    this.back = s.turn === "street" ? this.along(dt, behind, ray) : behind;
     const diff = wrapAngle(this.back - this.yaw);
-    const off = Math.abs(diff) / RAD;
-    this.offT = off > s.slack ? this.offT + dt : 0;
+    // How far she walks off to the side of the picture: what the stick says.
+    const off = Math.abs(wrapAngle(behind - this.yaw)) / RAD;
+    this.offT = Math.abs(diff) > s.slack * RAD ? this.offT + dt : 0;
     // Full speed up to 50° off, `side` of it at 90°, nothing from 135° (toward the camera).
     let k = off < 90 ? 1 + (s.side - 1) * smooth(THREE.MathUtils.clamp((off - 50) / 40, 0, 1)) : s.side;
     k *= 1 - smooth(THREE.MathUtils.clamp((off - 95) / 40, 0, 1));
@@ -486,6 +443,88 @@ export class FollowCamera {
       this.offT > s.wait ? Math.sign(diff) * Math.min(Math.abs(diff) * 1.3, Math.max(5, s.speed) * RAD) * k : 0;
     this.turnV += (want - this.turnV) * (1 - Math.exp(-dt * 5));
     this.yaw += this.turnV * dt;
+  }
+
+  /**
+   * `street`: the direction (as a yaw behind her) of the street she walks down: a long free line ahead
+   * near the way she's going, with some room behind her too. On open ground every line is long, so it
+   * keeps the one it has until she has clearly turned away from it.
+   */
+  private along(dt: number, behind: number, ray: RayFn) {
+    const had = this.scoutYaw;
+    if ((this.scoutIn -= dt) > 0 && had !== null) return had;
+    this.scoutIn = 0.2;
+    // Stairs and ramps: look along them, not into the steps.
+    const rise = this.st.slope > 0 ? Math.tan(-this.slope / this.st.slope) : 0;
+    const free = (yaw: number, max: number) => {
+      const dir = this.d.set(-Math.sin(yaw), rise * Math.cos(yaw - this.yaw), -Math.cos(yaw)).normalize();
+      return (ray(this.focus, dir, max) ?? max) / max;
+    };
+    const n = 8;
+    const step = STREET_OFF / n;
+    const open: number[] = [];
+    for (let i = -n - 2; i <= n + 2; i++) open.push(free(behind + i * step, STREET));
+    let best = 0;
+    let top = -Infinity;
+    for (let i = -n; i <= n; i++) {
+      const k = i + n + 2;
+      const yaw = behind + i * step;
+      // With its neighbors, so a gap between two parked bikes isn't a street.
+      const ahead = (open[k] * 2 + open[k - 1] + open[k + 1]) / 4;
+      const kept = had === null ? 0 : Math.max(0, 1 - Math.abs(wrapAngle(yaw - had)) / 0.35) * 0.3;
+      const v = ahead + free(yaw + Math.PI, this.distance) * 0.6 - (Math.abs(i) / n) ** 2 * 0.55 + kept;
+      if (v > top) {
+        top = v;
+        best = i;
+      }
+    }
+    // The middle of the free lines around the best one: down the street, not toward its far corner.
+    let sum = 0;
+    let turn = 0;
+    for (let i = best - 2; i <= best + 2; i++) {
+      const w = open[i + n + 2] ** 2;
+      sum += w;
+      turn += w * i;
+    }
+    const to = behind + (sum > 0 ? turn / sum : best) * step;
+    // Small changes ease in, so its steps don't show and a zigzag doesn't wag the view.
+    if (had === null || Math.abs(wrapAngle(to - had)) > 0.5) this.scoutYaw = to;
+    else this.scoutYaw = had + wrapAngle(to - had) * 0.25;
+    return this.scoutYaw;
+  }
+
+  /**
+   * `fit`: how much room there is around the view behind her, here and where she'll be in a moment.
+   * It comes closer before a wall would push it in, and goes back slowly.
+   */
+  private fit(dt: number, vel: THREE.Vector3, ray: RayFn) {
+    if (!this.collide || this.staged) this.roomyGoal = 1;
+    else if ((this.roomyIn -= dt) <= 0) {
+      this.roomyIn = 0.15;
+      const max = this.want.distance;
+      const pitch = this.lookPitch() + this.slope;
+      const flat = Math.cos(pitch);
+      const around = (from: THREE.Vector3) => {
+        let sum = 0;
+        for (let i = -2; i <= 2; i++) {
+          const yaw = this.yaw + i * 0.4;
+          const y = Math.sin(pitch - this.slope * (1 - Math.cos(i * 0.4)));
+          this.d.set(Math.sin(yaw) * flat, y, Math.cos(yaw) * flat).normalize();
+          sum += (ray(from, this.d, max) ?? max) * (3 - Math.abs(i));
+        }
+        return sum / 9 / max;
+      };
+      let k = around(this.focus);
+      const speed = Math.hypot(vel.x, vel.z);
+      if (speed > 0.6) {
+        this.d.set(vel.x / speed, 0, vel.z / speed);
+        const go = speed * 0.7;
+        if (ray(this.focus, this.d, go + 0.4) === null)
+          k = Math.min(k, around(this.o.copy(this.focus).addScaledVector(this.d, go)));
+      }
+      this.roomyGoal = Math.max(1 - this.st.fit, Math.min(1, k * 1.1));
+    }
+    this.roomy += (this.roomyGoal - this.roomy) * (1 - Math.exp(-dt * (this.roomyGoal < this.roomy ? 3.5 : 0.9)));
   }
 
   /** Let a turn run out softly. */
@@ -569,13 +608,24 @@ export class FollowCamera {
     return best;
   }
 
+  /** Meters from the middle of the picture to its edge, as far away as she is. */
+  private halfWidth() {
+    return Math.tan((this.cam.fov * RAD) / 2) * this.cam.aspect * this.distance;
+  }
+
   /** Move the point it looks at ahead of her while she runs, but never through a wall. */
   private lookAhead(dt: number, vel: THREE.Vector3, ray: RayFn) {
     const speed = Math.hypot(vel.x, vel.z);
     // Close to her (a wall behind the camera) there's no room to look ahead: she'd leave the picture.
     const near = Math.min(1, this.curDist / this.distance) ** 2;
     const toCam = speed > 0.1 ? (vel.x * Math.sin(this.yaw) + vel.z * Math.cos(this.yaw)) / speed : 0;
-    const ahead = this.st.lead + this.st.backOff * smooth(THREE.MathUtils.clamp((toCam - 0.2) / 0.6, 0, 1));
+    let ahead = this.st.lead + this.st.backOff * smooth(THREE.MathUtils.clamp((toCam - 0.2) / 0.6, 0, 1));
+    if (this.st.aside > 0) {
+      const across = Math.sqrt(Math.max(0, 1 - toCam * toCam));
+      ahead += this.st.aside * smooth(across);
+      // She stays well inside the picture, also on a narrow screen.
+      ahead = Math.min(ahead, (this.halfWidth() * ASIDE_MAX) / Math.max(0.3, across));
+    }
     let m = this.staged || ahead === 0 ? 0 : ahead * near * Math.min(1, speed / 4);
     if (m > 0.05) {
       this.d.set(vel.x / speed, 0, vel.z / speed);
@@ -583,7 +633,9 @@ export class FollowCamera {
       if (hit !== null) m = Math.max(0, hit - 0.4);
       this.d.multiplyScalar(m);
     } else this.d.set(0, 0, 0);
-    this.lead.lerp(this.d, 1 - Math.exp(-dt * (this.d.lengthSq() < this.lead.lengthSq() ? 4 : 1.8)));
+    // Further off, coming back as fast would be a jerk.
+    const back = this.st.aside > 0 ? 2.2 : 4;
+    this.lead.lerp(this.d, 1 - Math.exp(-dt * (this.d.lengthSq() < this.lead.lengthSq() ? back : 1.8)));
   }
 
   /** Tilt with the slope along the view: the ground just in front of her against the ground just behind. */
@@ -623,24 +675,101 @@ export class FollowCamera {
     return Math.min(mid, ray(this.o.copy(this.focus).add(this.lead), dir, max) ?? max);
   }
 
+  /** `room` when the camera has slid `slide` meters to its right: from there to her, and behind the point it looks at. */
+  private roomAt(dir: THREE.Vector3, slide: number, ray: RayFn) {
+    if (Math.abs(slide) < 0.02) return this.room(dir, ray);
+    const max = this.distance;
+    const x = this.lead.x + Math.cos(this.yaw) * slide;
+    const z = this.lead.z - Math.sin(this.yaw) * slide;
+    const to = this.slideDir.set(dir.x * max + x, dir.y * max, dir.z * max + z);
+    const far = to.length();
+    const seen = ((ray(this.focus, to.divideScalar(far), far) ?? far) / far) * max;
+    return Math.min(seen, ray(this.o.copy(this.focus).add(this.d.set(x, 0, z)), dir, max) ?? max);
+  }
+
+  /**
+   * `lean`: how far to slide sideways. Like leaning over to look past something: the view keeps its
+   * direction, so the stick does too. Sees her from as far as it can, and the way ahead of her.
+   */
+  private findSlide(vel: THREE.Vector3, ray: RayFn) {
+    // She stays well inside the picture, also on a narrow screen.
+    const most = Math.min(this.st.lean, this.halfWidth() * LEAN_MAX);
+    const speed = Math.hypot(vel.x, vel.z);
+    const dir = this.offsetDir(this.tmp);
+    const right = { x: Math.cos(this.yaw), z: -Math.sin(this.yaw) };
+    let best = 0;
+    let top = -Infinity;
+    for (let i = -3; i <= 3; i++) {
+      const slide = (i / 3) * most;
+      if (i !== 0) {
+        // Not through a wall beside her.
+        const side = this.d.set(right.x * Math.sign(i), 0, right.z * Math.sign(i));
+        if (ray(this.focus, side, Math.abs(slide) + 0.4) !== null) continue;
+      }
+      const room = this.roomAt(dir, slide, ray);
+      let v = room / this.distance - (Math.abs(slide) / this.st.lean) * 0.12;
+      if (speed > 0.6) {
+        const eye = this.o
+          .copy(this.focus)
+          .add(this.lead)
+          .addScaledVector(dir, Math.max(1, room - 0.3));
+        eye.x += right.x * slide;
+        eye.z += right.z * slide;
+        const to = this.d.copy(this.focus).sub(eye);
+        to.x += (vel.x / speed) * 4;
+        to.z += (vel.z / speed) * 4;
+        const far = to.length();
+        if (ray(eye, to.divideScalar(far), far) === null) v += 0.3;
+      }
+      // The one it has must be clearly beaten, or it would sway.
+      if (Math.abs(slide - this.slideGoal) < most / 6) v += 0.12;
+      if (v > top) {
+        top = v;
+        best = slide;
+      }
+    }
+    return best;
+  }
+
   /**
    * `soft` and `climb` walls: first tilt a little (over a garden wall, under the roof of a stairway)
    * and only then come closer.
    */
-  private avoid(dt: number, ray: RayFn) {
-    if (!this.collide || this.staged) this.climbGoal = 0;
+  private avoid(dt: number, vel: THREE.Vector3, ray: RayFn) {
+    if (!this.collide || this.staged) this.climbGoal = this.slideGoal = 0;
     else if ((this.climbIn -= dt) <= 0) {
       this.climbIn = 0.1;
+      if (this.st.lean > 0) this.slideGoal = this.findSlide(vel, ray);
       this.climbGoal = this.findTilt(ray);
     }
     // Out of the way quickly, back slowly, so a row of garden walls is one move rather than five.
     const away = Math.abs(this.climbGoal) > Math.abs(this.climb) || this.climbGoal * this.climb < 0;
     this.climb += (this.climbGoal - this.climb) * (1 - Math.exp(-dt * (away ? 6 : 1.4)));
 
+    this.slid += (this.slideGoal - this.slid) * (1 - Math.exp(-dt * 3.5));
+
     this.offsetDir(this.dir);
-    const room = this.collide ? this.room(this.dir, ray) : this.distance;
-    const want = room >= this.distance ? this.distance : Math.max(1, room - 0.3);
+    const room = this.collide ? this.roomAt(this.dir, this.slid, ray) : this.distance;
+    const free = room >= this.distance ? this.distance : Math.max(1, room - 0.3);
+    const want = this.collide ? this.clearLens(free, ray) : free;
     this.curDist += (want - this.curDist) * (1 - Math.exp(-dt * (want < this.curDist ? 14 : 3)));
+  }
+
+  /**
+   * Thin things don't count for `room`, but a lamp or a post right in front of the lens fills the
+   * picture: then the camera goes in front of it. `far` is where it would like to be along `dir`.
+   */
+  private clearLens(far: number, ray: RayFn) {
+    let want = far;
+    for (const k of [0, LENS_SIDE, -LENS_SIDE]) {
+      const slide = this.slid + k;
+      this.o.copy(this.focus).add(this.lead);
+      this.o.x += Math.cos(this.yaw) * slide;
+      this.o.z -= Math.sin(this.yaw) * slide;
+      const hit = ray(this.o, this.dir, far + 0.2);
+      if (hit !== null && hit > far - LENS_NEAR) want = Math.min(want, Math.max(1, hit - 0.3));
+    }
+    return want;
   }
 
   /** The smallest change of pitch that sees her from (nearly) far enough away. */
@@ -661,7 +790,7 @@ export class FollowCamera {
       this.dir.set(Math.sin(this.yaw) * flat, Math.sin(base + p), Math.cos(this.yaw) * flat);
       // Staying with the tilt it has is worth a little, so it doesn't waver between two.
       const same = Math.abs(p - this.climbGoal) < TILT_STEP / 2 ? 0.05 : 0;
-      const v = this.room(this.dir, ray) / this.distance - (p > 0 ? p * 0.5 : p * -0.3) + same;
+      const v = this.roomAt(this.dir, this.slideGoal, ray) / this.distance - (p > 0 ? p * 0.5 : p * -0.3) + same;
       if (v > top + 0.01) {
         top = v;
         best = p;
@@ -688,6 +817,8 @@ export class FollowCamera {
   private apply() {
     this.offsetDir(this.tmp);
     this.o.copy(this.focus).add(this.lead);
+    this.o.x += Math.cos(this.yaw) * this.slid;
+    this.o.z -= Math.sin(this.yaw) * this.slid;
     this.cam.position.copy(this.o).addScaledVector(this.tmp, this.curDist);
     this.cam.lookAt(this.o);
   }

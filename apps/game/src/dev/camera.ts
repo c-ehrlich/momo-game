@@ -31,21 +31,21 @@ const ABOUT: Record<CameraStyleId, { name: string; text: string }> = {
     name: "Behind her",
     text: "Eases round behind her as she walks and swings all the way when she stops. The stick always follows the screen.",
   },
-  rope: {
-    name: "On a rope",
-    text: "She pulls it along behind her. Turns only as much as she walks around it, and backs off when she walks toward it.",
-  },
-  still: {
-    name: "Picture book",
-    text: "Never turns: higher, further away, the stick always means the same. Flick the view to turn it an eighth.",
-  },
-  steps: {
-    name: "Quarter turns",
-    text: "Holds still, then pans a quarter once she has clearly walked off that way. Flick to turn it yourself.",
-  },
   scout: {
     name: "Scout",
     text: "Keeps looking for the direction with the clearest view of her and of the way ahead.",
+  },
+  peek: {
+    name: "Peek",
+    text: "Behind her, and leans sideways to look past things and round corners. The view doesn't turn for it.",
+  },
+  street: {
+    name: "Down the street",
+    text: "Lines up with the street she walks down and stays calm when she zigzags. Hold up and she follows the street.",
+  },
+  cozy: {
+    name: "Near and far",
+    text: "Behind her and low. Close in narrow lanes and under roofs, further back where it's open.",
   },
 };
 const IDS = Object.keys(CAMERA_STYLES) as CameraStyleId[];
@@ -352,18 +352,20 @@ export function cameraTab(host: DevHost): Tab & {
     const num = (k: keyof CameraStyle, label: string, min: number, max: number, step: number) =>
       pane!.addBinding(s, k, { label, min, max, step });
     pane.addBinding(s, "turn", {
-      options: { swing: "swing", behind: "behind", rope: "rope", still: "still", steps: "steps", scout: "scout" },
+      options: { swing: "swing", behind: "behind", scout: "scout", street: "street" },
     });
-    num("speed", s.turn === "rope" ? "rope %" : "turn °/s", 0, 240, 5);
+    num("speed", "turn °/s", 0, 240, 5);
     num("side", "sideways ×", 0, 1, 0.05);
     num("catchUp", "on stop °/s", 0, 200, 5);
     num("wait", "wait s", 0, 2, 0.05);
     num("slack", "slack °", 0, 60, 1);
-    num("step", "step °", 15, 90, 15);
     pane.addBinding(s, "keepHeading", { label: "keep heading" });
     num("lead", "look ahead m", 0, 4, 0.1);
+    num("aside", "aside m", 0, 3, 0.1);
     num("backOff", "back off m", 0, 4, 0.1);
     num("distance", "distance ×", 0.6, 3, 0.05);
+    num("fit", "fit the place", 0, 0.8, 0.05);
+    num("lean", "lean m", 0, 3, 0.1);
     num("tilt", "tilt", 0, 1.1, 0.02);
     num("slope", "tilt with slope", 0, 1, 0.05);
     num("tall", "tall screen +", 0, 1, 0.05);
@@ -371,7 +373,6 @@ export function cameraTab(host: DevHost): Tab & {
     num("high", "highest tilt", 0.3, 1.25, 0.05);
     num("hold", "after drag s", 0, 8, 0.25);
     pane.addBinding(s, "settle", { label: "tilt back" });
-    pane.addBinding(s, "flick", { label: "flick to turn" });
     pane.addBinding(s, "stillIndoors", { label: "still indoors" });
     pane.on("change", () => {
       const code: CameraStyle = CAMERA_STYLES[id];
