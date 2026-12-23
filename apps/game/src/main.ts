@@ -1452,6 +1452,7 @@ async function main() {
   devButton(host);
 
   const castCam = (o: THREE.Vector3, d: THREE.Vector3, max: number) => session.physics.castStatic(o, d, max);
+  const seeCam = (o: THREE.Vector3, d: THREE.Vector3, max: number) => session.castView(o, d, max);
 
   // Tapping the notebook (or N) opens it on this world's page.
   hud.onGoalsTap(() => void openNotebook());
@@ -1538,6 +1539,7 @@ async function main() {
       if (presses.jump || presses.action) shoot();
     }
     const move = frozen ? still : shooting ? photo.move(input.move, still) : input.move;
+    cam.steer(dt, shooting ? still : move);
     const jumping = !frozen && !shooting && !drawingView.active;
 
     // input.move is zeroed until the title screen is dismissed, so she just stands there.
@@ -1546,7 +1548,7 @@ async function main() {
       move,
       presses.jump && jumping,
       input.jumpHeld && jumping,
-      shooting ? photo.moveYaw : cam.yaw,
+      shooting ? photo.moveYaw : cam.stickYaw,
       session.world.bounds,
     );
     dev?.beforePhysics(dt, t);
@@ -1567,7 +1569,7 @@ async function main() {
     zones?.update(dt, player.pos);
     if (!started) cam.yaw += dt * 0.08; // gentle idle orbit behind the title screen
     if (frozen) dev!.camera(dt, t);
-    else cam.update(dt, t, player.visualPos, player.vel, shooting ? still : input.look, castCam);
+    else cam.update(dt, t, player.visualPos, player.vel, shooting ? still : input.look, castCam, seeCam);
     if (photo.active) photo.place(viewfinder.frameRect(canvas));
     viewfinder.setAvailable(photoAllowed());
     viewfinder.setActive(photo.active);
