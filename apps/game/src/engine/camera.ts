@@ -79,6 +79,10 @@ export class FollowCamera {
   private climbIn = 0;
   /** Pitch added by the slope of the ground she's on. */
   private slope = 0;
+  /** `behind`: how long she walked, how long she has stood since, and where behind her was. */
+  private walkT = 0;
+  private restT = 0;
+  private back = 0;
   private lastAt: THREE.Vector3 | null = null;
   /** What "up" on the stick means (`stickYaw`), and the stick's angle it was last checked at. */
   private stick = { yaw: 0, held: false, ref: 0, away: 0 };
@@ -113,7 +117,7 @@ export class FollowCamera {
 
   /** Forget any turn in progress. */
   private still() {
-    this.turnV = this.offT = this.side = this.flickX = 0;
+    this.turnV = this.offT = this.side = this.flickX = this.walkT = this.restT = 0;
     this.goal = this.scoutYaw = null;
     this.lastAt = null;
     this.stick.held = false;
@@ -251,7 +255,19 @@ export class FollowCamera {
     }
   }
 
-  update(dt: number, now: number, target: THREE.Vector3, vel: THREE.Vector3, look: THREE.Vector2, ray: RayFn) {
+  /**
+   * `ray` finds static colliders. `see` also finds what's only drawn (awnings, tree crowns); the
+   * styles that look around things use it to judge what hides her.
+   */
+  update(
+    dt: number,
+    now: number,
+    target: THREE.Vector3,
+    vel: THREE.Vector3,
+    look: THREE.Vector2,
+    ray: RayFn,
+    see: RayFn = ray,
+  ) {
     if (this.st.flick) this.flick(look, now);
     else if (look.x !== 0 || look.y !== 0) {
       // Dragging lets go of a look hint where it is, so the view doesn't jump.
@@ -259,7 +275,7 @@ export class FollowCamera {
       this.lookW = 0;
       this.yaw -= look.x * LOOK_SPEED;
       this.stick.yaw -= look.x * LOOK_SPEED;
-      this.turnV = this.offT = 0;
+      this.turnV = this.offT = this.walkT = 0;
       this.goal = this.scoutYaw = null;
       this.pitch = THREE.MathUtils.clamp(this.pitch + look.y * PITCH_SPEED, this.minPitch, MAX_PITCH);
       this.lastManual = now;
@@ -298,7 +314,7 @@ export class FollowCamera {
     }
     if (this.st.settle && !st && speed > 0.6 && now - this.lastManual > this.st.hold && this.pitchGoal === null)
       this.pitch += (this.restPitch() - this.pitch) * (1 - Math.exp(-dt * 1.5));
-    if (this.st.turn !== "swing") this.turn(dt, now, target, vel, ray);
+    if (this.st.turn !== "swing") this.turn(dt, now, target, vel, see);
     else if (!st && speed > 0.6 && now - this.lastManual > this.st.hold) {
       const desired = Math.atan2(-vel.x, -vel.z);
       const diff = wrapAngle(desired - this.yaw);
@@ -323,7 +339,7 @@ export class FollowCamera {
 
     this.lean(dt, at, ray);
     if (this.st.walls !== "pull") {
-      this.avoid(dt, ray);
+      this.avoid(dt, see);
       this.apply();
       return;
     }
@@ -375,6 +391,10 @@ export class FollowCamera {
       return;
     }
     const free = now - this.lastManual > s.hold && !(s.stillIndoors && !this.collide);
+    if (s.turn === "behind") {
+      this.follow(dt, free, speed, vel, ray);
+      return;
+    }
     if (!free || speed < 0.6 || s.turn === "still") {
       this.offT = 0;
       this.side = 0;
@@ -430,6 +450,44 @@ export class FollowCamera {
     this.swingTo(dt, to, ray, squeezed ? 1.6 : 1);
   }
 
+  /**
+   * `behind`. The stick always means what the screen shows, so while she walks the view may only turn
+   * gently: whatever it turns, she turns too. Walking across the view gets less of it, and walking
+   * toward the camera none. When she stops there's no stick to confuse, and it swings behind her.
+   */
+  private follow(dt: number, free: boolean, speed: number, vel: THREE.Vector3, ray: RayFn) {
+    const s = this.st;
+    if (!free) {
+      this.walkT = 0;
+      this.coast(dt);
+      return;
+    }
+    if (speed < 0.6) {
+      this.restT += dt;
+      const off = Math.abs(wrapAngle(this.back - this.yaw));
+      // Only after a real walk: a nudge to turn her around shouldn't spin the view.
+      if (this.walkT > 0.8 && this.restT > 0.2 && s.catchUp > 0 && off > 0.02)
+        this.swingTo(dt, this.back, ray, 1, s.catchUp);
+      else this.coast(dt);
+      return;
+    }
+    if (this.restT > 0) this.walkT = this.restT = this.side = 0;
+    this.walkT += dt;
+    this.back = Math.atan2(-vel.x, -vel.z);
+    const diff = wrapAngle(this.back - this.yaw);
+    const off = Math.abs(diff) / RAD;
+    this.offT = off > s.slack ? this.offT + dt : 0;
+    // Full speed up to 50° off, `side` of it at 90°, nothing from 135° (toward the camera).
+    let k = off < 90 ? 1 + (s.side - 1) * smooth(THREE.MathUtils.clamp((off - 50) / 40, 0, 1)) : s.side;
+    k *= 1 - smooth(THREE.MathUtils.clamp((off - 95) / 40, 0, 1));
+    // Pushed in by a wall: a bit quicker, the free view is behind her.
+    if (this.curDist < this.distance * 0.7) k *= 1.5;
+    const want =
+      this.offT > s.wait ? Math.sign(diff) * Math.min(Math.abs(diff) * 1.3, Math.max(5, s.speed) * RAD) * k : 0;
+    this.turnV += (want - this.turnV) * (1 - Math.exp(-dt * 5));
+    this.yaw += this.turnV * dt;
+  }
+
   /** Let a turn run out softly. */
   private coast(dt: number) {
     this.turnV *= Math.exp(-dt * 7);
@@ -438,13 +496,13 @@ export class FollowCamera {
   }
 
   /** Turn toward `to` with a soft start and stop. Half a turn away it picks the side with more room, and sticks to it. */
-  private swingTo(dt: number, to: number, ray?: RayFn, hurry = 1) {
+  private swingTo(dt: number, to: number, ray?: RayFn, hurry = 1, speed = this.st.speed) {
     let diff = wrapAngle(to - this.yaw);
     if (Math.abs(diff) > 2.2) {
       if (this.side === 0) this.side = ray ? this.openSide(ray) || Math.sign(diff) : Math.sign(diff) || 1;
       if (Math.sign(diff) !== this.side) diff += this.side * Math.PI * 2;
     } else this.side = 0;
-    const max = Math.max(20, this.st.speed) * hurry * RAD;
+    const max = Math.max(20, speed) * hurry * RAD;
     const want = THREE.MathUtils.clamp(diff * 3.2 * hurry, -max, max);
     this.turnV += (want - this.turnV) * (1 - Math.exp(-dt * 7));
     this.yaw += this.turnV * dt;
@@ -476,7 +534,16 @@ export class FollowCamera {
     );
     const score = (yaw: number) => {
       const dir = this.d.set(Math.sin(yaw) * flat, Math.sin(pitch), Math.cos(yaw) * flat);
-      const room = Math.min(this.distance, ray(this.focus, dir, this.distance) ?? this.distance);
+      let room = ray(this.focus, dir, this.distance) ?? this.distance;
+      if (room < this.distance * 0.8) {
+        // Something over her (an awning, a tree): `avoid` would duck under it, so judge it from there.
+        this.o.set(Math.sin(yaw) * 0.98, 0.2, Math.cos(yaw) * 0.98);
+        const low = ray(this.focus, this.o, this.distance) ?? this.distance;
+        if (low > room) {
+          room = low * 0.95;
+          dir.copy(this.o);
+        }
+      }
       const eye = this.o.copy(this.focus).addScaledVector(dir, room - 0.3);
       const to = this.d.copy(ahead).sub(eye);
       const far = to.length();
@@ -507,7 +574,9 @@ export class FollowCamera {
     const speed = Math.hypot(vel.x, vel.z);
     // Close to her (a wall behind the camera) there's no room to look ahead: she'd leave the picture.
     const near = Math.min(1, this.curDist / this.distance) ** 2;
-    let m = this.staged || this.st.lead === 0 ? 0 : this.st.lead * near * Math.min(1, speed / 4);
+    const toCam = speed > 0.1 ? (vel.x * Math.sin(this.yaw) + vel.z * Math.cos(this.yaw)) / speed : 0;
+    const ahead = this.st.lead + this.st.backOff * smooth(THREE.MathUtils.clamp((toCam - 0.2) / 0.6, 0, 1));
+    let m = this.staged || ahead === 0 ? 0 : ahead * near * Math.min(1, speed / 4);
     if (m > 0.05) {
       this.d.set(vel.x / speed, 0, vel.z / speed);
       const hit = ray(this.focus, this.d, m + 0.4);
@@ -578,6 +647,8 @@ export class FollowCamera {
   private findTilt(ray: RayFn) {
     const base = this.lookPitch() + this.slope;
     const reach = this.st.walls === "climb" ? CLIMB_PITCH : 0.45;
+    const high = Math.min(CLIMB_PITCH, this.st.high);
+    // Ducking under something is better than climbing over it: from above, roofs and awnings hide her.
     // On stairs it may go below her eyes and look up along them; elsewhere the ground is in the way.
     const low = this.slope < -0.05 ? -0.6 : MIN_PITCH;
     let best = 0;
@@ -585,12 +656,12 @@ export class FollowCamera {
     for (let i = 0; i < 22; i++) {
       // 0, up, down, further up, further down…
       const p = Math.ceil(i / 2) * TILT_STEP * (i % 2 ? 1 : -1);
-      if (i > 0 && (Math.abs(p) > reach || base + p > CLIMB_PITCH || base + p < low)) continue;
+      if (i > 0 && (Math.abs(p) > reach || (p > 0 && base + p > high) || (p < 0 && base + p < low))) continue;
       const flat = Math.cos(base + p);
       this.dir.set(Math.sin(this.yaw) * flat, Math.sin(base + p), Math.cos(this.yaw) * flat);
       // Staying with the tilt it has is worth a little, so it doesn't waver between two.
       const same = Math.abs(p - this.climbGoal) < TILT_STEP / 2 ? 0.05 : 0;
-      const v = this.room(this.dir, ray) / this.distance - Math.abs(p) * 0.45 + same;
+      const v = this.room(this.dir, ray) / this.distance - (p > 0 ? p * 0.5 : p * -0.3) + same;
       if (v > top + 0.01) {
         top = v;
         best = p;

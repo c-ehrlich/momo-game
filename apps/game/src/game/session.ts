@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { Physics } from "../engine/physics";
 import { Instancer, bakeStatic, disposeTree } from "../engine/kit";
+import { SightGrid } from "../engine/sightGrid";
 import type { Sfx } from "../engine/audio";
 import type { CameraStage } from "../engine/camera";
 import type { Hud } from "../ui/hud";
@@ -100,6 +101,9 @@ export class WorldSession {
   /** Seconds until she gets up, while she is still asleep from the start (`BuiltWorld.wake`). */
   private wakeIn: number | null = null;
   private wakeStaged = false;
+  /** The level's own scenery (not her, not the critters), and the grid of what's drawn in it, made when first asked for. */
+  private readonly scenery: THREE.Object3D[];
+  private sight: SightGrid | null = null;
   /** The title screen is gone and the game has begun (set by `main.ts`): she only wakes up then. */
   begun = false;
 
@@ -159,6 +163,7 @@ export class WorldSession {
     this.snapModels = captureStatic(this.root, ctx.subjects, new Set(SNAPS[worldOf(def).id].map((x) => x.id)));
     const baked = bakeStatic(this.root, deps.depthPrepass, world.packScenery);
     world.afterBake?.();
+    this.scenery = [...this.root.children];
     console.info(
       `${def.id}: built in ${Math.round(performance.now() - t0)} ms, static batching ${baked.before} meshes -> ${baked.after}`,
     );
@@ -319,6 +324,17 @@ export class WorldSession {
     p.hand.root.getWorldPosition(this.handPos);
     const facing = new THREE.Vector3(Math.sin(p.yaw), 0, Math.cos(p.yaw));
     useItem(h, { ctx: this.ctx, hand: this.handPos.clone(), facing, hold: (i) => this.hold(i) });
+  }
+
+  /** Distance to the first thing that hides what's behind it: a static collider, or anything solid that is drawn. */
+  castView(o: THREE.Vector3, dir: THREE.Vector3, max: number): number | null {
+    if (!this.sight) {
+      const t0 = performance.now();
+      this.sight = new SightGrid(this.scenery, this.world.spawn);
+      console.info(`${this.def.id}: sight grid in ${Math.round(performance.now() - t0)} ms`);
+    }
+    const hit = this.physics.castStatic(o, dir, max);
+    return this.sight.cast(o, dir, hit ?? max) ?? hit;
   }
 
   /** Everything in the world except the player and camera, after physics has stepped. */

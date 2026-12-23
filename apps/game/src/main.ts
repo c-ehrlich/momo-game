@@ -1398,6 +1398,7 @@ async function main() {
   devButton(host);
 
   const castCam = (o: THREE.Vector3, d: THREE.Vector3, max: number) => session.physics.castStatic(o, d, max);
+  const seeCam = (o: THREE.Vector3, d: THREE.Vector3, max: number) => session.castView(o, d, max);
 
   // Tapping the notebook (or N) opens it on this world's page.
   hud.onGoalsTap(() => void openNotebook());
@@ -1516,7 +1517,7 @@ async function main() {
     zones?.update(dt, player.pos);
     if (!started) cam.yaw += dt * 0.08; // gentle idle orbit behind the title screen
     if (frozen) dev!.camera(dt, t);
-    else cam.update(dt, t, player.visualPos, player.vel, shooting ? still : input.look, castCam);
+    else cam.update(dt, t, player.visualPos, player.vel, shooting ? still : input.look, castCam, seeCam);
     if (photo.active) photo.place(viewfinder.frameRect(canvas));
     viewfinder.setAvailable(photoAllowed());
     viewfinder.setActive(photo.active);

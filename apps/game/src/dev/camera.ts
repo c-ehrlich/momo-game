@@ -29,7 +29,7 @@ const ABOUT: Record<CameraStyleId, { name: string; text: string }> = {
   },
   behind: {
     name: "Behind her",
-    text: "Always ends up behind her, also when she walks toward it. She keeps her direction while it turns.",
+    text: "Eases round behind her as she walks and swings all the way when she stops. The stick always follows the screen.",
   },
   rope: {
     name: "On a rope",
@@ -201,6 +201,7 @@ export function cameraTab(host: DevHost): Tab & {
     saveJson(UI_KEY, ui);
   };
   const ray = (o: THREE.Vector3, d: THREE.Vector3, max: number) => host.session.physics.castStatic(o, d, max);
+  const see = (o: THREE.Vector3, d: THREE.Vector3, max: number) => host.session.castView(o, d, max);
 
   let rigs: Rig[] = [];
   let drags = 0;
@@ -354,16 +355,20 @@ export function cameraTab(host: DevHost): Tab & {
       options: { swing: "swing", behind: "behind", rope: "rope", still: "still", steps: "steps", scout: "scout" },
     });
     num("speed", s.turn === "rope" ? "rope %" : "turn °/s", 0, 240, 5);
+    num("side", "sideways ×", 0, 1, 0.05);
+    num("catchUp", "on stop °/s", 0, 200, 5);
     num("wait", "wait s", 0, 2, 0.05);
     num("slack", "slack °", 0, 60, 1);
     num("step", "step °", 15, 90, 15);
     pane.addBinding(s, "keepHeading", { label: "keep heading" });
     num("lead", "look ahead m", 0, 4, 0.1);
+    num("backOff", "back off m", 0, 4, 0.1);
     num("distance", "distance ×", 0.6, 3, 0.05);
     num("tilt", "tilt", 0, 1.1, 0.02);
     num("slope", "tilt with slope", 0, 1, 0.05);
     num("tall", "tall screen +", 0, 1, 0.05);
     pane.addBinding(s, "walls", { options: { pull: "pull", soft: "soft", climb: "climb" } });
+    num("high", "highest tilt", 0.3, 1.25, 0.05);
     num("hold", "after drag s", 0, 8, 0.25);
     pane.addBinding(s, "settle", { label: "tilt back" });
     pane.addBinding(s, "flick", { label: "flick to turn" });
@@ -548,9 +553,9 @@ export function cameraTab(host: DevHost): Tab & {
       for (const r of rigs) {
         if (!r.own) {
           r.cam.copyScene(host.cam);
-          r.cam.update(dt, t, player.visualPos, player.vel, none, ray);
+          r.cam.update(dt, t, player.visualPos, player.vel, none, ray, see);
         }
-        r.meter.update(dt, r.cam, player.visualPos, player.vel, ray);
+        r.meter.update(dt, r.cam, player.visualPos, player.vel, see);
       }
       if (root.isConnected && (tableT += dt) > 0.5) {
         tableT = 0;

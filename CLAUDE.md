@@ -198,8 +198,9 @@ Her notebook (`ui/notebook.ts`, tap the cover in the top-left corner or press N)
 
 `FollowCamera` (`engine/camera.ts`) turns, frames and avoids walls the way its `CameraStyle` says. The styles are in `engine/cameraStyles.ts`: `classic` (the original, still `DEFAULT_CAMERA`), `behind`, `rope`, `still`, `steps` and `scout`, an open experiment in making her not need to drag the view on a touch screen. `main.ts` starts with `loadCameraChoice()`: `?camera=<id>` for one visit, else this browser's pick and edits from the dev panel (`momo.dev.camera.v1`), else the default. Stages, zones, look hints and photo mode work the same under every style.
 
-- `cam.stickYaw` is what "up" on the stick means, not `cam.yaw`: with `keepHeading` she walks on straight while the view turns (`steer`, called before she moves). In `classic` they're the same, which is why holding the stick sideways walks her in circles there.
+- `cam.stickYaw` is what "up" on the stick means, not `cam.yaw`: with `keepHeading` she walks on straight while the view turns (`steer`, called before she moves). Without it they're the same, and whatever the view turns, she turns too: `classic` turns fast enough to walk her in circles when the stick is held sideways. `behind` turns gently while she walks and swings behind her only once she stops, because a stick that doesn't match the screen felt disconnected.
 - `slope` tilts the view along stairs and ramps, and `soft` and `climb` walls search for a pitch that sees her before they come closer: under a stairway's roof, over a garden wall.
+- Many things that hide her have no collider (awnings, arches, tree crowns), so `soft` and `climb` also ask `SightGrid` (`engine/sightGrid.ts`, through `WorldSession.castView`): the level's drawn static scenery in 25 cm cells, made the first time a style needs it (40 to 220 ms on a desktop, behind the loading curtain). `classic` only sees colliders.
 - Railings must be `physics.seeThrough`: their colliders are much taller than what's drawn, and each one the camera can't see through makes it jump in.
 
 ## Player controller
