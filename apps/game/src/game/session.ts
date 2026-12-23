@@ -35,6 +35,9 @@ export interface SessionDeps {
   outfit: Outfit;
   /** Opens the outfit picker (`GameCtx.dressUp`). */
   dressUp: (mark?: Direction) => Promise<void>;
+  /** `GameCtx.wear` and `GameCtx.clock`. */
+  wear: GameCtx["wear"];
+  clock: GameCtx["clock"];
   /** Saved progress. */
   progress: {
     hasStamp(id: string): boolean;
@@ -139,6 +142,8 @@ export class WorldSession {
       goTo: deps.goTo,
       outfit: () => this.outfit.id,
       dressUp: deps.dressUp,
+      wear: deps.wear,
+      clock: deps.clock,
       snapshot: deps.snapshot,
       story: deps.story,
       talk: deps.talk,

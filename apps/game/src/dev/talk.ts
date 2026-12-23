@@ -6,7 +6,7 @@ import { TALK } from "../ui/talk/box";
 import type { DevHost } from "./host";
 import type { Tab } from "./panel";
 import { TalkStudio } from "./talkStudio";
-import { button, copyText, el, heading, hint, loadUi, row, saveJson } from "./ui";
+import { button, copyText, el, heading, hint, loadUi, row, saveJson, slider } from "./ui";
 
 const UI_KEY = "momo.dev.talk.v1";
 
@@ -45,20 +45,6 @@ export function talkTab(host: DevHost): Tab & { play(id: TalkId, from?: number):
   const sample = (who: SpeakerId, mood: Mood = "happy") => {
     host.sfx.unlock();
     void host.talkBox.play(() => [{ who, mood, ...SAMPLES[mood] }], { cast: { hero: host.session.momo } });
-  };
-
-  const slider = (label: string, v: number, min: number, max: number, step: number, on: (v: number) => void) => {
-    const wrap = el("label", "dev-talk-slider");
-    const input = el("input");
-    input.type = "range";
-    Object.assign(input, { min: String(min), max: String(max), step: String(step), value: String(v) });
-    const out = el("span", "", String(v));
-    input.oninput = () => {
-      out.textContent = input.value;
-      on(Number(input.value));
-    };
-    wrap.append(el("span", "", label), input, out);
-    return wrap;
   };
 
   let voiceOf: SpeakerId = "mama";

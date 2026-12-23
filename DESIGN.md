@@ -5,7 +5,7 @@
 A cozy 3D exploration game for a 7-year-old girl, played mainly on iPad. She plays as herself and travels between islands based on real places from her family's life. There is no way to fail. The light goals are:
 
 - **Passport stamps:** one per city, stamped at passport control when she lands. Konan's is the welcome back from her first flight home.
-- **Helping her family:** people ask her for small things (Baba needs bread and a tomato for dinner). Her notebook has the list, in pictures, a page per place. A quest can end in a photo she keeps. On Papa's day off she is the boss: she picks what they do and in what order, and he follows her. In Vienna she finds her own way to Omi's door with a picture postcard, orders and pays in the café, and is let in on Tobi's plan to get Papa with snowballs.
+- **Helping her family:** people ask her for small things (Baba needs bread and a tomato for dinner). Her notebook has the list, in pictures, a page per place. A quest can end in a photo she keeps. On Papa's day off she is the boss: she picks what they do and in what order, and he follows her. In Vienna she finds her own way to Omi's door with a picture postcard, orders and pays in the café, and is let in on Tobi's plan to get Papa with snowballs. It all leads up to the summer festival in Konan, where everyone she has visited comes to her.
 - **Photos:** each place has a few things she wants a picture of, on a checklist in her notebook.
 
 The game also works well as a goal-free toy. Most of the "doing stuff" is the world reacting when she touches it: petting cats, scaring pigeons, ringing bells, buying drinks, kicking balls.
@@ -27,7 +27,7 @@ Islands are cozy miniatures of personal places, not accurate maps. Each island i
 
 ## Story
 
-She types her name at the start (or a grown-up helps). On the first morning she wakes up and Mama comes into her room with a present: her own camera. From then on, each place has a few things she wants a photo of. When she has all of them, something special happens in that place, once (the events are still to be designed). Mama talks her through it in short lines, and the camera flies into its button so she knows where it went.
+She types her name at the start (or a grown-up helps). On the first morning she wakes up and Mama comes into her room with a present: her own camera. From then on, each place has a few things she wants a photo of. When she has all of them, something special happens in that place, once (the events are still to be designed). When Jiji's wall has her photos from Bangkok and Vienna, it's festival night: Baba helps her into her yukata, Papa, Omi and Tobi step off the train, and the whole family plays at the stalls and watches the fireworks together. The photo of everyone hangs at home, and a lantern by the shrine brings the festival back whenever she likes. Mama talks her through it in short lines, and the camera flies into its button so she knows where it went.
 
 ## Look and feel
 

@@ -245,6 +245,11 @@ export const FAMILY: Person[] = [
         extras: ["scarf", "beanie"],
         accent: "#c4553f",
       }),
+      outfit("yukata", "ゆかた", {
+        top: { kind: "yukata", color: "#3d5a80", sleeves: "long", print: "#e8eef5", hem: 0.86, flare: 0.05 },
+        shoes: { kind: "sandals", color: "#1f2f45", sole: "#b98552" },
+        accent: "#1f2f45",
+      }),
     ],
   },
   {
@@ -276,6 +281,11 @@ export const FAMILY: Person[] = [
         layer: { kind: "denim", color: DENIM, inner: "#fbfaf6", length: 0 },
         bottom: { kind: "jeans", color: DENIM_LIGHT, length: 1 },
         shoes: { kind: "sandals", color: "#c9a27a", sole: "#a07c58" },
+      }),
+      outfit("yukata", "ゆかた", {
+        top: { kind: "yukata", color: "#f3b7c6", sleeves: "long", print: "#ffffff", hem: 0.86, flare: 0.05 },
+        shoes: { kind: "sandals", color: "#b5405f", sole: "#b98552" },
+        accent: "#b5405f",
       }),
     ],
   },
@@ -309,6 +319,11 @@ export const FAMILY: Person[] = [
         extras: ["pearls", "scarf"],
         accent: "#b23a48",
       }),
+      outfit("yukata", "ゆかた", {
+        top: { kind: "yukata", color: "#8fc1c4", sleeves: "long", print: "#ffffff", hem: 0.86, flare: 0.05 },
+        shoes: { kind: "sandals", color: "#e8a13c", sole: "#b98552" },
+        accent: "#e8a13c",
+      }),
     ],
   },
   {
@@ -330,6 +345,11 @@ export const FAMILY: Person[] = [
         layer: { kind: "coat", color: "#25272c", inner: "#e8ecef", length: 0.25 },
         bottom: { kind: "trousers", color: "#6f7350", length: 1 },
         shoes: { kind: "loafers", color: "#2f3f63", sole: "#f2efe8" },
+      }),
+      outfit("yukata", "ゆかた", {
+        top: { kind: "yukata", color: "#6b7a6a", sleeves: "long", print: "", hem: 0.86, flare: 0.05 },
+        shoes: { kind: "sandals", color: "#2f3a30", sole: "#b98552" },
+        accent: "#2f3a30",
       }),
     ],
   },
@@ -362,6 +382,11 @@ export const FAMILY: Person[] = [
         bottom: { kind: "trousers", color: "#2a2a2e", length: 1 },
         shoes: { kind: "loafers", color: "#2e2622", sole: "#1f1a17" },
       }),
+      outfit("yukata", "ゆかた", {
+        top: { kind: "yukata", color: "#b79ae0", sleeves: "long", print: "#fff6ff", hem: 0.86, flare: 0.05 },
+        shoes: { kind: "sandals", color: "#f0c45a", sole: "#b98552" },
+        accent: "#f0c45a",
+      }),
     ],
   },
   {
@@ -382,6 +407,11 @@ export const FAMILY: Person[] = [
         top: { kind: "sweater", color: "#d98a3d", sleeves: "long" },
         bottom: { kind: "jeans", color: DENIM, length: 1 },
         shoes: { kind: "sneakers", color: "#f2f0ec", sole: "#ffffff" },
+      }),
+      outfit("yukata", "ゆかた", {
+        top: { kind: "yukata", color: "#c9673f", sleeves: "long", print: "#ffe3c2", hem: 0.86, flare: 0.05 },
+        shoes: { kind: "sandals", color: "#4a2c1c", sole: "#b98552" },
+        accent: "#4a2c1c",
       }),
     ],
   },

@@ -184,6 +184,20 @@ export class Look {
     this.refresh();
   }
 
+  /**
+   * Run `fn` with the look as authored, whatever the hour: stickers and portraits made while it's
+   * night in the level would be dark on the page.
+   */
+  asAuthored<T>(fn: () => T): T {
+    const h = this.shownHour;
+    this.setHour(null);
+    try {
+      return fn();
+    } finally {
+      this.setHour(h);
+    }
+  }
+
   refresh() {
     this.current = this.shownHour === null ? this.style : styleAt(this.style, this.shownHour);
     const s = this.current;

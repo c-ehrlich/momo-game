@@ -26,6 +26,15 @@ export function wishPicture(
   model: THREE.Object3D,
   from: THREE.Vector3,
 ): HTMLCanvasElement {
+  return look.asAuthored(() => take(renderer, look, model, from));
+}
+
+function take(
+  renderer: THREE.WebGLRenderer,
+  look: Look,
+  model: THREE.Object3D,
+  from: THREE.Vector3,
+): HTMLCanvasElement {
   const scene = new THREE.Scene();
   const m = model.clone(true);
   m.visible = true;

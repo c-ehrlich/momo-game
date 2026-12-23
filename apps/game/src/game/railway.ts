@@ -19,6 +19,15 @@ const DOORS = [-1, 1].flatMap((s) => [-3, 0, 3].map((dx) => s * (CAR / 2 + GAP /
 /** When she waits on the platform, the next train starts this far out instead of beyond the horizon. */
 const CALL = 90;
 
+/** What a level can ask of its train (the family coming for the festival). */
+export interface RailwayPort {
+  /** Bring one in now, and keep it standing at the platform with its doors open while `on`. */
+  call(on: boolean): void;
+  readonly stopped: boolean;
+  /** In front of each door, on the platform. */
+  readonly doors: readonly THREE.Vector3[];
+}
+
 /**
  * A local line running across the island: track on an embankment, a level crossing (踏切) with
  * flashing lights, bells and barriers, a small station, and a two-car train that stops there every
@@ -37,7 +46,7 @@ export function railway(
     locked?: () => boolean;
     onLocked?: (door: THREE.Vector3) => void;
   },
-) {
+): RailwayPort {
   const { z, crossX } = o;
   const stopX = (o.platform.x0 + o.platform.x1) / 2;
 
@@ -168,6 +177,8 @@ export function railway(
   const headlight = train.getObjectByName("headlight");
   for (const s of [1, -1]) subjectOn(ctx, "train", train, 3.2, new THREE.Vector3(s * (CAR / 2 + GAP / 2), 1.8, 0));
 
+  /** `RailwayPort.call`: someone is waiting for this one. */
+  let called = false;
   // She just got off: the train is still at the platform.
   let state: "away" | "arrive" | "stopped" | "depart" = ctx.arriving ? "stopped" : "away";
   let timer = ctx.arriving ? 5 : 8;
@@ -199,10 +210,10 @@ export function railway(
     switch (state) {
       case "away":
         timer -= dt;
-        if (ride.waiting() && timer > 1.5) timer = 1.5;
+        if ((ride.waiting() || called) && timer > 1.5) timer = 1.5;
         if (timer <= 0) {
           state = "arrive";
-          x = ride.waiting() ? stopX - dir * CALL : -dir * FAR;
+          x = ride.waiting() || called ? stopX - dir * CALL : -dir * FAR;
           v = VMAX;
           train.visible = true;
           train.rotation.y = dir > 0 ? 0 : Math.PI;
@@ -223,13 +234,14 @@ export function railway(
       }
       case "stopped":
         timer -= dt;
-        if (ride.holding()) timer = Math.max(timer, 2);
+        if (ride.holding() || called) timer = Math.max(timer, 2);
         if (timer <= 0) state = "depart";
         break;
       case "depart":
         v = Math.min(VMAX, v + ACCEL * dt);
         x += dir * v * dt;
-        if (x * dir > FAR) {
+        // Out of sight is far enough when the next one is called.
+        if (x * dir > (called ? CALL : FAR)) {
           state = "away";
           timer = 22;
           dir = -dir;
@@ -277,6 +289,14 @@ export function railway(
       ctx.movePlayer?.(pp.x, pp.y + 0.05, pp.z > z ? z + 1.85 : z - 1.85);
     }
   });
+
+  return {
+    call: (on) => (called = on),
+    get stopped() {
+      return state === "stopped";
+    },
+    doors: spots,
+  };
 }
 
 function buildCar(parent: THREE.Object3D, cx: number, lead: boolean) {

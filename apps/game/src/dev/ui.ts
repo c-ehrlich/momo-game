@@ -51,6 +51,21 @@ export function hint(text: string) {
   return el("div", "dev-hint", text);
 }
 
+/** A labelled slider with its value. */
+export function slider(label: string, v: number, min: number, max: number, step: number, on: (v: number) => void) {
+  const wrap = el("label", "dev-slider");
+  const input = el("input");
+  input.type = "range";
+  Object.assign(input, { min: String(min), max: String(max), step: String(step), value: String(v) });
+  const out = el("span", "", String(v));
+  input.oninput = () => {
+    out.textContent = input.value;
+    on(Number(input.value));
+  };
+  wrap.append(el("span", "", label), input, out);
+  return wrap;
+}
+
 export function toast(msg: string) {
   const t = el("div", "dev-toast", msg);
   document.body.append(t);

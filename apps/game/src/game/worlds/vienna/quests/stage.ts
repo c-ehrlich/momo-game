@@ -136,7 +136,11 @@ export function selfieLens(ctx: GameCtx): THREE.Vector3 | null {
   const me = ctx.player?.();
   if (!ctx.firstPerson || !me) return null;
   const p = me.visualPos;
-  return Math.hypot(ctx.camPos.x - p.x, ctx.camPos.z - p.z) > 0.6 ? ctx.camPos : null;
+  const dx = ctx.camPos.x - p.x;
+  const dz = ctx.camPos.z - p.z;
+  // In front of her at arm's length: while the camera flies into her eyes it's still behind her.
+  const front = dx * Math.sin(me.yaw) + dz * Math.cos(me.yaw);
+  return front > 0.4 && Math.hypot(dx, dz) < 2.5 ? ctx.camPos : null;
 }
 
 /** No picture bubble floating into the photo: put it away while `on()`, and bring it back after. */
