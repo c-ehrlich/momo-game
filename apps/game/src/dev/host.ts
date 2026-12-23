@@ -60,13 +60,10 @@ export interface DevHost {
   /** The story (`game/story.ts`): her name, Mama's camera, each world's finale. */
   story: {
     readonly name: string;
-    readonly camera: boolean;
     /** This world has a finale, and whether it has played. */
     readonly finale: { exists: boolean; played: boolean };
     rename(name: string): Promise<void>;
-    /** Give her the camera at once, or take it away. */
-    setCamera(on: boolean): void;
-    /** Take the camera away and start the day at home again: she wakes up and Mama brings it. */
+    /** Start the first day at home again: she wakes up and Mama brings it. */
     replayIntro(): Promise<void>;
     /** Tick off every photo wish of this world (the celebration and the finale follow). */
     finishWishes(): void;

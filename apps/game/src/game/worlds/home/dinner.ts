@@ -9,7 +9,6 @@ import type { Player } from "../../player";
 import { QuestGiver } from "../../quests/giver";
 import { keepsakePicture } from "../../quests/keepsake";
 import { subjectOn } from "../../snaps";
-import { CAMERA } from "../../story";
 import { PLAIN, play, steam } from "./bits";
 import { Npc, type Flow } from "./field/flow";
 import type { Jiji } from "./field/jiji";
@@ -147,7 +146,7 @@ export function dinner(
     pot.update(dt);
     const p = ctx.playerPos;
     babaGreetCd = Math.max(0, babaGreetCd - dt);
-    if (!busy && story.has(CAMERA) && !has("seated")) {
+    if (!busy && !story.intro && !has("seated")) {
       if (inKitchen() && Math.hypot(p.x - baba.pos.x, p.z - baba.pos.z) < 3.2) {
         const yaw = Math.atan2(p.x - baba.pos.x, p.z - baba.pos.z);
         baba.player.yaw += wrapAngle(yaw - baba.player.yaw) * (1 - Math.exp(-5 * dt));
@@ -236,7 +235,7 @@ export function dinner(
   };
 
   const jijiPos = () => jiji.pos;
-  const ready = () => story.has(CAMERA) && !busy && !giver.busy && !jijiAtDinner;
+  const ready = () => !story.intro && !busy && !giver.busy && !jijiAtDinner;
   ctx.interactables.push(
     {
       pos: jijiPos,

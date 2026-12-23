@@ -1,4 +1,3 @@
-import { CAMERA } from "../story";
 import { defineQuest } from "./types";
 
 /**
@@ -15,7 +14,6 @@ export const SCARECROW = defineQuest({
   giver: { who: "jiji", pic: "jiji", at: { level: "home", spot: "jiji" }, icon: "👴" },
   title: "quest.scarecrow",
   prize: "scarecrow",
-  after: [CAMERA],
   keepsake: true,
   steps: [
     {

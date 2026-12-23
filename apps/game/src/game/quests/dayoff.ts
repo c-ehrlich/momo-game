@@ -1,4 +1,3 @@
-import { CAMERA } from "../story";
 import { defineQuest } from "./types";
 
 /**
@@ -13,7 +12,6 @@ export const DAYOFF = defineQuest({
   giver: { who: "papa", pic: "papa", at: { level: "bangkok", spot: "papa" }, icon: "👨" },
   title: "quest.dayoff",
   prize: "papaMomo",
-  after: [CAMERA],
   keepsake: true,
   steps: [
     {

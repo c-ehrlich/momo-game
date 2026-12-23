@@ -11,7 +11,7 @@ import { Sfx } from "./engine/audio";
 import { Particles, heartGeometry } from "./engine/particles";
 import { Hud } from "./ui/hud";
 import type { DoorTarget, Trip } from "./game/context";
-import { arrivalStart } from "./game/arrivals";
+import { arrivalStart, fromBed, NEEDS } from "./game/arrivals";
 import { DEFAULT_AVATAR } from "./game/avatar";
 import { MOMO_OUTFITS, momoOutfit, outfitName } from "./game/outfits";
 import { outfitCard, snapshot } from "./ui/snapshot";
@@ -37,6 +37,7 @@ import {
   thingByBeat,
   type Carrying,
   type Quest,
+  type QuestDef,
   type QuestPic,
   type ThingDef,
   type QuestLine,
@@ -79,7 +80,7 @@ import { DrawingPaper, readDrawingSave, type DrawingDeskPort } from "./game/draw
 import { DrawingDeskView } from "./ui/drawingDesk";
 import type { AirportId, CityId, LevelId, WorldId } from "./game/worlds/types";
 import {
-  CAMERA,
+  INTRO_DONE,
   CAMERA_DRAGGED,
   INTRO_LIVING,
   NOTEBOOK_OPENED,
@@ -554,13 +555,13 @@ async function main() {
   };
   let wishCheckIn = 0;
   /** The notebook stays tucked away during the bedroom intro until she enters the living room. */
-  const goalsVisible = () => save.story.includes(CAMERA) && !save.story.includes(INTRO_LIVING);
+  const goalsVisible = () => !intro && !save.story.includes(INTRO_LIVING);
   /** Not on the title screen, while traveling, during the passport or while the dev panel drives the camera. */
   const photoAllowed = () =>
     started &&
     !busy &&
     (!cutscene || lesson !== null) &&
-    (save.story.includes(CAMERA) || lesson !== null) &&
+    (!intro || lesson !== null) &&
     !passport &&
     !notebook.active &&
     !drawingView.active &&
@@ -572,6 +573,8 @@ async function main() {
   let busy = false;
   /** The title screen has been dismissed. */
   let started = false;
+  /** `Story.intro`. */
+  let intro = false;
   /** A scripted moment is playing (`Story.cutscene`): no controls, no camera. */
   let cutscene = false;
   /** The controls work once the game has started, and not while something else has them. */
@@ -637,13 +640,19 @@ async function main() {
       );
     },
     has: (beat) => save.story.includes(beat),
+    get intro() {
+      return intro;
+    },
     add: async (beat, at) => {
       if (!save.story.includes(beat)) {
         save.story.push(beat);
         writeSave(save);
         if (QUEST_BEATS.has(beat)) questChanged();
       }
-      if (beat === CAMERA && at) await flyCameraButton(at);
+      if (beat === INTRO_DONE) {
+        intro = false;
+        if (at) await flyCameraButton(at);
+      }
     },
     remove: (beat) => {
       if (!save.story.includes(beat)) return;
@@ -921,9 +930,17 @@ async function main() {
     input.setMoveHint(false);
     hud.cancelActionPrompt();
     photo.abort();
-    // Leaving home for another world finishes the living-room notebook wait automatically.
-    if (def.id !== "home" && save.story.includes(INTRO_LIVING)) {
+    // She has her camera and notebook wherever she is: only waking up in a new game takes them away.
+    const waking = fromBed(def.id, start);
+    intro = waking && !save.story.includes(INTRO_DONE);
+    if (!waking && save.story.includes(INTRO_LIVING)) {
       save.story = save.story.filter((b) => b !== INTRO_LIVING);
+      if (started) writeSave(save);
+    }
+    // A teleport or a dev link can skip what must have happened by here.
+    const missing = (NEEDS[def.id] ?? []).filter((b) => !save.story.includes(b));
+    if (missing.length && !start.at) {
+      save.story.push(...missing);
       if (started) writeSave(save);
     }
     // A cutscene in the old level ends with it (the new one may start its own while it's built).
@@ -1001,6 +1018,13 @@ async function main() {
     paper.reset();
   };
 
+  /** Dev: every beat a quest waits for (`after`), with the whole quests they belong to. */
+  const questsBefore = (q: QuestDef): string[] =>
+    (q.after ?? []).flatMap((beat) => {
+      const first = thingByBeat(beat)?.quest;
+      return first ? [...questsBefore(first), ...questBeats(first)] : [beat];
+    });
+
   // --- What the dev panel (the tiny button in the corner) can reach ---
   const host: DevHost = {
     get session() {
@@ -1075,9 +1099,6 @@ async function main() {
       get name() {
         return heroName();
       },
-      get camera() {
-        return save.story.includes(CAMERA);
-      },
       get finale() {
         return {
           exists: !!session.world.finale,
@@ -1090,15 +1111,9 @@ async function main() {
         writeSave(save);
         await rebuild();
       },
-      setCamera: (on: boolean) => {
-        save.story = save.story.filter((b) => b !== CAMERA && b !== INTRO_LIVING);
-        if (on) save.story.push(CAMERA);
-        writeSave(save);
-        hud.setGoalsVisible(goalsVisible(), false);
-      },
       replayIntro: async () => {
         if (busy) return;
-        save.story = save.story.filter((b) => b !== CAMERA && b !== INTRO_LIVING);
+        save.story = save.story.filter((b) => b !== INTRO_DONE && b !== INTRO_LIVING);
         delete save.keepsakes[INTRO_SELFIE];
         writeSave(save);
         busy = true;
@@ -1142,7 +1157,11 @@ async function main() {
         if (!q) return;
         const beats = questBeats(q);
         save.story = save.story.filter((b) => !beats.includes(b));
-        if (step >= 0) save.story.push(askedBeat(q));
+        if (step >= 0) {
+          // Nobody asks before the quests it waits for are done.
+          save.story = [...new Set([...save.story, ...questsBefore(q)])];
+          save.story.push(askedBeat(q));
+        }
         for (const s of q.steps.slice(0, Math.max(0, step))) {
           // A step she plans herself: as if she had picked the first few.
           const things = s.choose ? s.things.slice(0, s.choose.count) : s.things;

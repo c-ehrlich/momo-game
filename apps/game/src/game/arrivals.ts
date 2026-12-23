@@ -1,3 +1,5 @@
+import { questBeats } from "./quests";
+import { POSTCARD } from "./quests/postcard";
 import type { SessionStart } from "./session";
 import type { KitId, LevelId } from "./worlds/types";
 
@@ -32,3 +34,14 @@ export function arrivalStart(level: ArrivalLevel, how: string): SessionStart {
   if (!start) throw new Error(`${level}: no arrival "${how}"`);
   return start;
 }
+
+/** The day starts in her bed: she wakes up at home. */
+export const fromBed = (level: LevelId, start: SessionStart) =>
+  level === "home" && !start.arriving && start.entry === undefined && !start.at;
+
+/**
+ * Story beats that must have happened for her to be in a level at all: Omi's door only opens at the
+ * end of the postcard. Playing the game they're always there; the dev panel and `?world=` can skip
+ * them, and then nobody there would ask her for anything, so `main.ts` adds them.
+ */
+export const NEEDS: { readonly [L in LevelId]?: readonly string[] } = { omi: questBeats(POSTCARD) };

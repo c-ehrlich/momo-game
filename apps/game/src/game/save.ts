@@ -55,7 +55,7 @@ export interface SaveData {
   outfit?: string;
   /** The name she gave her character (`hero.ts`); saves from before names have none and ask for one. */
   name?: string;
-  /** Story beats that have happened (`story.ts`): "camera" (Mama gave it to her), `finale.<world>`. */
+  /** Story beats that have happened (`story.ts`): "camera" (the intro has played), `finale.<world>`. */
   story: string[];
   /**
    * Photos the story keeps, by name (`Story.keepsake`): PhotoStore ids. `intro` is her selfie with
@@ -117,7 +117,7 @@ function read(s: number): SaveData | null {
         drawing: readDrawingSave(d.drawing),
         outfit: typeof d.outfit === "string" ? d.outfit : undefined,
         name: typeof d.name === "string" && d.name ? d.name : undefined,
-        // Saves from before the story already had the camera: they skip the intro.
+        // Saves from before the story skip the intro.
         story: Array.isArray(d.story) ? d.story.filter((b): b is string => typeof b === "string") : ["camera"],
         keepsakes: readKeepsakes(d),
         picks: readPicks(d.picks),

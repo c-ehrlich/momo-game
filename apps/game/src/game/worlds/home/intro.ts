@@ -8,7 +8,7 @@ import { buildPerson } from "../../family/person";
 import { personById } from "../../family/specs";
 import { buildCamera } from "../../photo";
 import type { Player } from "../../player";
-import { CAMERA, INTRO_LIVING, type LessonShot } from "../../story";
+import { INTRO_DONE, INTRO_LIVING, type LessonShot } from "../../story";
 import { INTRO_SELFIE } from "../../quests/keepsake";
 import { canvasTexture } from "./bits";
 import { CAT_SPOT } from "./living";
@@ -93,7 +93,7 @@ export function intro(ctx: GameCtx): { asleep?: () => void; then: () => void } |
 
   // Reloaded after the bedroom camera lesson, before stepping into the living room: Mama waits
   // by the kotatsu so stepping out still reveals the notebook cleanly.
-  if (ctx.story.has(CAMERA)) {
+  if (!ctx.story.intro) {
     if (!ctx.story.has(INTRO_LIVING)) return undefined;
     const mama = spawnMama(AFTER, Math.PI);
     return { then: () => void watchLivingRoom(mama) };
@@ -491,7 +491,7 @@ export function intro(ctx: GameCtx): { asleep?: () => void; then: () => void } |
     ctx.updaters.splice(ctx.updaters.indexOf(crouchTick), 1);
     mama.player.pose = null;
     mamaCrouchGoal = 0;
-    await ctx.story.add(CAMERA);
+    await ctx.story.add(INTRO_DONE);
     await ctx.story.add(INTRO_LIVING);
     // The camera comes down out of her hands first.
     await flow.sleep(0.6);
