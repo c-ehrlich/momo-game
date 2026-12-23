@@ -330,11 +330,7 @@ export class WorldSession {
 
   /** Distance to the first thing that hides what's behind it: a static collider, or anything solid that is drawn. */
   castView(o: THREE.Vector3, dir: THREE.Vector3, max: number): number | null {
-    if (!this.sight) {
-      const t0 = performance.now();
-      this.sight = new SightGrid(this.scenery, this.world.spawn);
-      console.info(`${this.def.id}: sight grid in ${Math.round(performance.now() - t0)} ms`);
-    }
+    this.sight ??= new SightGrid(this.scenery, this.world.spawn);
     const hit = this.physics.castStatic(o, dir, max);
     return this.sight.cast(o, dir, hit ?? max) ?? hit;
   }

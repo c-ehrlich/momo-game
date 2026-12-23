@@ -102,8 +102,6 @@ export type TripPreview =
 export interface DevHooks {
   /** True while the panel moves the camera itself (orbit camera, face close-ups). Her controls pause. */
   readonly ownsCamera: boolean;
-  /** A direction to walk her in (x = east, y = north, length 0..1) instead of the stick, or null. */
-  walk(dt: number): THREE.Vector2 | null;
   /** After the controlled character's `update()`, before the physics step. */
   beforePhysics(dt: number, t: number): void;
   /** After the physics step and her `animate()`. */
