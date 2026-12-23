@@ -3,6 +3,7 @@ import { mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";
 import { geo, mat, part, group, mergeChildren, seeded } from "../../engine/kit";
 import type { Avatar } from "../avatar";
 import { openMouth } from "../mouth";
+import { creaseRows, Skirt } from "../skirt";
 import type { Outfit, PersonLook } from "./types";
 
 /**
@@ -747,6 +748,19 @@ function torsoProfile(
   ]);
 }
 
+/** The same outline with extra points around the hips, so a skirt or coat folds there when its wearer sits (`skirt.ts`). */
+function foldable(p: Profile, legR: number): Profile {
+  const rows = creaseRows(1, p[0].y, legR).slice(1, -1).reverse();
+  return p.flatMap((a, i) => {
+    const b = p[i + 1];
+    if (!b) return [a];
+    return [
+      a,
+      ...rows.filter((y) => y > a.y + 0.004 && y < b.y - 0.004).map((y) => new THREE.Vector2(radiusAt([a, b], y), y)),
+    ];
+  });
+}
+
 /** Radius of a profile at height y. */
 function radiusAt(p: Profile, y: number) {
   for (let i = 1; i < p.length; i++) {
@@ -916,6 +930,10 @@ export function buildPerson(L: PersonLook, o: Outfit): PersonModel {
   const nr = 0.056 * k * Math.sqrt(L.body.build);
   const depth = 0.62;
   const B = L.body.build;
+  // Thighs fit side by side inside the hips, so trouser tops stay under the shirt.
+  const tr = Math.min(0.07 * k * B, hw * 0.46);
+  const legX = hw * 0.46;
+  const skirtDepth = o.layer.kind === "coat" ? 0.6 : 0.74;
 
   const skin = mat(L.skin, { rough: 0.7 });
   const knit = o.top.kind === "sweater";
@@ -996,7 +1014,7 @@ export function buildPerson(L: PersonLook, o: Outfit): PersonModel {
       [hw * 0.8, hem + 0.01],
       [0, hem + 0.01],
     ]).reverse();
-    lathe(body, pts, topM, o.layer.kind === "coat" ? 0.6 : 0.74);
+    lathe(body, foldable(pts, tr), topM, skirtDepth);
     if (o.top.kind === "yukata") {
       // The sash round the waist, its knot at the back, and the wrapped collar's V.
       const sash = mat(o.accent, { rough: 0.8 });
@@ -1050,7 +1068,7 @@ export function buildPerson(L: PersonLook, o: Outfit): PersonModel {
           ? (y: number) => 0.15 + 0.7 * smooth(T * 0.3, T, y)
           : (y: number) => 0.85 * smooth(T * 0.45, T, y);
     opening = gap;
-    lathe(body, lp, layerM, depth, 32, gap);
+    lathe(body, coat ? foldable(lp, tr) : lp, layerM, depth, 32, gap);
     const trim = mat(shade(o.layer.color, 0.84), { rough: 0.85 });
     // Collar standing up behind the neck.
     part(body, openRing(0.22, 1.9), kind === "denim" ? trim : layerM, 0, T * 1.0, -0.004, {
@@ -1186,8 +1204,6 @@ export function buildPerson(L: PersonLook, o: Outfit): PersonModel {
 
   // --- Legs pivot at the hips: one tapered limb each, trouser legs over it ---
   const L0 = hipY - 0.02;
-  // Thighs fit side by side inside the hips, so trouser tops stay under the shirt.
-  const tr = Math.min(0.07 * k * B, hw * 0.46);
   const fl = 0.125 * k;
   const legR = limbRadius([
     [0, tr],
@@ -1198,7 +1214,7 @@ export function buildPerson(L: PersonLook, o: Outfit): PersonModel {
     [-L0, tr * 0.5],
   ]);
   const legs = [1, -1].map((side) => {
-    const leg = group(squash, side * hw * 0.46, hipY, 0);
+    const leg = group(squash, side * legX, hipY, 0);
     const b = o.bottom;
     const dome = 0.5;
     if (b.kind === "none" || b.kind === "shorts") lathe(leg, limbProfile(legR, 0, -L0, { dome }), legSkin, 1, 14);
@@ -1358,6 +1374,15 @@ export function buildPerson(L: PersonLook, o: Outfit): PersonModel {
     if (ob.children.length > 1) mergeChildren(ob, keep);
   });
 
+  // Dresses and coats lie over the legs when they sit.
+  let skirt: Skirt | undefined;
+  if (dress || o.layer.kind === "coat") {
+    const rx = dress ? hw * 1.03 + 0.01 : hw * 1.1 + 0.02;
+    const legR = tr + (o.bottom.kind === "none" ? 0 : 0.013);
+    const hem = hipY * Math.max(dress ? o.top.hem : 0, o.layer.kind === "coat" ? o.layer.length : 0);
+    skirt = new Skirt(body, legs[0], legs[1], { legX, legR, rx, rz: rx * (dress ? skirtDepth : depth), hem });
+  }
+
   return {
     root,
     squash,
@@ -1371,6 +1396,7 @@ export function buildPerson(L: PersonLook, o: Outfit): PersonModel {
     mouth,
     face,
     tails: [],
+    skirt,
     hipY,
     height: H,
     handY: -(W + 0.045 * k),

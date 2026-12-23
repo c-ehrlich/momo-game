@@ -113,6 +113,7 @@ export function pose(a: Momo, o: PoseOpts) {
   a.head.rotation.set(-(o.lean ?? 0) * 0.6, o.look ?? 0, 0);
   const sq = o.squint ?? 0;
   a.eyes.forEach((e, i) => (e.scale.y = a.eyeY[i] * (1 - sq * 0.75)));
+  a.skirt?.update();
 }
 
 /** A puffy cloud of a few spheres. */

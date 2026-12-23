@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { geo, mat, part, group } from "../engine/kit";
 import type { Outfit } from "./family/types";
+import { creaseRows, type SkirtFit } from "./skirt";
 
 /**
  * Momo's clothes: the pieces of an `Outfit`, drawn chunky for her small body. Her torso is a cone
@@ -12,6 +13,9 @@ import type { Outfit } from "./family/types";
 
 /** Her hip joints above her feet: her legs are this long. */
 export const HIP_Y = 0.3;
+/** How far out to each side her legs are, and their radius. */
+export const LEG_X = 0.075;
+export const LEG_R = 0.052;
 /** Top of the clothes, above the hips (her head sits right on it). */
 const NECK = 0.28;
 const WHITE = "#ffffff";
@@ -30,8 +34,22 @@ interface Cone {
 }
 const radiusAt = (c: Cone, y: number) => c.rt + ((c.rb - c.rt) * (c.top - y)) / (c.top - c.bottom);
 
-function cone(g: THREE.Object3D, c: Cone, m: THREE.Material) {
+function cone(g: THREE.Object3D, c: Cone, m: THREE.Material, folds = false) {
   const h = r3(c.top - c.bottom);
+  if (folds) {
+    // One that hangs past her hips gets rows of vertices there, to fold when she sits (`skirt.ts`).
+    const rows = creaseRows(c.top, c.bottom, LEG_R);
+    const cyl = new THREE.CylinderGeometry(c.rt, c.rb, h, 20, rows.length - 1);
+    const pos = cyl.attributes.position;
+    // The side comes first, row by row from the top.
+    for (let i = 0; i < rows.length * 21; i++) {
+      const y = rows[Math.floor(i / 21)];
+      const k = radiusAt(c, y) / Math.hypot(pos.getX(i), pos.getZ(i));
+      pos.setXYZ(i, pos.getX(i) * k, y - c.bottom - h / 2, pos.getZ(i) * k);
+    }
+    part(g, cyl, m, 0, c.bottom + h / 2, 0);
+    return;
+  }
   part(g, geo.cyl(c.rt, c.rb, h, 20), m, 0, c.bottom + h / 2, 0);
 }
 
@@ -61,6 +79,24 @@ function torsoCone(o: Outfit): Cone {
   return { top: NECK, bottom: -0.035, rt: 0.115, rb: 0.168 };
 }
 
+function coatCone(o: Outfit): Cone {
+  return {
+    top: NECK + 0.004,
+    bottom: r3(-HIP_Y * o.layer.length),
+    rt: 0.124,
+    rb: r3(0.185 + o.layer.length * 0.05),
+  };
+}
+
+/** How her dress or coat lies over her legs when she sits; nothing in shorts and trousers. */
+export function skirtFit(o: Outfit): SkirtFit | undefined {
+  const coat = o.layer.kind === "coat";
+  if (!coat && !isLong(o)) return;
+  const c = coat ? coatCone(o) : torsoCone(o);
+  const r = radiusAt(c, 0);
+  return { legX: LEG_X, legR: o.bottom.kind === "none" ? LEG_R : 0.067, rx: r, rz: r, hem: -c.bottom };
+}
+
 /** Everything she wears on her body: top or dress, the seat of her shorts, coat, collar, scarf, sash. */
 export function torso(g: THREE.Object3D, o: Outfit) {
   const t = o.top;
@@ -69,7 +105,7 @@ export function torso(g: THREE.Object3D, o: Outfit) {
   const c = torsoCone(o);
   // A buttoned-up coat hides her top completely.
   if (o.layer.kind !== "coat") {
-    cone(g, c, topM);
+    cone(g, c, topM, isLong(o));
     part(g, geo.sphere(0.12, 16, 12), topM, 0, 0.27, 0, { sy: 0.7 });
   }
   if (t.kind === "dress")
@@ -127,14 +163,9 @@ export function torso(g: THREE.Object3D, o: Outfit) {
   if (layered(o)) {
     const coat = o.layer.kind === "coat";
     const lm = mat(o.layer.color);
-    const bottom = coat ? r3(-HIP_Y * o.layer.length) : Math.max(c.bottom - 0.012, -0.05);
-    const L: Cone = {
-      top: NECK + 0.004,
-      bottom,
-      rt: 0.124,
-      rb: coat ? r3(0.185 + o.layer.length * 0.05) : r3(radiusAt(c, bottom) + 0.012),
-    };
-    cone(g, L, lm);
+    const bottom = Math.max(c.bottom - 0.012, -0.05);
+    const L: Cone = coat ? coatCone(o) : { top: NECK + 0.004, bottom, rt: 0.124, rb: r3(radiusAt(c, bottom) + 0.012) };
+    cone(g, L, lm, coat);
     part(g, geo.sphere(0.128, 16, 12), lm, 0, 0.272, 0, { sy: 0.7 });
     part(g, geo.torus(0.098, 0.022), mat(shade(o.layer.color, 0.88)), 0, 0.284, 0, { rx: Math.PI / 2 });
     if (coat) {
