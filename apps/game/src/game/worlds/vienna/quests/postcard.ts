@@ -93,10 +93,9 @@ export function postcard(ctx: GameCtx, flow: Flow, papa: Npc, tobi: Npc, busy: (
     for (const w of [papa, tobi]) w.player.play(CLIPS.wave, { loops: 2 });
     const mid = v3(7.6, CURB, 41.3);
     const hold = new Hold(me, v3(8.75, CURB, 41.2), -Math.PI / 2);
-    // On a screen taller than wide more from behind her, or Tobi wouldn't be in it.
     const tall = window.innerHeight > window.innerWidth;
-    const side = tall ? 0.3 : 0.62;
-    ctx.stageCamera?.({ at: mid, yaw: Math.PI / 2 - side, pitch: 0.2, zoom: 0.8, height: tall ? 1.15 : 0.8 });
+    // From just beside her: further round, the camera would be inside the tram she got off.
+    ctx.stageCamera?.({ at: mid, yaw: Math.PI / 2 - 0.3, pitch: 0.2, zoom: 0.8, height: tall ? 1.15 : 0.8 });
     await flow.until(() => hold.there, 2.5);
     await flow.sleep(0.5);
     papa.player.pose = (rig) => {

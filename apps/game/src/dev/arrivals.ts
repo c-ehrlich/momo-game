@@ -1,6 +1,6 @@
 import type { ArrivalLevel, ArrivalOf } from "../game/arrivals";
 import { QUESTS, askedBeat, questBeats, type QuestId } from "../game/quests";
-import { CAMERA, CAMERA_DRAGGED, NOTEBOOK_OPENED } from "../game/story";
+import { INTRO_DONE, CAMERA_DRAGGED, NOTEBOOK_OPENED } from "../game/story";
 import { cityById } from "../game/worlds";
 import type { CityId } from "../game/worlds/types";
 
@@ -22,8 +22,8 @@ const after = (story: string[], ...stamps: CityId[]): Progress => ({
   stamps: stamps.map((c) => cityById(c).stamp.id),
 });
 
-/** She has her camera and her notebook. */
-const INTRO = [CAMERA];
+/** The first morning is over. */
+const INTRO = [INTRO_DONE];
 /** Mama has packed, so the train takes her; Jiji asked for pictures from her trip as they left. */
 const PACKED = [
   ...INTRO,

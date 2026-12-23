@@ -286,15 +286,11 @@ export function worldTab(host: DevHost): Tab & {
     );
     root.append(
       row(
-        button(st.camera ? "📷 Take camera" : "📷 Give camera", st.camera, () => {
-          st.setCamera(!st.camera);
-          render();
-        }),
         button(
           "▶ Intro",
           false,
           () => void st.replayIntro().then(render),
-          "Take the camera away and start the day at home: she wakes up and Mama brings her the camera",
+          "Start the first day at home again: she wakes up and Mama brings her the camera",
         ),
       ),
     );

@@ -1,4 +1,3 @@
-import { CAMERA } from "../story";
 import { defineQuest } from "./types";
 
 /**
@@ -15,7 +14,6 @@ export const DINNER = defineQuest({
   giver: { who: "baba", pic: "baba", at: { level: "home", spot: "baba" }, icon: "👵" },
   title: "quest.dinner",
   prize: "stew",
-  after: [CAMERA],
   keepsake: true,
   steps: [
     {

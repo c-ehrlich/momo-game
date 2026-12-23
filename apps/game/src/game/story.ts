@@ -18,8 +18,12 @@ import type { WorldId } from "./worlds/types";
  * What has happened is a list of beats in the save (`save.story`).
  */
 
-/** Mama gave her the camera (and she finished the quick two-photo lesson). */
-export const CAMERA = "camera";
+/**
+ * The first morning has played: Mama gave her the camera and she took her two photos. Only waking up
+ * at home asks for it (without it, the intro plays). She always has her camera, except during the
+ * intro (`Story.intro`): never check this to know whether she has it.
+ */
+export const INTRO_DONE = "camera";
 /** Bedroom camera lesson is done; waiting for her to step into the living room to reveal the notebook. */
 export const INTRO_LIVING = "intro.living";
 /** She has opened her notebook at least once (clears the first-time pointer on it). */
@@ -92,7 +96,12 @@ export interface Story {
   readonly free: boolean;
   has(beat: string): boolean;
   /**
-   * Something happened (saved at once). "camera" also brings out the 📷 button: a camera flies into
+   * The first morning is on, until she has her camera: no camera, no notebook, nobody asks her for
+   * anything. It starts only when she wakes up in a new game, and any other way into a level ends it.
+   */
+  readonly intro: boolean;
+  /**
+   * Something happened (saved at once). `INTRO_DONE` ends the intro, and with `at` brings out the 📷 button: a camera flies into
    * it from `at` (where the camera is in the world). Resolves when that's done.
    */
   add(beat: string, at?: THREE.Vector3): Promise<void>;
@@ -105,7 +114,7 @@ export interface Story {
   cutscene(on: boolean): void;
   /**
    * Reveal the 📷 button by flying it from a world position into the top-right corner, without
-   * persisting the `CAMERA` story beat yet (used before the guided bedroom lesson).
+   * ending the intro yet (used before the guided bedroom lesson).
    */
   revealCamera(at: THREE.Vector3): Promise<void>;
   /**

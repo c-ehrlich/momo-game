@@ -1,4 +1,3 @@
-import { CAMERA } from "../story";
 import { defineQuest } from "./types";
 
 /**
@@ -14,7 +13,6 @@ export const POSTCARD = defineQuest({
   giver: { who: "papa", pic: "papa", at: { level: "vienna", spot: "papa" }, icon: "👋" },
   title: "quest.postcard",
   prize: "omi",
-  after: [CAMERA],
   steps: [
     {
       to: "arch",
