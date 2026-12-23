@@ -6,6 +6,7 @@ import { useDepthPrepass } from "./engine/occlusion";
 import { DynamicResolution, qualityLabel } from "./engine/dynres";
 import { Input } from "./engine/input";
 import { FollowCamera } from "./engine/camera";
+import { cameraStyle, loadCameraChoice } from "./engine/cameraStyles";
 import { CameraZones } from "./engine/cameraZones";
 import { Sfx } from "./engine/audio";
 import { Particles, heartGeometry } from "./engine/particles";
@@ -207,6 +208,7 @@ async function main() {
   };
 
   const cam = new FollowCamera(camera);
+  cam.setStyle(cameraStyle(loadCameraChoice()));
   const drawingView = new DrawingDeskView(paper, sfx);
   const drawingDesk: DrawingDeskPort = {
     draft: paper.canvas,
@@ -1481,7 +1483,10 @@ async function main() {
       photo.steer(dt, input.look, input.move);
       if (presses.jump || presses.action) shoot();
     }
-    const move = frozen ? still : shooting ? photo.move(input.move, still) : input.move;
+    // A test walk of the dev panel steers her in world directions (x east, y north), like a stick with the view due north.
+    const walk = shooting || frozen ? null : (dev?.walk(dt) ?? null);
+    const move = frozen ? still : shooting ? photo.move(input.move, still) : (walk ?? input.move);
+    cam.steer(dt, shooting || walk ? still : move);
     const jumping = !frozen && !shooting && !drawingView.active;
 
     // input.move is zeroed until the title screen is dismissed, so she just stands there.
@@ -1490,7 +1495,7 @@ async function main() {
       move,
       presses.jump && jumping,
       input.jumpHeld && jumping,
-      shooting ? photo.moveYaw : cam.yaw,
+      shooting ? photo.moveYaw : walk ? 0 : cam.stickYaw,
       session.world.bounds,
     );
     dev?.beforePhysics(dt, t);

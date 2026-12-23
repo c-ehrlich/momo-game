@@ -50,6 +50,7 @@ body.dev-open .dev-panel {
 }
 .dev-tabs {
   display: flex;
+  flex-wrap: wrap;
   gap: 4px;
 }
 .dev-stats {
@@ -386,4 +387,41 @@ body.dev-open .dev-panel {
   width: 82%;
   height: 82%;
   margin: 18% auto 0;
+}
+
+/* --- Camera tab --- */
+.dev-cam-card {
+  margin: 6px 0 8px;
+}
+.dev-cam-card .dev-hint {
+  margin: 3px 0 0 2px;
+}
+.dev-cam-table table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.dev-cam-table th {
+  color: var(--dev-muted);
+  font-weight: 400;
+  text-align: right;
+}
+.dev-cam-table td {
+  text-align: right;
+  padding: 2px 0;
+  border-top: 1px solid var(--dev-line);
+}
+.dev-cam-table td:first-child {
+  text-align: left;
+}
+.dev-cam-table tr.on td:first-child {
+  color: var(--dev-accent);
+}
+.dev-cam-name {
+  color: var(--dev-accent);
+  background: rgba(20, 18, 26, 0.8);
+  padding: 3px 7px;
+  border-radius: 5px;
+  font-weight: 600;
 }

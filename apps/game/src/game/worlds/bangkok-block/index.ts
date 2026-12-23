@@ -102,7 +102,8 @@ export function build(ctx: GameCtx): BuiltWorld {
     if (b.cat === "rail") seeThroughRail(b);
     else part(scene, unit, mats[b.cat], cx, (b.y0 + b.y1) / 2, cz, { sx: w, sy: h, sz: d, shadow: !flat.has(b.cat) });
     if (b.solid === false) return;
-    if (b.cat === "rail") physics.box(cx, b.y0 + RAIL_H / 2, cz, w / 2, RAIL_H / 2, d / 2);
+    // Rails stop her well above what's drawn: the camera must see through that, or it jumps in at every one.
+    if (b.cat === "rail") physics.seeThrough(physics.box(cx, b.y0 + RAIL_H / 2, cz, w / 2, RAIL_H / 2, d / 2));
     else physics.box(cx, (b.y0 + b.y1) / 2, cz, w / 2, h / 2, d / 2);
   };
   /** Rails are drawn as a top bar on posts, so she can see down through them. */
@@ -228,7 +229,8 @@ function addRamp(ctx: GameCtx, r: Ramp, unit: THREE.BufferGeometry, m: THREE.Mat
   const body = ctx.physics.world.createRigidBody(
     RAPIER.RigidBodyDesc.fixed().setTranslation(c.x, c.y, c.z).setRotation({ x: q.x, y: q.y, z: q.z, w: q.w }),
   );
-  ctx.physics.world.createCollider(RAPIER.ColliderDesc.cuboid(half.x, half.y, half.z), body);
+  const collider = ctx.physics.world.createCollider(RAPIER.ColliderDesc.cuboid(half.x, half.y, half.z), body);
+  if (r.cat === "rail") ctx.physics.seeThrough(collider);
 }
 
 /** Canvas label "12 Storm drain" on a marker-colored tag. Dev only, so no translation. */

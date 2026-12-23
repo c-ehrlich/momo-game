@@ -1,4 +1,5 @@
 import "./dev.css";
+import type { Vector2 } from "three";
 import type { Look } from "../style/look";
 import type { DevHooks, DevHost } from "./host";
 import { el, loadUi, saveJson } from "./ui";
@@ -7,6 +8,7 @@ import { lookTab } from "./look";
 import { peopleTab } from "./people";
 import { animTab } from "./anim";
 import { talkTab } from "./talk";
+import { cameraTab } from "./camera";
 
 /** One tab of the panel. Its hooks keep running while another tab shows, or the panel is closed. */
 export interface Tab {
@@ -16,6 +18,8 @@ export interface Tab {
   /** True while this tab drives the camera. */
   ownsCamera?(): boolean;
   camera?(dt: number, t: number): void;
+  /** Walks her in this direction instead of the stick (see `DevHooks.walk`). */
+  walk?(dt: number): Vector2 | null;
   beforePhysics?(dt: number, t: number): void;
   afterPhysics?(dt: number, t: number): void;
   render?(look: Look): boolean;
@@ -50,8 +54,9 @@ export function createPanel(host: DevHost) {
   const anim = animTab(host);
   const world = worldTab(host);
   const talk = talkTab(host);
-  const order: Tab[] = [world, look, people, anim, talk];
-  const priority: Tab[] = [people, anim, look, world, talk];
+  const camera = cameraTab(host);
+  const order: Tab[] = [world, camera, look, people, anim, talk];
+  const priority: Tab[] = [people, anim, camera, look, world, talk];
 
   const show = (id: string) => {
     const tab = order.find((t) => t.id === id) ?? order[0];
@@ -76,6 +81,13 @@ export function createPanel(host: DevHost) {
       return priority.some((t) => t.ownsCamera?.());
     },
     camera: (dt, t) => priority.find((x) => x.ownsCamera?.())?.camera?.(dt, t),
+    walk: (dt) => {
+      for (const x of priority) {
+        const w = x.walk?.(dt);
+        if (w) return w;
+      }
+      return null;
+    },
     beforePhysics: (dt, t) => {
       for (const x of priority) x.beforePhysics?.(dt, t);
       frames++;
@@ -112,6 +124,8 @@ export function createPanel(host: DevHost) {
     },
     showTab: show,
   };
-  Object.assign(window, { __dev: { host, ui, tabs: { world, look, people, anim, talk }, trees: world.trees, ...api } });
+  Object.assign(window, {
+    __dev: { host, ui, tabs: { world, camera, look, people, anim, talk }, trees: world.trees, ...api },
+  });
   return api;
 }
