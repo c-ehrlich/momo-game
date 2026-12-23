@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { glows, grime, mat } from "../../../engine/kit";
+import { THEME } from "./theme";
 
 /**
  * The Vienna kit's colors, sampled from the mood board and lifted where its painterly autumn haze
@@ -98,7 +99,7 @@ export type KitColor = keyof typeof C;
 export const M = {
   /** Painted plaster: lightly weathered. */
   wall: (c: string) => grime(mat(c, { rough: 0.92 }), 1.3),
-  trim: () => grime(mat(C.trim, { rough: 0.9 }), 1.0),
+  trim: () => grime(mat(THEME?.trim ?? C.trim, { rough: 0.9 }), 1.0),
   /** Bare stone (plinths, the cathedral, the poster column's base): weathered. */
   stone: (c: string = C.stoneGrey) => grime(mat(c, { rough: 0.95 }), 2.0),
   gothic: () => grime(mat(C.gothicStone, { rough: 0.95 }), 2.4),
@@ -125,9 +126,13 @@ export const M = {
   silver: () => grime(mat(C.silver, { rough: 0.25 }), 0),
   glass: () => grime(mat(C.glassDark, { rough: 0.2 }), 0),
   /** Windows that glow warm at night. */
-  litGlass: () => glows(grime(mat("#3e3935", { rough: 0.25, emissive: C.glassLit, emissiveIntensity: 0.05 }), 0), 1.2),
+  litGlass: () =>
+    glows(
+      grime(mat(THEME?.glass ?? "#3e3935", { rough: 0.25, emissive: C.glassLit, emissiveIntensity: 0.05 }), 0),
+      1.2,
+    ),
   /** The same glass with nobody home: no glow at night, so not every window lights up. */
-  darkGlass: () => grime(mat("#3e3935", { rough: 0.25 }), 0),
+  darkGlass: () => grime(mat(THEME?.glass ?? "#3e3935", { rough: 0.25 }), 0),
   /** A lit room behind open windows and the café's glass. */
   litRoom: () => glows(grime(mat("#5e3c29", { rough: 0.9, emissive: "#ffb868", emissiveIntensity: 0.22 }), 0), 1.0),
   /** Stained glass in the cathedral's windows: deep blue with a faint glow. */

@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { geo, part } from "../../../engine/kit";
 import { BAY, C, DEPTH, FACADES, M, facadeHeight, gruenderzeitRow, type GzOpts } from "../../kits/vienna";
+import { THEME } from "../../kits/vienna/theme";
 import { ARM, BOXES, CYLS, SLAB, type Box, type Side } from "./plan";
 
 /**
@@ -104,7 +105,7 @@ export function facades(parent: THREE.Object3D): FacadeStats {
     const f = frame(b);
     const floors = b.face?.floors;
     const massH = facadeHeight(floors ?? 3) - 0.1;
-    const wallC = FACADES[seed % FACADES.length];
+    const wallC = THEME?.mass ?? FACADES[seed % FACADES.length];
     // The mass: plain plaster, a hair inside the box so row fronts stay in front of it.
     const massTop = kind === "plain" ? b.y1 : b.y0 + massH;
     const mass = part(

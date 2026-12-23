@@ -234,6 +234,32 @@ export const PRESETS: Style[] = [
     },
   }),
   def({
+    id: "vienna-clear",
+    name: "Vienna, clear winter light",
+    // The storybook look with the brown haze taken out, so pale stone and stucco stay pale: whiter sun,
+    // lighter shadows, less splotch and vignette, a bluer sky.
+    cycle: { algorithm: "colorScript", hour: 11, stretch: 0.6 },
+    shading: { model: "toon", bands: 2, shadowFloor: 0.7, rim: 0.12, rimColor: "#fff1dc" },
+    palette: { saturation: 1.0, lightness: 0.0 },
+    detail: { grain: 0.04, grainScale: 9, splotch: 0.06, splotchScale: 0.35 },
+    light: {
+      sunColor: "#fff6e8",
+      sunIntensity: 2.5,
+      sunElevation: 32,
+      sunAzimuth: 30,
+      shadowIntensity: 0.68,
+      skyColor: "#cbdcf2",
+      groundColor: "#cfcac4",
+      hemiIntensity: 2.0,
+    },
+    sky: { top: "#6ea6e0", mid: "#b4d4f0", horizon: "#f3efe6", fogNear: 60, fogFar: 200, sunGlow: 0.35 },
+    post: {
+      exposure: 1.1,
+      outline: { enabled: true, width: 1.2, color: "#5a463a", tint: 0.55, wobble: 0.25, fadeStart: 13, fadeEnd: 48 },
+      grade: { saturation: 1.0, contrast: 1.04, warmth: -0.005, vignette: 0.1, grain: 0.015 },
+    },
+  }),
+  def({
     id: "kix",
     name: "Airport sky",
     // Airy and bright: sky-blue glass, silver roof, soft cool shadows, thin navy lines.

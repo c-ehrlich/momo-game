@@ -2,6 +2,8 @@ import { Look } from "../style/look";
 import { CLASSIC, mergeStyle } from "../style/presets";
 import { styleLibrary } from "../style/library";
 import { formatHour } from "../style/cycle";
+import { defaultStyle } from "../style/active";
+import { THEME_NAMES, setTheme, themeId, urlTheme, type ThemeId } from "../game/kits/vienna/theme";
 import type { Style } from "../style/types";
 import type { Rect } from "../style/render";
 import { qualityLabel } from "../engine/dynres";
@@ -84,7 +86,7 @@ export function lookTab(host: DevHost): Tab {
 
     controls.append(heading(`Style · ${def.icon} ${t(def.name)}`));
     const sel = el("select");
-    sel.add(new Option(`World default (${styleLibrary.get(def.style).name})`, ""));
+    sel.add(new Option(`World default (${styleLibrary.get(defaultStyle(def.style)).name})`, ""));
     for (const s of styleLibrary.list()) sel.add(new Option(s.name, s.id, false, styleLibrary.choice[def.id] === s.id));
     sel.onchange = () => {
       styleLibrary.choose(def.id, sel.value || null);
@@ -118,6 +120,29 @@ export function lookTab(host: DevHost): Tab {
       ),
     );
     if (urlStyle) controls.append(hint(`?style=${urlStyle} in the URL wins over these.`));
+
+    // Vienna's houses: the level is built again around her with the picked look.
+    controls.append(heading("Vienna's houses"));
+    const inVienna = def.style === "vienna";
+    controls.append(
+      row(
+        ...(Object.keys(THEME_NAMES) as ThemeId[]).map((id) =>
+          button(
+            THEME_NAMES[id].name,
+            id === themeId(),
+            () => {
+              if (id === themeId()) return;
+              setTheme(id);
+              renderControls();
+              if (inVienna) void host.rebuild();
+            },
+            THEME_NAMES[id].about,
+          ),
+        ),
+      ),
+      hint(THEME_NAMES[themeId()].about + (inVienna ? "." : ". Go to Vienna to see it.")),
+    );
+    if (urlTheme) controls.append(hint(`?vienna=${urlTheme} in the URL wins again after a reload.`));
 
     controls.append(heading("Time of day"));
     clockBtn = button(

@@ -1092,6 +1092,7 @@ async function main() {
       look.setHour(h ?? levelHour);
     },
     activeStyle: () => loadActiveStyle(session.def.id, session.def.style),
+    rebuild: () => rebuild(),
     travel: async (id: string) => {
       const def = levelById(id);
       if (!def) throw new Error(`no world ${id}`);
