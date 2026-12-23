@@ -11,6 +11,7 @@ import { Sfx } from "./engine/audio";
 import { Particles, heartGeometry } from "./engine/particles";
 import { Hud } from "./ui/hud";
 import type { DoorTarget, Trip } from "./game/context";
+import { arrivalStart } from "./game/arrivals";
 import { DEFAULT_AVATAR } from "./game/avatar";
 import { MOMO_OUTFITS, momoOutfit, outfitName } from "./game/outfits";
 import { outfitCard, snapshot } from "./ui/snapshot";
@@ -44,7 +45,7 @@ import {
 import { aim, goals, type Mark } from "./game/quests/route";
 import { INTRO_SELFIE } from "./game/quests/keepsake";
 import { QuestMarker, questMarkerOn, setQuestMarkerOn } from "./ui/questMarker";
-import { loadSave, writeSave, maybeReset, activeSlot, useSlot, peekSlots, clearSave } from "./game/save";
+import { loadSave, writeSave, maybeReset, activeSlot, useSlot, peekSlots, clearSave, clearField } from "./game/save";
 import { NAME_MAX, heroName, setHeroName } from "./game/hero";
 import { WorldSession, type SessionStart } from "./game/session";
 import type { Direction } from "./game/player";
@@ -898,6 +899,9 @@ async function main() {
     story.cutscene(false);
   };
 
+  /** She has landed and has the controls: the level's scene for this way of arriving, if it has one. */
+  const landed = (how: string) => session.world.arrive?.[how]?.();
+
   /** How the current level was entered (the title screen rebuilds it the same way for a new language). */
   let lastStart: SessionStart = {};
 
@@ -983,6 +987,20 @@ async function main() {
     void finale();
   };
 
+  /** Dev: forget her photos, wishes, keepsakes and drawings, with only these stamps and story beats left. */
+  const startOver = async (stamps: string[], beats: string[]) => {
+    save.stamps = stamps;
+    save.snaps = [];
+    save.keepsakes = {};
+    save.picks = {};
+    save.story = beats;
+    await photos.clearSlot(loadedSlot).catch(() => {});
+    viewfinder.load(loadedSlot);
+    album.resetSeen();
+    drawingView.close();
+    paper.reset();
+  };
+
   // --- What the dev panel (the tiny button in the corner) can reach ---
   const host: DevHost = {
     get session() {
@@ -1021,17 +1039,24 @@ async function main() {
       busy = false;
       controls();
     },
+    arrive: async (level, how, first) => {
+      if (busy) return;
+      busy = true;
+      input.enabled = false;
+      if (first) {
+        clearField();
+        await startOver(first.stamps.slice(), first.story.slice());
+      }
+      await enter(levelById(level)!, arrivalStart(level, how));
+      busy = false;
+      controls();
+      landed(how);
+    },
     resetProgress: async () => {
-      save.stamps = [];
-      save.snaps = [];
-      save.keepsakes = {};
-      save.picks = {};
-      save.story = save.story.filter((b) => !b.startsWith("finale.") && b !== NOTEBOOK_OPENED && !QUEST_BEATS.has(b));
-      await photos.clearSlot(loadedSlot).catch(() => {});
-      viewfinder.load(loadedSlot);
-      album.resetSeen();
-      drawingView.close();
-      paper.reset();
+      await startOver(
+        [],
+        save.story.filter((b) => !b.startsWith("finale.") && b !== NOTEBOOK_OPENED && !QUEST_BEATS.has(b)),
+      );
       await enter(session.def);
     },
     wear: (id: string) => wear(id),
@@ -1212,22 +1237,19 @@ async function main() {
     input.enabled = false;
     drawingView.close();
     const from = worldOf(session.def);
-    const start: SessionStart = isAirport(def.id)
-      ? trip.by === "plane"
-        ? { entry: "gate", landed: true }
-        : { entry: "station" }
-      : { arriving: true };
+    const how = !isAirport(def.id) ? "train" : trip.by === "plane" ? "gate" : "station";
     const toAirport = isAirport(def.id);
     const defId = def.id;
     const city = isAirport(defId) ? airportById(defId).city : (defId as CityId);
     const fromId = from.id;
     const show =
       trip.by === "plane" && isAirport(fromId) ? await makeFlight(fromId, city) : await makeTrain(city, toAirport);
-    await playRide(show, () => enter(def, start));
+    await playRide(show, () => enter(def, arrivalStart(def.id, how)));
     sfx.chime();
     hud.toast(def.icon, t(def.name));
     busy = false;
     controls();
+    landed(how);
   };
 
   /**
@@ -1262,6 +1284,7 @@ async function main() {
     hud.toast(door.icon, door.label);
     busy = false;
     controls();
+    landed(door.entry);
   };
 
   /** Build this level again around her (same spot, same held item): its labels and signs change with the language or her name. */

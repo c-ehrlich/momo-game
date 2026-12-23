@@ -1,4 +1,6 @@
+import type { ArrivalLevel } from "../game/arrivals";
 import type { AirportId, CityId } from "../game/worlds/types";
+import type { Progress } from "./arrivals";
 import type * as THREE from "three";
 import type { Input } from "../engine/input";
 import type { FollowCamera } from "../engine/camera";
@@ -42,6 +44,11 @@ export interface DevHost {
   activeStyle(): Style;
   /** Go to a world right away (no picker). */
   travel(id: string): Promise<void>;
+  /**
+   * Land in a level the way the game does (a name from `ARRIVALS`), without the ride: its scene for
+   * that arrival plays (`BuiltWorld.arrive`). With `first`, the save starts over from there.
+   */
+  arrive(level: ArrivalLevel, how: string, first?: Progress): Promise<void>;
   /** Forget every stamp, photo and wish, and reload the current world. */
   resetProgress(): Promise<void>;
   /** Momo changes into this outfit (an id from `MOMO_OUTFITS`), as her closet does; the save remembers it. */

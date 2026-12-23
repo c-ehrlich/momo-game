@@ -75,6 +75,13 @@ export interface BuiltWorld {
     then?: () => void;
   };
   /**
+   * Scenes for landing here, by the name of the arrival (`ARRIVALS` in `arrivals.ts`: "train",
+   * "gate"…). One runs every time she lands that way, once the ride or the curtain is over and she
+   * has the controls: it checks the story itself for whether it should play (and adds a beat when it
+   * has), and starts its own cutscene. Not when she continues a saved game here.
+   */
+  arrive?: Record<string, () => void>;
+  /**
    * This world's special event, once she has every photo wish on its list (`story.ts`). `main.ts`
    * puts the camera away and turns the controls off (`story.cutscene`) before `play`, and turns them
    * back on when it resolves; the story then remembers it (`finaleKey`), and the builder can check
