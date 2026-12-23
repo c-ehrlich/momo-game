@@ -17,6 +17,7 @@ import { intro } from "./intro";
 import { scarecrowQuest } from "./scarecrow";
 import { travelWall } from "./travelWall";
 import { packing } from "./packing";
+import { welcomeHome } from "./welcome";
 import { packScenery } from "./bits";
 
 /**
@@ -45,7 +46,8 @@ export function build(ctx: GameCtx): BuiltWorld {
   const { baba } = dinner(ctx, shell, table, jiji, flow, homeBounds);
   scarecrowQuest(ctx, env, baba);
   travelWall(ctx, env);
-  packing(ctx, shell, homeBounds);
+  const mama = packing(ctx, shell, homeBounds);
+  const welcome = welcomeHome(ctx, { mama, baba, jiji });
   // A new game: Mama comes in with a present once she's up.
   const story = intro(ctx);
   buildClouds(ctx, rnd);
@@ -84,6 +86,8 @@ export function build(ctx: GameCtx): BuiltWorld {
       gate: { pos: new THREE.Vector3(DOOR_X, 0, GARDEN.z1 - 2.2), yaw: 0 },
       front: { pos: new THREE.Vector3(DOOR_X, 0, 2.45), yaw: 0 },
     },
+    // Back from her first flight: everyone welcomes her home.
+    arrive: { gate: welcome },
     // The house and garden, plus Jiji's field to the west.
     bounds: homeBounds,
     surfaceAt,

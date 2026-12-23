@@ -386,14 +386,13 @@ function genkanDoor(ctx: GameCtx, shell: Shell) {
     0.12,
   );
   shell.mount(g);
-  // Open while she's within reach of the doorway; each leaf slides most of the way into the wall.
+  // Open while she (or who's with her) is within reach of the doorway; each leaf slides most of the way into the wall.
   const SLIDE = 0.62;
   const REACH = 1.4;
   let open = 0;
   let opening = false;
   ctx.updaters.push((dt) => {
-    const p = ctx.playerPos;
-    const want = Math.hypot(p.x - DOOR_X, (p.z - 3.5) * 1.2) < REACH;
+    const want = ctx.company.some((p) => Math.hypot(p.x - DOOR_X, (p.z - 3.5) * 1.2) < REACH);
     if (want !== opening) {
       opening = want;
       // Gara-gara: a wooden rattle along the rail.

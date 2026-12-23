@@ -15,6 +15,23 @@ import { sideboard } from "./shelf";
 import { PhotoRoof } from "../../../photoRoof";
 import { keepsakePicture } from "../../../quests/keepsake";
 
+/** The glass lift, for someone who takes her up (`welcome.ts`). */
+export interface LiftPort {
+  /** The middle of the cabin (on the ground). */
+  readonly x: number;
+  readonly z: number;
+  /** It's carrying her (until the doors have opened). */
+  carrying(): boolean;
+  /** It stands at stop `i` with its doors open: 0 the lobby, 1 the pool deck, 2 Papa's floor. */
+  at(i: number): boolean;
+  /** She's standing in it. */
+  hasHer(): boolean;
+  /** Take her to stop `i`. */
+  take(i: number): void;
+  /** Someone else presses the buttons: hers is off meanwhile. */
+  guided: boolean;
+}
+
 /**
  * Inside Papa's condo, in the same world as the street: the lobby on the ground floor, the glass
  * lift up the tower's street face, and Papa's apartment on floor 7 with its balcony. The tower is
@@ -42,7 +59,7 @@ export function condoInteriors(
   condo: THREE.Group,
   at: { x: number; y: number; z: number },
   opts: CondoOpts,
-): { zones: CameraZone[]; spots: DevSpot[] } {
+): { zones: CameraZone[]; spots: DevSpot[]; lift: LiftPort; floor: number } {
   const L = condoLayout({ ...opts, hollow: true });
   const X0 = at.x - L.podiumW / 2;
   const X1 = at.x + L.podiumW / 2;
@@ -221,7 +238,7 @@ export function condoInteriors(
     { name: "Bedroom", x: 39.2, z: -5.6, y: F, yaw: Math.PI },
     { name: "Balcony", x: 38.1, z: tower.z1 + 1.3, y: F + 0.21, yaw: 0 },
   ];
-  return { zones, spots };
+  return { zones, spots, lift: ride, floor: F };
 }
 
 type Rect = { x0: number; x1: number; z0: number; z1: number };
@@ -496,8 +513,7 @@ function buildLobby(
   let open = 0;
   let wasNear = false;
   ctx.updaters.push((dt) => {
-    const p = ctx.playerPos;
-    const near = Math.hypot(p.x - doorX, p.z - r.z1) < 2.6 && p.y < y + 2;
+    const near = ctx.company.some((p) => Math.hypot(p.x - doorX, p.z - r.z1) < 2.6 && p.y < y + 2);
     if (near !== wasNear) ctx.sfx.noise(0.5, { vol: 0.035, freq: 900, q: 0.6, filter: "lowpass" });
     wasNear = near;
     open = THREE.MathUtils.clamp(open + (near ? dt : -dt) * 2.2, 0, 1);
@@ -648,7 +664,7 @@ function buildLift(
   F: number,
   L: ReturnType<typeof condoLayout>,
   ind: ReturnType<typeof indicator>,
-) {
+): LiftPort {
   /**
    * The stops: the lobby, the pool deck and Papa's floor. The cabin's doors face the tower (north)
    * at the lobby and on Papa's floor; at the pool deck the tower is solid, so it opens on its west
@@ -778,6 +794,16 @@ function buildLift(
     ctx.player?.().ride(pos);
   };
 
+  const port: LiftPort = {
+    x: lift.x,
+    z: lift.z,
+    guided: false,
+    carrying: () => rider,
+    at: (i) => state === "idle" && at === i && door > 0.98,
+    hasHer: () => inCab(ctx.playerPos),
+    take: (i) => go(i, true),
+  };
+
   // In the cabin: one button that opens three big picture buttons, one per stop (this one marked).
   ctx.interactables.push({
     onUse: { bread: null, tomato: null, squirtGun: null, snowball: null, thing: null },
@@ -787,7 +813,7 @@ function buildLift(
     get label() {
       return t("act.lift");
     },
-    enabled: () => state === "idle" && !picking && door > 0.98 && inCab(ctx.playerPos),
+    enabled: () => state === "idle" && !picking && !port.guided && door > 0.98 && inCab(ctx.playerPos),
     act: () => {
       picking = true;
       void ctx.hud
@@ -867,7 +893,7 @@ function buildLift(
     });
   });
 
-  return { carrying: () => rider };
+  return port;
 }
 
 /**

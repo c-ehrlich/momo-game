@@ -11,6 +11,7 @@ import { travelBoard } from "../../travel";
 import { bakery } from "../../bakery";
 import { doorway } from "../../doors";
 import { homePorch } from "./porch";
+import { mamaWalksHome, walkingHome } from "./welcome";
 import type { BuiltWorld } from "../types";
 import {
   ISLAND_R,
@@ -175,7 +176,8 @@ export function build(ctx: GameCtx): BuiltWorld {
   minka(ctx, home.x, home.z, { w: home.w, d: home.d, rot: 0, twoStory: true, entrance: false });
   const homeDoor = new THREE.Vector3(home.x - home.w * 0.22, 0, home.z + home.d / 2 + 0.05);
   nameplate(ctx, 26.0, -WALL_Z);
-  doorway(ctx, homePorch(ctx, homeDoor), "home", "gate", {
+  const frontDoor = homePorch(ctx, homeDoor);
+  doorway(ctx, frontDoor, "home", "gate", {
     icon: "🏠",
     label: t("door.home"),
     radius: 1.2,
@@ -243,14 +245,17 @@ export function build(ctx: GameCtx): BuiltWorld {
   // --- Railway with a level crossing and a small station ---
   // The trip with Mama (and the straw for Jiji's scarecrow); the train waits for it.
   const { locked, onLocked } = trip(ctx, circleBounds(BOUNDS_R));
+  // Back from her first flight, Mama walks her home from the station.
+  mamaWalksHome(ctx, frontDoor, circleBounds(BOUNDS_R));
+  const fromTrip = walkingHome(ctx);
   railway(ctx, {
     z: RAIL_Z,
     crossX: CROSS_X,
     landHalf: Math.sqrt(ISLAND_R * ISLAND_R - RAIL_Z * RAIL_Z) - 0.5,
     platform: { x0: 10.5, x1: 22.5 },
     airport: "kix",
-    locked,
-    onLocked,
+    locked: () => locked() || walkingHome(ctx),
+    onLocked: (door) => locked() && onLocked(door),
   });
   // Timetable on the platform: the train to Kansai Airport.
   const PLATFORM_Z = RAIL_Z + 2.65;
@@ -307,9 +312,10 @@ export function build(ctx: GameCtx): BuiltWorld {
   };
 
   return {
-    spawn: new THREE.Vector3(-30, 0, 0.6),
-    spawnYaw: -Math.PI / 2,
-    arrival: { pos: new THREE.Vector3(12.2, 0.9, PLATFORM_Z - 0.2), yaw: -Math.PI / 2 },
+    spawn: fromTrip ? new THREE.Vector3(12.2, 0.9, PLATFORM_Z - 0.2) : new THREE.Vector3(-30, 0, 0.6),
+    spawnYaw: fromTrip ? Math.PI / 2 : -Math.PI / 2,
+    // Off the train on the platform; with Mama, turned to her and the steps.
+    arrival: { pos: new THREE.Vector3(12.2, 0.9, PLATFORM_Z - 0.2), yaw: fromTrip ? Math.PI / 2 : -Math.PI / 2 },
     // Out of her front door, a couple of steps into the front garden (out of the door's reach),
     // with the camera on the street side looking back at her and the house (angled past the
     // utility pole right across the lane).

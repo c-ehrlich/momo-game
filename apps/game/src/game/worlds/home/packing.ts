@@ -109,9 +109,9 @@ const indoors = (p: THREE.Vector3) => p.y > FLOOR - 0.12 && (inRect(HOUSE, p.x, 
  * 3. All packed: the lid shuts, Mama takes the suitcase and walks with her (`followLeader`) out
  *    through the garden gate to Konan station.
  *
- * Afterwards Mama is in the living room, by the kotatsu.
+ * Afterwards Mama is in the living room, by the kotatsu; then this returns her (null before).
  */
-export function packing(ctx: GameCtx, shell: Shell, bounds: (p: THREE.Vector3) => void) {
+export function packing(ctx: GameCtx, shell: Shell, bounds: (p: THREE.Vector3) => void): Npc | null {
   void shell;
   const { quests, story, sfx } = ctx;
   const flow = new Flow(ctx);
@@ -126,10 +126,10 @@ export function packing(ctx: GameCtx, shell: Shell, bounds: (p: THREE.Vector3) =
         packing(ctx, shell, bounds);
       }
     });
-    return;
+    return null;
   }
   // On the way to the station or waving her off: Konan has Mama now.
-  if (st0.step === 2 && !st0.done) return;
+  if (st0.step === 2 && !st0.done) return null;
 
   // --- Mama ---
   const def = personById("mama")!;
@@ -325,6 +325,7 @@ export function packing(ctx: GameCtx, shell: Shell, bounds: (p: THREE.Vector3) =
 
   const w = window as unknown as { __packing?: Record<string, unknown> };
   w.__packing = { mama, giver, state: () => state() };
+  return st0.done ? mama : null;
 }
 
 /** Put a model in the suitcase. */

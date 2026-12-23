@@ -187,7 +187,7 @@ export function tram(ctx: GameCtx, traffic: Traffic, airport: AirportId, label?:
     let want = VMAX;
     // Stop for her, or the Fiaker, on the track just ahead.
     const blocked = (q: THREE.Vector3) => q.y < 1.2 && path.near(q, s + LEN / 2, s + LEN / 2 + 4.5, W / 2 + 0.7);
-    if (blocked(ctx.playerPos) || traffic.fiaker.some(blocked)) want = 0;
+    if (ctx.company.some(blocked) || traffic.fiaker.some(blocked)) want = 0;
     if (path === south && next < stops.length) {
       const toStop = stops[next] - s;
       if (toStop <= 0) {
@@ -298,7 +298,7 @@ export function fiaker(ctx: GameCtx, traffic: Traffic, label?: THREE.Object3D) {
     let want = VMAX;
     const ahead = s + HORSE + 1.1;
     const blocked = (q: THREE.Vector3) => path.near(q, ahead, ahead + 2.5, 1.4);
-    if (blocked(ctx.playerPos) || traffic.tram.some((q) => path.near(q, ahead, ahead + 3, 2))) want = 0;
+    if (ctx.company.some(blocked) || traffic.tram.some((q) => path.near(q, ahead, ahead + 3, 2))) want = 0;
     // Slow into the bends and onto the stand.
     if (path === back && path.length - 1.8 - s < 6) want = Math.min(want, 0.4 + (path.length - 1.8 - s) * 0.25);
     v = damp(v, want, want < v ? 6 : 0.8, dt);

@@ -12,7 +12,8 @@ import { person, turnTo } from "./stage";
 /**
  * Vienna's three quests: Omi's Postcard (`postcard.ts`, `door.ts`), Kaffeehaus with Omi (`cake.ts`,
  * and her flat in `worlds/omi/`) and Let's get Papa! (`snow.ts`). Papa and his brother Tobi wait at
- * the tram stop until the postcard has led her to Omi's door; after that they're in the Innenhof.
+ * the tram stop (the first time, Tobi gets off the tram with her) and follow her until the postcard has
+ * led her to Omi's door; after that they're in the Innenhof.
  */
 export function viennaQuests(ctx: GameCtx, bounds: (p: THREE.Vector3) => void) {
   const flow = new Flow(ctx);
@@ -24,12 +25,15 @@ export function viennaQuests(ctx: GameCtx, bounds: (p: THREE.Vector3) => void) {
   const outing = cake(ctx, flow, bounds);
   const game = snow(ctx, flow, papa, tobi, { here: met, quiet: outing.out });
   const card = postcard(ctx, flow, papa, tobi, () => game.busy() || ctx.held().kind === "snowball");
-  const door = omiDoor(ctx, flow, card.giver, bounds);
-  // At the stop they turn to her while she's near.
+  const door = omiDoor(ctx, flow, card, bounds);
+  // At the stop they turn to her while she's near (then they walk along with her).
   if (!met)
     ctx.updaters.push((dt) => {
-      turnTo(ctx, papa, dt, AT_STOP.papa.yaw);
-      turnTo(ctx, tobi, dt, AT_STOP.tobi.yaw);
+      for (const [who, yaw] of [
+        [papa, AT_STOP.papa.yaw],
+        [tobi, AT_STOP.tobi.yaw],
+      ] as const)
+        if (!who.following && !who.player.directed) turnTo(ctx, who, dt, yaw);
     });
 
   // The courtyard's cat lives by the benches. Until the snowball game is over it sits there and watches:

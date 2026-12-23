@@ -4,11 +4,11 @@ import { t } from "../../../../i18n";
 import { CLIPS } from "../../../anim/clips";
 import type { GameCtx } from "../../../context";
 import { doorway } from "../../../doors";
-import type { QuestGiver } from "../../../quests/giver";
 import { press } from "../../home/bits";
 import { Hold, type Flow } from "../../home/field/flow";
 import { CURB, OMI_DOOR } from "../plan";
 import { DOOR, lionDoor } from "./models";
+import type { Trail } from "./postcard";
 import { hearts, person, sparkles, tween, v3 } from "./stage";
 
 /** In front of the door, where she rings and where she comes out. */
@@ -23,8 +23,9 @@ const FRONT = v3(OMI_DOOR.x, CURB, OMI_DOOR.z - DOOR.deep - 0.75);
  * If she gets here before she has seen the other pictures (through the gateway from the stop it's
  * close), she has simply found it early: the rest of the trail counts as done.
  */
-export function omiDoor(ctx: GameCtx, flow: Flow, giver: QuestGiver<"postcard">, bounds: (p: THREE.Vector3) => void) {
+export function omiDoor(ctx: GameCtx, flow: Flow, trail: Trail, bounds: (p: THREE.Vector3) => void) {
   const { quests, story, sfx, physics } = ctx;
+  const { giver } = trail;
   const door = lionDoor();
   const g = group(ctx.scene, OMI_DOOR.x, CURB, OMI_DOOR.z, Math.PI);
   g.add(door.root);
@@ -63,6 +64,11 @@ export function omiDoor(ctx: GameCtx, flow: Flow, giver: QuestGiver<"postcard">,
       zoom: 0.8,
       height: 1.25,
     });
+    // Papa and Tobi came along: they watch from beside her.
+    trail.standBy([
+      { pos: v3(OMI_DOOR.x - 1.35, CURB, FRONT.z - 0.75), yaw: 0.6 },
+      { pos: v3(OMI_DOOR.x - 1.75, CURB, FRONT.z - 1.7), yaw: 0.5 },
+    ]);
     await flow.until(() => hold.there, 1.5);
     await knock();
     await flow.sleep(0.7);

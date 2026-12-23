@@ -12,6 +12,7 @@ import type { Quests } from "./quests";
 import type { HeldItem, Target, UseHandlers } from "./items";
 import type { Direction, Player, SeatView } from "./player";
 import type { LevelId, WorldId } from "./worlds/types";
+import type { EscortId } from "./escort";
 import type { CameraStage } from "../engine/camera";
 
 /** A door: the level it leads to and the named spot there (`BuiltWorld.entries`). */
@@ -30,6 +31,8 @@ export interface DoorTarget {
 export interface Trip {
   to: WorldId;
   by: "train" | "plane";
+  /** Who rides along with her (`escort.ts`): they sit beside her in the train. */
+  with?: EscortId;
 }
 
 /** The boarding pass she got at check-in: the city it flies to. Shown in the HUD until she boards. */
@@ -98,6 +101,11 @@ export interface GameCtx {
   /** Feet position of the player, updated every frame. */
   playerPos: THREE.Vector3;
   playerVel: THREE.Vector3;
+  /**
+   * Feet of everyone out walking: hers, and whoever leads or follows her adds theirs. Automatic
+   * doors open for all of them and the traffic stops for them.
+   */
+  company: THREE.Vector3[];
   progress: Progress;
   /** What she has in her hand. */
   held: () => HeldItem;

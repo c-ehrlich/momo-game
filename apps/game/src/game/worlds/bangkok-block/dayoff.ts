@@ -74,6 +74,8 @@ export interface DayoffOpts {
   boat: BoatPort;
   /** On the pool deck (`pool.ts`). */
   onDeck: (p: THREE.Vector3) => boolean;
+  /** He's taking her home from the airport (`welcome.ts`): his day off waits until he says so (`home`). */
+  away: boolean;
 }
 
 export function dayoff(ctx: GameCtx, o: DayoffOpts) {
@@ -90,6 +92,8 @@ export function dayoff(ctx: GameCtx, o: DayoffOpts) {
   subjectOn(ctx, "papa", papa.player.avatar.root, 0.5, new THREE.Vector3(0, 1.5, 0));
   o.walkers.push(papa.pos);
 
+  /** Taking her home: none of this yet. */
+  let away = o.away;
   /** In the middle of doing something together. */
   let busy = false;
   let choosing = false;
@@ -97,7 +101,8 @@ export function dayoff(ctx: GameCtx, o: DayoffOpts) {
   let wet = 0;
 
   const giver = new QuestGiver(ctx, "dayoff", papa, {
-    busy: () => busy,
+    busy: () => busy || away,
+    away: () => away,
     along: () => papa.following,
     onChoosing: (on) => {
       choosing = on;
@@ -113,7 +118,7 @@ export function dayoff(ctx: GameCtx, o: DayoffOpts) {
   ctx.scene.add(cards);
   const offering = () => {
     const st = state();
-    return !busy && !papa.following && st.open && (!st.asked || !!st.choosing);
+    return !busy && !away && !papa.following && st.open && (!st.asked || !!st.choosing);
   };
 
   // --- Helpers for the moments ---
@@ -644,11 +649,28 @@ export function dayoff(ctx: GameCtx, o: DayoffOpts) {
 
   // --- Every frame ---
   let begun = false;
+  /** He's in his flat, where he took her when she first came. */
+  let upstairs = false;
   let waveCd = 0;
   let dripT = 0;
   ctx.updaters.push((dt) => {
     const st = state();
     const p = ctx.playerPos;
+    if (away) return void (cards.visible = false);
+    // She went off without hearing what he has planned: he's back at his door, where the marker leads.
+    if (
+      upstairs &&
+      !st.asked &&
+      !giver.busy &&
+      story.free &&
+      papa.pos.distanceTo(p) > 9 &&
+      Math.abs(p.y - papa.pos.y) > 3
+    ) {
+      upstairs = false;
+      papa.free();
+      papa.player.teleport(POST.x, POST.y, POST.z);
+      papa.player.yaw = POST_YAW;
+    }
     if (!begun && ctx.player) {
       begun = true;
       // In the middle of her day (a reload, or back from another place): he's right beside her.
@@ -766,6 +788,13 @@ export function dayoff(ctx: GameCtx, o: DayoffOpts) {
   return {
     /** Buying mango is part of the plan now: the cart's everyday button steps aside. */
     mango: () => turn("mango") && papa.following,
+    papa,
+    /** He has brought her home (`DayoffOpts.away`): now he has a day off, up in his flat. */
+    home: () => {
+      away = false;
+      upstairs = true;
+      giver.refresh(true);
+    },
   };
 }
 

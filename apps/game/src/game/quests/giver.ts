@@ -26,11 +26,15 @@ export interface GiverOpts<K extends QuestId> {
   near?: () => boolean;
   /** The level is in the middle of something with them: no talking, no taking. */
   busy?: () => boolean;
+  /** They're not here for this quest yet (taking her somewhere first): no bubble either. */
+  away?: () => boolean;
   /**
    * They're walking along with her: always within reach, so their hello button gives way to any
    * other one, and to what she holds.
    */
   along?: () => boolean;
+  /** Nothing over their head right now, though they're here and can be talked to. */
+  mute?: () => boolean;
   /** A thing was just done: stage it in the world (the tomato goes in the pot). Before the giver reacts. */
   onDone?: (thing: ThingOf<K>) => void;
   /**
@@ -159,7 +163,7 @@ export class QuestGiver<K extends QuestId> {
   }
 
   private blocked() {
-    return this.busy || !!this.o.busy?.();
+    return this.busy || !!this.o.busy?.() || !!this.o.away?.();
   }
 
   private near() {
@@ -198,7 +202,7 @@ export class QuestGiver<K extends QuestId> {
     const st = this.state;
     const step = this.def.steps[st.step];
     const icons =
-      !st.open || st.done || !step || this.savoring
+      !st.open || st.done || !step || this.savoring || this.o.away?.() || this.o.mute?.()
         ? []
         : [...(st.choosing?.bubble ?? step.bubble ?? st.now.map((x) => x.icon))];
     const key = icons.join(",");
